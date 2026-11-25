@@ -155,7 +155,7 @@ Tints the player model with an RGBA colour. Client-side rendering applies a colo
 | `condition` | object | no | — | EntityCondition that gates when the tint is applied. When absent, the tint is always active. When present, the colour only shows while the condition evaluates true. |
 | `enabled` | bool | no | `true` | Kill switch: when false the power stays attached but never tints. Lets a server owner drop one tint from `power_overrides.toml` without editing the datapack. |
 
-When two or more `model_color` powers are active at once, the channels are averaged rather than one winning: two tints produce their midpoint, three their mean. A conditioned tint is re-evaluated once a second, so it appears and clears as the condition flips rather than only on login or toggle.
+When two or more `model_color` powers are active at once, the channels are averaged rather than one winning: two tints produce their midpoint, three their mean. A conditioned tint appears and clears within a quarter of a second of the condition flipping, rather than only on login or toggle.
 
 Origins compat: translates `origins:model_color`.
 

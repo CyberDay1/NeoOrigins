@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>The capability is condition-gated server-side (CompatPower.capabilities)
  * and synced to the local client, so both sides run the same physics with no
- * rubber-banding (the forced_swimming phase-gate bit resyncs runtime flips).
+ * rubber-banding (the per-tick phase-gate check resyncs runtime flips).
  */
 @Mixin(Entity.class)
 public abstract class EntityForcedSwimmingMixin {

@@ -1,0 +1,161 @@
+package com.cyberday1.neoorigins.network;
+
+import com.cyberday1.neoorigins.api.NeoOriginsAPI;
+import com.cyberday1.neoorigins.api.power.CodePowerOptions;
+import com.cyberday1.neoorigins.api.power.PowerDisplay;
+import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower;
+import com.cyberday1.neoorigins.power.builtin.WalkOnFluidPower;
+import com.cyberday1.neoorigins.power.builtin.WallClimbingPower;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
+import com.cyberday1.neoorigins.rig.RealDatapack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static com.cyberday1.neoorigins.network.ActivePowerSyncCapture.join;
+import static com.cyberday1.neoorigins.network.ActivePowerSyncCapture.lastCaps;
+import static com.cyberday1.neoorigins.network.ActivePowerSyncCapture.syncCount;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Client-read tags beyond the phasing set, behind a power_condition: a gate flip
+ * reaches the client, a fast-flipping gate is throttled, and a movement tag still
+ * resyncs at once inside the throttle window.
+ */
+class GatedClientTagResyncTest {
+
+    private static final ResourceLocation WATER_WALK = ResourceLocation.fromNamespaceAndPath("testmod", "sneak_water_walk");
+    private static final ResourceLocation NIGHT_EYES = ResourceLocation.fromNamespaceAndPath("testmod", "night_eyes");
+    private static final ResourceLocation CLIMB = ResourceLocation.fromNamespaceAndPath("testmod", "gated_climb");
+    private static final ResourceLocation SOURCE = ResourceLocation.fromNamespaceAndPath("testmod", "test");
+    private static final AtomicBoolean WATER_OPEN = new AtomicBoolean(true);
+    private static final AtomicBoolean EYES_OPEN = new AtomicBoolean(true);
+    private static final AtomicBoolean CLIMB_OPEN = new AtomicBoolean(true);
+
+    private static boolean loadedAdmin;
+    private static boolean loadedToggles;
+
+    @BeforeAll
+    static void register() {
+        RealDatapack.load();
+        loadedAdmin = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
+        loadedToggles = InMemoryConfig.loadIfAbsent(ContentTogglesConfig.SPEC);
+        NeoOriginsAPI.registerPower(WATER_WALK, new WalkOnFluidPower(), new WalkOnFluidPower.Config("water", ""),
+            PowerDisplay.of(Component.literal("Water walk"), Component.literal("test")),
+            CodePowerOptions.builder().condition(p -> WATER_OPEN.get()).build());
+        NeoOriginsAPI.registerPower(NIGHT_EYES, new EnhancedVisionPower(), new EnhancedVisionPower.Config(0.7F, ""),
+            PowerDisplay.of(Component.literal("Night eyes"), Component.literal("test")),
+            CodePowerOptions.builder().condition(p -> EYES_OPEN.get()).build());
+        NeoOriginsAPI.registerPower(CLIMB, new WallClimbingPower(), new WallClimbingPower.Config(""),
+            PowerDisplay.of(Component.literal("Climb"), Component.literal("test")),
+            CodePowerOptions.builder().condition(p -> CLIMB_OPEN.get()).build());
+    }
+
+    @AfterAll
+    static void unregister() {
+        PowerDataManager.INSTANCE.unregisterCodePower(WATER_WALK);
+        PowerDataManager.INSTANCE.unregisterCodePower(NIGHT_EYES);
+        PowerDataManager.INSTANCE.unregisterCodePower(CLIMB);
+        if (loadedAdmin) InMemoryConfig.unload(AdminConfig.SPEC);
+        if (loadedToggles) InMemoryConfig.unload(ContentTogglesConfig.SPEC);
+    }
+
+    @BeforeEach
+    void openEveryGate() {
+        WATER_OPEN.set(true);
+        EYES_OPEN.set(true);
+        CLIMB_OPEN.set(true);
+    }
+
+    @Test
+    void walkOnWaterAndEnhancedVisionFollowTheirGates() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(sp, NIGHT_EYES, SOURCE);
+        sp.tickCount = 0;
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+        assertTrue(lastCaps(sp).contains("walk_on_water"));
+        assertTrue(lastCaps(sp).contains("enhanced_vision"));
+
+        WATER_OPEN.set(false);
+        int before = syncCount(sp);
+        sp.tickCount = 100;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(before + 1, syncCount(sp), "the water gate shutting resyncs");
+        assertFalse(lastCaps(sp).contains("walk_on_water"), "so the client stops walking on water");
+
+        EYES_OPEN.set(false);
+        sp.tickCount = 200;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertFalse(lastCaps(sp).contains("enhanced_vision"), "the vision gate shutting reaches the client");
+
+        WATER_OPEN.set(true);
+        EYES_OPEN.set(true);
+        sp.tickCount = 300;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertTrue(lastCaps(sp).contains("walk_on_water"), "both gates reopening reach the client");
+        assertTrue(lastCaps(sp).contains("enhanced_vision"));
+
+        int settled = syncCount(sp);
+        for (int t = 301; t < 400; t++) { sp.tickCount = t; NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp); }
+        assertEquals(settled, syncCount(sp), "a gate that holds still sends nothing");
+
+        NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
+    }
+
+    @Test
+    void aFastFlippingGateIsThrottledButAMovementTagIsNot() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(sp, CLIMB, SOURCE);
+        sp.tickCount = 0;
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+
+        // Sneak, as a sneak-gated water walk would see it.
+        WATER_OPEN.set(false);
+        int base = syncCount(sp);
+        sp.tickCount = 100;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 1, syncCount(sp), "the first flip resyncs at once");
+
+        // Unsneak on the next tick: inside the throttle window, so it waits.
+        WATER_OPEN.set(true);
+        sp.tickCount = 101;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 1, syncCount(sp), "a flip inside the window waits");
+
+        // wall_climb is client-predicted movement: it never waits.
+        CLIMB_OPEN.set(false);
+        sp.tickCount = 102;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 2, syncCount(sp), "a movement tag resyncs inside the window");
+        assertFalse(lastCaps(sp).contains("wall_climb"));
+        assertTrue(lastCaps(sp).contains("walk_on_water"), "and the waiting flip rides along");
+
+        // Sneak again: held back until the window from tick 102 has passed.
+        WATER_OPEN.set(false);
+        for (int t = 103; t < 102 + NeoOriginsNetwork.THROTTLED_RESYNC_TICKS; t++) {
+            sp.tickCount = t;
+            NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        }
+        assertEquals(base + 2, syncCount(sp), "still inside the window");
+        assertTrue(lastCaps(sp).contains("walk_on_water"));
+        sp.tickCount = 102 + NeoOriginsNetwork.THROTTLED_RESYNC_TICKS;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 3, syncCount(sp), "the waiting change lands once the window has passed");
+        assertFalse(lastCaps(sp).contains("walk_on_water"));
+
+        NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
+    }
+}
