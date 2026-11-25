@@ -253,14 +253,6 @@ public record OriginDetailViewModel(
             key).getString();
     }
 
-    /** Returns true if the power occupies a keybind slot. Checks PowerDataManager first, then client cache. */
-    private static boolean isPowerActive(Identifier powerId) {
-        PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-        if (holder != null) return holder.isActive();
-        ClientPowerCache.Entry entry = ClientPowerCache.get(powerId);
-        return entry != null && entry.active();
-    }
-
     private static boolean isHiddenPowerType(Identifier powerId) {
         PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
         if (holder != null) {

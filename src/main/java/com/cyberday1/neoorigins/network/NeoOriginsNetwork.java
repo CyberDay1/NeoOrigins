@@ -2233,15 +2233,22 @@ public class NeoOriginsNetwork {
             : id.toString();
     }
 
+    /**
+     * The display entry the client caches for one power. Its skill-slot flag is
+     * the server's, since a dedicated-server client cannot tell a native-hotkey
+     * power from a slotted one.
+     */
+    public static com.cyberday1.neoorigins.client.ClientPowerCache.Entry clientPowerEntry(PowerHolder<?> holder) {
+        return new com.cyberday1.neoorigins.client.ClientPowerCache.Entry(holder.name(), holder.description(),
+            com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry.takesSkillSlot(holder), isToggleLike(holder), holder.hidden());
+    }
+
     /** Sync the full origin/layer/power registry to a player so their client can render the GUI. */
     public static void syncRegistryToPlayer(ServerPlayer player) {
         // Build power display entries from all known powers
         java.util.Map<Identifier, com.cyberday1.neoorigins.client.ClientPowerCache.Entry> powerEntries = new java.util.HashMap<>();
         for (var entry : com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getAllPowers().entrySet()) {
-            var holder = entry.getValue();
-            boolean isToggle = isToggleLike(holder);
-            powerEntries.put(entry.getKey(), new com.cyberday1.neoorigins.client.ClientPowerCache.Entry(
-                holder.name(), holder.description(), holder.isActive(), isToggle, holder.hidden()));
+            powerEntries.put(entry.getKey(), clientPowerEntry(entry.getValue()));
         }
 
         // Filter out config-disabled origins from the client sync — they stay

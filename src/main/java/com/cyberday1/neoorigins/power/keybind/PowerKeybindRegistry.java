@@ -118,6 +118,15 @@ public final class PowerKeybindRegistry {
     }
 
     /**
+     * True if the power takes a skill slot: it wants a hotkey and does not
+     * activate by a named or vanilla key instead. The server's slot roster and
+     * the client's slot labels both count only these, so they agree.
+     */
+    public static boolean takesSkillSlot(PowerHolder<?> holder) {
+        return holder.occupiesHotkeySlot() && !isNativeHotkeyPower(holder.id());
+    }
+
+    /**
      * Bind a native active power to a vanilla input key, to be polled each tick
      * via {@link #pollVanillaNative}. Also marks it a native-hotkey power so the
      * skill-slot roster excludes it (it activates by the input key, not a slot).
