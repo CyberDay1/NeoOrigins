@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.client;
 import com.cyberday1.neoorigins.NeoOrigins;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModList;
@@ -13,6 +14,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Client-side state for the named-hotkey system.
@@ -240,13 +243,17 @@ public final class HotkeyAssignments {
         };
     }
 
-    /** The KeyMapping a named (pack-declared) translation key resolved to — its
-     *  pool slot or an external keybindjs mapping. Null if not assigned. */
-    private static KeyMapping namedMapping(String translationKey) {
+    /** The pool slot a named (pack-declared) translation key was assigned, or null. */
+    private static KeyMapping poolMapping(String translationKey) {
         String[] snap = poolAssignments;
         for (int i = 0; i < snap.length; i++) {
             if (translationKey.equals(snap[i])) return NeoOriginsKeybindings.HOTKEY_POOL[i];
         }
+        return null;
+    }
+
+    /** The external keybindjs mapping a named translation key defers to, or null. */
+    private static KeyMapping externalMapping(String translationKey) {
         for (var e : externalAssignments.entrySet()) {
             if (translationKey.equals(e.getValue())) return e.getKey();
         }
@@ -254,18 +261,47 @@ public final class HotkeyAssignments {
     }
 
     /**
+     * What labels a power's hotkey: the mapping, and whether to show that
+     * control's own name ("Hotkey 02") instead of the key bound to it.
+     */
+    record KeyLabel<M>(M mapping, boolean controlName) {}
+
+    /**
+     * Resolves a power's declared key to the mapping that labels it. A vanilla
+     * input key wins; anything else, including the {@code key.}-prefixed
+     * {@code key.neoorigins.hotkey.N} of a numeric {@code "key": N}, is a named
+     * hotkey on a pool slot or an external mapping. An unbound pool slot is
+     * labelled by its own name so the player knows which control to bind; a
+     * vanilla or external mapping keeps its key label ("Not Bound" included).
+     * Null when nothing resolves.
+     */
+    static <M> KeyLabel<M> resolveKeyLabel(String key, Function<String, M> vanilla, Function<String, M> pool,
+                                           Function<String, M> external, Predicate<M> unbound) {
+        M m = vanilla.apply(key);
+        if (m != null) return new KeyLabel<>(m, false);
+        m = pool.apply(key);
+        if (m != null) return new KeyLabel<>(m, unbound.test(m));
+        m = external.apply(key);
+        return m != null ? new KeyLabel<>(m, false) : null;
+    }
+
+    /**
      * Display name of the physical key bound to a power's named-hotkey or
      * vanilla-input-key activation (e.g. "R", "Right Click"), for the origin info
-     * screen. Returns {@code null} when the power has no such binding, so callers
-     * fall back to the skill-slot tag (or no tag for true passives).
+     * screen; an unbound pool hotkey shows its own name instead. Returns
+     * {@code null} when the power has no such binding, so callers fall back to
+     * the skill-slot tag (or no tag for true passives).
      */
     public static String displayKeyForPower(Identifier powerId) {
         if (FMLEnvironment.getDist() != Dist.CLIENT) return null;
         String key = powerToKey.get(powerId);
         if (key == null) return null;
-        KeyMapping km = key.startsWith("key.") ? vanillaMapping(key) : namedMapping(key);
-        if (km == null) return null;
-        String s = km.getTranslatedKeyMessage().getString().trim();
+        KeyLabel<KeyMapping> label = resolveKeyLabel(key, HotkeyAssignments::vanillaMapping,
+            HotkeyAssignments::poolMapping, HotkeyAssignments::externalMapping, KeyMapping::isUnbound);
+        if (label == null) return null;
+        KeyMapping km = label.mapping();
+        Component text = label.controlName() ? Component.translatable(km.getName()) : km.getTranslatedKeyMessage();
+        String s = text.getString().trim();
         return s.isEmpty() ? null : s;
     }
 
