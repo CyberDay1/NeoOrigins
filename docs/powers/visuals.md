@@ -157,7 +157,7 @@ The tint is drawn on 1.21.1, where the client applies a colour multiply during t
 | `condition` | object | no | — | EntityCondition that gates when the tint is applied. When absent, the tint is always active. When present, the colour only shows while the condition evaluates true. |
 | `enabled` | bool | no | `true` | Kill switch: when false the power stays attached but never tints. Lets a server owner drop one tint from `power_overrides.toml` without editing the datapack. |
 
-When two or more `model_color` powers are active at once, the blend rule is to average the channels rather than let one win: two tints produce their midpoint, three their mean. That is what 1.21.1 draws; on 26.1, 26.2 and 26.3 it stands as the defined rule with no render pass to apply it. A conditioned tint is re-evaluated once a second on every version, so the synced state appears and clears as the condition flips rather than only on login or toggle.
+When two or more `model_color` powers are active at once, the blend rule is to average the channels rather than let one win: two tints produce their midpoint, three their mean. That is what 1.21.1 draws; on 26.1, 26.2 and 26.3 it stands as the defined rule with no render pass to apply it. A conditioned tint's synced state follows its condition within a quarter of a second on every version, so it appears and clears as the condition flips rather than only on login or toggle.
 
 Origins compat: translates `origins:model_color`.
 

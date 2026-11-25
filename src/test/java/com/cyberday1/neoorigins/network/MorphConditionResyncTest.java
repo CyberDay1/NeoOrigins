@@ -87,7 +87,7 @@ class MorphConditionResyncTest {
         NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
         assertNotNull(ServerMorphState.get(sp.getUUID()), "a flip inside the minimum gap waits");
 
-        sp.tickCount = 101 + NeoOriginsNetwork.MORPH_RESYNC_TICKS;
+        sp.tickCount = 101 + NeoOriginsNetwork.THROTTLED_RESYNC_TICKS;
         NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
         assertNull(ServerMorphState.get(sp.getUUID()), "the waiting change lands once the gap has passed");
 
