@@ -1465,14 +1465,12 @@ public class NeoOriginsNetwork {
         Set<String> capabilities = new HashSet<>();
         List<PowerHolder<?>> activeHolders = new ArrayList<>();
         collectActivePowers(player, powerMap, capabilities, activeHolders);
-        // Remember the phasing-gate signature we just published so the per-tick
-        // detector (resyncIfPhaseGateFlipped) only re-sends when it actually
-        // changes at runtime — a condition (dimension, in-block, etc.) flipping
-        // mid-session would otherwise leave the client predicting phasing while
-        // the server has dropped the capability, re-introducing the #109 spasm.
-        LAST_PHASE_GATE.put(player.getUUID(), phaseGateSignature(capabilities));
+        // Remember the client-read tags we just published so the per-tick
+        // detector (resyncIfPhaseGateFlipped) re-sends only when a gate flip
+        // actually moves one of them.
+        LAST_CLIENT_CAPS.put(player.getUUID(), phaseGateSignature(capabilities));
         LAST_MORPH.put(player.getUUID(), morphPowerFrom(activeHolders));
-        LAST_MORPH_TICK.put(player.getUUID(), player.tickCount);
+        LAST_SYNC_TICK.put(player.getUUID(), player.tickCount);
         PacketDistributor.sendToPlayer(player,
             new SyncActivePowersPayload(powerMap, capabilities, apiGrantLayers(player)));
         // Keep the HUD ability-slot roster in lockstep with the active-powers
@@ -2042,116 +2040,149 @@ public class NeoOriginsNetwork {
     }
 
     /**
-     * Last phasing-gate signature pushed to each player, keyed by UUID. Used by
-     * {@link #resyncIfPhaseGateFlipped} to detect a runtime condition flip that
-     * added or dropped a phasing capability without any of the usual sync
-     * triggers (origin change / toggle / dimension) firing.
+     * The client-read capability tags each player was last synced with, keyed by
+     * UUID. Used by {@link #resyncIfPhaseGateFlipped} to catch a power_condition
+     * or condition flip that added or dropped one of them without any of the
+     * usual sync triggers (origin change / toggle / dimension) firing.
      */
-    private static final Map<java.util.UUID, Long> LAST_PHASE_GATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<java.util.UUID, Set<String>> LAST_CLIENT_CAPS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * The entity_model power each player was last synced with, and the tick it
-     * was sent on. A conditioned morph (issue #141) flips with no other sync
-     * trigger, so the per-tick check watches it too.
+     * The entity_model power each player was last synced with. A conditioned
+     * morph (issue #141) flips with no other sync trigger, so the per-tick check
+     * watches it too.
      */
     private static final Map<java.util.UUID, java.util.Optional<Identifier>> LAST_MORPH = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final Map<java.util.UUID, Integer> LAST_MORPH_TICK = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Fewest ticks between two morph-driven syncs, so a flickering condition can't spam packets. */
-    static final int MORPH_RESYNC_TICKS = 5;
+    /** The tick each player's last full active-powers sync went out on. */
+    private static final Map<java.util.UUID, Integer> LAST_SYNC_TICK = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * A tiny signature of just the phasing-relevant capabilities in a set. Only
-     * client-authoritative movement caps ({@code wall_phase}, {@code no_physics},
-     * {@code wall_climb}) can cause the #109-style position desync when the
-     * server's view flips out from under the client, so those alone drive the
-     * per-tick re-sync — cheap enough to check every tick for every player.
-     * wall_climb joined for issue #110: conditioned climbing powers flip on
-     * block/toggle conditions with no origin/toggle/dimension sync trigger.
+     * Fewest ticks between two throttled resyncs (a morph, or a client-read tag
+     * outside {@link #MOVEMENT_TAGS}), so a flickering condition can't spam full
+     * syncs. A change held back by it is still pending and lands on a later tick.
      */
-    static long phaseGateSignature(Set<String> capabilities) {
-        int sig = 0;
-        if (capabilities.contains("wall_phase")) sig |= 1;
-        if (capabilities.contains("no_physics")) sig |= 2;
-        if (capabilities.contains("wall_climb")) sig |= 4;
-        // forced_swimming (Route B origins:swimming) flips on runtime conditions
-        // (entering/leaving lava, resource toggles) and drives client-predicted
-        // water-physics; a stale client view rubber-bands exactly like #109.
-        if (capabilities.contains("forced_swimming")) sig |= 8;
-        // cobweb_selection_passthrough flips on sneak state; it only affects
-        // crosshair targeting, but sneak flips have no other sync trigger.
-        if (capabilities.contains("cobweb_selection_passthrough")) sig |= 16;
-        // A forced pose is applied on both sides from the synced set, so the
-        // client keeps holding a released pose until a fresh sync lands; a bit
-        // each, so swapping between two pose powers resyncs as well as dropping
-        // one does.
-        if (capabilities.contains("forced_pose_swimming")) sig |= 32;
-        if (capabilities.contains("forced_pose_crouching")) sig |= 64;
-        if (capabilities.contains("forced_pose_standing")) sig |= 128;
-        // Fluid movement predicted on both sides from the synced set: a
-        // power_condition or active_when flip must reach the client before it
-        // moves on a stale view. The per-fluid tags are folded in below.
-        if (capabilities.contains("ignore_fluid")) sig |= 256;
-        if (capabilities.contains("ignore_fluid_physics")) sig |= 512;
-        if (capabilities.contains("prevent_swim")) sig |= 1024;
-        // breath_in_fluid's air drain is suppressed on both sides from its
-        // per-fluid tag (#150); ignore_water rides along so its flip reaches the
-        // client too.
-        if (capabilities.contains(BreathInFluidPower.CAPABILITY_PREFIX + "water")) sig |= 2048;
-        if (capabilities.contains(BreathInFluidPower.CAPABILITY_PREFIX + "lava")) sig |= 4096;
-        if (capabilities.contains("ignore_water")) sig |= 8192;
-        // breath_out_of_fluid's refill block, read on both sides.
-        if (capabilities.contains(BreathOutOfFluidPower.DRAIN_CAPABILITY)) sig |= 16384;
-        // A second ignore_fluid power keeps the marker set while a gated one
-        // flips, so only the per-fluid tags show the change: fold a sum of
-        // them into the high half. Walked only when a marker is present.
-        int fluids = 0;
-        if ((sig & (256 | 512)) != 0) {
-            for (String cap : capabilities) {
-                if (cap.startsWith(IgnoreFluidCapabilities.PREFIX)
-                        || cap.startsWith(IgnoreFluidCapabilities.PHYSICS_PREFIX)) {
-                    fluids += cap.hashCode();
-                }
-            }
+    static final int THROTTLED_RESYNC_TICKS = 5;
+
+    /**
+     * Tags the client predicts its own movement from on both sides. A stale
+     * client view of one rubber-bands the player (#109), so a flip resyncs on the
+     * tick it happens, unthrottled.
+     */
+    private static final Set<String> MOVEMENT_TAGS = Set.of(
+        "wall_phase", "no_physics", "wall_climb",
+        "forced_swimming", "cobweb_selection_passthrough",
+        PosePower.ForcedPose.SWIMMING.tag(), PosePower.ForcedPose.CROUCHING.tag(),
+        PosePower.ForcedPose.STANDING.tag(),
+        IgnoreFluidCapabilities.MARKER, IgnoreFluidCapabilities.PHYSICS_MARKER,
+        com.cyberday1.neoorigins.power.builtin.PreventActionPower.PREVENT_SWIM,
+        BreathInFluidPower.CAPABILITY_PREFIX + "water", BreathInFluidPower.CAPABILITY_PREFIX + "lava",
+        "ignore_water", BreathOutOfFluidPower.DRAIN_CAPABILITY);
+
+    /** Per-fluid {@code ignore_fluid} tags, which flip under a marker another power keeps set. */
+    private static final List<String> MOVEMENT_PREFIXES = List.of(
+        IgnoreFluidCapabilities.PREFIX, IgnoreFluidCapabilities.PHYSICS_PREFIX);
+
+    /**
+     * Every other tag the client reads from the synced set: glide, flight, fluid
+     * walking, cobweb and slowdown handling, air control and mining speed; the
+     * HUD-bar, vision, overlay and shader effects; and the tint and wings other
+     * viewers render from the same sync. Each flip resyncs, throttled.
+     */
+    private static final Set<String> CLIENT_TAGS = Set.of(
+        "natural_glide", "flight",
+        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA,
+        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA_ALWAYS,
+        "walk_on_water", "walk_on_lava", "no_slowdown", "cobweb_affinity",
+        com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower.WEB_CLIMB,
+        com.cyberday1.neoorigins.power.builtin.LikeAirPower.CAPABILITY,
+        com.cyberday1.neoorigins.power.builtin.UnderwaterMiningSpeedPower.CAPABILITY,
+        "enhanced_vision", "lava_vision", "hide_hunger_bar", "hide_air_bar",
+        BreathOutOfFluidPower.DRIES_OUT_CAPABILITY);
+
+    /** Client-read tags that carry a payload after their prefix. */
+    private static final List<String> CLIENT_PREFIXES = List.of(
+        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_TEXTURE_PREFIX,
+        com.cyberday1.neoorigins.power.builtin.LavaVisionPower.CAPABILITY_PREFIX,
+        com.cyberday1.neoorigins.power.builtin.PhaseBlacklist.CAPABILITY_PREFIX,
+        com.cyberday1.neoorigins.power.builtin.WraithPhasePower.OBSCURED_VISION_PREFIX,
+        "overlay:", "shader:", "model_color:",
+        com.cyberday1.neoorigins.power.builtin.BareHandToolPower.CAPABILITY_PREFIX,
+        com.cyberday1.neoorigins.power.builtin.BreakSpeedModifierPower.CAPABILITY_PREFIX);
+
+    /**
+     * The subset of {@code capabilities} the client reads: the tags in
+     * {@link #MOVEMENT_TAGS} and {@link #CLIENT_TAGS}, and those under their
+     * prefixes. The per-tick resync fires when this set changes, so a tag the
+     * client reads but this misses goes stale on the client after a gate flip.
+     * Server-only tags are left out, so their flips cost nothing.
+     */
+    static Set<String> phaseGateSignature(Set<String> capabilities) {
+        Set<String> held = null;
+        for (String cap : capabilities) {
+            if (!isMovementTag(cap) && !CLIENT_TAGS.contains(cap) && !hasPrefix(cap, CLIENT_PREFIXES)) continue;
+            if (held == null) held = new HashSet<>();
+            held.add(cap);
         }
-        return ((long) fluids << 32) | (sig & 0xFFFFFFFFL);
+        return held == null ? Set.of() : held;
+    }
+
+    private static boolean isMovementTag(String cap) {
+        return MOVEMENT_TAGS.contains(cap) || hasPrefix(cap, MOVEMENT_PREFIXES);
+    }
+
+    private static boolean hasPrefix(String cap, List<String> prefixes) {
+        for (String prefix : prefixes) {
+            if (cap.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    /** True if a movement tag is in one signature but not the other. */
+    static boolean movementTagMoved(Set<String> before, Set<String> after) {
+        for (String cap : after) {
+            if (!before.contains(cap) && isMovementTag(cap)) return true;
+        }
+        for (String cap : before) {
+            if (!after.contains(cap) && isMovementTag(cap)) return true;
+        }
+        return false;
     }
 
     /**
-     * Per-tick guard: if the player's phasing-gate signature changed since the
-     * last active-powers sync (a top-level power condition flipped mid-session,
-     * which no origin/toggle/dimension trigger would have caught), push a fresh
-     * active-powers sync so the client stops predicting phasing the instant the
-     * server drops the capability (and starts again when it returns). Fixes the
-     * runtime half of issue #109's rubber-banding.
+     * Per-tick guard: a top-level power condition can flip mid-session with no
+     * origin/toggle/dimension trigger, and the full sync drops a gated power's
+     * tags, so without this the client keeps acting on the set it was last sent.
+     * A flipped movement tag resyncs at once (the runtime half of #109); any
+     * other client-read tag, or a morph, resyncs at most once every
+     * {@link #THROTTLED_RESYNC_TICKS}.
      */
     public static void resyncIfPhaseGateFlipped(ServerPlayer player) {
         Map<Identifier, Boolean> powerMap = new HashMap<>();
         Set<String> capabilities = new HashSet<>();
         List<PowerHolder<?>> activeHolders = new ArrayList<>();
         collectActivePowers(player, powerMap, capabilities, activeHolders);
-        long sig = phaseGateSignature(capabilities);
-        Long prev = LAST_PHASE_GATE.get(player.getUUID());
-        if (prev != null && prev == sig) {
-            // Phasing is unchanged: resync only for a morph change, at most once
-            // every MORPH_RESYNC_TICKS. A skipped change is still pending, so a
-            // later tick sends it.
-            java.util.Optional<Identifier> morph = morphPowerFrom(activeHolders);
-            if (morph.equals(LAST_MORPH.getOrDefault(player.getUUID(), java.util.Optional.empty()))) return;
-            Integer last = LAST_MORPH_TICK.get(player.getUUID());
+        Set<String> held = phaseGateSignature(capabilities);
+        Set<String> prev = LAST_CLIENT_CAPS.get(player.getUUID());
+        if (prev != null && !movementTagMoved(prev, held)) {
+            if (prev.equals(held)) {
+                java.util.Optional<Identifier> morph = morphPowerFrom(activeHolders);
+                if (morph.equals(LAST_MORPH.getOrDefault(player.getUUID(), java.util.Optional.empty()))) return;
+            }
+            Integer last = LAST_SYNC_TICK.get(player.getUUID());
             // tickCount restarts on respawn, so a count behind the last one is a new entity.
-            if (last != null && player.tickCount >= last && player.tickCount - last < MORPH_RESYNC_TICKS) return;
+            if (last != null && player.tickCount >= last && player.tickCount - last < THROTTLED_RESYNC_TICKS) return;
         }
         // Full sync keeps HUD slots / morph / armor-hide in lockstep and also
-        // updates LAST_PHASE_GATE.
+        // updates LAST_CLIENT_CAPS.
         syncActivePowersToPlayer(player);
     }
 
-    /** Drop the cached phasing-gate signature when a player leaves. */
+    /** Drop the cached sync state when a player leaves. */
     public static void clearPhaseGate(java.util.UUID uuid) {
-        LAST_PHASE_GATE.remove(uuid);
+        LAST_CLIENT_CAPS.remove(uuid);
         LAST_MORPH.remove(uuid);
-        LAST_MORPH_TICK.remove(uuid);
+        LAST_SYNC_TICK.remove(uuid);
     }
 
     /** Open the origin selection screen on the client. */
