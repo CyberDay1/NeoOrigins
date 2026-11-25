@@ -45,7 +45,7 @@ public final class KeylessToggleRelease {
         List<PowerHolder<?>> keyless = new ArrayList<>();
         for (PowerHolder<?> holder : ActiveOriginService.allPowers(player)) {
             if (!(holder.type() instanceof OffFlagToggle toggle)) continue;
-            if (!holder.occupiesHotkeySlot() || PowerKeybindRegistry.isNativeHotkeyPower(holder.id())) continue;
+            if (!PowerKeybindRegistry.takesSkillSlot(holder)) continue;
             if (keyed.contains(holder) || !toggle.hasToggle(holder.config())) continue;
             // A toggle that charges upkeep is never switched on behind the player's
             // back: forcing it on every login while it shut itself off for want of
