@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.client;
 import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 
@@ -14,9 +15,9 @@ import java.util.Map;
  * Single source of truth for the power → keybind-slot mapping on the client.
  *
  * <p>The server assigns skill slots by walking an origin's {@code powers} list
- * in order and giving each active (keybind-occupying) power the next slot,
+ * in order and giving each power that takes a skill slot the next one,
  * capped at 6 ({@code NeoOriginsNetwork.syncAbilitySlotsToPlayer}); the class
- * layer's first active power gets the class-skill slot (-1). This class
+ * layer's first such power gets the class-skill slot (-1). This class
  * mirrors that rule for UI that has to show slot assignments <i>before</i>
  * the server roster exists for the viewing player (origin selection screen)
  * or per-origin (origin info screen), and resolves a slot to the key actually
@@ -40,10 +41,10 @@ public final class AbilitySlotKeys {
     private static final String[] SLOT_LABELS = {"S1", "S2", "S3", "S4", "S5", "S6"};
 
     /**
-     * Mirror of the server's slot assignment for a single origin: actives in
-     * {@code powers} order get skill slots 0–5; on the class layer only the
-     * first active power gets the {@link #CLASS_SLOT}. Returns an insertion-
-     * ordered (slot-ordered) map of power id → slot index.
+     * Mirror of the server's slot assignment for a single origin: powers that
+     * {@link #takesSkillSlot take a skill slot}, in {@code powers} order, get
+     * slots 0–5; on the class layer only the first gets the {@link #CLASS_SLOT}.
+     * Returns an insertion-ordered (slot-ordered) map of power id → slot index.
      *
      * <p>Note: with multiple non-class origin layers the server concatenates
      * actives across layers, so per-origin numbering can shift; with the stock
@@ -68,7 +69,7 @@ public final class AbilitySlotKeys {
             : origin.powersForTier(evolutionTier);
         int slot = 0;
         for (ResourceLocation powerId : effectivePowers) {
-            if (!isPowerActive(powerId)) continue;
+            if (!takesSkillSlot(powerId)) continue;
             if (classLayer) {
                 out.put(powerId, CLASS_SLOT);
                 break;                      // server only wires the first class active
@@ -117,14 +118,17 @@ public final class AbilitySlotKeys {
     }
 
     /**
-     * True if the power occupies a keybind slot. Resolves through the local
-     * {@link PowerDataManager} (integrated server / singleplayer) and falls
-     * back to the login-synced {@link ClientPowerCache} on dedicated servers.
+     * True if the power takes a skill slot, by the server's own rule
+     * ({@link PowerKeybindRegistry#takesSkillSlot}): an active power bound to a
+     * named or vanilla key, or one with {@code "disable_hotkey": true}, does not.
+     * Resolves through the local {@link PowerDataManager} (integrated server /
+     * singleplayer) and falls back to the login-synced {@link ClientPowerCache}
+     * on dedicated servers.
      */
-    public static boolean isPowerActive(ResourceLocation powerId) {
+    public static boolean takesSkillSlot(ResourceLocation powerId) {
         PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-        if (holder != null) return holder.isActive();
+        if (holder != null) return PowerKeybindRegistry.takesSkillSlot(holder);
         ClientPowerCache.Entry entry = ClientPowerCache.get(powerId);
-        return entry != null && entry.active();
+        return entry != null && entry.takesSkillSlot();
     }
 }

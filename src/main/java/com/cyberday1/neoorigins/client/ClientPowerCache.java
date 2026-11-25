@@ -15,15 +15,19 @@ import java.util.Map;
  * <p>{@link Entry#typeId} carries the server-side registry ID of the power's type
  * (e.g. {@code neoorigins:wall_climbing}) so client code can reason about a power
  * without shipping the full PowerType class to the client.
+ *
+ * <p>{@link Entry#takesSkillSlot} is the server's
+ * {@code PowerKeybindRegistry.takesSkillSlot}, which the client cannot work out
+ * on a dedicated server: the native-hotkey marks live only server-side.
  */
 public final class ClientPowerCache {
 
-    public record Entry(Component name, Component description, boolean active, boolean toggle,
+    public record Entry(Component name, Component description, boolean takesSkillSlot, boolean toggle,
                         ResourceLocation typeId, boolean hidden) {
 
         /** Back-compat ctor for callers pre-dating the {@code hidden} flag. */
-        public Entry(Component name, Component description, boolean active, boolean toggle, ResourceLocation typeId) {
-            this(name, description, active, toggle, typeId, false);
+        public Entry(Component name, Component description, boolean takesSkillSlot, boolean toggle, ResourceLocation typeId) {
+            this(name, description, takesSkillSlot, toggle, typeId, false);
         }
     }
 

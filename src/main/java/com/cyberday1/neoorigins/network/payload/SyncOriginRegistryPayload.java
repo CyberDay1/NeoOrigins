@@ -68,7 +68,7 @@ public record SyncOriginRegistryPayload(
             buf.writeResourceLocation(entry.getKey());
             writeComponent(buf, entry.getValue().name());
             writeComponent(buf, entry.getValue().description());
-            buf.writeBoolean(entry.getValue().active());
+            buf.writeBoolean(entry.getValue().takesSkillSlot());
             buf.writeBoolean(entry.getValue().toggle());
             ResourceLocation typeId = entry.getValue().typeId();
             buf.writeBoolean(typeId != null);
@@ -125,11 +125,11 @@ public record SyncOriginRegistryPayload(
             ResourceLocation id = buf.readResourceLocation();
             Component name = readComponent(buf);
             Component desc = readComponent(buf);
-            boolean active = buf.readBoolean();
+            boolean takesSkillSlot = buf.readBoolean();
             boolean toggle = buf.readBoolean();
             ResourceLocation typeId = buf.readBoolean() ? buf.readResourceLocation() : null;
             boolean hidden = buf.readBoolean();
-            powers.put(id, new ClientPowerCache.Entry(name, desc, active, toggle, typeId, hidden));
+            powers.put(id, new ClientPowerCache.Entry(name, desc, takesSkillSlot, toggle, typeId, hidden));
         }
 
         // Multiple expansion map
