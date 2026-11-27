@@ -39,7 +39,7 @@ public final class RealCommands {
     public static MinecraftServer server(Commands commands) {
         MinecraftServer server = Mockito.mock(MinecraftServer.class, Mockito.RETURNS_DEEP_STUBS);
         Mockito.when(server.getCommands()).thenReturn(commands);
-        // Pack commands on this line start from the server's own source.
+        // The server's own source, owner level, as the game builds it.
         ServerLevel overworld = Mockito.mock(ServerLevel.class, Mockito.RETURNS_DEEP_STUBS);
         Mockito.when(server.createCommandSourceStack()).thenAnswer(inv -> new CommandSourceStack(
             CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, overworld, LevelBasedPermissionSet.OWNER,
