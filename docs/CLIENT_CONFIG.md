@@ -25,19 +25,21 @@ vanilla bindings; slots left unbound are for players who want them.
 | Skill 6 | unbound | Sixth active ability. |
 | Class Skill | **H** | Fires your class's active ability, separate from the six origin slots. |
 | View Origin Info | **O** | Opens the origin/class info screen. |
-| Toggle Night Vision | **K** | Personal on/off switch for origin-granted night vision. |
+| Toggle Night Vision | **K** | Personal on/off switch for night vision from your origin or class. |
 | Edit HUD | unbound | Opens HUD layout editing. |
 | Open Origin Creator | unbound | Pack-authoring tool; server-gated. |
 | Open Mob Origin Creator | unbound | Pack-authoring tool; server-gated. |
 
 **Toggle Night Vision** exists because some origins (Caveborn, Feline, Phantom
-and friends) light the world up permanently, which a few players find worse than
-the dark. Night vision starts **on**, so if you never press K you never notice
-the key. Pressing it toggles only *your* view: it does not touch the power, the
-origin, or anyone else, and it survives relogging.
+and friends) and the Miner, Archer and Cleric classes light the world up
+permanently, which a few players find worse than the dark. Night vision starts
+**on**, so if you never press K you never notice the key. Pressing it toggles
+only *your* view: it does not touch the power, the origin, or anyone else, and
+it survives relogging.
 
-It cannot turn night vision *on* where the server hasn't granted it. If a server
-sets `disable_night_vision = true` (see
+It cannot turn night vision *on* where the server hasn't granted it. With no
+night vision from your origin or class, pressing K says so and changes nothing.
+If a server sets `disable_night_vision = true` (see
 [CONTENT_CONFIG.md](CONTENT_CONFIG.md#global-toggles)), pressing K just reports
 that night vision is disabled there.
 

@@ -179,7 +179,8 @@
 
   Keen Sight (neoorigins:avian_keen_sight)
     Type: neoorigins:enhanced_vision
-    Sharpened eyes — see a little better in the dark.
+    Sharpened eyes — see a little better in the dark. Toggle with the Night
+    Vision key (default K).
 
   Hollow Bones (neoorigins:avian_hollow_bones)
     Type: neoorigins:attribute_modifier
@@ -4220,7 +4221,8 @@
 
   Hawk Eye (neoorigins:class_archer_hawk_eye)
     Type: neoorigins:enhanced_vision
-    Sees more clearly in low light — the hunter's gift.
+    Sees more clearly in low light — the hunter's gift. Toggle with the Night
+    Vision key (default K).
 
   Arthropod Bane (neoorigins:class_archer_arthropod_bane)
     Type: neoorigins:action_on_hit
@@ -4254,7 +4256,8 @@
 
   Deep Sense (neoorigins:class_miner_deep_sense)
     Type: neoorigins:enhanced_vision
-    Sees more clearly in the dark — years underground sharpen the eyes.
+    Sees more clearly in the dark — years underground sharpen the eyes. Toggle
+    with the Night Vision key (default K).
 
   Tough Back (neoorigins:class_miner_tough_back)
     Type: neoorigins:attribute_modifier
@@ -4656,7 +4659,8 @@
 
   Divine Sight (neoorigins:class_cleric_divine_sight)
     Type: neoorigins:enhanced_vision
-    Sees more clearly in low light — a gift from above.
+    Sees more clearly in low light — a gift from above. Toggle with the Night
+    Vision key (default K).
 
   Starting Book (neoorigins:class_cleric_starting_book)
     Type: neoorigins:starting_equipment

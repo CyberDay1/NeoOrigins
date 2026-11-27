@@ -638,7 +638,7 @@ in the vanilla Controls menu.
   night vision off globally, the key cannot turn it back on.
 * Pack authors need do nothing to opt in: any power applying
   `minecraft:night_vision` through `persistent_effect` (including via this alias)
-  is covered automatically. There is no per-power opt-out field.
+  is covered automatically, as is `enhanced_vision`. There is no per-power opt-out field.
 
 **Example:**
 ```json
