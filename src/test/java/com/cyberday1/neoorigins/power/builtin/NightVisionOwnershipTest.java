@@ -23,11 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Guards the ownership test behind the "Toggle Night Vision" keybind.
  *
- * <p>The night-vision flag is consumed in exactly one place — {@code
- * PersistentEffectPower.isNightVisionSuppressed} — and only for a
- * {@code minecraft:night_vision} effect spec. Without this test the keybind
+ * <p>The night-vision flag is read by {@code minecraft:night_vision} effect specs
+ * and by the client's {@code enhanced_vision} boost. Without this test the keybind
  * flipped a value nothing would ever read and told the player, in green, that it
- * had worked. 49 of the 78 built-in origins own no night-vision spec at any tier.
+ * had worked; and once it checked, it refused the classes whose only night vision
+ * is {@code enhanced_vision}.
  */
 class NightVisionOwnershipTest {
 
@@ -50,6 +50,12 @@ class NightVisionOwnershipTest {
             new PersistentEffectPower(), config, Component.empty(), Component.empty());
     }
 
+    private static PowerHolder<?> enhancedVision(String id) {
+        return new PowerHolder<>(Identifier.fromNamespaceAndPath("neoorigins", id),
+            new EnhancedVisionPower(), new EnhancedVisionPower.Config(0.7F, "neoorigins:enhanced_vision"),
+            Component.empty(), Component.empty());
+    }
+
     /** Stands in for any non-persistent_effect power the origin also carries. */
     private record Cfg() implements PowerConfiguration {}
 
@@ -65,7 +71,7 @@ class NightVisionOwnershipTest {
     void anOriginWithANightVisionPowerOwnsTheToggle() {
         assertTrue(PersistentEffectPower.grantsNightVision(List.of(
             otherType("water_breathing_marker"),
-            persistentEffect("siren_night_vision", "night_vision"))));
+            persistentEffect("siren_night_vision", "night_vision")), true));
     }
 
     /**
@@ -76,7 +82,7 @@ class NightVisionOwnershipTest {
     void anOriginWithNoNightVisionAnywhereDoesNot() {
         assertFalse(PersistentEffectPower.grantsNightVision(List.of(
             otherType("aquatic_depth_strider"),
-            persistentEffect("merling_water_breathing", "water_breathing"))));
+            persistentEffect("merling_water_breathing", "water_breathing")), true));
     }
 
     /**
@@ -88,18 +94,41 @@ class NightVisionOwnershipTest {
     void nightVisionIsFoundBesideOtherEffectsOnTheSamePower() {
         assertTrue(PersistentEffectPower.grantsNightVision(List.of(
             persistentEffect("merling_ascended_conduit",
-                "water_breathing", "night_vision", "haste"))));
+                "water_breathing", "night_vision", "haste")), true));
     }
 
     @Test
     void anEmptyPowerSetOwnsNothing() {
-        assertFalse(PersistentEffectPower.grantsNightVision(List.of()));
+        assertFalse(PersistentEffectPower.grantsNightVision(List.of(), true));
     }
 
     /** A persistent_effect that the config kill-switch collapsed to no effects. */
     @Test
     void aDisabledNightVisionPowerNoLongerCounts() {
         assertFalse(PersistentEffectPower.grantsNightVision(List.of(
-            persistentEffect("caveborn_night_vision"))));
+            persistentEffect("caveborn_night_vision")), true));
+    }
+
+    /** The reported case: a Miner's only night vision is Deep Sense. */
+    @Test
+    void aClassWithOnlyEnhancedVisionOwnsTheToggle() {
+        assertTrue(PersistentEffectPower.grantsNightVision(List.of(
+            otherType("class_miner_ultimine"),
+            enhancedVision("class_miner_deep_sense")), true));
+    }
+
+    /** Under disable_enhanced_vision the boost is withheld, so the key has nothing to switch. */
+    @Test
+    void enhancedVisionDoesNotCountWhenTheServerWithholdsIt() {
+        assertFalse(PersistentEffectPower.grantsNightVision(List.of(
+            otherType("class_miner_ultimine"),
+            enhancedVision("class_miner_deep_sense")), false));
+    }
+
+    @Test
+    void nightVisionEffectStillCountsWhenEnhancedVisionIsWithheld() {
+        assertTrue(PersistentEffectPower.grantsNightVision(List.of(
+            enhancedVision("classic_feline_nocturnal"),
+            persistentEffect("feline_night_vision", "night_vision")), false));
     }
 }
