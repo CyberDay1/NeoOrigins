@@ -9,6 +9,7 @@ import com.cyberday1.neoorigins.client.theme.UIThemeUtils;
 import com.cyberday1.neoorigins.evolution.EssenceEvolutionManager;
 import com.cyberday1.neoorigins.screen.OriginButton;
 import com.cyberday1.neoorigins.screen.model.OriginDetailViewModel;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -438,7 +439,7 @@ public final class OriginDetailPanel {
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
-        if (button != 0) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         int maxScroll = maxScroll();
         if (maxScroll <= 0) return false;
         int scrollTop = scrollTop();
@@ -461,7 +462,7 @@ public final class OriginDetailPanel {
     }
 
     public boolean mouseDragged(double mx, double my, int button) {
-        if (!draggingThumb || button != 0) return false;
+        if (!draggingThumb || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         int maxScroll = maxScroll();
         if (maxScroll > 0) {
             int scrollAreaH = scrollAreaH();
@@ -472,7 +473,7 @@ public final class OriginDetailPanel {
     }
 
     public boolean mouseReleased(double mx, double my, int button) {
-        if (button != 0 || !draggingThumb) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !draggingThumb) return false;
         draggingThumb = false;
         return true;
     }

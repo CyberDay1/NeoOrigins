@@ -32,7 +32,7 @@ vanilla bindings; slots left unbound are for players who want them.
 | Class Skill | **H** | Fires your class's active ability, separate from the six origin slots. |
 | View Origin Info | **O** | Opens the origin/class info screen. |
 | Toggle Night Vision | **K** | Personal on/off switch for night vision from your origin or class. |
-| Edit HUD | unbound | Opens HUD layout editing. |
+| Edit HUD | unbound | Opens the HUD editor. The pause menu has an Edit HUD button too, while you have a resource bar or an ability slot. |
 | Open Origin Creator | unbound | Pack-authoring tool; server-gated. |
 | Open Mob Origin Creator | unbound | Pack-authoring tool; server-gated. |
 
