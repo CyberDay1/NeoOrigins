@@ -776,16 +776,48 @@ public final class ConditionParser {
         return player -> comparison.test(player.getFoodData().getSaturationLevel(), target);
     }
 
-    static EntityCondition parseSubmergedIn(JsonObject json) {
-        String fluid = json.has("fluid") ? json.get("fluid").getAsString() : "";
-        return switch (fluid) {
+    /**
+     * {@code "at": "eyes"} (the default) reads the fluid at the eyes. {@code "feet"}
+     * reads the body scan, so any fluid in the hitbox counts: a 2-tall player
+     * wading in 1-deep fluid passes (#157). No {@code fluid} matches any fluid.
+     */
+    static EntityCondition parseSubmergedIn(JsonObject json, String contextId) {
+        String fluid = fluidField(json);
+        boolean feet = json.has("at") && json.get("at").isJsonPrimitive()
+            && "feet".equalsIgnoreCase(json.get("at").getAsString());
+        if (fluid.isEmpty()) {
+            if (feet) return p -> p.isInFluidType((type, height) -> height > 0.0);
+            return p -> p.isUnderWater() || p.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA)
+                || !p.getEyeInFluidType().isAir();
+        }
+        FluidMatch match = FluidMatch.parse(fluid);
+        if (match == null) {
+            return failClosed("neoorigins:submerged_in", contextId, "'" + fluid + "' is not a fluid id");
+        }
+        String exact = match.tagOnly() ? "" : match.id().toString();
+        if (feet) {
+            return switch (exact) {
+                case "minecraft:water" -> p -> p.isInFluidType(net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value());
+                case "minecraft:lava"  -> p -> p.isInFluidType(net.neoforged.neoforge.common.NeoForgeMod.LAVA_TYPE.value());
+                default -> p -> {
+                    for (var type : match.types()) if (p.isInFluidType(type)) return true;
+                    return false;
+                };
+            };
+        }
+        return switch (exact) {
             case "minecraft:water" -> p -> p.isUnderWater();
             // "Submerged in lava" means eyes-in-lava, not just feet touching it.
             // isInLava() returns true on any overlap; isEyeInFluid(LAVA) is the
             // actual "submerged" predicate and matches the water branch above.
             case "minecraft:lava"  -> p -> p.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
-            default -> p -> p.isUnderWater() || p.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
+            default -> p -> match.types().contains(p.getEyeInFluidType());
         };
+    }
+
+    /** The {@code fluid} field, trimmed; empty when absent. */
+    private static String fluidField(JsonObject json) {
+        return json.has("fluid") ? json.get("fluid").getAsString().trim() : "";
     }
 
     static EntityCondition parseEquippedItem(JsonObject json, String contextId) {
@@ -1202,16 +1234,29 @@ public final class ConditionParser {
         };
     }
 
-    static EntityCondition parseFluidHeight(JsonObject json) {
-        String fluid = json.has("fluid") ? json.get("fluid").getAsString() : "";
+    /** No {@code fluid} compares against the tallest fluid of any type (#157). */
+    static EntityCondition parseFluidHeight(JsonObject json, String contextId) {
+        String fluid = fluidField(json);
         String comp = json.has("comparison") ? json.get("comparison").getAsString() : ">=";
         double target = json.has("compare_to") ? json.get("compare_to").getAsDouble() : 0.0;
         ComparisonType comparison = ComparisonType.fromString(comp);
+        if (fluid.isEmpty()) {
+            return p -> comparison.test(p.getFluidTypeHeight(p.getMaxHeightFluidType()), target);
+        }
+        FluidMatch match = FluidMatch.parse(fluid);
+        if (match == null) {
+            return failClosed("neoorigins:fluid_height", contextId, "'" + fluid + "' is not a fluid id");
+        }
+        String exact = match.tagOnly() ? "" : match.id().toString();
         return player -> {
-            double height = switch (fluid) {
+            double height = switch (exact) {
                 case "minecraft:water" -> player.getFluidHeight(net.minecraft.tags.FluidTags.WATER);
                 case "minecraft:lava"  -> player.getFluidHeight(net.minecraft.tags.FluidTags.LAVA);
-                default -> 0.0;
+                default -> {
+                    double max = 0.0;
+                    for (var type : match.types()) max = Math.max(max, player.getFluidTypeHeight(type));
+                    yield max;
+                }
             };
             return comparison.test(height, target);
         };

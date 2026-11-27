@@ -1131,12 +1131,8 @@
           "default": 0.0
         },
         "fluid": {
-          "description": "Fluid id to measure (minecraft:water / minecraft:lava).",
-          "type": "string",
-          "enum": [
-            "minecraft:water",
-            "minecraft:lava"
-          ]
+          "description": "Fluid to measure: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: the tallest fluid of any kind.",
+          "type": "string"
         }
       },
       "required": [
@@ -2808,8 +2804,17 @@
           ]
         },
         "fluid": {
-          "description": "Fluid id whose submersion to test (minecraft:water / minecraft:lava).",
+          "description": "Fluid to test: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: any fluid.",
           "type": "string"
+        },
+        "at": {
+          "description": "Where the fluid must be: eyes (default) or feet, where any fluid in the hitbox counts, so wading in 1-deep fluid passes. Any other value reads eyes.",
+          "type": "string",
+          "enum": [
+            "eyes",
+            "feet"
+          ],
+          "default": "eyes"
         }
       },
       "required": [

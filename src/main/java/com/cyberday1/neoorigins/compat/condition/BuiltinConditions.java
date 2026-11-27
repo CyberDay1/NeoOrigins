@@ -439,12 +439,11 @@ public final class BuiltinConditions {
             List.of(comparison(">=", "Comparison operator (default >=)."),
                     compareTo(FormFieldSpec.Kind.INTEGER, 0, "Total-experience threshold (default 0).")));
         define("fluid_height",
-            (json, ctx) -> ConditionParser.parseFluidHeight(json),
+            (json, ctx) -> ConditionParser.parseFluidHeight(json, ctx),
             List.of(comparison(">=", "Comparison operator (default >=)."),
                     compareTo(FormFieldSpec.Kind.NUMBER, 0.0, "Fluid-height threshold (default 0)."),
-                    new FieldSpec("fluid", FormFieldSpec.Kind.ENUM, false)
-                        .options("minecraft:water", "minecraft:lava")
-                        .doc("Fluid id to measure (minecraft:water / minecraft:lava).")));
+                    new FieldSpec("fluid", FormFieldSpec.Kind.STRING, false)
+                        .doc("Fluid to measure: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: the tallest fluid of any kind.")));
 
         // ---- Identifier / tag conditions (delegate to ConditionParser helpers) ----
         define("dimension",
@@ -456,9 +455,12 @@ public final class BuiltinConditions {
             List.of(new FieldSpec("tag", FormFieldSpec.Kind.STRING, false)
                 .doc("Biome tag the player's biome must be in (absent → always true).")));
         define("submerged_in",
-            (json, ctx) -> ConditionParser.parseSubmergedIn(json),
+            (json, ctx) -> ConditionParser.parseSubmergedIn(json, ctx),
             List.of(new FieldSpec("fluid", FormFieldSpec.Kind.STRING, false)
-                .doc("Fluid id whose submersion to test (minecraft:water / minecraft:lava).")));
+                        .doc("Fluid to test: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: any fluid."),
+                    new FieldSpec("at", FormFieldSpec.Kind.ENUM, false).def("eyes")
+                        .options("eyes", "feet")
+                        .doc("Where the fluid must be: eyes (default) or feet, where any fluid in the hitbox counts, so wading in 1-deep fluid passes. Any other value reads eyes.")));
         define("entity_type",
             (json, ctx) -> ConditionParser.parseEntityType(json),
             List.of(new FieldSpec("entity_type", FormFieldSpec.Kind.STRING, false)
