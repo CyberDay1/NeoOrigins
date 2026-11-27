@@ -2660,8 +2660,9 @@ public final class BuiltinActions {
                         var pos = blockPos != null
                             ? net.minecraft.world.phys.Vec3.atCenterOf(blockPos)
                             : player.position();
-                        var serverSource = player.level().getServer().createCommandSourceStack()
+                        var src = player.createCommandSourceStack()
                             .withSuppressedOutput()
+                            .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER)
                             .withEntity(player)
                             .withPosition(pos)
                             .withRotation(player.getRotationVector())
@@ -2669,21 +2670,21 @@ public final class BuiltinActions {
                         // The source has to exist before the rewrite decision, because
                         // the decision is "does this already parse against it" — see
                         // rewriteIfBroken.
-                        String finalCmd = rewriteIfBroken(serverSource, command);
+                        String finalCmd = rewriteIfBroken(src, command);
                         if (com.cyberday1.neoorigins.command.CommandPowerGuard.isBlocked(finalCmd)) {
                             com.cyberday1.neoorigins.command.CommandPowerGuard.warnBlocked(finalCmd, "execute_command");
                             return;
                         }
                         com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
-                            serverSource, finalCmd, ctx, "execute_command", true);
-                        player.level().getServer().getCommands().performPrefixedCommand(serverSource, finalCmd);
+                            src, finalCmd, ctx, "execute_command", true);
+                        player.level().getServer().getCommands().performPrefixedCommand(src, finalCmd);
                     } catch (Exception e) {
                         NeoOrigins.LOGGER.warn("[CompatB] execute_command failed: {}", e.getMessage());
                     }
                 };
             },
             List.of(new FieldSpec("command", FormFieldSpec.Kind.STRING, false).def("")
-                .doc("Command to run at server authority; `~ ~ ~` resolves to the dispatch block when available.")));
+                .doc("Command to run at permission level 2; `~ ~ ~` resolves to the dispatch block when available.")));
 
         // drop_items — spawn one or more item stacks at the dispatch position.
         // Lift-and-shift of parseDropItems (see ActionParser's original javadoc for

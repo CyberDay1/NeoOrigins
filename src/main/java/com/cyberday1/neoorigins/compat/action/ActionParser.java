@@ -397,13 +397,15 @@ public final class ActionParser {
                 var commands = server.getCommands();
                 // Checked once, not per step: the step position cannot change the parse.
                 com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
-                    server.createCommandSourceStack().withSuppressedOutput()
+                    player.createCommandSourceStack().withSuppressedOutput()
+                        .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER)
                         .withEntity(player).withLevel(serverLevel),
                     commandAlongRay, contextId, "command_along_ray", true);
                 for (int i = 1; i <= steps; i++) {
                     Vec3 stepPos = from.add(look.x * finalStep * i, look.y * finalStep * i, look.z * finalStep * i);
-                    var src = server.createCommandSourceStack()
+                    var src = player.createCommandSourceStack()
                         .withSuppressedOutput()
+                        .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER)
                         .withEntity(player)
                         .withPosition(stepPos)
                         .withRotation(player.getRotationVector())
@@ -492,9 +494,8 @@ public final class ActionParser {
     /**
      * Run a single command at a fixed world position with the player as the
      * command entity (so {@code @s} resolves to the caster and {@code ~ ~ ~}
-     * to {@code pos}). Used by raycast's {@code command_at_hit}. Built the same
-     * way as command_along_ray on this branch (server source stack, suppressed
-     * output, entity/position/rotation/level set explicitly).
+     * to {@code pos}). Used by raycast's {@code command_at_hit}. Suppressed
+     * output + permission level 2, matching command_along_ray.
      */
     private static void runCommandAt(net.minecraft.server.level.ServerPlayer player, String command,
                                      Vec3 pos, String contextId) {
@@ -503,8 +504,9 @@ public final class ActionParser {
         if (!(player.level() instanceof ServerLevel serverLevel)) return;
         var server = serverLevel.getServer();
         if (server == null) return;
-        var src = server.createCommandSourceStack()
+        var src = player.createCommandSourceStack()
             .withSuppressedOutput()
+            .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER)
             .withEntity(player)
             .withPosition(pos)
             .withRotation(player.getRotationVector())
