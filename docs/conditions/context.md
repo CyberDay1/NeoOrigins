@@ -154,7 +154,7 @@ Checks whether the target's entity type is in a vanilla mob-category tag under t
 
 ## `neoorigins:in_set`
 
-2.0 entity-set membership: true when the target's UUID is in the actor's named entity-set. Pack authors should namespace `set` keys to avoid collision.
+2.0 entity-set membership: true when the target's UUID is in the actor's named entity-set. An entry added with a [`time_limit`](../actions/targeted.md#neooriginsadd_to_set) stops matching on the tick it runs out. Pack authors should namespace `set` keys to avoid collision.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

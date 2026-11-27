@@ -73,6 +73,11 @@
         "set": {
           "description": "Name of the actor's entity-set to add the bientity target's UUID to.",
           "type": "string"
+        },
+        "time_limit": {
+          "description": "Ticks until the entry expires. Re-adding refreshes the timer; re-adding without time_limit makes the entry permanent. Absent: permanent.",
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
