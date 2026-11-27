@@ -413,21 +413,40 @@ Biome tag check (equivalent to `neoorigins:biome` with `tag`). In a slot that te
 
 ## `neoorigins:submerged_in`
 
-Fluid-membership check at the entity's eye position.
+True while the entity is in a fluid: at its eyes by default, or anywhere in its hitbox with `"at": "feet"`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `fluid` | string | no | `""` | `"minecraft:water"`, `"minecraft:lava"`, or anything else (matches either) |
+| `fluid` | string | no | any fluid | Fluid to test; see [Naming a fluid](#naming-a-fluid). Absent: any fluid, modded ones included |
+| `at` | string | no | `"eyes"` | `"eyes"` (the fluid at the eye position) or `"feet"` (any fluid in the hitbox, measured up from the feet). Any other value reads `"eyes"` |
+
+`"feet"` is true whenever the fluid comes up past the bottom of the hitbox, so a 2-block-tall player standing in 1-deep fluid passes. It reads the same per-tick fluid scan as `in_water` and `fluid_height`, so it is false in a boat that is not under water. `"eyes"` follows eye height, which drops while sneaking, swimming or resized.
+
+**Example: step out of any fluid onto the bank**
+```json
+{
+  "type": "neoorigins:attribute_modifier",
+  "attribute": "minecraft:step_height",
+  "condition": { "type": "neoorigins:submerged_in", "at": "feet" },
+  "amount": 0.5,
+  "operation": "add_value"
+}
+```
 
 ## `neoorigins:fluid_height`
 
-Numeric comparison against the submersion height for a given fluid tag.
+Numeric comparison against how far a fluid comes up the entity, in blocks, measured from the feet.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `fluid` | string | no | `""` | `"minecraft:water"` or `"minecraft:lava"`; otherwise compares against `0` |
+| `fluid` | string | no | any fluid | Fluid to measure; see [Naming a fluid](#naming-a-fluid). Absent: the tallest fluid of any kind, modded ones included |
 | `comparison` | string | no | `">="` | Comparison operator |
 | `compare_to` | number | no | `0.0` | Height threshold |
+
+<a id="naming-a-fluid"></a>
+**Naming a fluid.** `"minecraft:water"` and `"minecraft:lava"` test water and lava. Any other value is matched by fluid type, the way NeoForge tracks fluids on an entity, so a fluid's still and flowing forms count alike. It matches the fluid with that id, the fluid type with that id, and every fluid in the fluid tag with that id, since Origins packs name a tag here without a `#`. A `#` prefix (`"#c:honey"`) names the tag alone. A value without a namespace gets `minecraft:`. A value that names no fluid, fluid type or fluid tag matches nothing, and a value that is not a resource location makes the condition false with a compat warning.
+
+> **1.21.1 vs 26.x:** modded fluids are seen on 1.21.1 and 26.3; on 26.1 this needs NeoForge 26.1.2.99 or later and on 26.2 NeoForge 26.2.0.50-beta or later. Older 26.1 and 26.2 builds track only fluids in the `minecraft:water` and `minecraft:lava` tags on the entity, so there both conditions see only those.
 
 ## `neoorigins:temperature`
 
