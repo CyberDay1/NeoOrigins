@@ -19,19 +19,36 @@ Adds the current bientity target's UUID to a named entity-set on the actor playe
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `set` | string | yes | — | Set name |
+| `time_limit` | int | no | — | Ticks until the entry expires (20 ticks is 1 second). Absent: the entry stays until it is removed |
 
 **Gotcha (bientity-only):** requires an active `HitTakenContext`, `KillContext`, `EntityInteractContext`, or `ProjectileHitContext` carrying a `LivingEntity` target. Silently no-ops otherwise.
+
+**Timed entries.** With `time_limit` the entry lapses by itself, as with Origins' `add_to_set`, and `in_set` stops matching on the tick it runs out. The timer counts the world's game time and is saved with the player, so it keeps running while they are offline: an entry due to expire during a relog or a restart has expired when they come back. Adding an entity that is already in the set restarts its timer from the new `time_limit`, and adding it without one makes it permanent. `remove_from_set` and `clear_set` drop the timer with the entry. A `time_limit` below 1, or one that is not a whole number, logs a warning at load and the entry is permanent.
+
+> **Origins difference:** Origins does not save the timer, and a re-add without `time_limit` leaves the old timer running. NeoOrigins saves it, and a re-add without `time_limit` makes the entry permanent.
 
 **Example:**
 ```json
 { "type": "neoorigins:add_to_set", "set": "tagged_enemies" }
 ```
 
+**Example: mark whatever you hit for 10 seconds**
+```json
+{
+  "type": "neoorigins:action_on_hit",
+  "bientity_action": {
+    "type": "neoorigins:actor_action",
+    "action": { "type": "neoorigins:add_to_set", "set": "mypack:marked", "time_limit": 200 }
+  }
+}
+```
+`actor_action` runs the add on you, with the entity you hit as the target. Each hit restarts that entity's 10 seconds, and `{ "type": "neoorigins:in_set", "set": "mypack:marked" }` is true for it until 10 seconds after your last hit, so any power that tests its target can read the mark.
+
 ---
 
 ## `neoorigins:remove_from_set`
 
-Removes the current bientity target's UUID from a named entity-set. Same context requirements as `add_to_set`.
+Removes the current bientity target's UUID from a named entity-set, with its `time_limit` timer if it has one. Same context requirements as `add_to_set`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

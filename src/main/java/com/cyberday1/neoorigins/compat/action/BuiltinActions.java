@@ -1450,23 +1450,39 @@ public final class BuiltinActions {
         // on the actor. Lift-and-shift of parseAddToSet. `set` is the hard
         // requirement; a missing/blank name records an unsupported-action warning
         // (via failNoop, using the dispatch contextId) and no-ops. Also no-ops when
-        // no bientity context is active.
+        // no bientity context is active. `time_limit` (ticks, Apoli's field) makes
+        // the entry expire; re-adding refreshes it, re-adding without one makes the
+        // entry permanent (#158).
         define("add_to_set",
             (json, ctx) -> {
                 String setName = json.has("set") ? json.get("set").getAsString() : null;
                 if (setName == null || setName.isBlank()) {
                     return ActionParser.failNoop("neoorigins:add_to_set", ctx, "missing required field 'set'");
                 }
+                int limit = 0;
+                if (json.has("time_limit")) {
+                    var el = json.get("time_limit");
+                    double ticks = el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber() ? el.getAsDouble() : 0;
+                    if (ticks >= 1 && ticks <= Integer.MAX_VALUE && ticks == Math.rint(ticks)) {
+                        limit = (int) ticks;
+                    } else {
+                        NeoOrigins.LOGGER.warn("[CompatB] add_to_set in {}: time_limit {} is not a whole"
+                            + " number of ticks of at least 1, so entries are permanent", ctx, el);
+                    }
+                }
                 final String key = setName;
+                final int timeLimit = limit;
                 return player -> {
                     var le = ActionParser.extractBientityTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
                     if (le == null) return;
                     var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                    data.addToEntitySet(player, key, le.getUUID());
+                    data.addToEntitySet(player, key, le.getUUID(), timeLimit);
                 };
             },
             List.of(new FieldSpec("set", FormFieldSpec.Kind.STRING, true)
-                .doc("Name of the actor's entity-set to add the bientity target's UUID to.")));
+                        .doc("Name of the actor's entity-set to add the bientity target's UUID to."),
+                    new FieldSpec("time_limit", FormFieldSpec.Kind.INTEGER, false).range(1.0, null)
+                        .doc("Ticks until the entry expires. Re-adding refreshes the timer; re-adding without time_limit makes the entry permanent. Absent: permanent.")));
 
         // remove_from_set — remove the current bientity target's UUID from a named
         // entity-set on the actor. Lift-and-shift of parseRemoveFromSet. `set` is the
