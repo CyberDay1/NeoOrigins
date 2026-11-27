@@ -223,11 +223,10 @@ public class NeoOriginsClientEvents {
 
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
-        // Re-add the "Edit HUD" button to the pause (Esc) menu. Only show it when
-        // the player actually has resource bars to lay out — otherwise the editor
-        // has nothing to edit.
+        // "Edit HUD" on the pause (Esc) menu: shown while there is a resource bar
+        // or an ability slot to lay out.
         if (!(event.getScreen() instanceof PauseScreen pause)) return;
-        if (ClientResourceState.getResources().isEmpty()) return;
+        if (ClientResourceState.getResources().isEmpty() && ClientAbilitySlots.get().isEmpty()) return;
 
         // Tuck it in the top-left corner so it doesn't fight the centered vanilla
         // button column.

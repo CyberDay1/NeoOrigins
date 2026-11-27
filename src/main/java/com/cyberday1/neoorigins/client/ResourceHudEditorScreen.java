@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -400,7 +401,7 @@ public class ResourceHudEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
-        if (button != 0) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         var slots = editorSlotsOrMock();
         // Find which widget was clicked (iterate in reverse so topmost wins)
         for (int i = widgets.size() - 1; i >= 0; i--) {
@@ -420,7 +421,7 @@ public class ResourceHudEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (dragging >= 0 && button == 0) {
+        if (dragging >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             Widget w = widgets.get(dragging);
             var slots = editorSlotsOrMock();
             int[] b = widgetBounds(w, slots);
@@ -442,7 +443,7 @@ public class ResourceHudEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        if (dragging >= 0 && button == 0) {
+        if (dragging >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             dragging = -1;
             return true;
         }
