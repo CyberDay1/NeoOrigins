@@ -48,7 +48,7 @@ Adds the current bientity target's UUID to a named entity-set on the actor playe
 
 ## `neoorigins:remove_from_set`
 
-Removes the current bientity target's UUID from a named entity-set, with its `time_limit` timer if it has one. Same context requirements as `add_to_set`.
+Removes the current bientity target's UUID from a named entity-set, with its `time_limit` timer if it has one. Same context requirements as `add_to_set`. Inside a [`delay`](meta.md#neooriginsdelay) it still removes an entity that has died or unloaded in the meantime.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

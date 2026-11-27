@@ -1503,10 +1503,11 @@ public final class BuiltinActions {
                 }
                 final String key = setName;
                 return player -> {
-                    var le = ActionParser.extractBientityTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
-                    if (le == null) return;
+                    // By UUID, so a delayed removal still lands after the target died or unloaded.
+                    java.util.UUID id = ActionParser.extractBientityTargetUuid(com.cyberday1.neoorigins.service.ActionContextHolder.get());
+                    if (id == null) return;
                     var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                    data.removeFromEntitySet(player, key, le.getUUID());
+                    data.removeFromEntitySet(player, key, id);
                 };
             },
             List.of(new FieldSpec("set", FormFieldSpec.Kind.STRING, true)
@@ -1624,7 +1625,8 @@ public final class BuiltinActions {
 
         // delay — schedule `action` to run `ticks` server-ticks later via the compat
         // tick scheduler. Lift-and-shift of parseDelay. `ticks` optional (parser
-        // default 1); only schedules when a server is present.
+        // default 1); only schedules when a server is present. The dispatch context
+        // active at scheduling goes with the action (#158).
         define("delay",
             (json, ctx) -> {
                 int ticks = json.has("ticks") ? json.get("ticks").getAsInt() : 1;
@@ -1632,7 +1634,9 @@ public final class BuiltinActions {
                 return player -> {
                     if (player.level().getServer() != null) {
                         long target = player.level().getServer().getTickCount() + ticks;
-                        com.cyberday1.neoorigins.compat.CompatTickScheduler.schedule(target, player, action::execute);
+                        Object captured = DelayedContext.capture();
+                        com.cyberday1.neoorigins.compat.CompatTickScheduler.schedule(target, player,
+                            p -> DelayedContext.run(captured, () -> action.execute(p)));
                     }
                 };
             },
@@ -1641,7 +1645,7 @@ public final class BuiltinActions {
                     .doc("Server ticks to wait before running the action (default 1)."),
                 new FieldSpec("action", FormFieldSpec.Kind.REF, false)
                     .ref("#")
-                    .doc("Action run after the delay elapses.")));
+                    .doc("Action run after the delay elapses, with the event context (target, damage source) it was scheduled in.")));
 
         // choice — randomly run one action from `actions`, weighted by each entry's
         // `weight`. Lift-and-shift of parseChoice. Missing/empty list no-ops; each

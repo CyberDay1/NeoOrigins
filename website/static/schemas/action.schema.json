@@ -780,7 +780,7 @@
           "minimum": 0
         },
         "action": {
-          "description": "Action run after the delay elapses.",
+          "description": "Action run after the delay elapses, with the event context (target, damage source) it was scheduled in.",
           "$ref": "#"
         }
       },

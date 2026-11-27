@@ -115,10 +115,12 @@ Picks one action from a weighted list and runs it. Each `actions` entry is a **w
 
 Schedules the inner action to run N ticks in the future via `CompatTickScheduler`.
 
+The action runs with the event context the delay was scheduled in, so inside a hit, kill, interaction or projectile-hit handler it still has that target and damage source: a delayed `remove_from_set` or `target_action`, or an `in_set` test inside the action, reads the same entity. Inside a block use, a bonemeal or a `raycast` block hit, block verbs and `execute_command`'s `~ ~ ~` still act on that block. A delayed `cancel_event` comes too late to stop anything, since the event has already happened. If the target has died, unloaded or left the dimension by then, the action runs as if there were no event context, except that `remove_from_set` still removes that entity from its set. A target that was already dead when the delay started, such as a kill's victim, still counts until its body is removed. An inner delay keeps the outer one's context, and the context ends with the delayed action, so nothing else running on that tick sees it.
+
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `ticks` | int | no | `1` | Tick delay |
-| `action` | action | no | noop | Action to fire at `currentTick + ticks` |
+| `action` | action | no | noop | Action to fire at `currentTick + ticks`, with the event context it was scheduled in |
 
 **Example:**
 ```json
