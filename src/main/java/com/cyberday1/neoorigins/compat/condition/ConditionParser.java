@@ -2215,9 +2215,10 @@ public final class ConditionParser {
     /**
      * Extract the "target" LivingEntity from the current dispatch context.
      * Returns null outside any bientity-relevant context, causing bientity
-     * conditions to fail closed.
+     * conditions to fail closed. Public for delay, which checks the target is
+     * still there when it reinstates the context.
      */
-    private static net.minecraft.world.entity.LivingEntity extractTarget(Object ctx) {
+    public static net.minecraft.world.entity.LivingEntity extractTarget(Object ctx) {
         if (ctx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.HitTakenContext htc) {
             var e = htc.source().getEntity();
             return e instanceof net.minecraft.world.entity.LivingEntity le ? le : null;
