@@ -1025,7 +1025,7 @@
           ]
         },
         "command": {
-          "description": "Command to run at server authority; `~ ~ ~` resolves to the dispatch block when available.",
+          "description": "Command to run at permission level 2; `~ ~ ~` resolves to the dispatch block when available.",
           "type": "string",
           "default": ""
         }
