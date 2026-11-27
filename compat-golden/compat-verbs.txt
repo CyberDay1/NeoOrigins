@@ -6,7 +6,7 @@
 # files-scanned: 1001   typed-objects: 1631   distinct-types: 194
 
 == RECOGNIZED VERBS ==
-[action] (94)
+[action] (95)
   neoorigins:activate_power
   neoorigins:actor_action
   neoorigins:add_to_set
@@ -25,6 +25,7 @@
   neoorigins:change_resource
   neoorigins:choice
   neoorigins:clear_effect
+  neoorigins:clear_set
   neoorigins:crafting_table
   neoorigins:damage
   neoorigins:damage_attacker

@@ -1459,7 +1459,7 @@ public final class BuiltinPowers {
                 .doc("Optional damage floor applied last, after multiplier, set_total and max_total. Omit for no floor.")));
         define("entity_set", EntitySetPower.class, List.of(
             new FieldSpec("name", Kind.STRING, false)
-                .def("").doc("Named UUID set this power declares the player a member of; namespace it (e.g. 'mypack:kill_streak') to avoid collisions. Read/mutated by the in_set / add_to_set / remove_from_set verbs.")));
+                .def("").doc("Named UUID set this power declares the player a member of; namespace it (e.g. 'mypack:kill_streak') to avoid collisions. Read/mutated by the in_set / add_to_set / remove_from_set / clear_set verbs.")));
 
         // ── Group B — phantom / renamed fields (schema named what the codec lacks) ─
         // For each of these the power.schema.json branch named a field the codec
