@@ -2363,7 +2363,7 @@ public final class ConditionParser {
 
     /**
      * Bientity condition: true iff the current target's UUID is in the actor's named
-     * entity-set. The {@code set} field is used verbatim as the key — pack authors
+     * entity-set and has not timed out (add_to_set's time_limit). The {@code set} field is used verbatim as the key — pack authors
      * are expected to namespace it (e.g. {@code "mypack:kill_streak"}) to avoid collision.
      * Fails closed outside a bientity context.
      */
@@ -2377,7 +2377,7 @@ public final class ConditionParser {
             var le = extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
             if (le == null) return false;
             var data = p.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-            return data.getEntitySet(key).contains(le.getUUID());
+            return data.entitySetContains(p, key, le.getUUID());
         };
     }
 

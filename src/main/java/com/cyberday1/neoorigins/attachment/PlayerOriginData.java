@@ -44,6 +44,9 @@ public class PlayerOriginData {
     private final List<PowerGrant> powerGrants = new ArrayList<>();
     /** Named UUID sets (entity_set power + in_set / add_to_set / remove_from_set verbs). Persisted as Map&lt;String, List&lt;String&gt;&gt;. */
     private final Map<String, Set<UUID>> entitySets = new HashMap<>();
+    /** Set name → member UUID → overworld game time it expires at, for add_to_set's time_limit (#158).
+     *  A member with no entry is permanent. Persisted; absent in older saves. */
+    private final Map<String, Map<UUID, Long>> entitySetExpiry = new HashMap<>();
     /** Generic keyed float storage for power types that need persisted numeric state (e.g. SlimeMoisturePower). */
     private final Map<String, Float> customFloats = new HashMap<>();
     /** Essence evolution: mob kills accumulated toward the next evolution tier. Persisted. */
@@ -223,9 +226,32 @@ public class PlayerOriginData {
         BASE.forGetter(d -> d),
         PowerGrant.CODEC.listOf()
             .optionalFieldOf("power_grants", List.of())
-            .forGetter(d -> List.copyOf(d.powerGrants))
-    ).apply(inst, (data, grants) -> {
+            .forGetter(d -> List.copyOf(d.powerGrants)),
+        Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(Codec.STRING, Codec.LONG))
+            .optionalFieldOf("entity_set_expiry", Map.of())
+            .forGetter(d -> {
+                Map<String, Map<String, Long>> out = new LinkedHashMap<>();
+                d.entitySetExpiry.forEach((name, timers) -> {
+                    Map<String, Long> byId = new LinkedHashMap<>();
+                    timers.forEach((u, at) -> byId.put(u.toString(), at));
+                    out.put(name, byId);
+                });
+                return out;
+            })
+    ).apply(inst, (data, grants, expiry) -> {
         data.powerGrants.addAll(grants);
+        expiry.forEach((name, timers) -> {
+            Set<UUID> members = data.entitySets.get(name);
+            if (members == null) return;
+            Map<UUID, Long> parsed = new HashMap<>();
+            timers.forEach((s, at) -> {
+                try {
+                    UUID u = UUID.fromString(s);
+                    if (members.contains(u)) parsed.put(u, at);
+                } catch (IllegalArgumentException ignored) {}
+            });
+            if (!parsed.isEmpty()) data.entitySetExpiry.put(name, parsed);
+        });
         return data;
     }));
 
@@ -548,55 +574,104 @@ public class PlayerOriginData {
 
     /**
      * Returns an unmodifiable snapshot of the named UUID set, or an empty set if unknown.
-     * The snapshot is NOT GC'd — use {@link #addToEntitySet}/{@link #removeFromEntitySet}
-     * for mutating calls (which GC on every write).
+     * The snapshot is NOT GC'd and still holds timed members that have expired since the
+     * last write; use {@link #entitySetContains} to test membership.
      */
     public Set<UUID> getEntitySet(String name) {
         Set<UUID> s = entitySets.get(name);
         return s == null ? Collections.emptySet() : Collections.unmodifiableSet(s);
     }
 
-    /**
-     * Add a UUID to the named set, then sweep out any UUIDs in that set whose entity has
-     * despawned or died in {@code sp.level()}. Creates the set if it doesn't exist.
-     */
+    /** True if {@code uuid} is in the named set and, when it was added with a time limit, has not expired. */
+    public boolean entitySetContains(ServerPlayer sp, String name, UUID uuid) {
+        Set<UUID> s = entitySets.get(name);
+        if (s == null || !s.contains(uuid)) return false;
+        Map<UUID, Long> timers = entitySetExpiry.get(name);
+        Long at = timers == null ? null : timers.get(uuid);
+        return at == null || gameTime(sp) < at;
+    }
+
+    /** Add a permanent member; see {@link #addToEntitySet(ServerPlayer, String, UUID, int)}. */
     public void addToEntitySet(ServerPlayer sp, String name, UUID uuid) {
+        addToEntitySet(sp, name, uuid, 0);
+    }
+
+    /**
+     * Add a UUID to the named set, then sweep out expired members and any whose entity has
+     * despawned or died. A {@code timeLimit} above 0 expires the member that many ticks from
+     * now, replacing any earlier timer; 0 or less makes it permanent, dropping any timer.
+     * Creates the set if it doesn't exist.
+     */
+    public void addToEntitySet(ServerPlayer sp, String name, UUID uuid, int timeLimit) {
         Set<UUID> set = entitySets.computeIfAbsent(name, k -> new LinkedHashSet<>());
         set.add(uuid);
-        gcSet(sp, set);
+        if (timeLimit > 0) {
+            entitySetExpiry.computeIfAbsent(name, k -> new HashMap<>()).put(uuid, gameTime(sp) + timeLimit);
+        } else {
+            dropTimer(name, uuid);
+        }
+        gcSet(sp, name, set);
         version++;
     }
 
     /**
-     * Remove a UUID from the named set, then sweep out any despawned UUIDs.
+     * Remove a UUID from the named set, then sweep out expired and despawned members.
      * No-op if the set doesn't exist.
      */
     public void removeFromEntitySet(ServerPlayer sp, String name, UUID uuid) {
         Set<UUID> set = entitySets.get(name);
         if (set == null) return;
         set.remove(uuid);
-        gcSet(sp, set);
+        dropTimer(name, uuid);
+        gcSet(sp, name, set);
         if (set.isEmpty()) entitySets.remove(name);
         version++;
     }
 
     /** Drop the entire named set. */
     public void clearEntitySet(String name) {
+        entitySetExpiry.remove(name);
         if (entitySets.remove(name) != null) version++;
     }
 
-    private static void gcSet(ServerPlayer sp, Set<UUID> set) {
+    private void dropTimer(String name, UUID uuid) {
+        Map<UUID, Long> timers = entitySetExpiry.get(name);
+        if (timers != null && timers.remove(uuid) != null && timers.isEmpty()) entitySetExpiry.remove(name);
+    }
+
+    /** Overworld game time: it persists with the world and keeps counting while the player is offline. */
+    private static long gameTime(ServerPlayer sp) {
+        var server = sp == null ? null : sp.getServer();
+        if (server != null && server.overworld() != null) return server.overworld().getGameTime();
+        return sp == null ? 0L : sp.level().getGameTime();
+    }
+
+    private void gcSet(ServerPlayer sp, String name, Set<UUID> set) {
         if (sp == null) return;
+        Map<UUID, Long> timers = entitySetExpiry.get(name);
+        if (timers != null) {
+            long now = gameTime(sp);
+            timers.entrySet().removeIf(e -> {
+                if (now < e.getValue()) return false;
+                set.remove(e.getKey());
+                return true;
+            });
+        }
         var minecraftServer = sp.getServer();
-        if (minecraftServer == null) return;
-        // Search all loaded dimensions so entities in other dimensions aren't
-        // falsely treated as despawned and pruned from the set.
-        set.removeIf(u -> {
-            for (var level : minecraftServer.getAllLevels()) {
-                if (level.getEntity(u) != null) return false;
-            }
-            return true;
-        });
+        if (minecraftServer != null) {
+            // Search all loaded dimensions so entities in other dimensions aren't
+            // falsely treated as despawned and pruned from the set.
+            set.removeIf(u -> {
+                for (var level : minecraftServer.getAllLevels()) {
+                    if (level.getEntity(u) != null) return false;
+                }
+                return true;
+            });
+        }
+        if (timers != null) {
+            timers.keySet().retainAll(set);
+            if (timers.isEmpty()) entitySetExpiry.remove(name);
+        }
     }
 
     public void clear() {
@@ -611,6 +686,7 @@ public class PlayerOriginData {
         // Layer-bound API grants go with the layers; unattached ones stay until revoked.
         powerGrants.removeIf(g -> g.layer() != null);
         entitySets.clear();
+        entitySetExpiry.clear();
         activeCooldowns.clear();
         // nightVisionEnabled is deliberately NOT reset: it's a player preference
         // (like a control binding), not origin state. Wiping it on an origin
