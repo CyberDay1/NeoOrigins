@@ -51,7 +51,8 @@ public final class ContentTogglesConfig {
                      "effect (the neoorigins:night_vision / persistent_effect path) is",
                      "suppressed: the player's screen is never brightened by the effect.",
                      "Other effects on the same power still apply; only night_vision is",
-                     "stripped. Useful for packs that want darkness to stay threatening.")
+                     "stripped. The enhanced-vision boost below goes dark as well.",
+                     "Useful for packs that want darkness to stay threatening.")
             .define("disable_night_vision", false);
 
     public static final ModConfigSpec.BooleanValue DISABLE_ENHANCED_VISION =
@@ -59,8 +60,8 @@ public final class ContentTogglesConfig {
             .comment("Disable enhanced-vision (low-light brightness boost) globally.",
                      "When true, the neoorigins:enhanced_vision capability is never sent",
                      "to clients, so the client-side brightness-curve boost (cat eyes,",
-                     "salamander, oculus drone, etc.) stays off. Independent of the",
-                     "night-vision toggle above. These are two separate mechanisms.")
+                     "salamander, oculus drone, etc.) stays off. Night-vision effects",
+                     "are untouched; disable_night_vision above turns this boost off too.")
             .define("disable_enhanced_vision", false);
 
     public static final ModConfigSpec.BooleanValue CLASSIC_MODE =
