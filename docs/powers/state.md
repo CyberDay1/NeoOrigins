@@ -292,7 +292,7 @@ See [Make a toggle → Toggleable abilities (no keybind slot)](../guides/toggles
 
 ## `neoorigins:entity_set`
 
-Pure data-holder power. Its presence in a player's active power set declares that the player participates in a named UUID set. Actual set storage lives on `PlayerOriginData`; the `neoorigins:in_set` / `neoorigins:add_to_set` / `neoorigins:remove_from_set` verbs read and mutate it.
+Pure data-holder power. Its presence in a player's active power set declares that the player participates in a named UUID set. Actual set storage lives on `PlayerOriginData`; the `neoorigins:in_set` / `neoorigins:add_to_set` / `neoorigins:remove_from_set` / `neoorigins:clear_set` verbs read and mutate it.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

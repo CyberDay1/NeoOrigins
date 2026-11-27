@@ -8,7 +8,7 @@ to the per-topic detail doc.
 - [Documents in this API](#documents-in-this-api)
 - [Power types](#power-types): 122 registered types plus the `multiple` container, and 29 retired ids
 - [Condition verbs](#condition-verbs): 111 conditions
-- [Action verbs](#action-verbs): 95 actions
+- [Action verbs](#action-verbs): 96 actions
 - [Event keys](#event-keys): 51 events
 - [Named keybinds](concepts/keybinds.md)
 - [Active theme datapack file](#active-theme-datapack-file)
@@ -218,7 +218,7 @@ Alias spellings (dispatch to the same verb, not counted above): `all_of` → `an
 ### Entities & sets
 [`neoorigins:tame_target`](actions/targeted.md#neooriginstame_target) • [`neoorigins:chain_to_nearest`](actions/targeted.md#neooriginschain_to_nearest) •
 [`neoorigins:pull_entities`](actions/targeted.md#neooriginspull_entities) • [`neoorigins:add_to_set`](actions/targeted.md#neooriginsadd_to_set) •
-[`neoorigins:remove_from_set`](actions/targeted.md#neooriginsremove_from_set) • [`neoorigins:morph_entity_event`](actions/targeted.md#neooriginsmorph_entity_event) •
+[`neoorigins:remove_from_set`](actions/targeted.md#neooriginsremove_from_set) • [`neoorigins:clear_set`](actions/targeted.md#neooriginsclear_set) • [`neoorigins:morph_entity_event`](actions/targeted.md#neooriginsmorph_entity_event) •
 [`neoorigins:trigger_morph_animation`](actions/targeted.md#neooriginstrigger_morph_animation)
 
 ### Integration
