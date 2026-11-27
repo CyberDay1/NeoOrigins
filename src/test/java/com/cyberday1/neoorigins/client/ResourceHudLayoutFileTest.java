@@ -1,0 +1,95 @@
+package com.cyberday1.neoorigins.client;
+
+import com.cyberday1.neoorigins.client.ResourceHudPositions.Layout;
+import com.cyberday1.neoorigins.client.ResourceHudPositions.Pos;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The {@code hud.json} format, read and written without touching the file: bar
+ * sizes from the HUD editor and the origin editor survive a save and load
+ * beside the positions and split flag, a bar back at 100% leaves no entry, and
+ * older files still load.
+ */
+class ResourceHudLayoutFileTest {
+
+    private static Layout roundTrip(Layout layout) {
+        return ResourceHudPositions.decode(JsonParser.parseString(ResourceHudPositions.encode(layout).toString()));
+    }
+
+    @Test
+    void positionsSplitAndBarSizesSurviveASaveAndLoad() {
+        Map<String, Pos> positions = new HashMap<>();
+        positions.put("neoorigins:air_mage_mana", new Pos(0.1f, 0.8f));
+        positions.put("neoorigins:cooldown_cluster", new Pos(0.5f, 0.9f, 1.25f, true));
+        Map<String, Float> scales = new HashMap<>();
+        scales.put("neoorigins:air_mage_mana", 0.75f);
+        scales.put("neoorigins:rage", 1.37f);
+
+        Layout back = roundTrip(new Layout(true, positions, scales));
+
+        assertTrue(back.splitCooldown());
+        assertEquals(positions, back.positions());
+        assertEquals(scales, back.barScales());
+    }
+
+    @Test
+    void aBarBackAtNormalSizeLeavesNoEntry() {
+        Map<String, Float> scales = new HashMap<>();
+        ResourceHudPositions.putBarScale(scales, "neoorigins:air_mage_mana", 2.0f);
+        assertEquals(Map.of("neoorigins:air_mage_mana", 2.0f), scales);
+        ResourceHudPositions.putBarScale(scales, "neoorigins:air_mage_mana", 1.0f);
+        assertEquals(Map.of(), scales);
+
+        JsonObject written = ResourceHudPositions.encode(new Layout(false, new HashMap<>(), scales));
+        assertFalse(written.has("bar_scales"), written.toString());
+    }
+
+    @Test
+    void aSizeIsClampedWhenSetAndReadsAsNormalWhenStoredOutOfRange() {
+        Map<String, Float> scales = new HashMap<>();
+        ResourceHudPositions.putBarScale(scales, "a", 5.0f);
+        ResourceHudPositions.putBarScale(scales, "b", 0.1f);
+        assertEquals(Map.of("a", 2.0f, "b", 0.5f), scales);
+
+        Layout read = ResourceHudPositions.decode(JsonParser.parseString(
+            "{\"positions\": {}, \"bar_scales\": {\"big\": 3.0, \"tiny\": 0.1, \"ok\": 1.25}}"));
+        assertEquals(1.0f, ResourceHudPositions.barScale(read.barScales(), "big"));
+        assertEquals(1.0f, ResourceHudPositions.barScale(read.barScales(), "tiny"));
+        assertEquals(1.25f, ResourceHudPositions.barScale(read.barScales(), "ok"));
+        assertEquals(1.0f, ResourceHudPositions.barScale(read.barScales(), "unset"));
+    }
+
+    /** v1 was a bare id to {xPct, yPct} map, before split mode and bar sizes. */
+    @Test
+    void aLegacyFileLoadsWithNoSizes() {
+        Layout read = ResourceHudPositions.decode(JsonParser.parseString(
+            "{\"neoorigins:air_mage_mana\": {\"xPct\": 0.25, \"yPct\": 0.75}}"));
+        assertFalse(read.splitCooldown());
+        assertEquals(0.25f, read.positions().get("neoorigins:air_mage_mana").xPct());
+        assertEquals(1.0f, read.positions().get("neoorigins:air_mage_mana").effScale());
+        assertEquals(Map.of(), read.barScales());
+    }
+
+    @Test
+    void aFileWithNoBarSizesLoadsWithNone() {
+        Layout read = ResourceHudPositions.decode(JsonParser.parseString(
+            "{\"split_cooldown\": true, \"positions\": {}}"));
+        assertTrue(read.splitCooldown());
+        assertEquals(Map.of(), read.barScales());
+    }
+
+    @Test
+    void somethingOtherThanAnObjectIsIgnored() {
+        assertNull(ResourceHudPositions.decode(JsonParser.parseString("[]")));
+    }
+}
