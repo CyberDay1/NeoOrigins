@@ -1452,6 +1452,16 @@ public final class ActionParser {
     }
 
     /**
+     * The bientity target's UUID, which outlives the entity: a delay whose target died
+     * or unloaded first still names it, so a delayed remove_from_set can land.
+     */
+    static java.util.UUID extractBientityTargetUuid(Object ctx) {
+        if (ctx instanceof DelayedContext.DepartedTarget departed) return departed.targetUuid();
+        var le = extractBientityTarget(ctx);
+        return le == null ? null : le.getUUID();
+    }
+
+    /**
      * The resolved block target of the active dispatch context — the
      * {@link ServerLevel} and {@link BlockPos} of the impacted block. The actor
      * is supplied separately (the {@code EntityAction}/{@code BlockTargetAction}
