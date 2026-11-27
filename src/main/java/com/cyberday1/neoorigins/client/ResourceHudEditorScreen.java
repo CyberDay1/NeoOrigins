@@ -16,6 +16,10 @@ import java.util.Set;
 /**
  * Drag-and-drop editor for the NeoOrigins HUD: resource bars plus the
  * ability cluster. Click and drag to move; positions persist on close.
+ * Clicking also selects an element, and the +/- buttons, or the scroll wheel
+ * over an element, resize it between 50% and 200% in 25% steps. A bar's size
+ * is the one the origin editor's slider sets; on ability elements the icon,
+ * sweep, countdown and labels scale together.
  *
  * <p>The ability cluster additionally supports:
  * <ul>
@@ -24,10 +28,7 @@ import java.util.Set;
  *   <li><b>Split / Merge</b> — split turns every slot into its own
  *       independently draggable element (keyed by power id); slots you never
  *       move keep their cluster-layout spot, and Merge returns to the single
- *       cluster without forgetting the per-slot positions;</li>
- *   <li><b>Resize</b> — the +/- buttons scale the selected element (the
- *       cluster, or in split mode the slot you last clicked) between 50% and
- *       200%; icon, sweep, countdown and labels scale together.</li>
+ *       cluster without forgetting the per-slot positions.</li>
  * </ul>
  * All geometry comes from {@link CooldownClusterLayout}, the same math the
  * HUD overlay renders and hit-tests with, so what you place here is exactly
@@ -48,14 +49,14 @@ public class ResourceHudEditorScreen extends Screen {
     private static final int LABEL_COLOR = 0xFFCCCCCC;
     private static final int CD_BAR_FILL = 0xFF4A90D9;
 
-    private static final float SCALE_STEP = 0.25f;
+    private static final float SCALE_STEP = HudScaleStep.STEP;
 
     /**
      * One draggable element. {@code data != null} → resource bar.
      * {@code slot != null} → one split ability slot. Both null → the merged
      * ability cluster ({@code vertical} only meaningful there and on split
-     * slots; a resource bar's {@code scale} is its origin-editor bar scale,
-     * shown here but not changed by +/-).
+     * slots; a resource bar's {@code scale} is its bar scale, the value the
+     * origin editor's slider also sets).
      */
     private record Widget(String id, ClientResourceState.ResourceEntry data,
                           CooldownHudOverlay.RenderSlot slot,
@@ -72,7 +73,7 @@ public class ResourceHudEditorScreen extends Screen {
     private final Set<String> touched = new HashSet<>();
     private boolean split;
     private int dragging = -1;
-    private int selected = -1;           // ability widget targeted by +/- scale
+    private int selected = -1;           // widget targeted by +/- and scroll scale
     private double dragOffX, dragOffY;
     private Button rotateBtn, splitBtn;
 
@@ -106,7 +107,10 @@ public class ResourceHudEditorScreen extends Screen {
         rotateBtn.active = !split;
 
         addRenderableWidget(Button.builder(Component.translatable("screen.neoorigins.hud_editor.reset"), b -> {
-            for (var w : widgets) ResourceHudPositions.remove(w.id());
+            for (var w : widgets) {
+                ResourceHudPositions.remove(w.id());
+                if (w.data() != null) ResourceHudPositions.setBarScale(w.id(), 1.0f);
+            }
             ResourceHudPositions.remove(CooldownHudOverlay.POSITION_KEY);
             ResourceHudPositions.removeByPrefix(CooldownClusterLayout.SLOT_KEY_PREFIX);
             ResourceHudPositions.setSplitCooldown(false);
@@ -131,13 +135,13 @@ public class ResourceHudEditorScreen extends Screen {
     }
 
     private void nudgeScale(float delta) {
-        if (selected < 0 || selected >= widgets.size() || !widgets.get(selected).isAbility()) return;
+        if (selected < 0 || selected >= widgets.size()) return;
         Widget w = widgets.get(selected);
-        float s = Math.max(ResourceHudPositions.MIN_SCALE,
-            Math.min(ResourceHudPositions.MAX_SCALE, w.scale() + delta));
+        float s = HudScaleStep.step(w.scale(), delta);
         if (s != w.scale()) {
-            widgets.set(selected, w.scaled(s));
-            touched.add(w.id());
+            // Growth is anchored top-left, so pull it back if it now crosses an edge.
+            widgets.set(selected, clampToScreen(w.scaled(s)));
+            if (w.isAbility()) touched.add(w.id());
         }
     }
 
@@ -295,7 +299,7 @@ public class ResourceHudEditorScreen extends Screen {
             int bx = Math.round(w.xPct() * width);
             int by = Math.round(w.yPct() * height);
             int border = (i == dragging) ? BORDER_DRAG
-                : (w.isAbility() && i == selected) ? BORDER_SELECTED : BORDER_COLOR;
+                : (i == selected) ? BORDER_SELECTED : BORDER_COLOR;
 
             if (w.isAbility()) {
                 int[] b = widgetBounds(w, slots);
@@ -347,8 +351,8 @@ public class ResourceHudEditorScreen extends Screen {
             if (scaled) g.pose().popMatrix();
         }
 
-        // Scale readout for the selected ability element, under the buttons.
-        if (selected >= 0 && selected < widgets.size() && widgets.get(selected).isAbility()) {
+        // Scale readout for the selected element, under the buttons.
+        if (selected >= 0 && selected < widgets.size()) {
             int pct = Math.round(widgets.get(selected).scale() * 100);
             Component scaleText = Component.translatable("screen.neoorigins.hud_editor.scale", pct);
             g.text(mc.font, scaleText, width / 2 - mc.font.width(scaleText) / 2, 30, 0xFFFFFFFF, false);
@@ -404,21 +408,47 @@ public class ResourceHudEditorScreen extends Screen {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double mx = event.x();
         double my = event.y();
+        int i = widgetAt(mx, my);
+        if (i < 0) return false;
+        Widget w = widgets.get(i);
+        dragging = i;
+        selected = i;
+        dragOffX = mx - Math.round(w.xPct() * width);
+        dragOffY = my - Math.round(w.yPct() * height);
+        return true;
+    }
+
+    /** Topmost widget under the cursor, grab padding included, or -1. */
+    private int widgetAt(double mx, double my) {
         var slots = editorSlotsOrMock();
-        // Find which widget was clicked (iterate in reverse so topmost wins)
         for (int i = widgets.size() - 1; i >= 0; i--) {
-            Widget w = widgets.get(i);
-            int[] b = widgetBounds(w, slots);
+            int[] b = widgetBounds(widgets.get(i), slots);
             if (mx >= b[0] - GRAB_PAD && mx <= b[2] + GRAB_PAD
-                && my >= b[1] - GRAB_PAD && my <= b[3] + GRAB_PAD) {
-                dragging = i;
-                if (w.isAbility()) selected = i;
-                dragOffX = mx - Math.round(w.xPct() * width);
-                dragOffY = my - Math.round(w.yPct() * height);
-                return true;
-            }
+                && my >= b[1] - GRAB_PAD && my <= b[3] + GRAB_PAD) return i;
         }
-        return false;
+        return -1;
+    }
+
+    /** The wheel over an element selects and resizes it; elsewhere it does nothing here. */
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        int i = widgetAt(mx, my);
+        if (i < 0 || scrollY == 0) return super.mouseScrolled(mx, my, scrollX, scrollY);
+        selected = i;
+        nudgeScale(scrollY > 0 ? SCALE_STEP : -SCALE_STEP);
+        return true;
+    }
+
+    /** {@code w}, moved back inside the screen where its box would cross an edge. */
+    private Widget clampToScreen(Widget w) {
+        int[] b = widgetBounds(w, editorSlotsOrMock());
+        int anchorY = Math.round(w.yPct() * height);
+        int wpx = b[2] - b[0];                       // box size
+        int topPad = anchorY - b[1];                 // anchor offset inside the box
+        int botPad = b[3] - anchorY;
+        float x = Math.max(0, Math.min(w.xPct(), 1.0f - (float) wpx / width));
+        float y = Math.max((float) topPad / height, Math.min(w.yPct(), 1.0f - (float) botPad / height));
+        return w.at(x, y);
     }
 
     @Override
@@ -427,18 +457,9 @@ public class ResourceHudEditorScreen extends Screen {
             double mx = event.x();
             double my = event.y();
             Widget w = widgets.get(dragging);
-            var slots = editorSlotsOrMock();
-            int[] b = widgetBounds(w, slots);
-            int anchorX = Math.round(w.xPct() * width);
-            int anchorY = Math.round(w.yPct() * height);
-            int wpx = b[2] - b[0];                       // box size
-            int topPad = anchorY - b[1];                 // anchor offset inside the box
-            int botPad = b[3] - anchorY;
             float newX = (float) (mx - dragOffX) / width;
             float newY = (float) (my - dragOffY) / height;
-            newX = Math.max(0, Math.min(newX, 1.0f - (float) wpx / width));
-            newY = Math.max((float) topPad / height, Math.min(newY, 1.0f - (float) botPad / height));
-            widgets.set(dragging, w.at(newX, newY));
+            widgets.set(dragging, clampToScreen(w.at(newX, newY)));
             if (w.isAbility()) touched.add(w.id());
             return true;
         }
@@ -460,6 +481,7 @@ public class ResourceHudEditorScreen extends Screen {
         for (Widget w : widgets) {
             if (w.data() != null) {
                 ResourceHudPositions.set(w.id(), w.xPct(), w.yPct());
+                ResourceHudPositions.setBarScale(w.id(), w.scale());
             }
         }
         persistAbilityWidgets();
