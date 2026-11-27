@@ -361,14 +361,14 @@ public class PersistentEffectPower extends PowerType<PersistentEffectPower.Confi
     }
 
     /**
-     * True if any of {@code powers} is a persistent_effect granting
-     * {@code minecraft:night_vision} — i.e. if the night-vision master toggle has
-     * anything at all to act on for this player.
+     * True if the night-vision master toggle has anything to act on for this
+     * player: a persistent_effect granting {@code minecraft:night_vision}, or an
+     * {@code enhanced_vision} power, whose client-side boost reads the same flag
+     * ({@code LightTextureMixin}). {@code enhancedVisionAllowed} is false under
+     * {@code disable_enhanced_vision}, which withholds that power's capability.
      *
-     * <p>The toggle is consulted in exactly one place, {@link #isNightVisionSuppressed},
-     * and only for night-vision effect specs. Roughly half the built-in origins own no
-     * such spec, so without this test the keybind reported success to players it could
-     * never do anything for.
+     * <p>Without this test the keybind reported success to players it could never
+     * do anything for.
      *
      * <p>Deliberately asks the whole granted set rather than the currently-satisfied
      * one: the question is "does your origin have night vision", not "is it lit right
@@ -378,8 +378,10 @@ public class PersistentEffectPower extends PowerType<PersistentEffectPower.Confi
      * <p>Pure, and takes the list rather than the player, so the decision can be
      * exercised without a server.
      */
-    public static boolean grantsNightVision(List<com.cyberday1.neoorigins.api.power.PowerHolder<?>> powers) {
+    public static boolean grantsNightVision(List<com.cyberday1.neoorigins.api.power.PowerHolder<?>> powers,
+                                            boolean enhancedVisionAllowed) {
         for (var holder : powers) {
+            if (enhancedVisionAllowed && holder.type() instanceof EnhancedVisionPower) return true;
             if (!(holder.type() instanceof PersistentEffectPower)) continue;
             if (!(holder.config() instanceof Config config)) continue;
             for (EffectSpec spec : config.effects()) {
