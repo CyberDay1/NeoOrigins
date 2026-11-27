@@ -10,8 +10,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Fully-qualified action verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|kubejs_callback|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
+      "description": "Action verb. The namespace is optional and any namespace is accepted (`origins:`, `apoli:`, `apugli:`, `apace:`, a bare leaf, or an addon prefix): the parser canonicalises the prefix away and dispatches on the leaf, so it is the leaf that must be a known verb.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|kubejs_callback|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
     }
   },
   "oneOf": [
@@ -608,6 +608,28 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:clear_set",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:clear_set",
+            "apace:clear_set",
+            "origins:clear_set",
+            "apoli:clear_set",
+            "apugli:clear_set"
+          ]
+        },
+        "set": {
+          "description": "Name of the actor's entity-set to empty.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "set"
       ]
     },
     {
@@ -3232,6 +3254,7 @@
               "apace:change_resource",
               "apace:choice",
               "apace:clear_effect",
+              "apace:clear_set",
               "apace:command",
               "apace:crafting_table",
               "apace:damage",
@@ -3333,6 +3356,7 @@
               "apoli:change_resource",
               "apoli:choice",
               "apoli:clear_effect",
+              "apoli:clear_set",
               "apoli:command",
               "apoli:crafting_table",
               "apoli:damage",
@@ -3434,6 +3458,7 @@
               "apugli:change_resource",
               "apugli:choice",
               "apugli:clear_effect",
+              "apugli:clear_set",
               "apugli:command",
               "apugli:crafting_table",
               "apugli:damage",
@@ -3535,6 +3560,7 @@
               "neoorigins:change_resource",
               "neoorigins:choice",
               "neoorigins:clear_effect",
+              "neoorigins:clear_set",
               "neoorigins:command",
               "neoorigins:crafting_table",
               "neoorigins:damage",
@@ -3636,6 +3662,7 @@
               "origins:change_resource",
               "origins:choice",
               "origins:clear_effect",
+              "origins:clear_set",
               "origins:command",
               "origins:crafting_table",
               "origins:damage",

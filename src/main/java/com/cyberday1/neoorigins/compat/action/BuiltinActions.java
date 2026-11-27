@@ -1490,6 +1490,21 @@ public final class BuiltinActions {
             List.of(new FieldSpec("set", FormFieldSpec.Kind.STRING, true)
                 .doc("Name of the actor's entity-set to remove the bientity target's UUID from.")));
 
+        // clear_set — empty a named entity-set on the acting player (#158). Needs no
+        // target, so it works from any action slot, a delay included.
+        define("clear_set",
+            (json, ctx) -> {
+                String setName = json.has("set") ? json.get("set").getAsString() : null;
+                if (setName == null || setName.isBlank()) {
+                    return ActionParser.failNoop("neoorigins:clear_set", ctx, "missing required field 'set'");
+                }
+                final String key = setName;
+                return player -> player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData())
+                    .clearEntitySet(key);
+            },
+            List.of(new FieldSpec("set", FormFieldSpec.Kind.STRING, true)
+                .doc("Name of the actor's entity-set to empty.")));
+
         // and — run every action in `actions` in order. Lift-and-shift of parseAnd.
         // The inner actions are parsed once at load via ActionParser.parse with the
         // same dispatch contextId. `all_of` is the Apoli 2.9+ rename of the `and`

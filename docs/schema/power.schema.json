@@ -4302,7 +4302,7 @@
           "const": "neoorigins:entity_set"
         },
         "name": {
-          "description": "Named UUID set this power declares the player a member of; namespace it (e.g. 'mypack:kill_streak') to avoid collisions. Read/mutated by the in_set / add_to_set / remove_from_set verbs.",
+          "description": "Named UUID set this power declares the player a member of; namespace it (e.g. 'mypack:kill_streak') to avoid collisions. Read/mutated by the in_set / add_to_set / remove_from_set / clear_set verbs.",
           "type": "string",
           "default": ""
         },

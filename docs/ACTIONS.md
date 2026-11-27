@@ -107,6 +107,7 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="damage-bientity-form"></a>[`damage` (bientity form)](actions/bientity.md#damage-bientity-form) | [Caster & target actions](actions/bientity.md) |
 | <a id="neooriginsadd_to_set"></a>[`neoorigins:add_to_set`](actions/targeted.md#neooriginsadd_to_set) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginsremove_from_set"></a>[`neoorigins:remove_from_set`](actions/targeted.md#neooriginsremove_from_set) | [Targeted, block & integration verbs](actions/targeted.md) |
+| <a id="neooriginsclear_set"></a>[`neoorigins:clear_set`](actions/targeted.md#neooriginsclear_set) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginstoggle"></a>[`neoorigins:toggle`](actions/targeted.md#neooriginstoggle) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginscancel_event"></a>[`neoorigins:cancel_event`](actions/targeted.md#neooriginscancel_event) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginsdamage_attacker"></a>[`neoorigins:damage_attacker`](actions/targeted.md#neooriginsdamage_attacker) | [Targeted, block & integration verbs](actions/targeted.md) |

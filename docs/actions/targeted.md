@@ -44,6 +44,21 @@ Removes the current bientity target's UUID from a named entity-set. Same context
 
 ---
 
+## `neoorigins:clear_set`
+
+Empties a named entity-set on the actor player. It needs no target, so it works in any action slot: a hotkey, a `delay`, or a `kill` handler resetting a set that would otherwise keep growing.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `set` | string | yes | — | Set name |
+
+**Example:**
+```json
+{ "type": "neoorigins:clear_set", "set": "tagged_enemies" }
+```
+
+---
+
 ## `neoorigins:toggle`
 
 Flips or sets a named toggle state on the target. Used by 2.0's `toggle` alias family. If `value` is given it's set explicitly; otherwise the current state is flipped (resolving the registered [`neoorigins:toggle`](../powers/state.md#neooriginstoggle) power's `default` field as the starting value).
