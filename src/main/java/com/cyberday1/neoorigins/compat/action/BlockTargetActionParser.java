@@ -55,7 +55,7 @@ public final class BlockTargetActionParser {
                     BuiltinActions.resolveBlockOrNull(json.has("from") ? json.get("from").getAsString() : null, "transform_block.from");
                 final net.minecraft.world.level.block.Block to =
                     BuiltinActions.resolveBlockOrNull(json.has("to") ? json.get("to").getAsString() : null, "transform_block.to");
-                yield (level, pos, actor) -> BuiltinActions.applyTransformBlock(level, pos, from, to);
+                yield (level, pos, actor) -> BuiltinActions.applyTransformBlock(level, pos, from, to, actor);
             }
             // Apoli's set_block is both an entity action (place at the actor)
             // and a block action (place at the targeted pos). Only the entity
@@ -66,7 +66,7 @@ public final class BlockTargetActionParser {
                 final net.minecraft.world.level.block.Block block =
                     BuiltinActions.resolveBlockOrNull(json.has("block") ? json.get("block").getAsString() : null, "set_block.block");
                 final boolean keep = json.has("keep") && json.get("keep").getAsBoolean();
-                yield (level, pos, actor) -> BuiltinActions.applySetBlock(level, pos, block, keep);
+                yield (level, pos, actor) -> BuiltinActions.applySetBlock(level, pos, block, keep, actor);
             }
             // Not a block-target verb — caller no-ops.
             default -> null;

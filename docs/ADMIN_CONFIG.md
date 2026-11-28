@@ -104,6 +104,32 @@ appeared to do nothing.
 | Matching | Case-insensitive on the effective command root. `execute ... run X` is unwrapped so `X` is what gets checked: a blacklisted command can't be smuggled behind an execute chain. |
 | Format | List the root only, no slash. |
 
+Commands are not covered by [build protection](#world_protection-build-protection-for-block-powers):
+a command carries no position to check. A server that wants power commands kept out of
+protected areas too can add `setblock`, `fill`, `clone` and `place` to this list.
+
+## `[world_protection]`: build protection for block powers
+
+Powers that place, change or break blocks do so only where the player could build by
+hand. That covers `active_place_block`, the Web Shot cobweb, fire from Flame Breath
+and other player-owned small fireballs, `tree_felling`, and the `set_block`,
+`transform_block`, `strip`, `till`, `path`, `grow` and destructive `explode` actions,
+including every position of an `area_of_effect` block fan-out.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `respect_build_protection` | bool | `true` | When true, a block change is refused inside spawn protection, outside the world border, in adventure or spectator mode, and where a claim mod (FTB Chunks or any mod that cancels NeoForge's block place, block break or explosion events) refuses it. Set to false to let powers ignore all of these. |
+
+| Behaviour | Detail |
+|---|---|
+| Operators | Vanilla exempts operators from spawn protection, so they are exempt here too. Claim mods apply their own admin bypass, because the events carry the player. |
+| Single player and LAN | Spawn protection only exists on a dedicated server, so there only adventure mode, the world border and claim mods refuse anything. |
+| `active_place_block` | Nothing is placed, the player sees "You can't build here", and no cooldown, hunger or resource is spent. |
+| Actions | The refused position is skipped without a message. An `active_ability` running the action still spends its cooldown. |
+| `tree_felling` | A log the player could not break stays, and so do logs reachable only through it. |
+| `explode` | Protected blocks neither break nor catch fire; entities are still hurt. Claim mods' own explosion settings still apply. |
+| Events | Power edits now fire the same place and break events a player's own building does, so block loggers record them and other mods listening to those events see them. Power-placed blocks still do not trigger `block_place` powers. |
+
 ## `[entity_exclusions]`: taming and scare blacklist
 
 Global entity exclusions for the mob-control power family: `tame_mob`,
