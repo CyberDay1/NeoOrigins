@@ -69,6 +69,20 @@ public final class HeadlessWorld {
         return level;
     }
 
+    /**
+     * Makes another mocked level, such as a joined {@code ServerPlayer}'s, answer
+     * block, fluid and block-collision lookups from this world.
+     */
+    public void answerBlocksFor(Level other) {
+        Mockito.when(other.isClientSide()).thenReturn(false);
+        Mockito.when(other.getBlockState(Mockito.any(BlockPos.class)))
+               .thenAnswer(inv -> stateAt(inv.getArgument(0)));
+        Mockito.when(other.getFluidState(Mockito.any(BlockPos.class)))
+               .thenReturn(Fluids.EMPTY.defaultFluidState());
+        Mockito.when(other.getBlockCollisions(Mockito.any(), Mockito.any(AABB.class)))
+               .thenAnswer(inv -> shapesOverlapping(inv.getArgument(1)));
+    }
+
     public WorldBorder worldBorder() {
         return border;
     }

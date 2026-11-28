@@ -5377,7 +5377,7 @@
 
   neoorigins:wall_climbing
     Passive | Shipped powers: 5 | WallClimbingPower
-    Fields: none
+    Fields: allow_holding
 
   neoorigins:water_breathing
     Passive | Shipped powers: 12 | WaterBreathingPower
