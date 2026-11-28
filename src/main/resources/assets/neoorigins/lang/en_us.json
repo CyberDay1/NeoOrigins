@@ -1738,6 +1738,8 @@
   "neoorigins.configuration.class_paladin_turn_undead": "Class Paladin Turn Undead",
   "neoorigins.configuration.command_power_blacklist": "Command power blacklist",
   "neoorigins.configuration.command_powers": "Command powers",
+  "neoorigins.configuration.respect_build_protection": "Respect build protection",
+  "neoorigins.configuration.world_protection": "World protection",
   "neoorigins.configuration.commands": "Commands",
   "neoorigins.configuration.compat": "Compatibility",
   "neoorigins.configuration.config_version": "Config version",
