@@ -2071,6 +2071,7 @@ public class NeoOriginsNetwork {
      */
     private static final Set<String> MOVEMENT_TAGS = Set.of(
         "wall_phase", "no_physics", "wall_climb",
+        com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower.WEB_CLIMB,
         "forced_swimming", "cobweb_selection_passthrough",
         PosePower.ForcedPose.SWIMMING.tag(), PosePower.ForcedPose.CROUCHING.tag(),
         PosePower.ForcedPose.STANDING.tag(),
@@ -2094,7 +2095,6 @@ public class NeoOriginsNetwork {
         com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA,
         com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA_ALWAYS,
         "walk_on_water", "walk_on_lava", "no_slowdown", "cobweb_affinity",
-        com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower.WEB_CLIMB,
         com.cyberday1.neoorigins.power.builtin.LikeAirPower.CAPABILITY,
         com.cyberday1.neoorigins.power.builtin.UnderwaterMiningSpeedPower.CAPABILITY,
         "enhanced_vision", "lava_vision", "hide_hunger_bar", "hide_air_bar",

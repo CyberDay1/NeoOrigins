@@ -6,6 +6,7 @@ import com.cyberday1.neoorigins.api.power.PowerDisplay;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower;
 import com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower;
 import com.cyberday1.neoorigins.power.builtin.WalkOnFluidPower;
 import com.cyberday1.neoorigins.power.builtin.WallClimbingPower;
@@ -38,10 +39,12 @@ class GatedClientTagResyncTest {
     private static final Identifier WATER_WALK = Identifier.fromNamespaceAndPath("testmod", "sneak_water_walk");
     private static final Identifier NIGHT_EYES = Identifier.fromNamespaceAndPath("testmod", "night_eyes");
     private static final Identifier CLIMB = Identifier.fromNamespaceAndPath("testmod", "gated_climb");
+    private static final Identifier WEB = Identifier.fromNamespaceAndPath("testmod", "gated_web_climb");
     private static final Identifier SOURCE = Identifier.fromNamespaceAndPath("testmod", "test");
     private static final AtomicBoolean WATER_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean EYES_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean CLIMB_OPEN = new AtomicBoolean(true);
+    private static final AtomicBoolean WEB_OPEN = new AtomicBoolean(true);
 
     private static boolean loadedAdmin;
     private static boolean loadedToggles;
@@ -60,6 +63,9 @@ class GatedClientTagResyncTest {
         NeoOriginsAPI.registerPower(CLIMB, new WallClimbingPower(), new WallClimbingPower.Config(""),
             PowerDisplay.of(Component.literal("Climb"), Component.literal("test")),
             CodePowerOptions.builder().condition(p -> CLIMB_OPEN.get()).build());
+        NeoOriginsAPI.registerPower(WEB, new CobwebAffinityPower(), new CobwebAffinityPower.Config(true, ""),
+            PowerDisplay.of(Component.literal("Web climb"), Component.literal("test")),
+            CodePowerOptions.builder().condition(p -> WEB_OPEN.get()).build());
     }
 
     @AfterAll
@@ -67,6 +73,7 @@ class GatedClientTagResyncTest {
         PowerDataManager.INSTANCE.unregisterCodePower(WATER_WALK);
         PowerDataManager.INSTANCE.unregisterCodePower(NIGHT_EYES);
         PowerDataManager.INSTANCE.unregisterCodePower(CLIMB);
+        PowerDataManager.INSTANCE.unregisterCodePower(WEB);
         if (loadedAdmin) InMemoryConfig.unload(AdminConfig.SPEC);
         if (loadedToggles) InMemoryConfig.unload(ContentTogglesConfig.SPEC);
     }
@@ -76,6 +83,7 @@ class GatedClientTagResyncTest {
         WATER_OPEN.set(true);
         EYES_OPEN.set(true);
         CLIMB_OPEN.set(true);
+        WEB_OPEN.set(true);
     }
 
     @Test
@@ -155,6 +163,31 @@ class GatedClientTagResyncTest {
         NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
         assertEquals(base + 3, syncCount(sp), "the waiting change lands once the window has passed");
         assertFalse(lastCaps(sp).contains("walk_on_water"));
+
+        NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
+    }
+
+    @Test
+    void webClimbResyncsInsideTheWindow() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(sp, WEB, SOURCE);
+        sp.tickCount = 0;
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+        assertTrue(lastCaps(sp).contains(CobwebAffinityPower.WEB_CLIMB));
+
+        WATER_OPEN.set(false);
+        int base = syncCount(sp);
+        sp.tickCount = 100;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 1, syncCount(sp), "the first flip opens the throttle window");
+
+        // The client climbs webs from web_climb, so a stale copy rubber-bands like wall_climb.
+        WEB_OPEN.set(false);
+        sp.tickCount = 101;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 2, syncCount(sp), "web_climb resyncs inside the window");
+        assertFalse(lastCaps(sp).contains(CobwebAffinityPower.WEB_CLIMB));
 
         NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
     }
