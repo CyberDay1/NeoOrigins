@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "당신의 기원은 광맥 채굴을 할 수 없습니다.",
   "neoorigins.sleep.remember_spawn": "잠은 필요 없지만, 이 장소는 기억해 둡니다.",
   "message.neoorigins.food_restriction.cannot_eat": "당신의 식성으로는 이 음식을 먹을 수 없습니다.",
+  "message.neoorigins.build_protected": "여기에는 건축할 수 없습니다",
   "origins.layer.origin": "기원",
   "origins.layer.class": "클래스",
   "screen.neoorigins.choose_origin": "기원을 선택하세요",

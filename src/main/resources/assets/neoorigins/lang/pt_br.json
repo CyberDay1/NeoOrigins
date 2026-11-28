@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Sua origem não pode minerar em veio.",
   "neoorigins.sleep.remember_spawn": "Você não precisa dormir — mas você se lembra deste lugar.",
   "message.neoorigins.food_restriction.cannot_eat": "Sua dieta proíbe este alimento.",
+  "message.neoorigins.build_protected": "Você não pode construir aqui",
   "origins.layer.origin": "Origem",
   "origins.layer.class": "Classe",
   "screen.neoorigins.choose_origin": "Escolha Sua Origem",

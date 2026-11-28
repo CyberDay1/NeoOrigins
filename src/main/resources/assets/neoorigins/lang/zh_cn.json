@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "你的起源无法连锁挖掘。",
   "neoorigins.sleep.remember_spawn": "你不需要睡眠 — 但你记住了这个地方。",
   "message.neoorigins.food_restriction.cannot_eat": "你的食性禁止食用此食物。",
+  "message.neoorigins.build_protected": "你不能在这里建造",
   "origins.layer.origin": "起源",
   "origins.layer.class": "职业",
   "screen.neoorigins.choose_origin": "选择你的起源",

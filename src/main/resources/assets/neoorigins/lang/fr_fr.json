@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Votre origine ne permet pas le minage en chaîne.",
   "neoorigins.sleep.remember_spawn": "Vous n'avez pas besoin de dormir — mais vous vous souviendrez de cet endroit.",
   "message.neoorigins.food_restriction.cannot_eat": "Votre régime vous interdit cet aliment.",
+  "message.neoorigins.build_protected": "Vous ne pouvez pas construire ici",
   "origins.layer.origin": "Origine",
   "origins.layer.class": "Classe",
   "screen.neoorigins.choose_origin": "Choisissez votre origine",

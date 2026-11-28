@@ -29,6 +29,7 @@ import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.VanillaGameEvent;
 
@@ -277,7 +278,7 @@ public class WorldPowerEvents {
                 ActiveOriginService.forEachOfType(sp, TreeFellingPower.class, cfg -> {
                     if (axe || !cfg.requireAxe()) maxBlocks[0] = Math.max(Math.max(maxBlocks[0], 64), cfg.maxBlocks());
                 });
-                if (maxBlocks[0] > 0) fellTree(sl, pos, maxBlocks[0]);
+                if (maxBlocks[0] > 0) fellTree(sl, sp, pos, maxBlocks[0]);
             }
         }
     }
@@ -299,7 +300,8 @@ public class WorldPowerEvents {
         return !tool.isEmpty() && isAxe.test(tool);
     }
 
-    private static void fellTree(ServerLevel level, BlockPos origin, int maxBlocks) {
+    /** Fells logs above {@code origin}; a log {@code player} may not break stays and stops the search there. */
+    static void fellTree(ServerLevel level, ServerPlayer player, BlockPos origin, int maxBlocks) {
         Queue<BlockPos> queue = new LinkedList<>();
         Set<BlockPos> visited = new HashSet<>();
         // Check neighbors above and adjacent for connected logs
@@ -314,6 +316,7 @@ public class WorldPowerEvents {
             if (!visited.add(bp)) continue;
             BlockState state = level.getBlockState(bp);
             if (!state.is(BlockTags.LOGS)) continue;
+            if (!BlockPlacementGuard.canBreak(player, level, bp, state)) continue;
             level.destroyBlock(bp, true);
             broken++;
             for (int dx = -1; dx <= 1; dx++) {
@@ -415,6 +418,14 @@ public class WorldPowerEvents {
         // a real Level, never a ProtoChunk).
         if (!(event.getLevel() instanceof net.minecraft.world.level.Level level)) return;
         com.cyberday1.neoorigins.service.PlayerPlacedLogTracker.markPlaced(level, event.getPos().immutable());
+    }
+
+    /** A destructive {@code explode} action leaves blocks its owner could not build at. */
+    @SubscribeEvent
+    public static void onPowerExplosion(ExplosionEvent.Detonate event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            BlockPlacementGuard.filterExplosion(sl, event.getAffectedBlocks());
+        }
     }
 
     /** True if the block's registry id starts with {@code stripped_} — covers

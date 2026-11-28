@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Dein Ursprung kann nicht im Adernabbau schürfen.",
   "neoorigins.sleep.remember_spawn": "Du brauchst keinen Schlaf — aber du erinnerst dich an diesen Ort.",
   "message.neoorigins.food_restriction.cannot_eat": "Deine Ernährung verbietet diese Nahrung.",
+  "message.neoorigins.build_protected": "Du kannst hier nicht bauen",
   "origins.layer.origin": "Ursprung",
   "origins.layer.class": "Klasse",
   "screen.neoorigins.choose_origin": "Wähle deinen Ursprung",

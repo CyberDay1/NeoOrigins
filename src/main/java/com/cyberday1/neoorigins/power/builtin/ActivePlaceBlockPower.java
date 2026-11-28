@@ -1,10 +1,13 @@
 package com.cyberday1.neoorigins.power.builtin;
 
 import com.cyberday1.neoorigins.power.builtin.base.AbstractActivePower;
+import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,6 +18,7 @@ import net.minecraft.world.phys.HitResult;
 /**
  * Active ability: places a specific block at the targeted surface on a cooldown.
  * Defaults to placing glowstone; block_id can be overridden in config.
+ * Refused where the player could not build (BlockPlacementGuard), with no cooldown spent.
  */
 public class ActivePlaceBlockPower extends AbstractActivePower<ActivePlaceBlockPower.Config> {
 
@@ -68,7 +72,13 @@ public class ActivePlaceBlockPower extends AbstractActivePower<ActivePlaceBlockP
         ServerLevel level = (ServerLevel) player.level();
         if (!level.getBlockState(placePos).isAir()) return false;
 
-        level.setBlock(placePos, block.defaultBlockState(), 3);
+        var result = BlockPlacementGuard.place(player, level, placePos, block.defaultBlockState(),
+            blockHit.getDirection(), 3);
+        if (result == BlockPlacementGuard.Result.REFUSED) {
+            player.sendOverlayMessage(Component.translatable("message.neoorigins.build_protected")
+                .withStyle(ChatFormatting.RED));
+            return false;
+        }
         return true;
     }
 }
