@@ -376,7 +376,7 @@ Adds or multiplies a player attribute while the origin is active. Optionally gat
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `attribute` | Identifier | yes | — | Attribute to modify, e.g. `minecraft:generic.movement_speed` |
-| `amount` | double | yes | — | Amount to add or multiply. Ignored while `resource` is set, which supplies the value instead, so write `0`. |
+| `amount` | double | yes | — | Value to add, or the fraction to scale by (see **Operations**). Ignored while `resource` is set, which supplies the value instead, so write `0`. |
 | `resource` | Identifier | no | — | Power id of a `resource` power (native or Apoli-format) whose current value becomes this modifier's value. See below. |
 | `operation` | string | no | `add_value` | `add_value`, `add_multiplied_base`, or `add_multiplied_total` (exact lowercase). Any other string, including Apoli's `addition` / `multiply_base`, is treated as `add_value` without a warning. |
 | `condition` | string or EntityCondition | no | — | Environment gate: `in_water`, `on_land`, or `in_lava`, or any entity condition object. Tick-driven apply/remove. An unknown string logs a warning and the modifier stays on unconditionally. See the note below on what `on_land` counts. |
@@ -402,7 +402,7 @@ Apoli can nest further modifiers over the resource value before it reaches the a
 **Operations:**
 - `add_value`: flat addition to base value
 - `add_multiplied_base`: adds `base * amount` (e.g. `-0.1` = 10% slower)
-- `add_multiplied_total`: multiplies total after all other modifiers
+- `add_multiplied_total`: multiplies the total by `1 + amount` after all other modifiers (e.g. `-0.1` = 10% less, `0.1` = 10% more, `-1` = zero)
 
 **`equipment_condition` object:**
 
