@@ -292,7 +292,7 @@ NeoOrigins runs two translation passes over Origins-format JSON at load time.
 | `origins:slow_falling` | `neoorigins:prevent_action` (fall damage) |
 | `origins:walk_speed` | `neoorigins:attribute_modifier` (movement speed) |
 | `origins:modify_swim_speed` / `origins:swim_speed` | `neoorigins:attribute_modifier` (water movement efficiency) |
-| `origins:climbing` | `neoorigins:wall_climbing` |
+| `origins:climbing` | `neoorigins:wall_climbing` (`allow_holding` honoured; sneak against a wall to hold) |
 | `origins:keep_inventory` | `neoorigins:keep_inventory` |
 | `origins:ignore_water` | `neoorigins:ignore_water` |
 | `origins:phasing` | `neoorigins:wraith_phase` |

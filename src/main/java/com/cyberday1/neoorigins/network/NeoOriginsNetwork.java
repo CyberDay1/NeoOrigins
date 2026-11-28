@@ -2070,7 +2070,7 @@ public class NeoOriginsNetwork {
      * tick it happens, unthrottled.
      */
     private static final Set<String> MOVEMENT_TAGS = Set.of(
-        "wall_phase", "no_physics", "wall_climb",
+        "wall_phase", "no_physics", "wall_climb", com.cyberday1.neoorigins.util.WallGrip.HOLD,
         com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower.WEB_CLIMB,
         "forced_swimming", "cobweb_selection_passthrough",
         PosePower.ForcedPose.SWIMMING.tag(), PosePower.ForcedPose.CROUCHING.tag(),
