@@ -248,6 +248,8 @@ public final class EventPowerIndex {
         // (damage_attacker, cancel_event, ...) can read it. Nesting-safe —
         // we restore the previous value after the loop.
         Object prev = ActionContextHolder.set(context);
+        // These are this player's powers, so their block changes check this player's rights.
+        ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
         try {
             // CopyOnWriteArrayList iterator is snapshot-safe; a handler may
             // remove itself (e.g. one-shot) without ConcurrentModification.
@@ -255,6 +257,7 @@ public final class EventPowerIndex {
                 h.accept(player, context);
             }
         } finally {
+            BlockPlacementGuard.restoreHolder(priorHolder);
             ActionContextHolder.restore(prev);
         }
     }
@@ -274,6 +277,7 @@ public final class EventPowerIndex {
         List<ModifierHandler> list = perEvent.get(event);
         if (list == null || list.isEmpty()) return base;
         Object prev = ActionContextHolder.set(context);
+        ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
         try {
             float value = base;
             for (ModifierHandler m : list) {
@@ -281,6 +285,7 @@ public final class EventPowerIndex {
             }
             return value;
         } finally {
+            BlockPlacementGuard.restoreHolder(priorHolder);
             ActionContextHolder.restore(prev);
         }
     }

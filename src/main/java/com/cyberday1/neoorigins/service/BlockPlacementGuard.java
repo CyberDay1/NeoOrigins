@@ -18,8 +18,9 @@ import java.util.List;
 /**
  * Whether a power may change a block for a player: build rights, spawn protection
  * and the world border, then the NeoForge place or break event a block item or a
- * pickaxe fires, which is where claim mods refuse edits. Off when admin.toml's
- * {@code respect_build_protection} is false.
+ * pickaxe fires, which is where claim mods refuse edits. The player checked is the
+ * power's holder when one is recorded, so an action run on a struck player still
+ * uses the caster's rights. Off when admin.toml's {@code respect_build_protection} is false.
  */
 // hub: neoorigins/block-placement-guard.md
 public final class BlockPlacementGuard {
@@ -28,6 +29,7 @@ public final class BlockPlacementGuard {
 
     private static final ThreadLocal<Boolean> PROBING = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<ServerPlayer> EXPLOSION_OWNER = new ThreadLocal<>();
+    private static final ThreadLocal<ServerPlayer> HOLDER = new ThreadLocal<>();
 
     private BlockPlacementGuard() {}
 
@@ -36,9 +38,44 @@ public final class BlockPlacementGuard {
 
     public static boolean enforced() { return AdminConfig.respectBuildProtection(); }
 
+    /** The holder of the power that is running, if one is recorded; otherwise {@code executing}. */
+    public static ServerPlayer holderOf(ServerPlayer executing) {
+        ServerPlayer holder = HOLDER.get();
+        return holder != null ? holder : executing;
+    }
+
+    /** Records {@code holder} as the player whose power is running. Returns the prior value for {@link #restoreHolder}. */
+    public static ServerPlayer enterHolder(ServerPlayer holder) {
+        ServerPlayer prior = HOLDER.get();
+        HOLDER.set(holder);
+        return prior;
+    }
+
+    public static void restoreHolder(ServerPlayer prior) {
+        if (prior == null) HOLDER.remove(); else HOLDER.set(prior);
+    }
+
+    /** Runs {@code body}, an action about to run on another player, with {@code actor}'s holder recorded. */
+    public static void onBehalfOf(ServerPlayer actor, Runnable body) {
+        ServerPlayer prior = enterHolder(holderOf(actor));
+        try {
+            body.run();
+        } finally {
+            restoreHolder(prior);
+        }
+    }
+
+    /** {@code holder}'s current player object (a respawn replaces it), or {@code holder} itself when offline. */
+    public static ServerPlayer live(ServerPlayer holder) {
+        var server = holder.level().getServer();
+        ServerPlayer now = server == null ? null : server.getPlayerList().getPlayer(holder.getUUID());
+        return now != null ? now : holder;
+    }
+
     /** Build rights, spawn protection and world border, with no event fired. */
     public static boolean mayEdit(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (!enforced()) return true;
+        player = holderOf(player);
         return player.mayBuild() && level.mayInteract(player, pos);
     }
 
@@ -55,6 +92,7 @@ public final class BlockPlacementGuard {
     public static Result place(ServerPlayer player, ServerLevel level, BlockPos pos,
                                BlockState state, Direction face, int flags) {
         if (!enforced()) return changed(level.setBlock(pos, state, flags));
+        player = holderOf(player);
         if (!mayEdit(player, level, pos)) return Result.REFUSED;
         BlockState current = level.getBlockState(pos);
         if (state.isAir()) {
@@ -105,6 +143,7 @@ public final class BlockPlacementGuard {
     /** May {@code player} remove {@code current} at {@code pos}: the gates, then BreakEvent. */
     public static boolean canBreak(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState current) {
         if (!enforced()) return true;
+        player = holderOf(player);
         return mayEdit(player, level, pos) && postBreak(player, level, pos, current);
     }
 
@@ -114,6 +153,7 @@ public final class BlockPlacementGuard {
      */
     public static boolean mayChangeUncaptured(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (!enforced()) return true;
+        player = holderOf(player);
         return mayEdit(player, level, pos)
             && !firePlace(player, List.of(BlockSnapshot.create(level.dimension(), level, pos)), Direction.UP);
     }
@@ -121,7 +161,7 @@ public final class BlockPlacementGuard {
     /** Runs a power's explosion with {@code owner} recorded for {@link #filterExplosion}. */
     public static void explodeAs(ServerPlayer owner, Runnable explosion) {
         ServerPlayer prior = EXPLOSION_OWNER.get();
-        EXPLOSION_OWNER.set(owner);
+        EXPLOSION_OWNER.set(holderOf(owner));
         try {
             explosion.run();
         } finally {

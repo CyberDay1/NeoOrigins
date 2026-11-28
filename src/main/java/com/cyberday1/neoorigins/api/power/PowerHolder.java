@@ -112,8 +112,8 @@ public final class PowerHolder<C extends PowerConfiguration> {
 
 
     // Lifecycle methods that are NOT condition-gated (power is still owned):
-    public void onGranted(ServerPlayer player)          { if (!com.cyberday1.neoorigins.service.PowerReloadReconciler.dispatchLifecycle(player, id, true)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onGranted(player, config); } finally { CURRENT_DISPATCH.set(prev); } }
-    public void onRevoked(ServerPlayer player)          { if (!com.cyberday1.neoorigins.service.PowerReloadReconciler.dispatchLifecycle(player, id, false)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onRevoked(player, config); } finally { CURRENT_DISPATCH.set(prev); } }
+    public void onGranted(ServerPlayer player)          { if (!com.cyberday1.neoorigins.service.PowerReloadReconciler.dispatchLifecycle(player, id, true)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); ServerPlayer priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(player); try { type.onGranted(player, config); } finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); CURRENT_DISPATCH.set(prev); } }
+    public void onRevoked(ServerPlayer player)          { if (!com.cyberday1.neoorigins.service.PowerReloadReconciler.dispatchLifecycle(player, id, false)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); ServerPlayer priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(player); try { type.onRevoked(player, config); } finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); CURRENT_DISPATCH.set(prev); } }
     public void onLogin(ServerPlayer player)            { PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onLogin(player, config);   } finally { CURRENT_DISPATCH.set(prev); } }
     public void onRespawn(ServerPlayer player)          { PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onRespawn(player, config); } finally { CURRENT_DISPATCH.set(prev); } }
 
@@ -157,9 +157,12 @@ public final class PowerHolder<C extends PowerConfiguration> {
         if (PowerSuppression.refuseActivation(player, announceRefusal)) return;
         PowerHolder<?> prev = CURRENT_DISPATCH.get();
         CURRENT_DISPATCH.set(this);
-        try { type.onActivated(player, config); } finally { CURRENT_DISPATCH.set(prev); }
+        // A grant, revoke, activation, hit or kill can run inside another player's action; the
+        // power acting is this player's, so its block changes check this player's rights.
+        ServerPlayer priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(player);
+        try { type.onActivated(player, config); } finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); CURRENT_DISPATCH.set(prev); }
     }
 
-    public void onHit(ServerPlayer player, float amount){ if (!isConditionSatisfied(player)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onHit(player, config, amount); } finally { CURRENT_DISPATCH.set(prev); } }
-    public void onKill(ServerPlayer player, LivingEntity killed) { if (!isConditionSatisfied(player)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); try { type.onKill(player, config, killed); } finally { CURRENT_DISPATCH.set(prev); } }
+    public void onHit(ServerPlayer player, float amount){ if (!isConditionSatisfied(player)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); ServerPlayer priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(player); try { type.onHit(player, config, amount); } finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); CURRENT_DISPATCH.set(prev); } }
+    public void onKill(ServerPlayer player, LivingEntity killed) { if (!isConditionSatisfied(player)) return; PowerHolder<?> prev = CURRENT_DISPATCH.get(); CURRENT_DISPATCH.set(this); ServerPlayer priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(player); try { type.onKill(player, config, killed); } finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); CURRENT_DISPATCH.set(prev); } }
 }

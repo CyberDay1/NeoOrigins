@@ -244,8 +244,14 @@ public final class ActiveOriginService {
 
     /** Iterates all power holders in sorted layer order, respecting dimension restrictions. */
     public static void forEach(ServerPlayer player, Consumer<PowerHolder<?>> action) {
-        for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
-            action.accept(holder);
+        // Roots a power dispatch: block changes check this player's rights (BlockPlacementGuard).
+        ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
+        try {
+            for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
+                action.accept(holder);
+            }
+        } finally {
+            BlockPlacementGuard.restoreHolder(priorHolder);
         }
     }
 
@@ -253,16 +259,21 @@ public final class ActiveOriginService {
     @SuppressWarnings("unchecked")
     public static <C extends PowerConfiguration, T extends PowerType<C>>
     void forEachOfType(ServerPlayer player, Class<T> typeClass, Consumer<C> action) {
-        for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
-            if (typeClass.isInstance(holder.type())) {
-                // Honour the power's top-level condition gate (power_condition).
-                // Powers without a condition are always satisfied; conditioned
-                // compat powers (e.g. an invulnerability gated to one dimension)
-                // must NOT apply their effect when the condition is unmet. Mirrors
-                // PowerHolder.onTick/onHit and hasCapability, which already gate.
-                if (!holder.isConditionSatisfied(player)) continue;
-                action.accept((C) holder.config());
+        ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
+        try {
+            for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
+                if (typeClass.isInstance(holder.type())) {
+                    // Honour the power's top-level condition gate (power_condition).
+                    // Powers without a condition are always satisfied; conditioned
+                    // compat powers (e.g. an invulnerability gated to one dimension)
+                    // must NOT apply their effect when the condition is unmet. Mirrors
+                    // PowerHolder.onTick/onHit and hasCapability, which already gate.
+                    if (!holder.isConditionSatisfied(player)) continue;
+                    action.accept((C) holder.config());
+                }
             }
+        } finally {
+            BlockPlacementGuard.restoreHolder(priorHolder);
         }
     }
 
@@ -280,17 +291,22 @@ public final class ActiveOriginService {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static <C extends PowerConfiguration, T extends PowerType<C>>
     void forEachOfTypeActive(ServerPlayer player, Class<T> typeClass, Consumer<C> action) {
-        for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
-            if (!typeClass.isInstance(holder.type())) continue;
-            // Top-level condition gate (see forEachOfType): a conditioned power
-            // whose condition is unmet must not fire.
-            if (!holder.isConditionSatisfied(player)) continue;
-            if (holder.type() instanceof com.cyberday1.neoorigins.power.builtin.base.AbstractTogglePower<?>
-                    && ((com.cyberday1.neoorigins.power.builtin.base.AbstractTogglePower) holder.type())
-                            .isToggledOff(player, holder.config(), holder.id())) {
-                continue;
+        ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
+        try {
+            for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
+                if (!typeClass.isInstance(holder.type())) continue;
+                // Top-level condition gate (see forEachOfType): a conditioned power
+                // whose condition is unmet must not fire.
+                if (!holder.isConditionSatisfied(player)) continue;
+                if (holder.type() instanceof com.cyberday1.neoorigins.power.builtin.base.AbstractTogglePower<?>
+                        && ((com.cyberday1.neoorigins.power.builtin.base.AbstractTogglePower) holder.type())
+                                .isToggledOff(player, holder.config(), holder.id())) {
+                    continue;
+                }
+                action.accept((C) holder.config());
             }
-            action.accept((C) holder.config());
+        } finally {
+            BlockPlacementGuard.restoreHolder(priorHolder);
         }
     }
 
