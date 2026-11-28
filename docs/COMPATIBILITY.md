@@ -470,6 +470,11 @@ sync. Nothing here classloads when AppleSkin is absent.
   future DS release renames them, `become_dragon` logs one warning and stops
   transforming players (everything else keeps working). Report the DS version
   and the bridge gets re-pointed.
+- **`origins:climbing` holds on sneak, not on `hold_condition`.** The translated
+  power holds the player in place while they sneak against a wall, which is
+  Apoli's default, and honours `allow_holding: false`. A `hold_condition` only
+  keeps the power switched on after `condition` stops; it does not replace
+  sneaking as the hold.
 - **Lossy datapack translation.** Some Origins/Apoli modifier types translate
   with reduced fidelity, and a handful of types are unsupported. These are
   logged at reload. Check the log if an imported pack behaves unexpectedly.
