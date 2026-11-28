@@ -3249,7 +3249,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             }
             if (target instanceof ServerPlayer sp) {
                 Object prev = ActionContextHolder.set(new EventPowerIndex.EntityInteractContext(player));
-                try { playerAction.execute(sp); }
+                try { com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(player, () -> playerAction.execute(sp)); }
                 finally { ActionContextHolder.restore(prev); }
             } else if (mobAction != null) {
                 mobAction.execute(target, player);

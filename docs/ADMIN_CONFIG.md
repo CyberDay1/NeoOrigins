@@ -116,8 +116,8 @@ protected areas too can add `setblock`, `fill`, `clone` and `place` to this list
 
 ## `[world_protection]`: build protection for block powers
 
-Powers that place, change or break blocks do so only where the player could build by
-hand. That covers `active_place_block`, the Web Shot cobweb, fire from Flame Breath
+Powers that place, change or break blocks do so only where the player whose power it is
+could build by hand. That covers `active_place_block`, the Web Shot cobweb, fire from Flame Breath
 and other player-owned small fireballs, `tree_felling`, and the `set_block`,
 `transform_block`, `strip`, `till`, `path`, `grow` and destructive `explode` actions,
 including every position of an `area_of_effect` block fan-out.
@@ -128,6 +128,7 @@ including every position of an `area_of_effect` block fan-out.
 
 | Behaviour | Detail |
 |---|---|
+| Whose rights | Always the power's holder. When a power runs an action on another player (`target_action`, `invert`, `passenger_action`, `riding_action`, an `area_of_effect` entity fan-out, the victim side of `action_on_hit` or `target_action_on_hit`, a spell's impact on a struck player), a block placed there, such as Webbing's cobweb at the struck player's feet, still needs the holder's build rights, and the events claim mods see carry the holder. For `action_on_being_used` the holder is the player who was clicked. On a mob target `target_action` runs no block-changing verb, so nothing is checked or placed. |
 | Operators | Vanilla exempts operators from spawn protection, so they are exempt here too. Claim mods apply their own admin bypass, because the events carry the player. |
 | Single player and LAN | Spawn protection only exists on a dedicated server, so there only adventure mode, the world border and claim mods refuse anything. |
 | `active_place_block` | Nothing is placed, the player sees "You can't build here", and no cooldown, hunger or resource is spent. |
