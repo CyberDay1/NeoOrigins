@@ -245,7 +245,7 @@ Active ability that swaps positions with the entity the player is looking at: th
 
 ## `neoorigins:active_fireball`
 
-Active ability that shoots a spread of 3 to 4 small (blaze-style) fireballs in the player's look direction. Each one sets what it hits on fire; they do not explode.
+Active ability that shoots a spread of 3 to 4 small (blaze-style) fireballs in the player's look direction. Each one sets what it hits on fire; they do not explode. Fire is not lit where the player could not build (see [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers)).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -316,6 +316,8 @@ Active ability that shoots a wind charge in the player's look direction. On impa
 ## `neoorigins:active_place_block`
 
 Active ability that places a specific block at the surface the player is looking at, up to a maximum range.
+
+The block is only placed where the player could build by hand: not inside spawn protection, outside the world border, in adventure mode, or where a claim mod refuses it. A refused use places nothing, shows "You can't build here" and spends no cooldown, hunger or resource. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

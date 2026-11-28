@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "La tua origine non permette lo scavo a vena.",
   "neoorigins.sleep.remember_spawn": "Non hai bisogno di dormire — ma ricorderai questo luogo.",
   "message.neoorigins.food_restriction.cannot_eat": "La tua dieta ti vieta questo cibo.",
+  "message.neoorigins.build_protected": "Non puoi costruire qui",
   "origins.layer.origin": "Origine",
   "origins.layer.class": "Classe",
   "screen.neoorigins.choose_origin": "Scegli la tua origine",

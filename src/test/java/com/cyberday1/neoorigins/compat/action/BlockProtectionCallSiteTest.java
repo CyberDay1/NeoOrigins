@@ -1,0 +1,200 @@
+package com.cyberday1.neoorigins.compat.action;
+
+import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.rig.BlockEditLevel;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
+import com.cyberday1.neoorigins.service.ActionContextHolder;
+import com.cyberday1.neoorigins.service.BlockPlacementGuard;
+import com.cyberday1.neoorigins.service.EventPowerIndex;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Every block-changing action verb asks BlockPlacementGuard before it changes a block. */
+// hub: neoorigins/block-placement-guard.md
+class BlockProtectionCallSiteTest {
+
+    private static final BlockPos POS = new BlockPos(0, 64, 0);
+
+    private static boolean loadedAdmin;
+    private static boolean priorRespect;
+
+    private BlockEditLevel world;
+
+    @BeforeAll
+    static void boot() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        loadedAdmin = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
+        priorRespect = AdminConfig.RESPECT_BUILD_PROTECTION.get();
+        AdminConfig.RESPECT_BUILD_PROTECTION.set(true);
+    }
+
+    @AfterAll
+    static void restore() {
+        AdminConfig.RESPECT_BUILD_PROTECTION.set(priorRespect);
+        if (loadedAdmin) InMemoryConfig.unload(AdminConfig.SPEC);
+    }
+
+    @BeforeEach
+    void freshWorld() {
+        world = new BlockEditLevel();
+    }
+
+    private ServerPlayer actor(boolean mayBuild) {
+        ServerPlayer sp = world.player(mayBuild);
+        Mockito.when(sp.blockPosition()).thenReturn(POS);
+        Mockito.when(sp.position()).thenReturn(Vec3.atCenterOf(POS));
+        Mockito.when(sp.getBoundingBox()).thenReturn(new AABB(POS));
+        Mockito.when(sp.getUUID()).thenReturn(UUID.randomUUID());
+        Mockito.when(world.level.getEntitiesOfClass(Mockito.eq(LivingEntity.class), Mockito.any(AABB.class)))
+            .thenReturn(List.of());
+        return sp;
+    }
+
+    private static JsonObject json(String s) {
+        return JsonParser.parseString(s).getAsJsonObject();
+    }
+
+    /** Runs an entity action with the block at {@code pos} as its target, as a projectile hit would. */
+    private void onBlock(EntityAction action, ServerPlayer actor, BlockPos pos) {
+        Object prev = ActionContextHolder.set(new EventPowerIndex.BlockHitContext(world.level, pos));
+        try {
+            action.execute(actor);
+        } finally {
+            ActionContextHolder.restore(prev);
+        }
+    }
+
+    @Test
+    void setBlockAtTheFeetIsRefusedInsideSpawnProtection() {
+        EntityAction set = ActionParser.parse(json("{\"type\":\"neoorigins:set_block\",\"block\":\"minecraft:cobweb\"}"), "test");
+        world.spawnProtected.add(POS);
+        set.execute(actor(true));
+        assertEquals(0, world.writes);
+
+        world.spawnProtected.clear();
+        set.execute(actor(true));
+        assertSame(Blocks.COBWEB, world.at(POS).getBlock());
+    }
+
+    @Test
+    void setBlockOnATargetedBlockIsRefusedInAdventure() {
+        EntityAction set = ActionParser.parse(json("{\"type\":\"neoorigins:set_block\",\"block\":\"minecraft:air\"}"), "test");
+        world.blocks.put(POS, Blocks.SCULK.defaultBlockState());
+        onBlock(set, actor(false), POS);
+        assertSame(Blocks.SCULK, world.at(POS).getBlock());
+        onBlock(set, actor(true), POS);
+        assertTrue(world.at(POS).isAir());
+    }
+
+    @Test
+    void transformBlockIsRefusedInsideSpawnProtection() {
+        EntityAction transform = ActionParser.parse(json(
+            "{\"type\":\"neoorigins:transform_block\",\"from\":\"minecraft:stone\",\"to\":\"minecraft:gold_block\"}"), "test");
+        world.blocks.put(POS, Blocks.STONE.defaultBlockState());
+        world.spawnProtected.add(POS);
+        onBlock(transform, actor(true), POS);
+        assertSame(Blocks.STONE, world.at(POS).getBlock());
+        world.spawnProtected.clear();
+        onBlock(transform, actor(true), POS);
+        assertSame(Blocks.GOLD_BLOCK, world.at(POS).getBlock());
+    }
+
+    @Test
+    void theBlockTargetVerbsAreRefusedWithoutBuildRights() {
+        ServerPlayer adventurer = actor(false);
+        ServerPlayer builder = actor(true);
+        String[][] cases = {
+            {"strip", "minecraft:oak_log", "minecraft:stripped_oak_log"},
+            {"till", "minecraft:dirt", "minecraft:farmland"},
+            {"path", "minecraft:grass_block", "minecraft:dirt_path"},
+            {"set_block\",\"block\":\"minecraft:glass", "minecraft:stone", "minecraft:glass"},
+            {"transform_block\",\"to\":\"minecraft:glass", "minecraft:stone", "minecraft:glass"},
+        };
+        for (String[] c : cases) {
+            BlockTargetAction verb = BlockTargetActionParser.parse(json("{\"type\":\"neoorigins:" + c[0] + "\"}"), "test");
+            var from = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(c[1]));
+            var to = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(c[2]));
+            world.blocks.put(POS, from.defaultBlockState());
+            verb.execute(world.level, POS, adventurer);
+            assertSame(from, world.at(POS).getBlock(), c[0] + " ran without build rights");
+            verb.execute(world.level, POS, builder);
+            assertSame(to, world.at(POS).getBlock(), c[0] + " no longer works where building is allowed");
+        }
+    }
+
+    @Test
+    void growIsRefusedInsideSpawnProtection() throws ReflectiveOperationException {
+        Field random = Level.class.getDeclaredField("random");
+        random.setAccessible(true);
+        RandomSource rng = RandomSource.create(1L);
+        random.set(world.level, rng);
+        Mockito.when(world.level.getRandom()).thenReturn(rng);
+        BlockTargetAction grow = BlockTargetActionParser.parse(json("{\"type\":\"neoorigins:grow\"}"), "test");
+        world.blocks.put(POS, Blocks.WHEAT.defaultBlockState());
+        world.spawnProtected.add(POS);
+        grow.execute(world.level, POS, actor(true));
+        assertEquals(0, world.at(POS).getValue(CropBlock.AGE));
+        world.spawnProtected.clear();
+        grow.execute(world.level, POS, actor(true));
+        assertTrue(world.at(POS).getValue(CropBlock.AGE) > 0);
+    }
+
+    @Test
+    void anAreaOfEffectChecksEachPosition() {
+        EntityAction aoe = ActionParser.parse(json("{\"type\":\"neoorigins:area_of_effect\",\"radius\":1,"
+            + "\"block_action\":{\"type\":\"neoorigins:set_block\",\"block\":\"minecraft:glass\"}}"), "test");
+        ServerPlayer caster = actor(true);
+        world.spawnProtected.add(POS);
+        aoe.execute(caster);
+        assertTrue(world.at(POS).isAir(), "the protected centre was set");
+        assertTrue(world.writes > 0, "the open positions around it should still be set");
+    }
+
+    @Test
+    void flameBreathFireIsRoutedThroughTheGuard() {
+        // The harness applies our mixins; a missing or mistargeted one leaves no merged handler.
+        assertTrue(java.util.Arrays.stream(SmallFireball.class.getDeclaredMethods())
+            .anyMatch(m -> m.getName().contains("guardPlayerFire")), "SmallFireballPowerFireMixin did not apply");
+    }
+
+    @Test
+    void aDestructiveExplodeRunsWithItsOwnerRecorded() {
+        ServerPlayer caster = actor(true);
+        world.spawnProtected.add(POS);
+        List<BlockPos> blast = new ArrayList<>(List.of(POS, POS.east()));
+        Mockito.doAnswer(inv -> {
+            BlockPlacementGuard.filterExplosion(world.level, blast);
+            return null;
+        }).when(world.level).explode(Mockito.any(), Mockito.anyDouble(), Mockito.anyDouble(), Mockito.anyDouble(),
+            Mockito.anyFloat(), Mockito.anyBoolean(), Mockito.any(Level.ExplosionInteraction.class));
+        ActionParser.parse(json("{\"type\":\"neoorigins:explode\",\"destruction_type\":\"break\"}"), "test").execute(caster);
+        assertEquals(List.of(POS.east()), blast);
+    }
+}

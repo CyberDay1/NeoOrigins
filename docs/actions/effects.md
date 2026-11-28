@@ -672,6 +672,8 @@ Written as `tellraw @s {"Triggered"}`, the same command does not parse, because 
 
 Runs only on the server side, and a blank `command` does nothing.
 
+Commands are not checked against [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers): a command such as `setblock` or `fill` changes blocks wherever it is aimed. Servers can add those roots to `command_power_blacklist`.
+
 A command that does not parse is logged with the id of the power that ran it (or only the site, when no power is known) and the game's own reason for refusing it, once for each combination of power, site and command text. Because output is suppressed, that log line is the only report a syntax error produces: the action itself runs nothing and raises nothing.
 
 Up to 2.2.29 no such line was written: a command that did not parse was dropped with nothing in the log.
@@ -776,6 +778,8 @@ Use `rolls: N` to repeat the pick (with replacement); same item type can win mul
 Replaces a block with the given block's default state. When the action runs inside a block context — a `block_use` or bonemeal interaction, a projectile or raycast block hit, or a `block_action_at` / `offset` wrapper — it replaces the block that context resolved to. With no block context active it falls back to the block at the target's feet (their `blockPosition`).
 
 It is also a block-target verb, so it can be named directly inside `block_target_action` alongside `strip`, `till`, `path`, `grow` and `transform_block`.
+
+Nothing is placed where the player could not build by hand (spawn protection, the world border, adventure mode, claim mods). That position is skipped without a message. Placing `minecraft:air` counts as breaking the block. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -889,6 +893,8 @@ Creates an explosion centred on the target.
 ```
 
 Server-side only.
+
+A destructive or fire-making explosion leaves alone every block the player could not build at (spawn protection, the world border, adventure mode); entities are still hurt. Claim mods apply their own explosion settings. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
 The explosion is always created at the player, whatever position the surrounding action resolved. At most four are created per player per tick, counted across every action that asks for one; the fifth and later in the same tick are skipped without a message. They all land on the same player, and hurt immunity after the first absorbs most of what the rest would deal, so the extras cost server time without adding effect.
 

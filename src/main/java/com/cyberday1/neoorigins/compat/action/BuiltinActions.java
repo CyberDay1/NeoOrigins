@@ -467,8 +467,14 @@ public final class BuiltinActions {
                     var blockInteraction = destructive
                         ? net.minecraft.world.level.Level.ExplosionInteraction.BLOCK
                         : net.minecraft.world.level.Level.ExplosionInteraction.NONE;
-                    sl.explode(player, player.getX(), player.getY(), player.getZ(), power,
-                        fire, blockInteraction);
+                    if (!destructive && !fire) {
+                        sl.explode(player, player.getX(), player.getY(), player.getZ(), power,
+                            fire, blockInteraction);
+                        return;
+                    }
+                    // Protected blocks are dropped from the blast in WorldPowerEvents#onPowerExplosion.
+                    com.cyberday1.neoorigins.service.BlockPlacementGuard.explodeAs(player, () -> sl.explode(player,
+                        player.getX(), player.getY(), player.getZ(), power, fire, blockInteraction));
                 };
             },
             List.of(
@@ -654,8 +660,8 @@ public final class BuiltinActions {
                         player.level() instanceof net.minecraft.server.level.ServerLevel sl ? sl : null;
                     ActionParser.BlockTarget bt = ActionParser.extractBlockTarget(
                         com.cyberday1.neoorigins.service.ActionContextHolder.get(), actorLevel);
-                    if (bt != null) applySetBlock(bt.level(), bt.pos(), block, keep);
-                    else applySetBlock(player.level(), player.blockPosition(), block, keep);
+                    if (bt != null) applySetBlock(bt.level(), bt.pos(), block, keep, player);
+                    else applySetBlock(player.level(), player.blockPosition(), block, keep, player);
                 };
             },
             List.of(
@@ -2310,7 +2316,7 @@ public final class BuiltinActions {
                     resolveBlockOrNull(json.has("from") ? json.get("from").getAsString() : null, "transform_block.from");
                 final net.minecraft.world.level.block.Block to =
                     resolveBlockOrNull(json.has("to") ? json.get("to").getAsString() : null, "transform_block.to");
-                return blockTargetEntityAction((level, pos, actor) -> applyTransformBlock(level, pos, from, to));
+                return blockTargetEntityAction((level, pos, actor) -> applyTransformBlock(level, pos, from, to, actor));
             },
             List.of(
                 new FieldSpec("from", FormFieldSpec.Kind.STRING, false)
@@ -3753,7 +3759,7 @@ public final class BuiltinActions {
      * strip — axe-strip the block at {@code pos} (log → stripped log, wood →
      * stripped wood) using {@link #stripMap()} (mirroring vanilla's protected
      * {@code AxeItem.STRIPPABLES}), preserving block state (axis/orientation).
-     * No-op when the block has no strip mapping. {@code actor} unused.
+     * No-op when the block has no strip mapping, or when {@code actor} may not edit it.
      */
     static void applyStrip(net.minecraft.server.level.ServerLevel level,
                            net.minecraft.core.BlockPos pos,
@@ -3769,7 +3775,7 @@ public final class BuiltinActions {
             out = out.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS,
                 state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS));
         }
-        level.setBlockAndUpdate(pos, out);
+        if (!guardedSet(level, pos, out, actor)) return;
         level.playSound(null, pos, net.minecraft.sounds.SoundEvents.AXE_STRIP,
             net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
     }
@@ -3796,7 +3802,7 @@ public final class BuiltinActions {
         }
         // Vanilla only tills when there's space above the block.
         if (!level.getBlockState(pos.above()).isAir()) return;
-        level.setBlockAndUpdate(pos, out);
+        if (!guardedSet(level, pos, out, actor)) return;
         level.playSound(null, pos, net.minecraft.sounds.SoundEvents.HOE_TILL,
             net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
     }
@@ -3819,7 +3825,7 @@ public final class BuiltinActions {
             return;
         }
         if (!level.getBlockState(pos.above()).isAir()) return;
-        level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
+        if (!guardedSet(level, pos, net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState(), actor)) return;
         level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SHOVEL_FLATTEN,
             net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
     }
@@ -3837,6 +3843,8 @@ public final class BuiltinActions {
         net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock bonemealable)) return;
         if (!bonemealable.isValidBonemealTarget(level, pos, state)) return;
+        // Growth can place a whole tree, so it is asked about up front rather than captured.
+        if (actor != null && !com.cyberday1.neoorigins.service.BlockPlacementGuard.mayChangeUncaptured(actor, level, pos)) return;
         if (!bonemealable.isBonemealSuccess(level, level.getRandom(), pos, state)) return;
         bonemealable.performBonemeal(level, level.getRandom(), pos, state);
         level.levelEvent(1505 /* BONEMEAL_USE growth particles */, pos, 15);
@@ -3851,10 +3859,11 @@ public final class BuiltinActions {
     static void applyTransformBlock(net.minecraft.server.level.ServerLevel level,
                                     net.minecraft.core.BlockPos pos,
                                     net.minecraft.world.level.block.Block from,
-                                    net.minecraft.world.level.block.Block to) {
+                                    net.minecraft.world.level.block.Block to,
+                                    net.minecraft.server.level.ServerPlayer actor) {
         if (to == null) return;
         if (from != null && level.getBlockState(pos).getBlock() != from) return;
-        level.setBlockAndUpdate(pos, to.defaultBlockState());
+        guardedSet(level, pos, to.defaultBlockState(), actor);
     }
 
     /**
@@ -3862,15 +3871,37 @@ public final class BuiltinActions {
      * the entity-side {@code set_block} registration (which passes the player's
      * own position) and the block-side one in {@link BlockTargetActionParser}
      * (which passes the targeted position). {@code keep} makes it place only
-     * into air. No-op when the block is null (unknown id, already warned).
+     * into air. No-op when the block is null (unknown id, already warned) or
+     * {@code actor} may not edit there.
      */
     static void applySetBlock(net.minecraft.world.level.Level level,
                               net.minecraft.core.BlockPos pos,
                               net.minecraft.world.level.block.Block block,
-                              boolean keep) {
+                              boolean keep,
+                              net.minecraft.server.level.ServerPlayer actor) {
         if (block == null) return;
         if (keep && !level.getBlockState(pos).isAir()) return;
-        level.setBlock(pos, block.defaultBlockState(), 3);
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+            guardedSet(sl, pos, block.defaultBlockState(), actor);
+        } else {
+            level.setBlock(pos, block.defaultBlockState(), 3);
+        }
+    }
+
+    /**
+     * Sets a block for {@code actor} through BlockPlacementGuard (build rights,
+     * spawn protection, claim mods). False when refused. With no actor it sets
+     * the block as before.
+     */
+    static boolean guardedSet(net.minecraft.server.level.ServerLevel level,
+                              net.minecraft.core.BlockPos pos,
+                              net.minecraft.world.level.block.state.BlockState state,
+                              net.minecraft.server.level.ServerPlayer actor) {
+        if (actor == null) {
+            level.setBlockAndUpdate(pos, state);
+            return true;
+        }
+        return com.cyberday1.neoorigins.service.BlockPlacementGuard.place(actor, level, pos, state) != com.cyberday1.neoorigins.service.BlockPlacementGuard.Result.REFUSED;
     }
 
     /** Descriptor for the given canonical {@code "neoorigins:<verb>"} id, or {@code null}. */

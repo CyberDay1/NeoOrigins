@@ -10,6 +10,7 @@
   "neoorigins.ultimine.no_power": "Your origin can't vein-mine.",
   "neoorigins.sleep.remember_spawn": "You don't need sleep — but you remember this place.",
   "message.neoorigins.food_restriction.cannot_eat": "Your diet forbids this food.",
+  "message.neoorigins.build_protected": "You can't build here",
   "origins.layer.origin": "Origin",
   "origins.layer.class": "Class",
   "screen.neoorigins.choose_origin": "Choose Your Origin",

@@ -1,6 +1,9 @@
 package com.cyberday1.neoorigins.content;
 
+import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
@@ -15,7 +18,8 @@ import net.minecraft.world.phys.HitResult;
  * Arachnid cobweb projectile — throwable that places a cobweb block at the
  * impact point. Block hits place on the face the projectile struck; entity
  * hits place at the entity's current block position so vanilla cobweb
- * slowdown can apply.
+ * slowdown can apply. A player-thrown web is not placed where that player could
+ * not build (BlockPlacementGuard).
  */
 public class CobwebProjectileEntity extends ThrowableItemProjectile {
 
@@ -36,7 +40,11 @@ public class CobwebProjectileEntity extends ThrowableItemProjectile {
         if (target != null) {
             var state = this.level().getBlockState(target);
             if (state.canBeReplaced()) {
-                this.level().setBlock(target, Blocks.COBWEB.defaultBlockState(), 3);
+                if (this.getOwner() instanceof ServerPlayer owner && this.level() instanceof ServerLevel sl) {
+                    BlockPlacementGuard.place(owner, sl, target, Blocks.COBWEB.defaultBlockState());
+                } else {
+                    this.level().setBlock(target, Blocks.COBWEB.defaultBlockState(), 3);
+                }
             }
         }
         this.discard();

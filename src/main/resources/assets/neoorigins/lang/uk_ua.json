@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Ваше походження не вміє видобувати цілі жили.",
   "neoorigins.sleep.remember_spawn": "Вам не потрібен сон — але ви запам'ятовуєте це місце.",
   "message.neoorigins.food_restriction.cannot_eat": "Ваша дієта забороняє цю їжу.",
+  "message.neoorigins.build_protected": "Тут не можна будувати",
   "origins.layer.origin": "Походження",
   "origins.layer.class": "Клас",
   "screen.neoorigins.choose_origin": "Оберіть своє походження",
