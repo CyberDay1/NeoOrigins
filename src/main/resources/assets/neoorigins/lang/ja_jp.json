@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "あなたのオリジンは一括採掘ができません。",
   "neoorigins.sleep.remember_spawn": "眠る必要はない — しかし、この場所は覚えておこう。",
   "message.neoorigins.food_restriction.cannot_eat": "あなたの食性では、この食べ物は口にできません。",
+  "message.neoorigins.build_protected": "ここには建築できません",
   "origins.layer.origin": "オリジン",
   "origins.layer.class": "クラス",
   "screen.neoorigins.choose_origin": "オリジンを選択",

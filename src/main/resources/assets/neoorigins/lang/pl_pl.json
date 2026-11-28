@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Twoje pochodzenie nie potrafi wykopywać całych żył.",
   "neoorigins.sleep.remember_spawn": "Nie potrzebujesz snu — ale zapamiętujesz to miejsce.",
   "message.neoorigins.food_restriction.cannot_eat": "Twoja dieta zabrania tego jedzenia.",
+  "message.neoorigins.build_protected": "Nie możesz tutaj budować",
   "origins.layer.origin": "Pochodzenie",
   "origins.layer.class": "Klasa",
   "screen.neoorigins.choose_origin": "Wybierz swoje pochodzenie",

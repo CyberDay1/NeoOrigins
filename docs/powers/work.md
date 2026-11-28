@@ -86,6 +86,8 @@ No additional fields beyond `name` and `description`.
 
 When the player breaks a log with an axe, all connected logs above it are broken too (the search never goes downward). Skipped while sneaking so players can still harvest single logs. An axe is any item in `#minecraft:axes`, modded axes included; with an empty main hand, a `bare_hand_tool` axe counts.
 
+Each extra log is checked like a log the player broke by hand: a log inside spawn protection or a claim stays, and so do the logs above it that the search could only reach through it. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
+
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `max_blocks` | int | no | `64` | Maximum connected logs to break per activation, not counting the log you chopped. Values below 64 have no effect: the limit is never lower than 64. |

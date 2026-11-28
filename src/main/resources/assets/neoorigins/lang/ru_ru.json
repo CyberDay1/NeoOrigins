@@ -4,6 +4,7 @@
   "neoorigins.ultimine.no_power": "Ваше происхождение не может использовать жильную добычу.",
   "neoorigins.sleep.remember_spawn": "Вам не нужно спать — но вы помните это место.",
   "message.neoorigins.food_restriction.cannot_eat": "Ваша диета запрещает эту еду.",
+  "message.neoorigins.build_protected": "Здесь нельзя строить",
   "origins.layer.origin": "Происхождение",
   "origins.layer.class": "Класс",
   "screen.neoorigins.choose_origin": "Выберите своё происхождение",

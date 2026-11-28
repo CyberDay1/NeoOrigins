@@ -59,6 +59,7 @@
     "ExhaustionMiningMixin",
     "ExhaustionJumpMixin",
     "ExhaustionMovementMixin",
+    "SmallFireballPowerFireMixin",
     "recipe.CraftingMenuOriginContextMixin",
     "recipe.RecipeManagerReplaceMixin",
     "recipe.ResultSlotOriginContextMixin"
