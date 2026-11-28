@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.event;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.power.builtin.*;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import com.cyberday1.neoorigins.service.PersonalSpace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -219,6 +220,8 @@ public class WorldPowerEvents {
 
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        // A power's own break probe: no felling, bonus drops or block_break powers.
+        if (BlockPlacementGuard.isProbing()) return;
         if (event.isCanceled()) return;
         if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
@@ -323,6 +326,8 @@ public class WorldPowerEvents {
 
     @SubscribeEvent
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
+        // Power-placed blocks never dispatched block_place; the probe keeps it that way.
+        if (BlockPlacementGuard.isProbing()) return;
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
             sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.BLOCK_PLACE, event);
@@ -391,6 +396,7 @@ public class WorldPowerEvents {
      */
     @SubscribeEvent
     public static void onPlayerPlaceLog(BlockEvent.EntityPlaceEvent event) {
+        if (BlockPlacementGuard.isProbing()) return;
         if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player)) return;
         if (event.getLevel().isClientSide()) return;
         BlockState placed = event.getPlacedBlock();

@@ -17,7 +17,8 @@ import java.util.Set;
  *
  * <p>Server-operator policy knobs: the command-power blacklist, command
  * access ({@code public_origin_get}), per-power dimension restrictions,
- * unique-origin layers, the global taming/scare entity blacklist, compat
+ * unique-origin layers, build protection for block-changing powers, the
+ * global taming/scare entity blacklist, compat
  * origin filtering and debug flags. COMMON loads early enough to be readable
  * during the boot-time datapack reload; it is not synced to clients.
  *
@@ -198,6 +199,34 @@ public final class AdminConfig {
             if (blocked.equalsIgnoreCase(root)) return true;
         }
         return false;
+    }
+
+    // ── World protection ────────────────────────────────────────────────
+    public static final ModConfigSpec.BooleanValue RESPECT_BUILD_PROTECTION;
+
+    static {
+        BUILDER.comment(
+            "Build protection for powers that place, change or break blocks."
+        ).push("world_protection");
+
+        RESPECT_BUILD_PROTECTION = BUILDER
+            .comment("When true, a power changes a block only where the player could build",
+                     "by hand: not inside spawn protection, outside the world border or in",
+                     "adventure mode, and not where a claim mod (FTB Chunks and similar)",
+                     "cancels the block place or break event. Set to false to let powers",
+                     "ignore all of these.")
+            .define("respect_build_protection", true);
+
+        BUILDER.pop();
+    }
+
+    /** True when block-changing powers honour build rights and claims. True if the config is not loaded yet. */
+    public static boolean respectBuildProtection() {
+        try {
+            return RESPECT_BUILD_PROTECTION.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 
     // ── Taming / scare entity exclusions ────────────────────────────────
