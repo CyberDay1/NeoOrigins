@@ -270,7 +270,10 @@ public class CompatEventPowers {
         boolean any = false;
         for (var entry : entries.values()) {
             if (!entry.condition().test(sp, holder)) continue;
-            entry.action().execute(sp, holder);
+            // The power is the clicked player's, so block changes check their rights.
+            var priorHolder = com.cyberday1.neoorigins.service.BlockPlacementGuard.enterHolder(holder);
+            try { entry.action().execute(sp, holder); }
+            finally { com.cyberday1.neoorigins.service.BlockPlacementGuard.restoreHolder(priorHolder); }
             any = true;
         }
         if (any) {

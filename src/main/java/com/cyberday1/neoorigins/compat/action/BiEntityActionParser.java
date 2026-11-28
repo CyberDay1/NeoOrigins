@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.compat.action;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatWarningCollector;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
+import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
@@ -157,7 +158,8 @@ public final class BiEntityActionParser {
         return (actor, target) -> {
             if (target instanceof ServerPlayer sp) {
                 Object prev = ActionContextHolder.set(new EventPowerIndex.EntityInteractContext(actor));
-                try { playerAction.execute(sp); }
+                // Block changes check the caster's build rights, not the target's.
+                try { BlockPlacementGuard.onBehalfOf(actor, () -> playerAction.execute(sp)); }
                 finally { ActionContextHolder.restore(prev); }
             } else if (mobAction != null) {
                 // Non-player target, generalizable verb — run it on the mob.
@@ -199,7 +201,7 @@ public final class BiEntityActionParser {
         // Apoli's invert swaps actor and target before executing the inner action.
         return (actor, target) -> {
             if (target instanceof ServerPlayer tsp) {
-                action.execute(tsp, actor);
+                BlockPlacementGuard.onBehalfOf(actor, () -> action.execute(tsp, actor));
             }
             // If target isn't a player, we can't swap (actor must be ServerPlayer).
         };

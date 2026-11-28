@@ -209,7 +209,7 @@ public class ActionOnHitPower extends PowerType<ActionOnHitPower.Config> {
             if (target instanceof ServerPlayer sp) {
                 Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
                     new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(actor));
-                try { playerAction.execute(sp); }
+                try { com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(actor, () -> playerAction.execute(sp)); }
                 finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
             } else if (mobAction != null) {
                 mobAction.execute(target, actor);
