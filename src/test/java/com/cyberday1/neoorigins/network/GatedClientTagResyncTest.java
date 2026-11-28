@@ -12,6 +12,7 @@ import com.cyberday1.neoorigins.power.builtin.WalkOnFluidPower;
 import com.cyberday1.neoorigins.power.builtin.WallClimbingPower;
 import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.RealDatapack;
+import com.cyberday1.neoorigins.util.WallGrip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,11 +41,14 @@ class GatedClientTagResyncTest {
     private static final ResourceLocation NIGHT_EYES = ResourceLocation.fromNamespaceAndPath("testmod", "night_eyes");
     private static final ResourceLocation CLIMB = ResourceLocation.fromNamespaceAndPath("testmod", "gated_climb");
     private static final ResourceLocation WEB = ResourceLocation.fromNamespaceAndPath("testmod", "gated_web_climb");
+    private static final ResourceLocation CLIMB_NO_HOLD = ResourceLocation.fromNamespaceAndPath("testmod", "climb_no_hold");
+    private static final ResourceLocation HOLD = ResourceLocation.fromNamespaceAndPath("testmod", "gated_hold");
     private static final ResourceLocation SOURCE = ResourceLocation.fromNamespaceAndPath("testmod", "test");
     private static final AtomicBoolean WATER_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean EYES_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean CLIMB_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean WEB_OPEN = new AtomicBoolean(true);
+    private static final AtomicBoolean HOLD_OPEN = new AtomicBoolean(true);
 
     private static boolean loadedAdmin;
     private static boolean loadedToggles;
@@ -66,6 +70,11 @@ class GatedClientTagResyncTest {
         NeoOriginsAPI.registerPower(WEB, new CobwebAffinityPower(), new CobwebAffinityPower.Config(true, ""),
             PowerDisplay.of(Component.literal("Web climb"), Component.literal("test")),
             CodePowerOptions.builder().condition(p -> WEB_OPEN.get()).build());
+        NeoOriginsAPI.registerPower(CLIMB_NO_HOLD, new WallClimbingPower(), new WallClimbingPower.Config(false, ""),
+            PowerDisplay.of(Component.literal("Climb, no hold"), Component.literal("test")));
+        NeoOriginsAPI.registerPower(HOLD, new WallClimbingPower(), new WallClimbingPower.Config(true, ""),
+            PowerDisplay.of(Component.literal("Hold"), Component.literal("test")),
+            CodePowerOptions.builder().condition(p -> HOLD_OPEN.get()).build());
     }
 
     @AfterAll
@@ -74,6 +83,8 @@ class GatedClientTagResyncTest {
         PowerDataManager.INSTANCE.unregisterCodePower(NIGHT_EYES);
         PowerDataManager.INSTANCE.unregisterCodePower(CLIMB);
         PowerDataManager.INSTANCE.unregisterCodePower(WEB);
+        PowerDataManager.INSTANCE.unregisterCodePower(CLIMB_NO_HOLD);
+        PowerDataManager.INSTANCE.unregisterCodePower(HOLD);
         if (loadedAdmin) InMemoryConfig.unload(AdminConfig.SPEC);
         if (loadedToggles) InMemoryConfig.unload(ContentTogglesConfig.SPEC);
     }
@@ -84,6 +95,7 @@ class GatedClientTagResyncTest {
         EYES_OPEN.set(true);
         CLIMB_OPEN.set(true);
         WEB_OPEN.set(true);
+        HOLD_OPEN.set(true);
     }
 
     @Test
@@ -188,6 +200,33 @@ class GatedClientTagResyncTest {
         NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
         assertEquals(base + 2, syncCount(sp), "web_climb resyncs inside the window");
         assertFalse(lastCaps(sp).contains(CobwebAffinityPower.WEB_CLIMB));
+
+        NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
+    }
+
+    @Test
+    void theHoldTagAloneResyncsInsideTheWindow() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(sp, CLIMB_NO_HOLD, SOURCE);
+        NeoOriginsAPI.grantPower(sp, HOLD, SOURCE);
+        sp.tickCount = 0;
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+        assertTrue(lastCaps(sp).contains(WallGrip.HOLD));
+
+        WATER_OPEN.set(false);
+        int base = syncCount(sp);
+        sp.tickCount = 100;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 1, syncCount(sp), "the first flip opens the throttle window");
+
+        // wall_climb stays on from the other power, so only the hold tag flips.
+        HOLD_OPEN.set(false);
+        sp.tickCount = 101;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(base + 2, syncCount(sp), "the hold tag resyncs inside the window");
+        assertFalse(lastCaps(sp).contains(WallGrip.HOLD));
+        assertTrue(lastCaps(sp).contains("wall_climb"));
 
         NeoOriginsNetwork.clearPhaseGate(sp.getUUID());
     }

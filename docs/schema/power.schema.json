@@ -8673,6 +8673,11 @@
         "type": {
           "const": "neoorigins:wall_climbing"
         },
+        "allow_holding": {
+          "description": "If true, sneaking while touching a wall holds the player in place; release sneak to drop (default true).",
+          "type": "boolean",
+          "default": true
+        },
         "condition": {
           "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
           "$ref": "condition.schema.json"

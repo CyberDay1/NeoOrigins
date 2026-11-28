@@ -391,7 +391,9 @@ public final class BuiltinPowers {
         define("no_natural_regen",         NoNaturalRegenPower.class,         List.of());
         define("no_projectile_divergence", NoProjectileDivergencePower.class, List.of());
         define("underwater_mining_speed",  UnderwaterMiningSpeedPower.class,  List.of());
-        define("wall_climbing",            WallClimbingPower.class,           List.of());
+        define("wall_climbing",            WallClimbingPower.class,           List.of(
+            new FieldSpec("allow_holding", Kind.BOOLEAN, false)
+                .def(true).doc("If true, sneaking while touching a wall holds the player in place; release sneak to drop (default true).")));
         // Not a marker despite sitting in this group: `record Config(String type,
         // boolean enabled)` carries the kill switch, and the empty field list used
         // to hide it from the schema AND silence the parity guard (which only warns

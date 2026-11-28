@@ -1052,7 +1052,7 @@ True when the player is currently on a climbable block (vanilla ladder, vine, or
 
 ## `neoorigins:climbing_gate`
 
-Internal state machine that drives conditioned `origins:climbing` powers. It is emitted by the compat translator when a climbing power carries a `condition` / `hold_condition`, so it is not normally hand-authored, documented for completeness and for authors debugging converted Apoli packs. It tracks per-player climb state: climbing starts while `condition` holds and, when `allow_holding`, keeps going while the player is airborne until `hold_condition` fails or they touch the ground.
+Internal state machine that drives conditioned `origins:climbing` powers. It is emitted by the compat translator when a climbing power carries a `condition` / `hold_condition`, so it is not normally hand-authored, documented for completeness and for authors debugging converted Apoli packs. It tracks per-player climb state: climbing starts while `condition` holds and, when `allow_holding`, keeps going while the player is airborne until `hold_condition` fails or they touch the ground. The gate only decides whether the power is on. Holding still on a wall is sneaking against it, set by `wall_climbing`'s own `allow_holding`, which the translator copies onto the power too.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

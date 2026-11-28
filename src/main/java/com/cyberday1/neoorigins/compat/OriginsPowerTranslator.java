@@ -506,11 +506,13 @@ public final class OriginsPowerTranslator {
      * power_condition, which carries the hold state machine. Emitting the gate
      * here (instead of letting passThroughUnhandledKeys route the raw condition)
      * is what preserves hold semantics — the plain routing would drop
-     * hold_condition entirely.
+     * hold_condition entirely. {@code allow_holding} is also copied onto the
+     * power itself, where it turns the sneak-hold on a wall on or off.
      */
     private static Optional<JsonObject> translateClimbing(JsonObject src) {
         JsonObject out = new JsonObject();
         out.addProperty("type", "neoorigins:wall_climbing");
+        if (src.has("allow_holding")) out.add("allow_holding", src.get("allow_holding").deepCopy());
         if (!src.has("condition") && !src.has("hold_condition")) {
             return Optional.of(out);
         }
