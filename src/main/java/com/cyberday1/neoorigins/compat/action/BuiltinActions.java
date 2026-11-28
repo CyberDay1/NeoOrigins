@@ -1635,8 +1635,13 @@ public final class BuiltinActions {
                     if (player.level().getServer() != null) {
                         long target = player.level().getServer().getTickCount() + ticks;
                         Object captured = DelayedContext.capture();
+                        // The holder whose rights count goes with the action, as the context does.
+                        net.minecraft.server.level.ServerPlayer holder = com.cyberday1.neoorigins.service.BlockPlacementGuard.holderOf(player);
                         com.cyberday1.neoorigins.compat.CompatTickScheduler.schedule(target, player,
-                            p -> DelayedContext.run(captured, () -> action.execute(p)));
+                            p -> DelayedContext.run(captured, () -> {
+                                if (holder == player) { action.execute(p); return; }
+                                com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(com.cyberday1.neoorigins.service.BlockPlacementGuard.live(holder), () -> action.execute(p));
+                            }));
                     }
                 };
             },
@@ -1738,7 +1743,8 @@ public final class BuiltinActions {
                         // published so any nested actor-facing sub-action resolves.
                         Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
                             new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(actor));
-                        try { playerAction.execute(tp); }
+                        // Block changes still check the caster's build rights, not the target's.
+                        try { com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(actor, () -> playerAction.execute(tp)); }
                         finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
                     } else if (mobAction != null) {
                         // Non-player mob target: run the entity-general TargetAction subset.
@@ -1834,7 +1840,7 @@ public final class BuiltinActions {
                 return player -> {
                     for (var passenger : player.getPassengers()) {
                         if (passenger instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            fInner.execute(sp);
+                            com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(player, () -> fInner.execute(sp));
                         }
                     }
                 };
@@ -1862,7 +1868,7 @@ public final class BuiltinActions {
                 final EntityAction fInner = inner;
                 return player -> {
                     if (player.getVehicle() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        fInner.execute(sp);
+                        com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(player, () -> fInner.execute(sp));
                     }
                 };
             },
@@ -2592,8 +2598,13 @@ public final class BuiltinActions {
                             applyProjectileAction(entity, player, projectileActionJson, sl);
                         }
                         if (onHitAction != null) {
+                            // Fired from an action run on another player: the hit still uses the holder's rights.
+                            var holder = com.cyberday1.neoorigins.service.BlockPlacementGuard.holderOf(player);
+                            EntityAction hit = holder == player ? onHitAction
+                                : p -> com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(
+                                    com.cyberday1.neoorigins.service.BlockPlacementGuard.live(holder), () -> onHitAction.execute(p));
                             com.cyberday1.neoorigins.service.ProjectileActionRegistry.register(
-                                entity.getUUID(), onHitAction, player.tickCount);
+                                entity.getUUID(), hit, player.tickCount);
                         }
                     }
                 };

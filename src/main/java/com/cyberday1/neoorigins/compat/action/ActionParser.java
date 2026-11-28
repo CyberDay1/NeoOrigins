@@ -811,7 +811,8 @@ public final class ActionParser {
                     finalTargetAction.execute(entity, source);
                 } else if (isPlayer) {
                     // Player-only verb — legacy behaviour: players only, skip mobs.
-                    finalAction.execute((net.minecraft.server.level.ServerPlayer) entity);
+                    var tp = (net.minecraft.server.level.ServerPlayer) entity;
+                    com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(source, () -> finalAction.execute(tp));
                 }
             }
 
@@ -1045,7 +1046,8 @@ public final class ActionParser {
             if (hasImpact) {
                 entity.setImpactCallback((lvl, target, caster) -> {
                     if (target instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        impactEA.execute(sp);
+                        if (caster != null) com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(caster, () -> impactEA.execute(sp));
+                        else impactEA.execute(sp);
                     } else if (impactTA != null && target instanceof net.minecraft.world.entity.LivingEntity le) {
                         impactTA.execute(le, caster);
                     }
@@ -1152,7 +1154,7 @@ public final class ActionParser {
                 double dz = target.getZ() - hitPos.z;
                 if (dx * dx + dz * dz > r * r) continue;
                 if (target instanceof net.minecraft.server.level.ServerPlayer tp) {
-                    impactEA.execute(tp);
+                    com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(hitCaster, () -> impactEA.execute(tp));
                 } else if (impactTA != null) {
                     impactTA.execute(target, hitCaster);
                 }
@@ -1193,7 +1195,8 @@ public final class ActionParser {
                         double dz = target.getZ() - pos.z;
                         if (dx * dx + dz * dz > r * r) continue;
                         if (target instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            impactEA.execute(sp);
+                            if (caster != null) com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(caster, () -> impactEA.execute(sp));
+                            else impactEA.execute(sp);
                         } else if (impactTA != null) {
                             impactTA.execute(target, caster);
                         }
@@ -1283,7 +1286,8 @@ public final class ActionParser {
                         double dz = target.getZ() - pos.z;
                         if (dx * dx + dz * dz > r * r) continue;
                         if (target instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            expireEA.execute(sp);
+                            if (caster != null) com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(caster, () -> expireEA.execute(sp));
+                            else expireEA.execute(sp);
                         } else if (expireTA != null) {
                             expireTA.execute(target, caster);
                         }
