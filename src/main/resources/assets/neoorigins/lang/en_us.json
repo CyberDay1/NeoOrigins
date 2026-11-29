@@ -2675,7 +2675,7 @@
   "power.neoorigins.classic_feline_catlike_appearance.name": "Catlike Appearance",
   "power.neoorigins.classic_feline_catlike_appearance.description": "Creepers are scared of you and will only explode if you attack them first.",
   "power.neoorigins.classic_feline_nocturnal.name": "Nocturnal",
-  "power.neoorigins.classic_feline_nocturnal.description": "You can slightly see in the dark when not in water.",
+  "power.neoorigins.classic_feline_nocturnal.description": "You can slightly see in the dark when not in water. Toggle with the Night Vision key (default K).",
   "power.neoorigins.classic_warrior_shield_wield.name": "Shield Wield",
   "power.neoorigins.classic_warrior_shield_wield.description": "You are slowed down less when protecting yourself with a shield.",
   "power.neoorigins.classic_archer_agility.name": "Agility",
