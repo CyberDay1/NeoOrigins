@@ -209,11 +209,11 @@ public final class AdminConfig {
         ).push("world_protection");
 
         RESPECT_BUILD_PROTECTION = BUILDER
-            .comment("When true, a power changes a block only where the player could build",
-                     "by hand: not inside spawn protection, outside the world border or in",
-                     "adventure mode, and not where a claim mod (FTB Chunks and similar)",
-                     "cancels the block place or break event. Set to false to let powers",
-                     "ignore all of these.")
+            .comment("When true, the block changes this covers (see ADMIN_CONFIG.md) happen",
+                     "only where the power's holder could build by hand: not inside spawn",
+                     "protection, outside the world border or in adventure or spectator mode,",
+                     "and not where a claim mod (FTB Chunks and similar) cancels the block",
+                     "place or break event. Set to false to let powers ignore all of these.")
             .define("respect_build_protection", true);
 
         BUILDER.pop();

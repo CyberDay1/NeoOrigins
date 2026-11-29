@@ -465,6 +465,9 @@ sync. Nothing here classloads when AppleSkin is absent.
   Apoli's default, and honours `allow_holding: false`. A `hold_condition` only
   keeps the power switched on after `condition` stops; it does not replace
   sneaking as the hold.
+- **Apoli 2.12's `holding_condition` is not read yet.** On `origins:climbing`
+  the translator reads only `hold_condition`, so a power that sets
+  `holding_condition` behaves as if it had no hold condition.
 - **Lossy datapack translation.** Some Origins/Apoli modifier types translate
   with reduced fidelity, and a handful of types are unsupported. These are
   logged at reload. Check the log if an imported pack behaves unexpectedly.
