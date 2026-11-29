@@ -26,6 +26,6 @@ Icon slots are labeled with the bound key's short name in the top-right corner; 
 
 The cooldown cluster itself is draggable in the in-game HUD editor (same screen as resource bars); its position persists in `config/neoorigins/hud.json`. Open the editor with the **Edit HUD** keybind (unbound by default) or the Edit HUD button on the pause menu, which shows while you have a resource bar or an ability slot.
 
-The same editor resizes bars and ability elements in any game mode: click one to select it, then use the + and - buttons, or scroll over it, to set its size from 50% to 200% in 25% steps. A bar's size is the same one the origin editor's Resource Bar Sizes sliders set. **Reset All** returns every bar and the ability cluster to its default place and normal size.
+The same editor resizes bars and ability elements in any game mode: click one to select it, then use the + and - buttons, or scroll over it, to set its size from 50% to 200% in 25% steps. A bar's size is the same one the origin editor's Resource Bar Sizes sliders set. **Reset All** returns every bar shown in the editor and the ability cluster to its default place and normal size, and joins a split ability cluster back together.
 
 The client-side switches mentioned above (`show_cooldown_countdown`, `cooldown_countdown_opacity`, `hud_ability_display`, `always_show_ability_icons`) live in `config/neoorigins/client.toml`. See [CLIENT_CONFIG.md](../CLIENT_CONFIG.md) for the full list of per-client options.

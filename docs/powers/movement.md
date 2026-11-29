@@ -229,7 +229,7 @@ Contrast with `neoorigins:flight`: both are pitch-based elytra gliding, but `fli
 
 ## `neoorigins:wall_climbing`
 
-Allows the player to cling to and climb any solid wall surface, similar to spiders. Push into a wall to climb. Sneak while touching a wall to hold in place, and hold jump as well to climb from the hold. Let go of sneak to drop. The fall distance resets while you climb or hold, so a hold also stops a fall already under way; a drop after you let go counts from where you let go.
+Allows the player to cling to and climb any solid wall surface, similar to spiders. Climbing and holding only work off the ground, so jump at a wall and push into it to climb. Sneak while touching a wall to hold in place, and hold jump as well to climb from the hold. Let go of sneak to drop. The fall distance resets while you climb or hold, so a hold also stops a fall already under way; a drop after you let go counts from where you let go.
 
 The hold needs a block face within 0.01 blocks of your side: stone, fences, panes and other blocks with a collision shape count, while torches, vines, entities and the world border do not. A floor or a ceiling on its own is not a wall. Flying, gliding with an elytra and riding never hold.
 

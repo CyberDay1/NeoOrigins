@@ -72,7 +72,7 @@ ids plus a few cross-mod entries. See [MIGRATION.md](MIGRATION.md) and the
 | [CONTENT_CONFIG.md](CONTENT_CONFIG.md) | Server `content.toml` toggles: global vision / resource-bar switches and per-origin / per-class enable flags. |
 | [CLIENT_CONFIG.md](CLIENT_CONFIG.md) | Per-client `client.toml` options: UI theme, HUD layout, hotkey pool size. |
 | [GAMEPLAY_CONFIG.md](GAMEPLAY_CONFIG.md) | `gameplay.toml` options: Orb of Origins costs, random assignment, evolution kill counts, ocean-origin survival, sun damage, mount consent, friendly fire, armor classes. |
-| [ADMIN_CONFIG.md](ADMIN_CONFIG.md) | `admin.toml` policy: command-power blacklist, dimension restrictions, compat origin filtering, taming exclusions, debug flags. |
+| [ADMIN_CONFIG.md](ADMIN_CONFIG.md) | `admin.toml` policy: command-power blacklist, dimension restrictions, build protection, compat origin filtering, taming exclusions, debug flags. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How powers are loaded, dispatched, cached. For debugging. |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | Out-of-the-box mod integrations (Origins/Apoli, Curios, Ars Nouveau, KubeJS, JEI/REI, etc.). |
 

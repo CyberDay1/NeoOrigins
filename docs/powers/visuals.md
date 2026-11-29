@@ -47,7 +47,9 @@ The **Toggle Night Vision** keybind (default `K`) switches this off too, so the
 key means the same thing whichever mechanism an origin uses. Like the status-effect
 path it starts on, so nothing changes for a player who never presses it. No
 ability slot is claimed either way: the dedicated key sits outside the skill-slot
-system entirely. See [`neoorigins:night_vision`](retired.md#neooriginsnight_vision).
+system entirely. A server that sets `disable_night_vision` in
+[`content.toml`](../CONTENT_CONFIG.md) keeps it dark for everyone, whatever the key
+says. See [`neoorigins:night_vision`](retired.md#neooriginsnight_vision).
 
 ---
 

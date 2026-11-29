@@ -8,7 +8,8 @@ nav_order: 9
 
 Server-operator policy knobs live in the TOML file
 `config/neoorigins/admin.toml`: the command-power blacklist, command access,
-per-power dimension restrictions, unique-origin layers, the global
+per-power dimension restrictions, build protection for block-changing
+powers, unique-origin layers, the global
 taming/scare entity blacklist, compat origin filtering and debug flags.
 
 This is a **COMMON** config, not a server config: it loads early enough to be
@@ -116,11 +117,12 @@ protected areas too can add `setblock`, `fill`, `clone` and `place` to this list
 
 ## `[world_protection]`: build protection for block powers
 
-Powers that place, change or break blocks do so only where the player whose power it is
-could build by hand. That covers `active_place_block`, the Web Shot cobweb, fire from Flame Breath
+These powers and actions place, change or break a block only where the player whose power
+it is could build by hand: `active_place_block`, the Web Shot cobweb, fire from Flame Breath
 and other player-owned small fireballs, `tree_felling`, and the `set_block`,
-`transform_block`, `strip`, `till`, `path`, `grow` and destructive `explode` actions,
-including every position of an `area_of_effect` block fan-out.
+`transform_block`, `strip`, `till`, `path`, `grow` and destructive or fire-making `explode`
+actions, including every position of an `area_of_effect` block fan-out. The block changes
+this does not check are listed under "Not checked" below.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -128,14 +130,15 @@ including every position of an `area_of_effect` block fan-out.
 
 | Behaviour | Detail |
 |---|---|
-| Whose rights | Always the power's holder. When a power runs an action on another player (`target_action`, `invert`, `passenger_action`, `riding_action`, an `area_of_effect` entity fan-out, the victim side of `action_on_hit` or `target_action_on_hit`, a spell's impact on a struck player), a block placed there, such as Webbing's cobweb at the struck player's feet, still needs the holder's build rights, and the events claim mods see carry the holder. For `action_on_being_used` the holder is the player who was clicked. On a mob target `target_action` runs no block-changing verb, so nothing is checked or placed. |
+| Whose rights | Always the power's holder. When a power runs an action on another player (`target_action`, `invert`, `passenger_action`, `riding_action`, an `area_of_effect` entity fan-out, the victim side of `action_on_hit` or `target_action_on_hit`, a spell's impact on a struck player), a block placed there, such as Webbing's cobweb at the struck player's feet, still needs the holder's build rights, and the events claim mods see carry the holder. An `explode` run on another player goes off where that player stands but is the holder's explosion: the holder's rights decide which blocks survive, and claim mods see the holder as its source. For `action_on_being_used` the holder is the player who was clicked. On a mob target `target_action` runs no block-changing verb, so nothing is checked or placed. |
 | Operators | Vanilla exempts operators from spawn protection, so they are exempt here too. Claim mods apply their own admin bypass, because the events carry the player. |
-| Single player and LAN | Spawn protection only exists on a dedicated server, so there only adventure mode, the world border and claim mods refuse anything. |
+| Single player and LAN | Spawn protection only exists on a dedicated server, so there only adventure or spectator mode, the world border and claim mods refuse anything. |
 | `active_place_block` | Nothing is placed, the player sees "You can't build here", and no cooldown, hunger or resource is spent. |
 | Actions | The refused position is skipped without a message. An `active_ability` running the action still spends its cooldown. |
 | `tree_felling` | A log the player could not break stays, and so do logs reachable only through it. |
-| `explode` | Protected blocks neither break nor catch fire; entities are still hurt. Claim mods' own explosion settings still apply. |
-| Events | Power edits now fire the same place and break events a player's own building does, so block loggers record them and other mods listening to those events see them. Power-placed blocks still do not trigger `block_place` powers. |
+| `explode` | Blocks inside spawn protection or outside the world border, and every block when the holder is in adventure or spectator mode, neither break nor catch fire; entities are still hurt. Inside a claim, the claim mod's own explosion setting decides. |
+| Events | Power edits fire the same place and break events a player's own building does, so block loggers record them and other mods listening to those events see them. For growth, and for a change that replaces a block with a block entity such as a chest, the place event reports the block as it was before the change. With `respect_build_protection = false`, no place or break events fire. Power-placed blocks do not trigger `block_place` powers. |
+| Not checked | Passive crop growth (`crop_growth_accelerator`); entities spawned by `spawn_entity` or `spawn_projectile`, such as TNT, large fireballs and lightning (a small fireball or Web Shot cobweb that a player owns is still checked); block verbs run with no player actor; and commands, because a command can change blocks anywhere, not only where it runs. |
 
 ## `[entity_exclusions]`: taming and scare blacklist
 

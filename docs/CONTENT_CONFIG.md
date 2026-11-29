@@ -11,7 +11,7 @@ Server-controlled content toggles live in the TOML file
 (per-player), this is a **SERVER** config: NeoForge auto-syncs it to every
 connecting client, so whatever the server decides is what every player sees.
 Disabling an origin here genuinely hides it from remote clients' selection
-screens. The server is the single source of truth.
+screens: the server is the single source of truth.
 
 The file is created with defaults on first launch. Edit it while the game/server
 is closed. Resolution follows standard NeoForge server-config rules:
@@ -45,9 +45,9 @@ These four live at the top of the file, outside any section.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `disable_resource_bars` | bool | `false` | Hide all resource bars (mana, stamina, rage, etc.) from the HUD globally. Any active power that would normally cost a resource instead falls back to costing **hunger**. `resource_cost_amount` food points are deducted. Useful for packs that prefer vanilla hunger as the universal ability cost. |
-| `disable_night_vision` | bool | `false` | Suppress the `minecraft:night_vision` effect globally. Any power that would apply it (the `neoorigins:night_vision` / `persistent_effect` path) no longer brightens the screen. **Only** night vision is stripped. Other effects on the same power still apply. The `enhanced_vision` boost goes dark too, because it follows the same night-vision switch. For packs that want darkness to stay threatening. |
-| `disable_enhanced_vision` | bool | `false` | Withhold the `neoorigins:enhanced_vision` capability globally. The client-side low-light brightness boost (cat eyes, salamander, oculus drone, etc.) never turns on because the capability is never sent to clients. Night-vision effects are untouched. |
+| `disable_resource_bars` | bool | `false` | Hide all resource bars (mana, stamina, rage, etc.) from the HUD globally. Any active power that would normally cost a resource instead falls back to costing **hunger**: `resource_cost_amount` food points are deducted. Useful for packs that prefer vanilla hunger as the universal ability cost. |
+| `disable_night_vision` | bool | `false` | Suppress the `minecraft:night_vision` effect globally. Any power that would apply it (the `neoorigins:night_vision` / `persistent_effect` path) no longer brightens the screen. **Only** night vision is stripped; other effects on the same power still apply. The `enhanced_vision` boost goes dark too, because it follows the same night-vision switch. For packs that want darkness to stay threatening. |
+| `disable_enhanced_vision` | bool | `false` | Withhold the `neoorigins:enhanced_vision` capability globally. Its client-side boost, which lights the dark to full night-vision brightness without the status effect, never turns on because the capability is never sent to clients. The shipped powers it affects are Avian's Keen Sight, classic Feline's Nocturnal, Archer's Hawk Eye, Cleric's Divine Sight and Miner's Deep Sense. Night-vision effects are untouched. |
 | `classic_mode` | bool | `false` | Offer only the original Origins mod's origins and the original Origins: Classes classes, with their original power sets. See [Classic mode](#classic-mode) below. |
 
 The two vision toggles are not symmetric. `disable_night_vision` turns off both
@@ -58,7 +58,7 @@ the effect and drop the boost.
 
 Both outrank the player-facing **Toggle Night Vision** keybind. That key is a
 personal preference switch and only ever turns night vision *off* on top of what
-the server already permits. On a server with `disable_night_vision = true`,
+the server already permits: on a server with `disable_night_vision = true`,
 pressing it reports that night vision is disabled and changes nothing. See the
 [player toggle](powers/retired.md#player-toggle) section for the player-side half.
 
