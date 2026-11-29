@@ -203,7 +203,7 @@ Configs live in the `config/neoorigins/` folder (since 2.2.2; legacy
 files are migrated automatically on first launch, values intact):
 
 - `neoorigins/gameplay.toml`: orb of origins, auto-human, skip initial selection, random assignment, evolution, spawn location teleports, ocean origins, sun damage, mount consent, friendly fire, armor classes, cooldowns
-- `neoorigins/admin.toml`: command blacklist, command access, dimension restrictions, entity exclusions, compat filtering, debug flags
+- `neoorigins/admin.toml`: command blacklist, command access, dimension restrictions, build protection, entity exclusions, compat filtering, debug flags
 - `neoorigins/power_overrides.toml`: per-power parameter overrides
 - `neoorigins/content.toml`: classic mode, origin/class enable toggles + resource-bar, night-vision and enhanced-vision disables (SERVER config, auto-synced to clients; per-world override via `<world>/serverconfig/neoorigins/content.toml`)
 - `neoorigins/client.toml`: client-only options (UI theme and picker, HUD, hotkey pool, cross-mod compat)
