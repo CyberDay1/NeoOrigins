@@ -113,7 +113,8 @@ appeared to do nothing.
 
 Commands are not covered by [build protection](#world_protection-build-protection-for-block-powers):
 a command can change blocks anywhere, not only where it runs. A server that wants power commands kept out of
-protected areas too can add `setblock`, `fill`, `clone` and `place` to this list.
+protected areas too can add `setblock`, `fill`, `clone` and `place` to this list. This covers
+commands written in the power itself, not ones inside a `/function` it calls.
 
 ## `[world_protection]`: build protection for block powers
 
@@ -126,7 +127,7 @@ this does not check are listed under "Not checked" below.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `respect_build_protection` | bool | `true` | When true, a block change is refused inside spawn protection, outside the world border, in adventure or spectator mode, and where a claim mod (FTB Chunks or any mod that cancels NeoForge's block place, block break or explosion events) refuses it. Set to false to let powers ignore all of these. |
+| `respect_build_protection` | bool | `true` | When true, a block change is refused inside spawn protection, outside the world border, in adventure or spectator mode, and where a claim mod (FTB Chunks or any mod that cancels NeoForge's block place, block break or explosion events) refuses it. Set to false to let powers ignore all of these, except a claim mod's own explosion setting. |
 
 | Behaviour | Detail |
 |---|---|
