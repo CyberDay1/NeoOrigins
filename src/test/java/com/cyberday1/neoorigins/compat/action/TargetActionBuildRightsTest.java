@@ -13,6 +13,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -161,6 +162,44 @@ class TargetActionBuildRightsTest {
             assertEquals(casterMayBuild, world.at(AT_TARGET).is(Blocks.COBWEB),
                 casterMayBuild ? "a caster who may build was refused" : "the target's rights were used");
         }
+    }
+
+    @Test
+    void aTargetedExplosionIsTheCastersButGoesOffAtTheTarget() {
+        // Stand-in claim mod: on Detonate it empties the block list of a source it refuses.
+        ServerPlayer caster = player(true, BlockPos.ZERO);
+        ServerPlayer target = player(true, AT_TARGET);
+        Vec3 at = Vec3.atCenterOf(AT_TARGET);
+        Mockito.when(target.getX()).thenReturn(at.x);
+        Mockito.when(target.getY()).thenReturn(at.y);
+        Mockito.when(target.getZ()).thenReturn(at.z);
+        List<Entity> sources = new ArrayList<>();
+        List<Vec3> centres = new ArrayList<>();
+        List<BlockPos> blast = new ArrayList<>();
+        Mockito.doAnswer(inv -> {
+            Entity source = inv.getArgument(0);
+            sources.add(source);
+            centres.add(new Vec3(inv.<Double>getArgument(1), inv.getArgument(2), inv.getArgument(3)));
+            blast.clear();
+            blast.add(AT_TARGET);
+            if (unclaimed.contains(source)) blast.clear();
+            return null;
+        }).when(world.level).explode(Mockito.any(), Mockito.anyDouble(), Mockito.anyDouble(), Mockito.anyDouble(),
+            Mockito.anyFloat(), Mockito.anyBoolean(), Mockito.any(Level.ExplosionInteraction.class));
+        String boom = "{\"type\":\"neoorigins:target_action\",\"action\":{"
+            + "\"type\":\"neoorigins:explode\",\"destruction_type\":\"break\"}}";
+
+        unclaimed.add(caster);
+        hit(boom, caster, target);
+        assertTrue(blast.isEmpty(), "a claim that refuses the caster must block the blast");
+
+        unclaimed.clear();
+        unclaimed.add(target);
+        hit(boom, caster, target);
+        assertEquals(List.of(AT_TARGET), blast, "only the caster's claim access counts");
+
+        assertEquals(List.of(caster, caster), sources);
+        assertEquals(List.of(at, at), centres, "the blast goes off at the target");
     }
 
     @Test
