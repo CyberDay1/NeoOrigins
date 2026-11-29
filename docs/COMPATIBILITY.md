@@ -468,6 +468,10 @@ sync. Nothing here classloads when AppleSkin is absent.
 - **Apoli 2.12's `holding_condition` is not read yet.** On `origins:climbing`
   the translator reads only `hold_condition`, so a power that sets
   `holding_condition` behaves as if it had no hold condition.
+- **`origins:explode`'s `damage_self` is not read.** The explosion always
+  belongs to the player whose power it is, and never hurts them. In Origins,
+  `damage_self` is true by default, so an `explode` there also hurts the
+  player it goes off on, even when that is the power's owner.
 - **Lossy datapack translation.** Some Origins/Apoli modifier types translate
   with reduced fidelity, and a handful of types are unsupported. These are
   logged at reload. Check the log if an imported pack behaves unexpectedly.

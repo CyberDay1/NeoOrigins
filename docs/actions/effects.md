@@ -779,7 +779,7 @@ Replaces a block with the given block's default state. When the action runs insi
 
 It is also a block-target verb, so it can be named directly inside `block_target_action` alongside `strip`, `till`, `path`, `grow` and `transform_block`.
 
-Nothing is placed where the player could not build by hand (spawn protection, the world border, adventure mode, claim mods). That position is skipped without a message. Placing `minecraft:air` counts as breaking the block. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
+Nothing is placed where the player could not build by hand (spawn protection, the world border, adventure or spectator mode, claim mods). That position is skipped without a message. Placing `minecraft:air` counts as breaking the block. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -894,9 +894,9 @@ Creates an explosion centred on the target.
 
 Server-side only.
 
-A destructive or fire-making explosion leaves alone every block the player could not build at (spawn protection, the world border, adventure mode); entities are still hurt. Claim mods apply their own explosion settings. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
+A destructive or fire-making explosion leaves alone every block the player could not build at (spawn protection, the world border, adventure or spectator mode); entities are still hurt. Claim mods apply their own explosion settings. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
-The explosion is always created at the player, whatever position the surrounding action resolved. At most four are created per player per tick, counted across every action that asks for one; the fifth and later in the same tick are skipped without a message. They all land on the same player, and hurt immunity after the first absorbs most of what the rest would deal, so the extras cost server time without adding effect.
+The explosion is always created at the player the action runs on, whatever position the surrounding action resolved. It is the explosion of the player whose power it is, and an explosion never hurts its own source: an `explode` on yourself hurts everything around you but not you, and one run on another player, such as from a `target_action`, hurts that player but not you. At most four are created per player per tick, counted across every action that asks for one; the fifth and later in the same tick are skipped without a message. Hurt immunity after the first absorbs most of what the rest would deal, so the extras cost server time without adding effect.
 
 ---
 
