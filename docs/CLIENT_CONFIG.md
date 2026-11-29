@@ -34,7 +34,7 @@ vanilla bindings; slots left unbound are for players who want them.
 and friends) and the Miner, Archer and Cleric classes light the world up
 permanently, which a few players find worse than the dark. Night vision starts
 **on**, so if you never press K you never notice the key. Pressing it toggles
-only *your* view: it does not touch the power, the origin, or anyone else, and
+only *your* view; it does not touch the power, the origin, or anyone else, and
 it survives relogging.
 
 It cannot turn night vision *on* where the server hasn't granted it. With no
@@ -44,7 +44,7 @@ If a server sets `disable_night_vision = true` (see
 that night vision is disabled there.
 
 Pack-declared abilities beyond the six origin slots land in a second category,
-*NeoOrigins (Hotkeys)*; see [`[hotkeys]`](#hotkeys) below.
+*NeoOrigins (Hotkeys)*. See [`[hotkeys]`](#hotkeys) below.
 
 ## `[ui]`: selection / info screens
 
@@ -107,7 +107,7 @@ overrides for them.
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `pool_size` | int (1–256) | `32` | Number of named-keybind slots registered at client startup. Each pack-declared `"key": "translation.key.id"` on an active power consumes one slot; the Controls screen shows that many unassigned "Hotkey N" entries. Increase if your packs declare more than 32 distinct keys. This is a client setting: keybinds register at startup, so the slot count is chosen locally and cannot be dictated by the server. |
-| `slot_defaults` | list of strings | `[]` | Default physical keys for named-hotkey pool slots, so a modpack can ship pre-bound hotkeys instead of leaving every slot unbound. Each entry is `"N=key.keyboard.X"`, where `N` is the 1-indexed slot (matching a power's numeric `"key": N`) and `key.keyboard.X` is a vanilla input id (e.g. `"1=key.keyboard.r"`, `"2=key.keyboard.z"`, `"3=key.mouse.4"`). A bad entry is logged and skipped, so one typo can't break the whole pool. This is a client setting applied at key registration; a datapack cannot set it, because keybinds register before datapacks load. Players can still rebind any slot in Controls: this only sets the default. |
+| `slot_defaults` | list of strings | `[]` | Default physical keys for named-hotkey pool slots, so a modpack can ship pre-bound hotkeys instead of leaving every slot unbound. Each entry is `"N=key.keyboard.X"`, where `N` is the 1-indexed slot (matching a power's numeric `"key": N`) and `key.keyboard.X` is a vanilla input id (e.g. `"1=key.keyboard.r"`, `"2=key.keyboard.z"`, `"3=key.mouse.4"`). A bad entry is logged and skipped, so one typo can't break the whole pool. This is a client setting applied at key registration; a datapack cannot set it, because keybinds register before datapacks load. Players can still rebind any slot in Controls; this only sets the default. |
 
 ### Pre-binding pool slots for a modpack
 
