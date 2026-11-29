@@ -446,7 +446,7 @@ Drops items from the target player's vanilla inventory. By default it scatters e
 
 These act on the **block on the other side of the interaction** (the block a projectile or raycast impacted) rather than on an entity. They resolve the impacted block from the active dispatch context (a projectile `on_hit_action` that lands on a block, a `raycast` `block_action`, a `block_use` / `bonemeal` interaction, or the block published by `block_action_at`, `offset` or the `area_of_effect` block fan-out), so you can write them directly as an `on_hit_action` / `block_action` and they self-resolve the hit block. Each no-ops cleanly when no block resolves or the block isn't applicable. To run one against a specific resolved block context explicitly, wrap it in [`block_target_action`](#neooriginsblock_target_action).
 
-Each verb changes a block only where the player whose power is running could build by hand, even when the action runs on another player: not inside spawn protection, outside the world border, in adventure mode, or where a claim mod refuses the edit. A refused block is skipped without a message. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
+Each verb changes a block only where the player whose power is running could build by hand, even when the action runs on another player: not inside spawn protection, outside the world border, in adventure or spectator mode, or where a claim mod refuses the edit. A refused block is skipped without a message. See [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers).
 
 ## `neoorigins:strip`
 
