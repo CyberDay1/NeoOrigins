@@ -476,6 +476,9 @@ sync. Nothing here classloads when AppleSkin is absent.
   belongs to the player whose power it is, and never hurts them. In Origins,
   `damage_self` is true by default, so an `explode` there also hurts the
   player it goes off on, even when that is the power's owner.
+- **`origins:entity_set`'s `action_on_add` and `action_on_remove` are not
+  read.** Adding an entity to a set runs no action, and neither does an entry
+  leaving it through `remove_from_set`, `clear_set` or an expired `time_limit`.
 - **Lossy datapack translation.** Some Origins/Apoli modifier types translate
   with reduced fidelity, and a handful of types are unsupported. These are
   logged at reload. Check the log if an imported pack behaves unexpectedly.
