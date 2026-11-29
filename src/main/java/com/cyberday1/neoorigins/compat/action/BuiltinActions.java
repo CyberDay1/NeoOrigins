@@ -465,13 +465,16 @@ public final class BuiltinActions {
                     var blockInteraction = destructive
                         ? net.minecraft.world.level.Level.ExplosionInteraction.BLOCK
                         : net.minecraft.world.level.Level.ExplosionInteraction.NONE;
+                    // Centred on the action's player, sourced from the power's holder so claim
+                    // mods (and kill credit) see the caster when the action runs on someone else.
+                    var owner = com.cyberday1.neoorigins.service.BlockPlacementGuard.holderOf(player);
                     if (!destructive && !fire) {
-                        sl.explode(player, player.getX(), player.getY(), player.getZ(), power,
+                        sl.explode(owner, player.getX(), player.getY(), player.getZ(), power,
                             fire, blockInteraction);
                         return;
                     }
                     // Protected blocks are dropped from the blast in WorldPowerEvents#onPowerExplosion.
-                    com.cyberday1.neoorigins.service.BlockPlacementGuard.explodeAs(player, () -> sl.explode(player,
+                    com.cyberday1.neoorigins.service.BlockPlacementGuard.explodeAs(owner, () -> sl.explode(owner,
                         player.getX(), player.getY(), player.getZ(), power, fire, blockInteraction));
                 };
             },
