@@ -106,7 +106,7 @@ appeared to do nothing.
 | Format | List the root only, no slash. |
 
 Commands are not covered by [build protection](#world_protection-build-protection-for-block-powers):
-a command carries no position to check. A server that wants power commands kept out of
+a command can change blocks anywhere, not only where it runs. A server that wants power commands kept out of
 protected areas too can add `setblock`, `fill`, `clone` and `place` to this list.
 
 ## `[world_protection]`: build protection for block powers

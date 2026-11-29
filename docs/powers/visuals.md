@@ -21,11 +21,12 @@ Types on this page: [`enhanced_vision`](#neooriginsenhanced_vision) · [`lava_vi
 > **Status (2.2.2):** the LightTexture path was reworked; the mixin now
 > wraps vanilla's night-vision branch at higher priority, so it works in
 > production builds and survives other mods (Alex's Caves, etc.) that touch
-> the same pipeline. A handful of built-in powers (Avian keen sight, the
-> Archer / Cleric / Miner class sights) use `enhanced_vision` again; most
-> origin night vision remains on `neoorigins:night_vision`.
+> the same pipeline. A handful of built-in powers (Avian Keen Sight, the
+> classic Feline's Nocturnal, and the Archer / Cleric / Miner class sights) use
+> `enhanced_vision` again; most origin night vision remains on
+> `neoorigins:night_vision`.
 
-Passive low-light vision: emits an `enhanced_vision` capability tag and scales the client brightness curve directly via a `LightTexture` mixin. Unlike the full `minecraft:night_vision` status effect, there's no screen tint, HUD icon, or max-brightness ramp at end of duration — just exposure-style compensation.
+Passive low-light vision: emits an `enhanced_vision` capability tag and scales the client brightness curve directly via a `LightTexture` mixin. Unlike the full `minecraft:night_vision` status effect, there's no screen tint, HUD icon, or fade at the end of a duration: the client gives full night-vision brightness while the power is active.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
