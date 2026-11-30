@@ -154,7 +154,7 @@ public class ResourceHudEditorScreen extends Screen {
         widgets.clear();
         var resources = ClientResourceState.getResources();
         int defaultX = width / 2 - 91;
-        int defaultBaseY = height - 49;
+        int defaultBaseY = ResourceHudOverlay.defaultBaseY(minecraft, height);
         // The editor shows every bar, so all of them count as drawn here. Slot
         // heights come from the HUD's own measure of each bar, so a default
         // position here is where the HUD draws it.

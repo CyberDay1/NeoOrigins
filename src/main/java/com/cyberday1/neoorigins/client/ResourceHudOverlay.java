@@ -6,10 +6,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraft.client.DeltaTracker;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 /**
  * Renders resource bars on the HUD for origins that declare resources
@@ -19,8 +17,10 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  * <p>Bars automatically hide when full and reappear when the resource
  * drops below maximum — but not before the resource has been spent once, so a
  * bar that starts at max is still discoverable. See {@link ResourceBarVisibility}.
+ *
+ * <p>Drawn as a GUI layer above every vanilla one, so the bars sit in front of
+ * the hearts and armor icons rather than behind them (#166).
  */
-@EventBusSubscriber(value = Dist.CLIENT, modid = NeoOrigins.MOD_ID)
 public class ResourceHudOverlay {
 
     // ---- Apoli resource_bar.png sprite-sheet geometry (mirrors PowerHudRenderer) ----
@@ -47,8 +47,24 @@ public class ResourceHudOverlay {
     private static final int TICK_MAJOR_COLOR = 0xE6FFFFFF;  // bright — clear quarter markers
     private static final int TICK_MINOR_COLOR = 0x4DFFFFFF;   // faint — subtle fifths, recedes
 
-    @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    private static final ResourceLocation LAYER_ID =
+        ResourceLocation.fromNamespaceAndPath(NeoOrigins.MOD_ID, "resource_bars");
+
+    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(LAYER_ID, ResourceHudOverlay::render);
+    }
+
+    /**
+     * Where unplaced bars stack from: just above the vanilla left HUD stack
+     * (hearts, then armor), so they move up when armor shows (#166).
+     * {@code leftHeight} is 0 before the first HUD frame; 49 is the no-armor stack.
+     */
+    static int defaultBaseY(Minecraft mc, int screenH) {
+        int left = mc.gui.leftHeight;
+        return screenH - (left > 0 ? left : 49);
+    }
+
+    private static void render(GuiGraphics g, DeltaTracker delta) {
         if (ContentTogglesConfig.isResourceBarsDisabled()) return;
         var resources = ClientResourceState.getResources();
         if (resources.isEmpty()) return;
@@ -58,18 +74,17 @@ public class ResourceHudOverlay {
         // Don't render bars while the editor is open — the editor draws them itself
         if (mc.screen instanceof ResourceHudEditorScreen) return;
 
-        GuiGraphics g = event.getGuiGraphics();
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
         // Default base position for bars without a saved override
         int defaultBaseX = screenW / 2 - 91;
-        int defaultBaseY = screenH - 49;
+        int defaultBaseY = defaultBaseY(mc, screenH);
 
         // Scroll clock: game ticks plus the partial tick, so the strip moves smoothly
         // between ticks and stops while the game is paused.
         double fxTicks = mc.level.getGameTime()
-            + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            + delta.getGameTimeDeltaPartialTick(false);
         double guiScale = mc.getWindow().getGuiScale();
 
         // Decide which bars draw before handing out stacked slots, so a hidden
