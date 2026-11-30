@@ -323,20 +323,21 @@ public class CraftingPowerEvents {
      * <p>This runs on EVERY inventory take, so the guards are ordered
      * cheap&rarr;expensive and bail as early as possible:
      * <ol>
-     *   <li>the taken stack is gear (shared {@link QualityEquipmentPower#isQualityEligible});</li>
+     *   <li>the taken stack is non-empty;</li>
      *   <li>the slot is a result slot ({@code !mayPlace(EMPTY)} — vanilla/Overgeared
      *       output slots reject placement);</li>
      *   <li>the player has at least one active quality power that opts a menu id in;</li>
      *   <li>the current menu's registry id is in that opt-in union.</li>
      * </ol>
-     * Dedupe across matching configs is handled by the power's own idempotent
-     * modifier markers, so re-applying per matching config is safe.
+     * The gear check happens per config in {@link QualityEquipmentPower#onItemCrafted},
+     * so a pack's forced items count here too. Dedupe across matching configs is
+     * handled by the power's own idempotent modifier markers.
      */
     public static void onGenericResultTake(ServerPlayer sp,
                                            net.minecraft.world.inventory.Slot slot,
                                            ItemStack taken) {
-        // (a) gear check — cheapest, filters out the overwhelming common case.
-        if (!QualityEquipmentPower.isQualityEligible(taken)) return;
+        // (a) cheapest filter; the gear check runs per config at the end.
+        if (taken.isEmpty()) return;
         // (b) result-slot check — output slots reject placement.
         if (slot.mayPlace(ItemStack.EMPTY)) return;
         // (c) gather the union of opted-in menu ids across active quality powers.

@@ -213,6 +213,10 @@ Equipment the player crafts or upgrades at a smithing table receives bonus attri
 | `bonus_armor_toughness` | double | no | `1.0` | Flat armor toughness bonus for armor pieces |
 | `durability_multiplier` | double | no | `0.10` | Max durability increase for all damageable items (+10%) |
 | `intercept_menus` | array | no | `[]` | Extra menu-type ids whose result slot also grants the buff when the finished item is taken. |
+| `weapon_items` | array | no | `[]` | Item ids or `#tags` that also get the attack-damage bonus. |
+| `tool_items` | array | no | `[]` | Item ids or `#tags` that also get the mining-speed bonus. |
+| `armor_items` | array | no | `[]` | Item ids or `#tags` that also get the armor-toughness bonus. Toughness needs a head, chest, legs or feet slot; without one the item still gets the durability bonus. |
+| `excluded_items` | array | no | `[]` | Item ids or `#tags` that never get any quality bonus, durability included. Wins over every other list. |
 
 **Working with modded workstations:** the buff normally rides the vanilla crafting and smithing paths. `intercept_menus` opts additional container screens in by menu-type id, so an item taken out of, say, a mod's own smithing anvil is buffed the same way:
 
@@ -225,10 +229,19 @@ Equipment the player crafts or upgrades at a smithing table receives bonus attri
 
 Ids that no loaded mod registers simply never match, so listing a menu from a mod the player does not have is harmless: no `required_mods` guard is needed just for this field.
 
+**Adding or removing items:** the four item lists take item ids or `#tag` ids and add to the built-in detection below rather than replacing it. Unknown ids and tags never match, so listing items from an absent mod is harmless:
+
+```json
+"weapon_items": ["expanded_combat:iron_claymore", "#c:tools/melee_weapon"],
+"excluded_items": ["minecraft:wooden_sword"]
+```
+
+The same fields can be set for the built-in Blacksmith in `config/neoorigins/power_overrides.toml` under `[power_overrides.class_blacksmith_quality]`, without a datapack.
+
 **What gets buffed:**
-- **Tools** (pickaxe, axe, shovel, hoe, shears): +mining speed via `MINING_EFFICIENCY` attribute
-- **Weapons** (sword, axe, trident): +attack damage via `ATTACK_DAMAGE` attribute
-- **Armor** (helmet, chest, legs, boots): +armor toughness via `ARMOR_TOUGHNESS` attribute
+- **Tools** (anything with a `minecraft:tool` component, or in `#minecraft:pickaxes`, `#minecraft:axes`, `#minecraft:shovels`, `#minecraft:hoes`, `#c:tools/mining_tool` or `#c:tools/shear`): +mining speed via `MINING_EFFICIENCY` attribute
+- **Weapons** (anything with a `minecraft:weapon` component, or in `#minecraft:swords`, `#minecraft:axes`, `#minecraft:spears`, `#c:tools/melee_weapon` or `#c:tools/trident`, plus any item that is not a tool and whose default attributes add main-hand attack damage): +attack damage via `ATTACK_DAMAGE` attribute
+- **Armor** (anything equippable in a head, chest, legs or feet slot, or in `#c:armors`): +armor toughness via `ARMOR_TOUGHNESS` attribute
 - **All damageable items**: +max durability via `MAX_DAMAGE` component
 
 **Example:**

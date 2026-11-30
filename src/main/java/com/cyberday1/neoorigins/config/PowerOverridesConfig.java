@@ -76,6 +76,8 @@ public final class PowerOverridesConfig {
     private static void f(String field, double def, double min, double max)   { _cf = field; POWER_OVERRIDES.get("neoorigins:" + _cp).put(field, BUILDER.defineInRange(field, def, min, max)); POWER_RANGES.get("neoorigins:" + _cp).put(field, new NumericRange(min, max)); }
     private static void fi(String field, int def, int min, int max)           { _cf = field; POWER_OVERRIDES.get("neoorigins:" + _cp).put(field, BUILDER.defineInRange(field, def, min, max)); POWER_RANGES.get("neoorigins:" + _cp).put(field, new NumericRange(min, max)); }
     private static void fb(String field, boolean def)                          { _cf = field; POWER_OVERRIDES.get("neoorigins:" + _cp).put(field, BUILDER.define(field, def)); }
+    /** String list, empty by default; a non-empty value replaces the power's list. */
+    private static void fl(String field, String comment)                       { _cf = field; POWER_OVERRIDES.get("neoorigins:" + _cp).put(field, BUILDER.comment(comment).defineListAllowEmpty(field, List.of(), () -> "", o -> o instanceof String)); }
     /** Routes the field just registered to nested JSON paths instead of the root. */
     private static void at(String... jsonPaths) {
         POWER_TARGETS.computeIfAbsent("neoorigins:" + _cp, k -> new LinkedHashMap<>()).put(_cf, List.of(jsonPaths));
@@ -525,6 +527,13 @@ public final class PowerOverridesConfig {
         p("class_cook_food");           f("saturation_bonus", 0.5, 0, 10); at("modifier.value"); ep();
         p("class_cook_smoker_xp");      f("multiplier", 2.0, 0, 100); ep();
         p("class_blacksmith_repairs");  f("cost_multiplier", 0.5, 0, 10); at("modifier.value"); ep();
+        p("class_blacksmith_quality");  f("bonus_attack_damage", 0.20, 0, 10); f("bonus_mining_speed", 0.25, 0, 10);
+                                        f("bonus_armor_toughness", 1.0, 0, 100); f("durability_multiplier", 0.10, 0, 10);
+            fl("weapon_items", "Item ids or #tags that also get the weapon bonus, e.g. [\"expanded_combat:iron_claymore\", \"#c:tools/melee_weapon\"]");
+            fl("tool_items", "Item ids or #tags that also get the tool bonus");
+            fl("armor_items", "Item ids or #tags that also get the armor bonus (toughness needs a head/chest/legs/feet slot)");
+            fl("excluded_items", "Item ids or #tags that never get any quality bonus");
+            ep();
 
         // ── Fisher ──
         p("class_fisher_swim_speed");   f("amount", 0.15, -1, 10); ep();

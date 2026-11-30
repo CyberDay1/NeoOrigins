@@ -742,7 +742,19 @@ public final class BuiltinPowers {
                 .def(0.10).doc("Fraction of base durability added to crafted items (default 0.10)."),
             new FieldSpec("intercept_menus", Kind.ARRAY, false)
                 .itemPattern(RESOURCE_LOCATION_PATTERN)
-                .doc("Menu-type ids whose result slot also grants the quality buff when the crafted item is taken (e.g. a modded smithing station). Unknown ids simply never match, so listing a menu from a mod that is absent is harmless. Empty (default) = the vanilla crafting/smithing paths only.")));
+                .doc("Menu-type ids whose result slot also grants the quality buff when the crafted item is taken (e.g. a modded smithing station). Unknown ids simply never match, so listing a menu from a mod that is absent is harmless. Empty (default) = the vanilla crafting/smithing paths only."),
+            new FieldSpec("weapon_items", Kind.ARRAY, false)
+                .itemPattern(TOKEN_OR_ID_PATTERN)
+                .doc("Item ids or #tags that also get the attack-damage bonus, on top of auto-detection (swords, axes, tridents, the weapon item tags, and any non-tool whose default attributes add main-hand attack damage). Unknown ids and tags never match."),
+            new FieldSpec("tool_items", Kind.ARRAY, false)
+                .itemPattern(TOKEN_OR_ID_PATTERN)
+                .doc("Item ids or #tags that also get the mining-speed bonus, on top of auto-detection (pickaxes, axes, shovels, hoes, shears and the tool item tags). Unknown ids and tags never match."),
+            new FieldSpec("armor_items", Kind.ARRAY, false)
+                .itemPattern(TOKEN_OR_ID_PATTERN)
+                .doc("Item ids or #tags that also get the armor-toughness bonus, on top of auto-detection (armor items and #c:armors). Toughness needs a head, chest, legs or feet slot; an item without one still gets the durability bonus. Unknown ids and tags never match."),
+            new FieldSpec("excluded_items", Kind.ARRAY, false)
+                .itemPattern(TOKEN_OR_ID_PATTERN)
+                .doc("Item ids or #tags that never get any quality bonus, durability included. Wins over every other list and over auto-detection. Unknown ids and tags never match.")));
         define("rare_wandering_loot", RareWanderingLootPower.class, List.of(
             new FieldSpec("master_slots", Kind.INTEGER, false)
                 .def(3).doc("Random master-tier villager trades added to wandering traders (default 3)."),
