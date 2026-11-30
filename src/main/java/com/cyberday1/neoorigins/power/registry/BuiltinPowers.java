@@ -982,7 +982,10 @@ public final class BuiltinPowers {
                 .doc("Action run with the holder as actor and the victim as target when a qualifying hit lands, in addition to the flat `action`. Accepts one action object or an array of them. Apoli wrappers (actor_action / target_action / and / chance / invert / damage / nothing) keep their actor-target routing; a bare verb is treated as a target action against the victim. NOTE: supplying this (or entity_action) with no explicit `action` flips the flat action's default from restore_health to none, so the parsed action stands alone."),
             new FieldSpec("entity_action", Kind.REF, false).boundTo("onHitAction")
                 .ref("action.schema.json")
-                .doc("Alias for `bientity_action`, read only when that key is absent — same shape and semantics. Prefer bientity_action in new packs; `entity_action` exists so packs written against the Apoli naming keep working.")));
+                .doc("Alias for `bientity_action`, read only when that key is absent — same shape and semantics. Prefer bientity_action in new packs; `entity_action` exists so packs written against the Apoli naming keep working."),
+            new FieldSpec("cooldown", Kind.INTEGER, false)
+                .def(0).range(0.0, null)
+                .doc("Ticks after firing before the power can fire again (20 = 1s); default 0 (none). A trigger_cooldown on this power also stops it firing until that cooldown ends.")));
         define("size_scaling", SizeScalingPower.class, List.of(
             new FieldSpec("scale", Kind.NUMBER, false)
                 .def(1.0).doc("Target scale multiplier; 0.5 = half, 2.0 = double (default 1.0)."),

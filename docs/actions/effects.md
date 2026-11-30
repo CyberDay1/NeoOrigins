@@ -993,7 +993,12 @@ Assigns a `resource` power's stored integer to a fixed value (the `set`-only sib
 
 ## `neoorigins:trigger_cooldown`
 
-Manually places a power on cooldown. Used when an ability's fire path is custom but should still show the HUD cooldown bar.
+Manually places a power on cooldown for `cooldown` ticks, replacing any cooldown it already has.
+
+- On an `active_ability` (or another key-activated power), the key does nothing until the cooldown ends, and the ability HUD shows it when the power has a skill slot or the class slot. An ability that triggers a cooldown on itself during its own action keeps whichever is longer: the triggered cooldown or its own `cooldown`.
+- On [`action_on_hit`](../powers/combat.md#neooriginsaction_on_hit), the power does not fire again until the cooldown ends. It has no HUD cell.
+- It also arms any `cooldown` power (`neoorigins:cooldown`, `origins:cooldown`) whose id matches `power`, which is how a cooldown bar is shown for a power with no HUD cell of its own.
+- Other powers ignore it unless a [`neoorigins:cooldown`](../conditions/entity.md#neooriginscooldown) condition reads it.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

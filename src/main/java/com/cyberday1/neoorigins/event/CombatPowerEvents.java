@@ -89,6 +89,7 @@ public class CombatPowerEvents {
                     if (config.targetGroup().isPresent() && !matchesEntityGroup(outTarget, config.targetGroup().get())) return;
                     if (config.targetType().isPresent()
                             && !matchesEntityIdOrTag(outTarget, config.targetType().get())) return;
+                    if (ActionOnHitPower.onCooldown(outAttacker, config)) return;
                     if (!ActionOnHitPower.rollChance(config)) return;
                     ActionOnHitPower.execute(outAttacker, config, outTarget);
                     // Documented Apoli-style path: a parsed bientity_action /
@@ -99,6 +100,7 @@ public class CombatPowerEvents {
                     if (config.onHitAction() != com.cyberday1.neoorigins.compat.action.BiEntityAction.noop()) {
                         config.onHitAction().execute(outAttacker, outTarget);
                     }
+                    ActionOnHitPower.startCooldown(outAttacker, config);
                 });
 
                 // Route B self_action_on_hit / action_on_hit / target_action_on_hit —

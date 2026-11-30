@@ -286,6 +286,8 @@ public final class BuiltinActions {
                 return player -> {
                     var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
                     data.setCooldown(powerId, player.tickCount, cooldown);
+                    // Show it on the ability HUD when the power has a slot (#163).
+                    com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncCooldownForPower(player, powerId, cooldown);
                     var state = player.getData(
                         com.cyberday1.neoorigins.compat.CompatAttachments.resourceState());
                     boolean armed = false;

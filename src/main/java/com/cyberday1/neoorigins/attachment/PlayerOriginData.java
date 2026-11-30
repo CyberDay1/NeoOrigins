@@ -350,12 +350,18 @@ public class PlayerOriginData {
      * bypass only suppresses the gate while Creative.
      */
     public boolean isOnCooldown(net.minecraft.world.entity.player.Player player, String typeId) {
-        if (com.cyberday1.neoorigins.config.GameplayConfig.creativeCooldownBypass(player)) return false;
-        return isOnCooldown(typeId, player.tickCount);
+        // Store first: event powers ask on every dispatch, and most have no entry.
+        if (!isOnCooldown(typeId, player.tickCount)) return false;
+        return !com.cyberday1.neoorigins.config.GameplayConfig.creativeCooldownBypass(player);
     }
 
     public void setCooldown(String typeId, int currentTick, int durationTicks) {
         activeCooldowns.put(typeId, currentTick + durationTicks);
+    }
+
+    /** As {@link #setCooldown}, but never shortens a cooldown that already ends later. */
+    public void setCooldownAtLeast(String typeId, int currentTick, int durationTicks) {
+        activeCooldowns.merge(typeId, currentTick + durationTicks, Math::max);
     }
 
     public int remainingCooldown(String typeId, int currentTick) {
