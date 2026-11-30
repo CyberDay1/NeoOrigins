@@ -71,7 +71,11 @@ public class ActionOnHitPower extends PowerType<ActionOnHitPower.Config> {
         // BiEntityAction.noop(). Runs against the victim in CombatPowerEvents
         // after the flat `action`, governed by the same filter gates.
         BiEntityAction onHitAction,
-        String type
+        String type,
+        // Injected `_power_id`: the cooldown key trigger_cooldown writes ("" = no gate).
+        String powerId,
+        // Apoli-style re-fire cooldown in ticks; 0 = none (#163).
+        int cooldown
     ) implements PowerConfiguration {
         // Hand-written codec (mirrors ActionOnEventPower.Config.CODEC): the flat
         // fields are read exactly as the prior RecordCodecBuilder did, plus a raw
@@ -119,10 +123,12 @@ public class ActionOnHitPower extends PowerType<ActionOnHitPower.Config> {
                 String pid = obj.has("_power_id") ? obj.get("_power_id").getAsString()
                     : (t.isEmpty() ? "neoorigins:action_on_hit" : t);
                 BiEntityAction onHit = parseOnHitAction(obj, pid);
+                String powerId = strOr(obj, "_power_id", "");
+                int cooldown = Math.max(0, intOr(obj, "cooldown", 0));
 
                 return DataResult.success(Pair.of(
                     new Config(action, amount, effect, duration, amplifier, minDamage,
-                        chance, targetGroup, targetType, damageType, onHit, t),
+                        chance, targetGroup, targetType, damageType, onHit, t, powerId, cooldown),
                     ops.empty()));
             }
 
@@ -239,6 +245,20 @@ public class ActionOnHitPower extends PowerType<ActionOnHitPower.Config> {
                 "action_on_hit action '{}' is unknown — expected one of restore_health, restore_hunger, grant_effect, target_effect.",
                 config.action());
         }
+    }
+
+    /** True while this power's cooldown runs, its own or one trigger_cooldown set. */
+    public static boolean onCooldown(ServerPlayer player, Config config) {
+        if (config.powerId().isEmpty()) return false;
+        var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        return data != null && data.isOnCooldown(player, config.powerId());
+    }
+
+    /** Starts the power's own cooldown after it fired, keeping a longer triggered one. */
+    public static void startCooldown(ServerPlayer player, Config config) {
+        if (config.cooldown() <= 0 || config.powerId().isEmpty()) return;
+        var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        if (data != null) data.setCooldownAtLeast(config.powerId(), player.tickCount, config.cooldown());
     }
 
     public static boolean rollChance(Config config) {
