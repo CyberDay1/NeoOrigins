@@ -648,16 +648,8 @@ public final class BuiltinActions {
         // registration in BlockTargetActionParser shares one implementation.
         define("set_block",
             (json, ctx) -> {
-                String blockId = json.has("block") ? json.get("block").getAsString() : null;
-                if (blockId == null) return EntityAction.noop();
-                blockId = com.cyberday1.neoorigins.compat.LegacyBlockIds.remap(blockId);
-                ResourceLocation bid = net.minecraft.resources.ResourceLocation.parse(blockId);
-                var blockOpt = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(bid);
-                if (blockOpt.isEmpty()) {
-                    NeoOrigins.LOGGER.warn("[CompatB] set_block: unknown block '{}' — action will no-op", bid);
-                    return EntityAction.noop();
-                }
-                var block = blockOpt.get();
+                var block = resolveSetBlock(json, "set_block");
+                if (block == null) return EntityAction.noop();
                 boolean keep = json.has("keep") && json.get("keep").getAsBoolean();
                 return player -> {
                     net.minecraft.server.level.ServerLevel actorLevel =
@@ -2052,6 +2044,10 @@ public final class BuiltinActions {
         // parseBlockActionAt.
         define("block_action_at",
             (json, ctx) -> {
+                if (!json.has("block_action")) {
+                    NeoOrigins.LOGGER.warn("[CompatB] block_action_at in {}: no 'block_action' field{} — action will no-op",
+                        ctx, json.has("action") ? " (the inner action goes in 'block_action', not 'action')" : "");
+                }
                 EntityAction blockAction = ActionParser.parseField(json, "block_action", ctx);
                 return player -> {
                     net.minecraft.core.BlockPos pos = player.blockPosition();
@@ -3867,6 +3863,20 @@ public final class BuiltinActions {
      * into air. No-op when the block is null (unknown id, already warned) or
      * {@code actor} may not edit there.
      */
+    /** set_block's {@code block}, legacy ids remapped; null (warned when unknown) if absent or unknown. */
+    static net.minecraft.world.level.block.Block resolveSetBlock(com.google.gson.JsonObject json, String label) {
+        String blockId = json.has("block") ? json.get("block").getAsString() : null;
+        if (blockId == null) return null;
+        blockId = com.cyberday1.neoorigins.compat.LegacyBlockIds.remap(blockId);
+        ResourceLocation bid = net.minecraft.resources.ResourceLocation.parse(blockId);
+        var blockOpt = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(bid);
+        if (blockOpt.isEmpty()) {
+            NeoOrigins.LOGGER.warn("[CompatB] {}: unknown block '{}' — action will no-op", label, bid);
+            return null;
+        }
+        return blockOpt.get();
+    }
+
     static void applySetBlock(net.minecraft.world.level.Level level,
                               net.minecraft.core.BlockPos pos,
                               net.minecraft.world.level.block.Block block,

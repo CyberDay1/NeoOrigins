@@ -236,14 +236,20 @@ class TargetActionBuildRightsTest {
         assertSame(Blocks.COBWEB, world.at(AT_TARGET).getBlock());
     }
 
+    /** #162: the mob form of block_action_at webs the mob, on the caster's build rights. */
     @Test
-    void aMobTargetChangesNoBlock() {
+    void aMobTargetIsWebbedOnTheCastersRights() {
         LivingEntity mob = Mockito.mock(LivingEntity.class);
         Mockito.when(mob.blockPosition()).thenReturn(AT_TARGET);
         Mockito.when(mob.level()).thenReturn(world.level);
-        hit(WEBBING, player(true, BlockPos.ZERO), mob);
-        assertEquals(0, world.writes, "target_action's mob subset has no block verbs");
-        assertTrue(places.isEmpty());
+        hit(WEBBING, player(false, BlockPos.ZERO), mob);
+        assertEquals(0, world.writes);
+
+        ServerPlayer caster = player(true, BlockPos.ZERO);
+        hit(WEBBING, caster, mob);
+        assertSame(Blocks.COBWEB, world.at(AT_TARGET).getBlock());
+        assertEquals(1, places.size());
+        assertSame(caster, places.get(0).getEntity(), "the claim event must carry the caster");
     }
 
     @Test
