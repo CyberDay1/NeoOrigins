@@ -4799,8 +4799,9 @@
 
   neoorigins:action_on_hit
     Passive | Shipped powers: 5 | ActionOnHitPower
-    Fields: action, amount, amplifier, bientity_action, chance, damage_type,
-    duration, effect, entity_action, min_damage, target_group, target_type
+    Fields: action, amount, amplifier, bientity_action, chance, cooldown,
+    damage_type, duration, effect, entity_action, min_damage, target_group,
+    target_type
     (hand-written parser: the keys it read from an empty object and from 5
     shipped powers; a branch those never reach may read more)
 

@@ -370,10 +370,13 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
                     // power_condition is shut) runs out.
                     // Checked LAST so a suppressed dispatch is exactly "all
                     // gates passed but the timer is still running".
-                    if (config.cooldownTicks() > 0) {
-                        var data = sp.getData(
-                            com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                        if (data.getCustomFloat(cooldownKey(config), 0) > 0) return;
+                    var cdData = sp.getData(
+                        com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+                    if (cdData != null) {
+                        if (config.cooldownTicks() > 0
+                                && cdData.getCustomFloat(cooldownKey(config), 0) > 0) return;
+                        // A trigger_cooldown on this power gates it too (#163).
+                        if (cdData.isOnCooldown(sp, config.powerId())) return;
                     }
                     config.action().execute(sp);
                     if (config.cooldownTicks() > 0) {
