@@ -17,7 +17,9 @@ import net.minecraft.world.InteractionHand;
  * {@link net.minecraft.world.entity.LivingEntity}/{@code Entity} methods and
  * never a player-only subsystem (powers, xp, resources, food, inventory).
  * Commands are generalizable: they run as the mob. These can therefore run
- * against a non-player mob target.
+ * against a non-player mob target. {@code set_block} places at the mob's block;
+ * {@code block_action_at} runs its {@code block_action} as the actor, with the
+ * mob's block as the context block.
  *
  * <p>Returns {@code null} for any verb that is NOT generalizable. The caller
  * ({@link BiEntityActionParser}) then keeps the existing player-only behaviour
@@ -114,6 +116,31 @@ public final class TargetActionParser {
                     } catch (Exception e) {
                         NeoOrigins.LOGGER.warn("[CompatB] execute_command (target): failed '{}' on {}: {}",
                             command, t.getName().getString(), e.getMessage());
+                    }
+                };
+            }
+
+            // set_block: at the mob's block, checked against the actor's build rights.
+            case "neoorigins:set_block" -> {
+                var bid = BuiltinActions.setBlockId(json);
+                if (bid == null) yield (t, a) -> {};
+                boolean keep = json.has("keep") && json.get("keep").getAsBoolean();
+                yield (t, a) -> {
+                    var block = BuiltinActions.lookupBlock(bid);
+                    if (block != null) BuiltinActions.applySetBlock(t.level(), t.blockPosition(), block, keep, a);
+                };
+            }
+            // block_action_at: a mob can't run player verbs, so block_action runs as the
+            // actor with the mob's block published (@s in a command is the actor).
+            case "neoorigins:block_action_at" -> {
+                EntityAction blockAction = ActionParser.parseField(json, "block_action", contextId);
+                yield (t, a) -> {
+                    Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
+                        new ActionParser.RaycastBlockContext(t.blockPosition()));
+                    try {
+                        blockAction.execute(a);
+                    } finally {
+                        com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev);
                     }
                 };
             }

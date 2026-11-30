@@ -650,15 +650,12 @@ public final class BuiltinActions {
         // registration in BlockTargetActionParser shares one implementation.
         define("set_block",
             (json, ctx) -> {
-                String blockId = json.has("block") ? json.get("block").getAsString() : null;
-                if (blockId == null) return EntityAction.noop();
-                blockId = com.cyberday1.neoorigins.compat.LegacyBlockIds.remap(blockId);
-                net.minecraft.resources.Identifier bid = net.minecraft.resources.Identifier.parse(blockId);
+                net.minecraft.resources.Identifier bid = setBlockId(json);
+                if (bid == null) return EntityAction.noop();
                 boolean keep = json.has("keep") && json.get("keep").getAsBoolean();
                 return player -> {
-                    var blockOpt = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(bid);
-                    if (blockOpt.isEmpty()) return;
-                    var block = blockOpt.get().value();
+                    var block = lookupBlock(bid);
+                    if (block == null) return;
                     net.minecraft.server.level.ServerLevel actorLevel =
                         player.level() instanceof net.minecraft.server.level.ServerLevel sl ? sl : null;
                     ActionParser.BlockTarget bt = ActionParser.extractBlockTarget(
@@ -2051,6 +2048,10 @@ public final class BuiltinActions {
         // parseBlockActionAt.
         define("block_action_at",
             (json, ctx) -> {
+                if (!json.has("block_action")) {
+                    NeoOrigins.LOGGER.warn("[CompatB] block_action_at in {}: no 'block_action' field{} — action will no-op",
+                        ctx, json.has("action") ? " (the inner action goes in 'block_action', not 'action')" : "");
+                }
                 EntityAction blockAction = ActionParser.parseField(json, "block_action", ctx);
                 return player -> {
                     net.minecraft.core.BlockPos pos = player.blockPosition();
@@ -3888,6 +3889,18 @@ public final class BuiltinActions {
      * into air. No-op when the block is null (unknown id, already warned) or
      * {@code actor} may not edit there.
      */
+    /** set_block's {@code block} id, legacy ids remapped; null when absent. */
+    static net.minecraft.resources.Identifier setBlockId(com.google.gson.JsonObject json) {
+        String blockId = json.has("block") ? json.get("block").getAsString() : null;
+        if (blockId == null) return null;
+        return net.minecraft.resources.Identifier.parse(com.cyberday1.neoorigins.compat.LegacyBlockIds.remap(blockId));
+    }
+
+    /** The registered block for {@code id}, or null; looked up per run, as set_block always has. */
+    static net.minecraft.world.level.block.Block lookupBlock(net.minecraft.resources.Identifier id) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id).map(h -> h.value()).orElse(null);
+    }
+
     static void applySetBlock(net.minecraft.world.level.Level level,
                               net.minecraft.core.BlockPos pos,
                               net.minecraft.world.level.block.Block block,

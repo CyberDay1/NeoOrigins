@@ -775,7 +775,7 @@ Use `rolls: N` to repeat the pick (with replacement); same item type can win mul
 
 ## `neoorigins:set_block`
 
-Replaces a block with the given block's default state. When the action runs inside a block context — a `block_use` or bonemeal interaction, a projectile or raycast block hit, or a `block_action_at` / `offset` wrapper — it replaces the block that context resolved to. With no block context active it falls back to the block at the target's feet (their `blockPosition`).
+Replaces a block with the given block's default state. When the action runs inside a block context — a `block_use` or bonemeal interaction, a projectile or raycast block hit, or a `block_action_at` / `offset` wrapper — it replaces the block that context resolved to. With no block context active it falls back to the block at the target's feet (their `blockPosition`). Inside `target_action` on a non-player mob it places at the mob's block, checked against the actor's build rights.
 
 It is also a block-target verb, so it can be named directly inside `block_target_action` alongside `strip`, `till`, `path`, `grow` and `transform_block`.
 
