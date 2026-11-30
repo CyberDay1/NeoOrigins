@@ -1372,8 +1372,32 @@ public class NeoOriginsNetwork {
             new SyncKeybindRegistryPayload(keys, flags, PowerKeybindRegistry.powerToKey()));
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    /**
+     * Sends a running cooldown on {@code powerId} to the ability HUD when the power
+     * holds a skill slot or the class slot, with {@code totalTicks} as the bar's
+     * length. trigger_cooldown calls this; slotless powers have no HUD cell.
+     */
+    public static void syncCooldownForPower(ServerPlayer sp, String powerId, int totalTicks) {
+        List<PowerHolder<?>> actives = ActiveOriginService.activePowers(sp);
+        for (int i = 0; i < actives.size() && i < 6; i++) {
+            if (actives.get(i).id().toString().equals(powerId)) {
+                syncCooldownIfStarted(sp, actives.get(i), i, totalTicks);
+                return;
+            }
+        }
+        PowerHolder<?> classPower = classPowerForKeypress(sp);
+        if (classPower != null && classPower.id().toString().equals(powerId)) {
+            syncCooldownIfStarted(sp, classPower, -1, totalTicks);
+        }
+    }
+
     private static void syncCooldownIfStarted(ServerPlayer sp, PowerHolder<?> holder, int slot) {
+        syncCooldownIfStarted(sp, holder, slot, -1);
+    }
+
+    /** {@code totalOverride} below 0 uses the power's own cooldown length. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void syncCooldownIfStarted(ServerPlayer sp, PowerHolder<?> holder, int slot, int totalOverride) {
         String key;
         int totalTicks;
         String icon = "";
@@ -1410,6 +1434,7 @@ public class NeoOriginsNetwork {
             return;
         }
 
+        if (totalOverride >= 0) totalTicks = totalOverride;
         PlayerOriginData data = sp.getData(OriginAttachments.originData());
         int remaining = data.remainingCooldown(key, sp.tickCount);
         if (remaining > 0) {

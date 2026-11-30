@@ -244,8 +244,11 @@ Triggers an action each time the player deals damage to any living entity: mobs,
 | `damage_type` | string | no | _(all)_ | Restrict to a specific vanilla damage type, e.g. `mob_attack`, `magic` |
 | `bientity_action` | entity action (object or array) | no | noop | Parsed action run against the pair: actor = the attacker (you), target = the entity you hit. A bare verb (e.g. `apply_effect`) runs against the **victim**; wrap in `actor_action` / `target_action` to route explicitly. See [Caster & target actions: bientity actions](../actions/bientity.md). |
 | `entity_action` | entity action (object or array) | no | noop | Alias for `bientity_action`: the field name a pack copying the ACTIONS.md example uses. |
+| `cooldown` | int ticks | no | `0` | After the power fires, it does not fire again for this many ticks (20 = 1s). `0` means no cooldown. |
 
 Filters are combined with AND: every configured filter must match for the action to fire. The `chance` roll happens last. A hit the target's damage cooldown drops (a hit no larger than the last one, within half a second of it) fires nothing. The same filter gates (`min_damage`, `damage_type`, `target_group`, `target_type`, `chance`) govern the `bientity_action` too.
+
+**Cooldown.** While the power's cooldown runs, hits fire nothing and the `chance` roll is not made. The cooldown is the power's own `cooldown`, started after it fires, or one a [`trigger_cooldown`](../actions/effects.md#neooriginstrigger_cooldown) put on this power's id, such as an `actor_action` inside its own `bientity_action`. When both apply, the longer one counts. The power has no ability-HUD cell; to show the cooldown, trigger a [`cooldown`](apoli-compat.md#originscooldown) power alongside it. Cooldowns are not kept across relog or death.
 
 **Example: heal 0.5 hearts on striking any undead**
 ```json

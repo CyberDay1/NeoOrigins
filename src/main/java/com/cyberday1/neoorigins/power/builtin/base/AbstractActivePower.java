@@ -90,7 +90,8 @@ public abstract class AbstractActivePower<C extends AbstractActivePower.Config>
 
         if (execute(player, config)) {
             cost.spend(player);
-            data.setCooldown(key, player.tickCount, resolveCooldown(player, config));
+            // At least: a longer trigger_cooldown the action put on this power stands (#163).
+            data.setCooldownAtLeast(key, player.tickCount, resolveCooldown(player, config));
             fireActivated(player);
         }
     }
