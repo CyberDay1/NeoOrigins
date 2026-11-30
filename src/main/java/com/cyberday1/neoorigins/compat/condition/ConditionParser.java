@@ -1243,11 +1243,19 @@ public final class ConditionParser {
     static EntityCondition parseCommand(JsonObject json, String contextId) {
         String command = json.has("command") ? json.get("command").getAsString() : "";
         if (command.isBlank()) return EntityCondition.alwaysFalse();
+        java.util.function.Predicate<net.minecraft.world.entity.Entity> test = commandTest(json, contextId);
+        return test::test;
+    }
+
+    /** The command condition run as {@code source} ({@code @s}); the target form passes the target (#165). */
+    static java.util.function.Predicate<net.minecraft.world.entity.Entity> commandTest(JsonObject json, String contextId) {
+        String command = json.has("command") ? json.get("command").getAsString() : "";
+        if (command.isBlank()) return e -> false;
         String comp = json.has("comparison") ? json.get("comparison").getAsString() : ">=";
         int target = json.has("compare_to") ? json.get("compare_to").getAsInt() : 1;
         ComparisonType comparison = ComparisonType.fromString(comp);
-        return player -> {
-            if (player.level().getServer() == null) return false;
+        return source -> {
+            if (source.level().getServer() == null) return false;
             // Refuse blacklisted command roots — the command condition is an
             // execution vector too (a pack could probe with `/op @s`). A blocked
             // command evaluates as if it returned 0 (ran nothing).
@@ -1256,12 +1264,15 @@ public final class ConditionParser {
                 return comparison.test(0, target);
             }
             try {
-                var src = player.createCommandSourceStack().withSuppressedOutput().withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
+                // A non-player source (a mob target) builds its stack as the target execute_command does.
+                var base = source instanceof ServerPlayer sp ? sp.createCommandSourceStack()
+                    : source.createCommandSourceStackForNameResolution((net.minecraft.server.level.ServerLevel) source.level());
+                var src = base.withSuppressedOutput().withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
                 // Runs through the dispatcher directly, so no CommandEvent rewrite applies.
                 com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
                     src, command, contextId, "command condition", false);
                 String cmd = command.startsWith("/") ? command.substring(1) : command;
-                var dispatcher = player.level().getServer().getCommands().getDispatcher();
+                var dispatcher = source.level().getServer().getCommands().getDispatcher();
                 int result = dispatcher.execute(cmd, src);
                 return comparison.test(result, target);
             } catch (Exception e) {

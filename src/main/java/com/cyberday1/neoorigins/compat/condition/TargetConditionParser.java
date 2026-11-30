@@ -36,7 +36,7 @@ import net.minecraft.world.entity.LivingEntity;
  * {@code has_effect}/{@code status_effect}, {@code nbt}, {@code in_block_anywhere},
  * {@code equipped_item} (the six vanilla slots; {@code accessory} is player-typed),
  * {@code constant}, {@code always_active}, {@code target_condition} (transparent: the
- * inner condition reads the target), and the boolean
+ * inner condition reads the target), {@code command} (run as the target), and the boolean
  * combinators {@code and}/{@code all_of}, {@code or}/{@code any_of}, {@code not}
  * (generalizable only when every child is). The Apoli {@code inverted:true} flag
  * is honoured.
@@ -80,6 +80,11 @@ public final class TargetConditionParser {
             case "neoorigins:in_block_anywhere" -> {
                 var inBlock = ConditionParser.inBlockAnywhere(json, contextId);
                 yield (t, a) -> inBlock.test(t);
+            }
+            // Runs as the target (@s = the target), like the target execute_command.
+            case "neoorigins:command"           -> {
+                var command = ConditionParser.commandTest(json, contextId);
+                yield (t, a) -> command.test(t);
             }
             case "neoorigins:and",
                  "neoorigins:all_of"            -> parseAndOr(json, contextId, true);
