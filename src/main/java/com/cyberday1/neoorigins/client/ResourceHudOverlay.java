@@ -47,6 +47,16 @@ public class ResourceHudOverlay {
     private static final int TICK_MAJOR_COLOR = 0xE6FFFFFF;  // bright — clear quarter markers
     private static final int TICK_MINOR_COLOR = 0x4DFFFFFF;   // faint — subtle fifths, recedes
 
+    /**
+     * Where unplaced bars stack from: just above the vanilla left HUD stack
+     * (hearts, then armor), so they move up when armor shows (#166).
+     * {@code leftHeight} is 0 before the first HUD frame; 49 is the no-armor stack.
+     */
+    static int defaultBaseY(Minecraft mc, int screenH) {
+        int left = mc.gui.leftHeight;
+        return screenH - (left > 0 ? left : 49);
+    }
+
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         if (ContentTogglesConfig.isResourceBarsDisabled()) return;
@@ -64,7 +74,7 @@ public class ResourceHudOverlay {
 
         // Default base position for bars without a saved override
         int defaultBaseX = screenW / 2 - 91;
-        int defaultBaseY = screenH - 49;
+        int defaultBaseY = defaultBaseY(mc, screenH);
 
         // Scroll clock: game ticks plus the partial tick, so the strip moves smoothly
         // between ticks and stops while the game is paused.
