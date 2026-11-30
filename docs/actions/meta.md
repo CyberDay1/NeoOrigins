@@ -153,6 +153,8 @@ Positional wrapper: runs its inner `action` with the current context block posit
 
 Runs `block_action` at the entity's current block position, publishing that block position to the dispatch context so nested verbs (e.g. `execute_command` with `~ ~ ~`) resolve to the block centre.
 
+Inside `target_action` on a non-player mob, the position is the mob's block, but `block_action` runs as the actor (the holder), because a mob can't run player verbs: `set_block` places at the mob, while `@s` in a nested `execute_command` is the actor. On a player target it runs as that player at their block. The inner action goes in `block_action`; an `action` field is not read, and the loader logs a warning when `block_action` is missing.
+
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `block_action` | action | no | noop | Action run at the entity's block position |
