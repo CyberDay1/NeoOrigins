@@ -5237,8 +5237,9 @@
 
   neoorigins:quality_equipment
     Passive | Shipped powers: 1 | QualityEquipmentPower
-    Fields: bonus_armor_toughness, bonus_attack_damage, bonus_mining_speed,
-    durability_multiplier, intercept_menus
+    Fields: armor_items, bonus_armor_toughness, bonus_attack_damage,
+    bonus_mining_speed, durability_multiplier, excluded_items,
+    intercept_menus, tool_items, weapon_items
 
   neoorigins:rare_wandering_loot
     Passive | Shipped powers: 1 | RareWanderingLootPower

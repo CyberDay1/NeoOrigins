@@ -5,23 +5,36 @@ import com.cyberday1.neoorigins.api.power.PowerType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.neoforged.neoforge.common.Tags;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Blacksmith quality craftsmanship — equipment the player crafts or upgrades
  * at a smithing table receives bonus attributes:
  * <ul>
- *   <li>Tools (pickaxe, axe, shovel, hoe): +mining speed</li>
- *   <li>Weapons (sword, axe, trident): +attack damage</li>
+ *   <li>Tools (pickaxe, axe, shovel, hoe, shears): +mining speed</li>
+ *   <li>Weapons (sword, axe, trident, and any non-tool whose default
+ *       attributes add main-hand attack damage): +attack damage</li>
  *   <li>Armor (helmet, chest, legs, boots): +armor toughness</li>
  *   <li>All damageable items: +10% max durability</li>
  * </ul>
+ * What counts as which is decided by {@link #classify}; packs widen it with
+ * {@code weapon_items}/{@code tool_items}/{@code armor_items} and narrow it
+ * with {@code excluded_items}.
  *
  * <p>Called from {@link com.cyberday1.neoorigins.event.CraftingPowerEvents}
  * on crafting and smithing events.
@@ -52,7 +65,11 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
         double bonusArmorToughness,
         double durabilityMultiplier,
         String type,
-        java.util.List<String> interceptMenus
+        List<String> interceptMenus,
+        List<String> weaponItems,
+        List<String> toolItems,
+        List<String> armorItems,
+        List<String> excludedItems
     ) implements PowerConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.DOUBLE.optionalFieldOf("bonus_mining_speed", 0.25).forGetter(Config::bonusMiningSpeed),
@@ -65,36 +82,142 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
             // taken. Unknown ids simply never match, so this is harmless when the
             // referenced mod is absent. Appended last to keep the CODEC field order
             // stable for existing packs.
-            Codec.STRING.listOf().optionalFieldOf("intercept_menus", java.util.List.of())
-                .forGetter(Config::interceptMenus)
+            Codec.STRING.listOf().optionalFieldOf("intercept_menus", List.of())
+                .forGetter(Config::interceptMenus),
+            // Item ids or #tags forced into a category, or out of all of them.
+            // Unknown entries never match. Appended last for codec order stability.
+            Codec.STRING.listOf().optionalFieldOf("weapon_items", List.of()).forGetter(Config::weaponItems),
+            Codec.STRING.listOf().optionalFieldOf("tool_items", List.of()).forGetter(Config::toolItems),
+            Codec.STRING.listOf().optionalFieldOf("armor_items", List.of()).forGetter(Config::armorItems),
+            Codec.STRING.listOf().optionalFieldOf("excluded_items", List.of()).forGetter(Config::excludedItems)
         ).apply(inst, Config::new));
     }
 
     @Override
     public Codec<Config> codec() { return Config.CODEC; }
 
+    /** What a stack counts as for the quality bonuses. {@code armorSlot} is null when no toughness applies. */
+    public record Gear(boolean tool, boolean weapon, boolean armor, @Nullable EquipmentSlot armorSlot,
+                       boolean damageable) {
+        static final Gear NONE = new Gear(false, false, false, null, false);
+        public boolean any() { return tool || weapon || armor || damageable; }
+    }
+
+    private static final List<TagKey<Item>> TOOL_TAGS = List.of(
+        ItemTags.PICKAXES, ItemTags.AXES, ItemTags.SHOVELS, ItemTags.HOES,
+        Tags.Items.MINING_TOOL_TOOLS, Tags.Items.TOOLS_SHEAR);
+    private static final List<TagKey<Item>> WEAPON_TAGS = List.of(
+        ItemTags.SWORDS, ItemTags.AXES, Tags.Items.MELEE_WEAPON_TOOLS, Tags.Items.TOOLS_SPEAR);
+
     /**
-     * Shared gear-eligibility test used by both the vanilla craft path
-     * ({@link #onItemCrafted}) and the generic result-slot interceptor
-     * ({@link com.cyberday1.neoorigins.event.CraftingPowerEvents#onGenericResultTake}).
-     * Matches tools, weapons, armor, or any damageable item.
+     * The one classifier behind {@link #isQualityEligible} and {@link #onItemCrafted}.
+     * {@code config} adds the pack's forced and excluded items; null = auto-detection only.
      */
-    public static boolean isQualityEligible(ItemStack stack) {
-        if (stack.isEmpty()) return false;
+    public static Gear classify(ItemStack stack, @Nullable Config config) {
+        if (stack.isEmpty()) return Gear.NONE;
+        if (config != null && matchesAny(stack, config.excludedItems())) return Gear.NONE;
         Item item = stack.getItem();
-        boolean isTool = item instanceof DiggerItem || item instanceof ShearsItem;
-        boolean isWeapon = item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem;
-        boolean isArmor = item instanceof ArmorItem;
-        return isTool || isWeapon || isArmor || stack.isDamageableItem();
+        boolean tool = item instanceof DiggerItem || item instanceof ShearsItem || hasAnyTag(stack, TOOL_TAGS);
+        boolean weapon = item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem
+            || hasAnyTag(stack, WEAPON_TAGS)
+            // Modded weapons that extend plain Item (Expanded Combat). Tools are
+            // skipped: pickaxes carry main-hand attack damage too.
+            || (!tool && addsMainHandAttackDamage(defaultModifiers(stack)));
+        boolean armor = item instanceof ArmorItem || stack.is(Tags.Items.ARMORS);
+        if (config != null) {
+            tool |= matchesAny(stack, config.toolItems());
+            weapon |= matchesAny(stack, config.weaponItems());
+            armor |= matchesAny(stack, config.armorItems());
+        }
+        EquipmentSlot slot = armor ? armorSlot(stack) : null;
+        return new Gear(tool, weapon, armor, slot, stack.isDamageableItem());
+    }
+
+    /** Auto-detected eligibility (no pack lists): tools, weapons, armor, or any damageable item. */
+    public static boolean isQualityEligible(ItemStack stack) {
+        return classify(stack, null).any();
+    }
+
+    /** Eligibility under one power's config, forced and excluded items included. */
+    public static boolean isQualityEligible(ItemStack stack, Config config) {
+        return classify(stack, config).any();
+    }
+
+    /** True if any entry adds positive attack damage while held in the main hand. */
+    static boolean addsMainHandAttackDamage(ItemAttributeModifiers modifiers) {
+        for (var entry : modifiers.modifiers()) {
+            if (!entry.attribute().is(Attributes.ATTACK_DAMAGE)) continue;
+            EquipmentSlotGroup group = entry.slot();
+            if ((group == EquipmentSlotGroup.MAINHAND || group == EquipmentSlotGroup.HAND)
+                    && entry.modifier().amount() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The item's own default modifiers: prototype component, else the stack-sensitive default. */
+    private static ItemAttributeModifiers defaultModifiers(ItemStack stack) {
+        ItemAttributeModifiers proto = stack.getItem().components()
+            .getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        return proto.modifiers().isEmpty() ? stack.getItem().getDefaultAttributeModifiers(stack) : proto;
+    }
+
+    private static boolean hasAnyTag(ItemStack stack, List<TagKey<Item>> tags) {
+        for (TagKey<Item> tag : tags) {
+            if (stack.is(tag)) return true;
+        }
+        return false;
+    }
+
+    /** Entries are item ids or {@code #tag} ids; malformed or unknown ones never match. */
+    static boolean matchesAny(ItemStack stack, List<String> entries) {
+        for (String entry : entries) {
+            if (entry == null || entry.isEmpty()) continue;
+            if (entry.startsWith("#")) {
+                ResourceLocation tagId = ResourceLocation.tryParse(entry.substring(1));
+                if (tagId != null && stack.is(TagKey.create(Registries.ITEM, tagId))) return true;
+            } else {
+                ResourceLocation id = ResourceLocation.tryParse(entry);
+                if (id == null) continue;
+                var item = BuiltInRegistries.ITEM.getOptional(id);
+                if (item.isPresent() && stack.is(item.get())) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Slot for the toughness bonus. {@code ArmorItem} keeps its own slot; anything
+     * else must resolve to head/chest/legs/feet or gets no toughness.
+     */
+    @Nullable
+    static EquipmentSlot armorSlot(ItemStack stack) {
+        if (stack.getItem() instanceof ArmorItem armorItem) return armorItem.getEquipmentSlot();
+        EquipmentSlot slot = stack.getEquipmentSlot();
+        if (slot == null) {
+            Equipable equipable = Equipable.get(stack);
+            if (equipable != null) slot = equipable.getEquipmentSlot();
+        }
+        if (slot == null) {
+            if (stack.is(ItemTags.HEAD_ARMOR)) slot = EquipmentSlot.HEAD;
+            else if (stack.is(ItemTags.CHEST_ARMOR)) slot = EquipmentSlot.CHEST;
+            else if (stack.is(ItemTags.LEG_ARMOR)) slot = EquipmentSlot.LEGS;
+            else if (stack.is(ItemTags.FOOT_ARMOR)) slot = EquipmentSlot.FEET;
+        }
+        if (slot == null) return null;
+        return switch (slot) {
+            case HEAD, CHEST, LEGS, FEET -> slot;
+            default -> null;
+        };
     }
 
     public static void onItemCrafted(ServerPlayer player, ItemStack stack, Config config) {
-        if (!isQualityEligible(stack)) return;
-        Item item = stack.getItem();
-
-        boolean isTool = item instanceof DiggerItem || item instanceof ShearsItem;
-        boolean isWeapon = item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem;
-        boolean isArmor = item instanceof ArmorItem;
+        Gear gear = classify(stack, config);
+        if (!gear.any()) return;
+        boolean isTool = gear.tool();
+        boolean isWeapon = gear.weapon();
+        EquipmentSlot armorSlot = gear.armor() ? gear.armorSlot() : null;
 
         // Seed from the EFFECTIVE attribute modifiers, not the raw component.
         // Freshly crafted armor/tools usually have no ATTRIBUTE_MODIFIERS
@@ -122,8 +245,7 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
                     EquipmentSlotGroup.MAINHAND);
         }
 
-        if (isArmor && config.bonusArmorToughness > 0) {
-            var armorSlot = ((ArmorItem) item).getEquipmentSlot();
+        if (armorSlot != null && config.bonusArmorToughness > 0) {
             EquipmentSlotGroup slot = switch (armorSlot) {
                 case HEAD  -> EquipmentSlotGroup.HEAD;
                 case CHEST -> EquipmentSlotGroup.CHEST;
@@ -154,7 +276,7 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
         // stack.getMaxDamage() here re-reads any previously applied absolute
         // value, which compounds on re-application and goes stale after a
         // smithing upgrade (GitHub #103).
-        if (stack.isDamageableItem() && config.durabilityMultiplier > 0) {
+        if (gear.damageable() && config.durabilityMultiplier > 0) {
             applyDurabilityBonus(stack, config.durabilityMultiplier);
         }
     }
