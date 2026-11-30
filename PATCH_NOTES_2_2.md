@@ -1,5 +1,45 @@
 # NeoOrigins 2.2 — Patch Notes
 
+## v2.2.44
+
+> The Blacksmith's Quality Craftsmanship now strengthens modded weapons, such as Expanded Combat's claymores, and servers can choose which items it covers. Resource bars sit above the armour row instead of behind it, Farmer and Rancher can be switched off in classic mode, and the classic Arachnid's Webbing webs mobs. Pack authors can place blocks and run `command` conditions on a mob target, `trigger_cooldown` holds on abilities and hit powers, and a cooldown bar takes its own label and colour.
+>
+> **Supports:** Minecraft 26.1.x (Java 25) · Minecraft 26.2 (Java 25) · Minecraft 26.3 (Java 25) · Minecraft 1.21.1 (Java 21)
+
+### Changes
+
+- **Quality Craftsmanship reaches modded weapons.** The Blacksmith's crafting bonus gave its attack damage only to swords, axes and tridents, and its mining speed only to items built on vanilla's tool classes, so a modded weapon built on a plain item, such as an Expanded Combat claymore, got the durability bonus and nothing else. A crafted item now also counts as a weapon when it is in the sword, axe or melee weapon item tags, or when it isn't a tool and its own attributes add main-hand attack damage. Tools also count through the pickaxe, axe, shovel, hoe, mining tool and shears tags, and armour through `#c:armors`. A pickaxe still gets only the tool bonus, and on 1.21.1 the mace now gets the attack damage bonus. See [`quality_equipment`](docs/powers/work.md#neooriginsquality_equipment).
+
+- **Resource bars sit above the armour row (#166).** Resource bars without a saved position were drawn at a fixed height, the same row as the armour bar, so the armour icons covered the bottom bar whenever a player wore armour. On 1.21.1 the bars were also drawn underneath the vanilla HUD. Bars now stack from the top of the hearts and armour, so they move up when armour shows and sit lower in Creative, where no hearts are drawn, and on 1.21.1 they are drawn over the vanilla HUD. The HUD editor's default spot matches, and a bar placed by hand in the HUD editor keeps its saved position. See [Cooldowns & HUD](docs/concepts/cooldowns-and-hud.md).
+
+### Configuration
+
+- **Quality Craftsmanship can be tuned in `power_overrides.toml`.** Only the Blacksmith's Efficient Repairs had a table, so a server could not change what Quality Craftsmanship covers without a datapack. The new `[power_overrides.class_blacksmith_quality]` table sets its four bonuses, `bonus_attack_damage`, `bonus_mining_speed`, `bonus_armor_toughness` and `durability_multiplier`, and four lists of item ids or `#tags`: `weapon_items`, `tool_items` and `armor_items` add items to that bonus, and `excluded_items` keeps items from every bonus, durability included. For example, `weapon_items = ["#c:tools/melee_weapon"]`. A list left empty keeps the power's own. See [Classes](docs/POWER_OVERRIDES_CONFIG.md#classes).
+
+- **Farmer and Rancher can be switched off (#167).** `content.toml` had no setting for the classic-mode Farmer and Rancher, so a `class_farmer = false` or `class_rancher = false` added by hand was deleted the next time a world loaded, and both classes stayed in the picker. The `[classes]` section now has both, `true` by default, and `false` hides the class in classic mode. Both stay classic-only: outside classic mode they are never offered, whatever the setting says. On the first start after updating, NeoForge logs once each that `content.toml` and `power_overrides.toml` are "not correct" while it adds the new keys. This is harmless. See [`[classes]`](docs/CONTENT_CONFIG.md#classes-per-class-enable-toggles).
+
+### Bug Fixes
+
+- **The classic Arachnid's Webbing webs mobs (#162).** `set_block` and `block_action_at` inside a `target_action` were skipped whenever the target was a mob, so Webbing only ever webbed players. On a mob target, `set_block` now places at the mob's block, wherever the caster could build by hand, and `block_action_at` runs its `block_action` at the mob's block. The actions inside it still run as the caster, so `@s` in a command there is the caster, not the mob. `block_action_at` also logs a warning when it has no `block_action`, and says so when the inner action was written under `action` instead. See [`target_action`](docs/actions/bientity.md#target_action) and [`block_action_at`](docs/actions/meta.md#neooriginsblock_action_at).
+
+- **The `command` condition runs as a mob target (#165).** Inside `target_condition`, a `command` condition was false whenever the target was a mob, and its command never ran. It now runs as the mob, so `@s` is the mob and a command can read its data, at permission level 2 and with the command power blacklist applied, as on players. Player targets work as before. See [`command`](docs/conditions/entity.md#neooriginscommand).
+
+- **`trigger_cooldown` holds on abilities (#163).** An `active_ability` that used `trigger_cooldown` on itself, to give itself a longer cooldown than usual, lost it as soon as its action finished, because the ability then started its usual cooldown over the top. It now keeps whichever cooldown ends later. `trigger_cooldown` also shows the cooldown on the ability HUD when the power holds a skill slot or the class slot, as the docs said it did. See [`trigger_cooldown`](docs/actions/effects.md#neooriginstrigger_cooldown).
+
+- **Hit and event powers respect `trigger_cooldown` (#163).** A `trigger_cooldown` on an `action_on_hit` or `action_on_event` power set a timer the power never read, so it still fired on every hit or event. Both now wait for that cooldown to end, so a hit power can put itself on cooldown from its own action. See [`action_on_hit`](docs/powers/combat.md#neooriginsaction_on_hit) and [`action_on_event`](docs/powers/core.md#neooriginsaction_on_event).
+
+- **Expired `add_to_set` entries are removed (#158).** An entry whose `time_limit` had run out stopped matching `in_set`, but stayed in the player's saved data until something next wrote to that set. Expired entries are now removed on the player's next tick, along with any set they leave empty. See [`add_to_set`](docs/actions/targeted.md#neooriginsadd_to_set).
+
+### Pack Author Features
+
+- **`quality_equipment` takes item lists.** Four new fields, `weapon_items`, `tool_items`, `armor_items` and `excluded_items`, each take item ids or `#tags`. The first three add items to that bonus on top of the automatic checks, and `excluded_items` keeps items from every bonus, durability included, ahead of everything else. An item in `armor_items` gets toughness only if it is worn in the head, chest, legs or feet slot, and gets the durability bonus either way. Ids and tags that no loaded mod registers never match, and listed items also count at the workstations named in `intercept_menus`. See [`quality_equipment`](docs/powers/work.md#neooriginsquality_equipment).
+
+- **`action_on_hit` has a `cooldown` (#163).** The new `cooldown` field takes the number of ticks, 20 to a second, after the power fires before it can fire again, and `0`, the default, means none. A longer `trigger_cooldown` on the power still stands. Event powers have no HUD slot, so to show the wait as a bar, trigger a `cooldown` power alongside. See [`action_on_hit`](docs/powers/combat.md#neooriginsaction_on_hit).
+
+- **A cooldown bar takes its own label and colour (#161).** The `cooldown` power ignored `label` and `color` in `hud_render`: the label was always made from the file name, and the colour never changed. Both are now read, and a `label` that is a translation key shows translated, on resource bars as well, so bar labels can be translated. A `neoorigins:cooldown` with a `hud_render` block now draws the same bar as a resource power unless it sets `sprite_location`, `bar_index` or `icon_index`, where before any `hud_render` block switched it to the thinner sprite bar with an icon, and it no longer logs a namespace warning when packs load. The docs, which said its `hud_render` had the same shape as a resource's, now list the fields it reads and when each bar is drawn. See [`origins:cooldown`](docs/powers/apoli-compat.md#originscooldown) and [`resource`](docs/powers/state.md#neooriginsresource).
+
+---
+
 ## v2.2.43
 
 > Powers that place or break blocks now respect spawn protection and land claims, and admins can switch the check off. Sneaking holds wall climbers in place, resource bars can be resized in the HUD editor in any game mode, and the Night Vision key switches class and origin night vision again. Gated powers update on the player's own screen whenever their condition flips, so a gated elytra glides again after a respawn. Pack authors can test for any fluid at a player's feet, empty an entity set and have its entries expire, and a `delay` keeps the target it was scheduled with.
