@@ -51,7 +51,15 @@ class ClassPowerOverridesTest {
         "class_lumberjack_tree_felling.max_blocks",
         "class_merchant_trades.scan_interval",
         "class_merchant_trades.radius",
-        "class_cook_smoker_xp.multiplier");
+        "class_cook_smoker_xp.multiplier",
+        "class_blacksmith_quality.bonus_attack_damage",
+        "class_blacksmith_quality.bonus_mining_speed",
+        "class_blacksmith_quality.bonus_armor_toughness",
+        "class_blacksmith_quality.durability_multiplier",
+        "class_blacksmith_quality.weapon_items",
+        "class_blacksmith_quality.tool_items",
+        "class_blacksmith_quality.armor_items",
+        "class_blacksmith_quality.excluded_items");
 
     private final Map<String, ModConfigSpec.ConfigValue<?>> swapped = new HashMap<>();
 

@@ -26,6 +26,7 @@ import com.cyberday1.neoorigins.power.registry.BuiltinPowers;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.power.registry.PowerTypes;
 import com.cyberday1.neoorigins.power.util.PowerUpkeep;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -609,6 +610,10 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             target.addProperty(field, n);
         } else if (value instanceof Boolean b) {
             target.addProperty(field, b);
+        } else if (value instanceof List<?> list) {
+            JsonArray array = new JsonArray();
+            for (Object element : list) array.add(String.valueOf(element));
+            target.add(field, array);
         } else {
             target.addProperty(field, value.toString());
         }

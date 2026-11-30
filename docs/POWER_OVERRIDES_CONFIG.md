@@ -15,6 +15,7 @@ nav_order: 13
 - When a power loads, each changed value is written into the power's JSON before the JSON is parsed. Most keys write a top-level field of the same name; the ones in the "Writes to" column write a field nested inside the power instead (for example inside its `entity_action`).
 - An override follows the power id, not the file. If a datapack replaces a built-in power with its own JSON, the override still lands on the replacement; a nested key whose parent object is missing is skipped and logged.
 - Changes take effect on `/reload` or a restart. Ticks are game ticks: 20 ticks = 1 second.
+- A list key, where offered, replaces the power's list once it is non-empty. `class_blacksmith_quality`'s item lists add items to the bonus it already detects, or with `excluded_items` take them out: `weapon_items = ["expanded_combat:iron_claymore", "#c:tools/melee_weapon"]`.
 - `enabled = false`, where offered, keeps the power on the origin but switches it off. See [Power basics](concepts/power-basics.md).
 - An `amount` key on an attribute power sets the attribute modifier's amount. An override never changes the modifier's operation, so the same number can mean different things on different powers. These movement speed powers use `add_value`, which adds the amount flat to movement speed: `air_mage_zephyr`, `draconic_apex_speed`, `elytrian_ascended_speed`, `enderite_ascended_speed`, `golden_bell_heavy_stance`, `gorgon_apex_speed`, `hiveling_ascended_speed`, `human_ascended_speed`, `inchling_ascended_speed`, `monster_tamer_apex_speed`, `sylvan_apex_speed`, `tiny_ascended_speed`, `verdant_ascended_speed`, `windwalker_swift_current`. A player's base movement speed is 0.1, so a default of `0.1` doubles base speed. Every other movement speed power on this page uses `add_multiplied_base`, where the amount is a fraction of base speed: `0.1` means 10% faster and `-0.1` means 10% slower. That includes `air_mage_apex_speed`, `avian_apex_speed`, `feline_apex_speed`, `phantom_ascended_speed`, `skeleton_ascended_speed`, `strider_ascended_speed`, `umbral_apex_speed` and `vampire_evolved_speed`.
 
@@ -687,6 +688,14 @@ The tables below list every key the file offers, grouped as the file groups them
 | `class_cook_food` | `saturation_bonus` | `0.5` | 0 to 10 | `modifier.value` |
 | `class_cook_smoker_xp` | `multiplier` | `2.0` | 0 to 100 |  |
 | `class_blacksmith_repairs` | `cost_multiplier` | `0.5` | 0 to 10 | `modifier.value` |
+| `class_blacksmith_quality` | `bonus_attack_damage` | `0.2` | 0 to 10 |  |
+|  | `bonus_mining_speed` | `0.25` | 0 to 10 |  |
+|  | `bonus_armor_toughness` | `1.0` | 0 to 100 |  |
+|  | `durability_multiplier` | `0.1` | 0 to 10 |  |
+|  | `weapon_items` | `[]` | item ids or `#tags` |  |
+|  | `tool_items` | `[]` | item ids or `#tags` |  |
+|  | `armor_items` | `[]` | item ids or `#tags` |  |
+|  | `excluded_items` | `[]` | item ids or `#tags` |  |
 
 ### Fisher
 
