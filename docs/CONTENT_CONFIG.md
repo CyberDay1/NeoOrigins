@@ -90,7 +90,7 @@ The same mechanism for the built-in classes (`class_warrior`, `class_archer`,
 | Behaviour | Detail |
 |---|---|
 | Key | The class's path id (e.g. `class_warrior`). |
-| Keys generated | `class_warrior`, `class_archer`, `class_miner`, `class_beastmaster`, `class_explorer`, `class_sentinel`, `class_herbalist`, `class_scout`, `class_berserker`, `class_titan`, `class_rogue`, `class_lumberjack`, `class_blacksmith`, `class_cook`, `class_merchant`, `class_cleric`, `class_nitwit`, `class_fisher`, `class_mason`, `class_paladin` (20 keys). |
+| Keys generated | `class_warrior`, `class_archer`, `class_miner`, `class_beastmaster`, `class_explorer`, `class_sentinel`, `class_herbalist`, `class_scout`, `class_berserker`, `class_titan`, `class_rogue`, `class_lumberjack`, `class_blacksmith`, `class_cook`, `class_merchant`, `class_cleric`, `class_nitwit`, `class_fisher`, `class_mason`, `class_paladin`, `class_farmer`, `class_rancher` (22 keys). `class_farmer` and `class_rancher` are classic mode only: outside [classic mode](#classic-mode) they are never offered, whatever the key says, and in classic mode `false` hides them. |
 | Default | `true` (enabled). |
 | When disabled | Hidden from the class selection screen, the same way as a disabled origin: the class stays registered and is still assignable via `/neoorigins set`. |
 | All disabled | If **every** class is set to `false`, the class selection screen is skipped entirely. |

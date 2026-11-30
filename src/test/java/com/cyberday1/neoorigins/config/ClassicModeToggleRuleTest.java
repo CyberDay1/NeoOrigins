@@ -53,6 +53,18 @@ class ClassicModeToggleRuleTest {
         assertFalse(disabled("class_farmer", true));
     }
 
+    /** #167: the classic-only classes have toggles, so classic mode can switch them off. */
+    @Test
+    void classicOnlyClassesHaveTogglesThatWorkInClassicMode() {
+        assertTrue(ContentTogglesConfig.CLASS_TOGGLES.containsKey("class_farmer"));
+        assertTrue(ContentTogglesConfig.CLASS_TOGGLES.containsKey("class_rancher"));
+        Predicate<String> farmerOff = Set.of("class_farmer")::contains;
+        assertTrue(ContentTogglesConfig.isBuiltInDisabled("class_farmer", true, farmerOff));
+        assertFalse(ContentTogglesConfig.isBuiltInDisabled("class_rancher", true, farmerOff));
+        // On stays classic-only: a true toggle does not show it outside classic mode.
+        assertTrue(ContentTogglesConfig.isBuiltInDisabled("class_rancher", false, farmerOff));
+    }
+
     @Test
     void normalModeChangesNothingForTheExistingBuiltIns() {
         assertFalse(disabled("sword_immortal", false));
