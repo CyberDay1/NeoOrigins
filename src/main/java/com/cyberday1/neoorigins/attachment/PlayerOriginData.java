@@ -574,8 +574,8 @@ public class PlayerOriginData {
 
     /**
      * Returns an unmodifiable snapshot of the named UUID set, or an empty set if unknown.
-     * The snapshot is NOT GC'd and still holds timed members that have expired since the
-     * last write; use {@link #entitySetContains} to test membership.
+     * The snapshot can still hold a timed member that expired this tick, before
+     * {@link #purgeExpiredEntitySets} ran; use {@link #entitySetContains} to test membership.
      */
     public Set<UUID> getEntitySet(String name) {
         Set<UUID> s = entitySets.get(name);
@@ -632,6 +632,32 @@ public class PlayerOriginData {
     public void clearEntitySet(String name) {
         entitySetExpiry.remove(name);
         if (entitySets.remove(name) != null) version++;
+    }
+
+    /**
+     * Drop every timed member whose time_limit has run out, with its timer, and any set it
+     * leaves empty. Run on each player tick (#158).
+     */
+    public void purgeExpiredEntitySets(ServerPlayer sp) {
+        if (entitySetExpiry.isEmpty()) return;
+        long now = gameTime(sp);
+        boolean changed = false;
+        var it = entitySetExpiry.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            Set<UUID> set = entitySets.get(e.getKey());
+            boolean any = e.getValue().entrySet().removeIf(t -> {
+                if (now < t.getValue()) return false;
+                if (set != null) set.remove(t.getKey());
+                return true;
+            });
+            if (any) {
+                changed = true;
+                if (set != null && set.isEmpty()) entitySets.remove(e.getKey());
+            }
+            if (e.getValue().isEmpty()) it.remove();
+        }
+        if (changed) version++;
     }
 
     private void dropTimer(String name, UUID uuid) {
