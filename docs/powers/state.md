@@ -70,7 +70,7 @@ Because Iron's changes mana out from under the game (regen, spellcasting), a man
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `label` | string | no | `"Resource"` | Display label on the HUD bar. `""` draws no name for this bar |
+| `label` | string | no | `"Resource"` | Display label on the HUD bar. A translation key is shown translated in the player's language; any other text is shown as written. `""` draws no name for this bar |
 | `color` | string | no | `"#55AAFF"` | Bar color in `#RRGGBB` or `#AARRGGBB` hex format. Any other value, such as `#FFF`, falls back to `#55AAFF` |
 | `should_render` | bool | no | `true` | When `false`, hides the bar (Origins compat). When set to `true`, the bar shows even on a power with `"hidden": true`, so the resource stays out of the origin menu but keeps its HUD bar. Left unset, the bar follows `hidden` |
 | `text_color` | string | no | `"#CCCCCC"` | Color of the bar's label and value readout, in `#RRGGBB` or `#AARRGGBB` hex. Any other value falls back to `#CCCCCC`, the default light grey |

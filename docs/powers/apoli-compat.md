@@ -184,7 +184,7 @@ The action runs on the **killer**, never the victim. Apugli's bi-entity spelling
 
 ## `origins:cooldown`
 
-A readable cooldown timer. This is an Apoli compat (Route B) power; there is no native `neoorigins:` cooldown power type (native active powers carry their own `cooldown_ticks`). An Apoli cooldown power is a **countdown resource**: its value is `0` while ready and counts down from the armed duration, one per tick, while running. That makes it readable everywhere resources are: `neoorigins:resource` / `resource_level` conditions, `change_resource` / `set_resource` actions, and the HUD bar.
+A readable cooldown timer. This is an Apoli compat (Route B) power; native active powers carry their own `cooldown_ticks` instead. It can also be written `neoorigins:cooldown`: the same power, which draws the native NeoOrigins bar by default instead of Apoli's sprite bar (see the HUD below). An Apoli cooldown power is a **countdown resource**: its value is `0` while ready and counts down from the armed duration, one per tick, while running. That makes it readable everywhere resources are: `neoorigins:resource` / `resource_level` conditions, `change_resource` / `set_resource` actions, and the HUD bar.
 
 Arming: the [`neoorigins:trigger_cooldown`](../actions/effects.md#neooriginstrigger_cooldown) action sets the resource to the power's registered `cooldown` duration. Its `power` field may be the full power id, a legacy slash id, or a wildcard glob like `*:*_timer`; the glob is matched against the player's resource keys at runtime and every matching cooldown power is armed. The canonical Apoli pattern (inside an `origins:multiple`, where the `*:*_timer` self-reference in a *condition* resolves to the sibling timer's synthetic id at expansion): fire an ability, `trigger_cooldown` the timer, then gate the ability on the timer resource being `0`. A running countdown persists across relogs.
 
@@ -192,9 +192,28 @@ Arming: the [`neoorigins:trigger_cooldown`](../actions/effects.md#neooriginstrig
 |---|---|---|---|---|
 | `cooldown` | int ticks | no | `1` | Countdown duration armed by `trigger_cooldown` (clamped to ≥ 1) |
 | `hidden` | bool | no | `false` | Hide the HUD bar |
-| `hud_render` | object | no | — | Same shape as the `neoorigins:resource` HUD block: `sprite_location`, `bar_index` / `icon_index` (default 0 when the block is present), `should_render` (false → hidden), `condition` (entity condition gating bar visibility) |
+| `hud_render` | object | no | — | How the bar is drawn. Its fields are listed below |
+
+**`hud_render` fields.** This is not the `neoorigins:resource` HUD block: only these are read.
+
+- `label` (string): the text above the bar. A translation key is shown translated, and any other text as written. Defaults to the file name, title-cased (`t_vampire_notice_cooldown` shows "T Vampire Notice Cooldown").
+- `color` (hex string, `RRGGBB` or `AARRGGBB`): the fill colour of the native bar. Default `#55AAFF`.
+- `should_render` (bool): `false` hides the bar, like `hidden`.
+- `condition` (entity condition): the bar shows only while it passes.
+- `sprite_location`, `bar_index`, `icon_index`: draw Apoli's sprite bar from a sprite sheet instead of the native bar. `sprite_location` is the sheet (default: the vendored Apoli `resource_bar.png`), `bar_index` the bar style row, and `icon_index` the icon drawn left of the bar. See the [Origins `hud_render` docs](https://origins.readthedocs.io/en/1.0.3/data_types/hud_render/) and [custom sprite sheets](../animated_bar_artist_spec.md#9-apoli-compat-sprite_location-sheets-static-restyled-bars). The sprite bar ignores `color`.
+
+Which bar is drawn: with no `hud_render`, every spelling draws the native bar. With a `hud_render` block, `origins:cooldown` (and `apoli:`/`apace:`) draws Apoli's sprite bar with `bar_index` and `icon_index` defaulting to 0, as Apoli does, while `neoorigins:cooldown` keeps the native bar unless the block sets `sprite_location`, `bar_index` or `icon_index`.
 
 The duration and bar settings are shared by every holder of the power, and losing the power only clears that player's own timer. Up to 2.2.27, one player losing it also stripped the registered duration from everyone else until the next `/reload` or restart.
+
+**Example: a labelled, coloured 5-second cooldown bar**
+```json
+{
+  "type": "neoorigins:cooldown",
+  "cooldown": 100,
+  "hud_render": { "label": "mypack.hud.noticed_cooldown", "color": "#0000FF" }
+}
+```
 
 **Example: a 10-second ability timer, read back as a resource**
 ```json

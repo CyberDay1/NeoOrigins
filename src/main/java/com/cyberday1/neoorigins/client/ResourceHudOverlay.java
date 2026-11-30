@@ -171,7 +171,7 @@ public class ResourceHudOverlay {
             // lines at this scale (stackBar), so this is where its slot left room.
             var bar = bars.get(i);
             if (bar.label()) {
-                String label = res.label();
+                String label = displayLabel(res.label());
                 int labelW = mc.font.width(label);
                 drawBarText(g, mc.font, label, x + (barW - labelW) / 2, y - ResourceBarStacking.LINE,
                     res.textColor(), res.textOutline());
@@ -187,6 +187,11 @@ public class ResourceHudOverlay {
                 g.pose().popMatrix();
             }
         }
+    }
+
+    /** A bar label as shown: a translation key when the language has it, else the text itself. */
+    static String displayLabel(String label) {
+        return net.minecraft.locale.Language.getInstance().getOrDefault(label, label);
     }
 
     /**

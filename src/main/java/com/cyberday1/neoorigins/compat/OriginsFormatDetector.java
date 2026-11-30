@@ -108,6 +108,15 @@ public final class OriginsFormatDetector {
         return type;
     }
 
+    /** Set on a salvaged power's JSON to the {@code neoorigins:} type it was written as. */
+    public static final String AUTHORED_TYPE_KEY = "_authored_type";
+
+    /**
+     * Salvaged names that are a documented spelling, not a mistake, so they load
+     * without the advice: {@code neoorigins:cooldown} draws the native bar (#161).
+     */
+    private static final java.util.Set<String> ACCEPTED_NEOORIGINS_SPELLINGS = java.util.Set.of("cooldown");
+
     /** Legacy spellings already reported, so the advice is logged once per boot. */
     private static final java.util.Set<String> WARNED_LEGACY_SPELLING =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -168,6 +177,9 @@ public final class OriginsFormatDetector {
             return type;
         }
         json.addProperty("type", legacy);
+        // The authored spelling, for readers whose defaults differ by it (cooldown's bar).
+        json.addProperty(AUTHORED_TYPE_KEY, type);
+        if (ACCEPTED_NEOORIGINS_SPELLINGS.contains(name)) return legacy;
         if (WARNED_LEGACY_SPELLING.add(name)) {
             com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn(
                 "Power type '{}' does not exist — reading it as '{}', the Origins compat type of"
