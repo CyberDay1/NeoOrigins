@@ -336,7 +336,7 @@ public class ResourceHudEditorScreen extends Screen {
             }
 
             // Label above
-            String label = w.data().label();
+            String label = ResourceHudOverlay.displayLabel(w.data().label());
             int labelW = mc.font.width(label);
             ResourceHudOverlay.drawBarText(g, mc.font, label, bx + (BAR_WIDTH - labelW) / 2, by - LABEL_HEIGHT,
                 w.data().textColor(), w.data().textOutline());

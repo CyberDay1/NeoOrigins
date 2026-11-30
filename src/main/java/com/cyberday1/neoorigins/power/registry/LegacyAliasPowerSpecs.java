@@ -560,10 +560,13 @@ public final class LegacyAliasPowerSpecs {
                 .doc("When true the countdown bar is kept off the HUD; the timer still runs "
                    + "and is still readable as a resource."),
             new FieldSpec("hud_render", Kind.OBJECT, false)
-                .doc("Optional HUD block, same shape as neoorigins:resource's: sprite_location, "
-                   + "bar_index / icon_index (both default 0 once the block is present), "
-                   + "should_render (false hides the bar), and condition (an entity condition "
-                   + "gating bar visibility). Omit for the default bar.")));
+                .doc("Optional HUD block (not neoorigins:resource's): label (text or a "
+                   + "translation key; default the file name), color (hex fill of the native "
+                   + "bar), should_render (false hides the bar), condition (an entity condition "
+                   + "gating bar visibility), and the Apoli sprite fields sprite_location, "
+                   + "bar_index and icon_index. With the block present, origins:/apace: draw the "
+                   + "sprite bar (indices default 0); neoorigins:cooldown keeps the native bar "
+                   + "unless a sprite field is set. Omit for the native bar.")));
 
         defineLegacyCompat("action_on_death", List.of(
             new FieldSpec("entity_action", Kind.REF, false).ref("action.schema.json")

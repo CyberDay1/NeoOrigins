@@ -720,7 +720,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block, same shape as neoorigins:resource's: sprite_location, bar_index / icon_index (both default 0 once the block is present), should_render (false hides the bar), and condition (an entity condition gating bar visibility). Omit for the default bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -973,7 +973,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block, same shape as neoorigins:resource's: sprite_location, bar_index / icon_index (both default 0 once the block is present), should_render (false hides the bar), and condition (an entity condition gating bar visibility). Omit for the default bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -1316,7 +1316,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block, same shape as neoorigins:resource's: sprite_location, bar_index / icon_index (both default 0 once the block is present), should_render (false hides the bar), and condition (an entity condition gating bar visibility). Omit for the default bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -7159,7 +7159,7 @@
           "type": "object",
           "properties": {
             "label": {
-              "description": "Bar label shown on the HUD.",
+              "description": "Bar label shown on the HUD: a translation key is shown translated, other text as written.",
               "type": "string",
               "default": "Resource"
             },
@@ -8927,7 +8927,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block, same shape as neoorigins:resource's: sprite_location, bar_index / icon_index (both default 0 once the block is present), should_render (false hides the bar), and condition (an entity condition gating bar visibility). Omit for the default bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
           "type": "object"
         }
       },

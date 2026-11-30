@@ -195,7 +195,7 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
         }
 
         /** RRGGBB or AARRGGBB; anything else logs a warning and falls back to #55AAFF. */
-        private static int parseColor(String powerId, String field, String s) {
+        public static int parseColor(String powerId, String field, String s) {
             Integer c = HexColor.parse(s);
             if (c != null) return c;
             NeoOrigins.LOGGER.warn("[resource] {}: hud_render.{} \"{}\" is not a 6- or 8-digit hex colour, using #55AAFF",

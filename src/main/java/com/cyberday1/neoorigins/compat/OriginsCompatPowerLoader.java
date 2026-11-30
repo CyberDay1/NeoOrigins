@@ -2122,16 +2122,25 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         String idStr = key;
         int cooldown = Math.max(1, json.has("cooldown") ? json.get("cooldown").getAsInt() : 1);
 
-        // HUD display metadata — same parse as parseResource: should_render=false
-        // hides the bar; a hud_render block defaults the Apoli sprite indices to
-        // 0; sprite_location and condition pass through.
+        // HUD: should_render=false hides the bar; label, color and condition are read.
+        // origins:/apace: keep Apoli's sprite bar (indices default 0 once hud_render is
+        // present); neoorigins:cooldown draws the native bar unless a sprite field is set (#161).
+        boolean nativeSpelling = json.has(OriginsFormatDetector.AUTHORED_TYPE_KEY)
+            && "neoorigins:cooldown".equals(json.get(OriginsFormatDetector.AUTHORED_TYPE_KEY).getAsString());
         boolean hidden = json.has("hidden") && json.get("hidden").getAsBoolean();
         int barIndex = -1;
         int iconIndex = -1;
         String spriteLocation = null;
+        String label = null;
+        int color = 0xFF55AAFF;
         EntityCondition renderCondition = null;
         if (json.has("hud_render") && json.get("hud_render").isJsonObject()) {
             JsonObject hud = json.getAsJsonObject("hud_render");
+            if (hud.has("label")) label = hud.get("label").getAsString();
+            if (hud.has("color")) {
+                color = com.cyberday1.neoorigins.power.builtin.ResourcePower.Config.parseColor(
+                    idStr, "color", hud.get("color").getAsString());
+            }
             if (hud.has("sprite_location")) {
                 spriteLocation = hud.get("sprite_location").getAsString();
             }
@@ -2147,24 +2156,17 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                     NeoOrigins.LOGGER.warn("[CompatB] cooldown {} hud_render.condition uses an unsupported type — bar will render unconditionally", idStr);
                 }
             }
-            barIndex  = hud.has("bar_index")  ? hud.get("bar_index").getAsInt()  : 0;
-            iconIndex = hud.has("icon_index") ? hud.get("icon_index").getAsInt() : 0;
-        }
-        // Derive a human-readable label from the power ID path segment.
-        String path = id.getPath();
-        int lastSlash = path.lastIndexOf('/');
-        if (lastSlash >= 0) path = path.substring(lastSlash + 1);
-        StringBuilder sb = new StringBuilder();
-        for (String word : path.replace('_', ' ').split(" ")) {
-            if (!word.isEmpty()) {
-                if (sb.length() > 0) sb.append(' ');
-                sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            boolean sprite = !nativeSpelling || hud.has("bar_index") || hud.has("icon_index")
+                || hud.has("sprite_location");
+            if (sprite) {
+                barIndex  = hud.has("bar_index")  ? hud.get("bar_index").getAsInt()  : 0;
+                iconIndex = hud.has("icon_index") ? hud.get("icon_index").getAsInt() : 0;
             }
         }
-        String label = sb.toString();
+        if (label == null) label = prettyLabel(id);
 
         CompatAttachments.registerResourceMeta(key,
-            new CompatAttachments.ResourceMeta(0, cooldown, label, 0xFF55AAFF, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true));
+            new CompatAttachments.ResourceMeta(0, cooldown, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true));
         CompatAttachments.registerCooldownDuration(key, cooldown);
         if (renderCondition != null) {
             CompatAttachments.registerResourceRenderCondition(key, renderCondition);
