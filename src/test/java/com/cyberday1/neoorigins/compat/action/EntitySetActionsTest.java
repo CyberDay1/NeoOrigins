@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
+import com.cyberday1.neoorigins.event.PlayerLifecycleEvents;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
@@ -115,12 +116,54 @@ class EntitySetActionsTest {
         clock += 19;
         assertTrue(inSet(sp, mob, "test:marked"));
         clock += 1;
-        assertFalse(inSet(sp, mob, "test:marked"), "in_set reads the timer, not only the cleanup on write");
-        assertEquals(Set.of(mob.getUUID()), data(sp).getEntitySet("test:marked"), "nothing has swept it yet");
+        assertFalse(inSet(sp, mob, "test:marked"), "in_set reads the timer, even before the tick purge");
+        PlayerLifecycleEvents.purgeExpiredEntitySets(sp);
+        assertTrue(data(sp).getEntitySet("test:marked").isEmpty(), "the player tick removes it with no further write");
+    }
 
-        LivingEntity other = mob();
+    @Test
+    void aWriteBeforeTheTickPurgeAlsoSweepsAnExpiredEntry() {
+        ServerPlayer sp = player();
+        LivingEntity mob = mob(), other = mob();
+        runOn(sp, mob, TAG_FOR_20);
+        clock += 20;
         runOn(sp, other, TAG);
-        assertEquals(Set.of(other.getUUID()), data(sp).getEntitySet("test:marked"), "the next write sweeps it out");
+        assertEquals(Set.of(other.getUUID()), data(sp).getEntitySet("test:marked"));
+    }
+
+    /** One compound field of the saved player data, empty when it was not written. */
+    static CompoundTag saved(ServerPlayer sp, String field) {
+        Tag nbt = PlayerOriginData.CODEC.encodeStart(NbtOps.INSTANCE, data(sp)).getOrThrow();
+        return ((CompoundTag) nbt).get(field) instanceof CompoundTag c ? c : new CompoundTag();
+    }
+
+    @Test
+    void theTickPurgeRemovesExpiredEntriesFromTheSavedData() {
+        ServerPlayer sp = player();
+        LivingEntity timed = mob(), kept = mob(), fading = mob();
+        runOn(sp, timed, TAG_FOR_20);
+        runOn(sp, kept, TAG);
+        runOn(sp, fading, "{\"type\": \"neoorigins:add_to_set\", \"set\": \"test:fading\", \"time_limit\": 20}");
+        int before = data(sp).version();
+
+        clock += 19;
+        PlayerLifecycleEvents.purgeExpiredEntitySets(sp);
+        assertEquals(before, data(sp).version(), "nothing expired, nothing changed");
+        assertEquals(2, ((ListTag) saved(sp, "entity_sets").get("test:marked")).size());
+        assertTrue(saved(sp, "entity_sets").contains("test:fading"));
+        assertTrue(saved(sp, "entity_set_expiry").contains("test:fading"));
+
+        clock += 1;
+        PlayerLifecycleEvents.purgeExpiredEntitySets(sp);
+        int after = data(sp).version();
+        assertTrue(after > before, "a removal bumps the version");
+        assertEquals(List.of(StringTag.valueOf(kept.getUUID().toString())),
+            List.copyOf((ListTag) saved(sp, "entity_sets").get("test:marked")), "the untimed member stays");
+        assertFalse(saved(sp, "entity_sets").contains("test:fading"), "a set left empty is dropped");
+        assertTrue(saved(sp, "entity_set_expiry").isEmpty(), "no expired timer is saved");
+
+        PlayerLifecycleEvents.purgeExpiredEntitySets(sp);
+        assertEquals(after, data(sp).version(), "a purge with no timers changes nothing");
     }
 
     @Test

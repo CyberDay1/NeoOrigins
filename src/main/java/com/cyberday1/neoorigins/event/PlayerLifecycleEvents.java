@@ -54,6 +54,7 @@ public class PlayerLifecycleEvents {
     public static void onPlayerTick(PlayerTickEvent.Pre event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         repairCorruptedVitals(sp);
+        purgeExpiredEntitySets(sp);
 
         // Retry origin check for players who logged in before data was loaded
         Integer remaining = pendingOriginCheck.get(sp.getUUID());
@@ -319,6 +320,11 @@ public class PlayerLifecycleEvents {
                 NeoOriginsNetwork.openSelectionScreen(sp, false);
             }
         }
+    }
+
+    /** Removes add_to_set entries whose time_limit has run out; the tick handler's step, callable without config. */
+    public static void purgeExpiredEntitySets(ServerPlayer sp) {
+        sp.getData(OriginAttachments.originData()).purgeExpiredEntitySets(sp);
     }
 
     private static void repairCorruptedVitals(ServerPlayer sp) {
