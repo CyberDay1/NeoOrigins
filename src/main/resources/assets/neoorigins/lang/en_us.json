@@ -1486,6 +1486,8 @@
   "neoorigins.configuration.class_fisher": "Fisher",
   "neoorigins.configuration.class_mason": "Mason",
   "neoorigins.configuration.class_paladin": "Paladin",
+  "neoorigins.configuration.class_farmer": "Farmer",
+  "neoorigins.configuration.class_rancher": "Rancher",
   "neoorigins.configuration.min_power_ratio": "Min power-load ratio",
   "neoorigins.configuration.rules": "Rules",
   "neoorigins.configuration.abyssal_aquatic_speed": "Abyssal Aquatic Speed",

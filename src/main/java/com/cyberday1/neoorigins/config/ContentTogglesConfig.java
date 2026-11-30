@@ -147,7 +147,8 @@ public final class ContentTogglesConfig {
         "class_explorer", "class_sentinel", "class_herbalist", "class_scout",
         "class_berserker", "class_titan", "class_rogue", "class_lumberjack",
         "class_blacksmith", "class_cook", "class_merchant", "class_cleric",
-        "class_nitwit", "class_fisher", "class_mason", "class_paladin"
+        "class_nitwit", "class_fisher", "class_mason", "class_paladin",
+        "class_farmer", "class_rancher"
     };
 
     public static final Map<String, ModConfigSpec.BooleanValue> CLASS_TOGGLES;
@@ -161,6 +162,10 @@ public final class ContentTogglesConfig {
 
         Map<String, ModConfigSpec.BooleanValue> toggles = new LinkedHashMap<>();
         for (String name : BUILT_IN_CLASSES) {
+            if (CLASSIC_ONLY.contains(name)) {
+                BUILDER.comment("Classic mode only: this class is never offered outside classic_mode,",
+                                "whatever this says. Set to false to hide it in classic mode too.");
+            }
             toggles.put(name, BUILDER.define(name, true));
         }
         CLASS_TOGGLES = Collections.unmodifiableMap(toggles);
