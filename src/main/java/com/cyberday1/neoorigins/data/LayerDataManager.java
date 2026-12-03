@@ -45,9 +45,9 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
     protected Map<Identifier, JsonObject> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
         Map<Identifier, JsonObject> map = new HashMap<>();
         // Native format first — these are authoritative
-        scanConverterStacks(FILE_CONVERTER, resourceManager, map, false);
+        scanConverterStacks(FILE_CONVERTER, resourceManager, map);
         // Compat format second — merges into existing layers
-        scanConverterStacks(COMPAT_CONVERTER, resourceManager, map, true);
+        scanConverterStacks(COMPAT_CONVERTER, resourceManager, map);
         // Fold origins:origin (Origins-mod compat packs) into our canonical
         // neoorigins:origin so all origins appear in one layer.
         mergeCompatOriginIntoNeo(map);
@@ -65,13 +65,10 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
      * Uses listMatchingResourceStacks() to read ALL packs, not just the top-priority one.
      */
     private void scanConverterStacks(FileToIdConverter converter, ResourceManager resourceManager,
-                                     Map<Identifier, JsonObject> map, boolean isCompat) {
+                                     Map<Identifier, JsonObject> map) {
         for (var entry : converter.listMatchingResourceStacks(resourceManager).entrySet()) {
             Identifier fileId = entry.getKey();
             Identifier id = converter.fileToId(fileId);
-            // Skip neoorigins namespace in compat converter — FILE_CONVERTER already handles it
-            if (isCompat && NeoOrigins.MOD_ID.equals(id.getNamespace())) continue;
-
             List<Resource> resources = entry.getValue();
             for (Resource resource : resources) {
                 try (Reader reader = resource.openAsReader()) {
