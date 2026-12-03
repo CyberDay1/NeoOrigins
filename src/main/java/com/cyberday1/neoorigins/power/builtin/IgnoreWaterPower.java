@@ -25,13 +25,15 @@ import java.util.Set;
  */
 public class IgnoreWaterPower extends PowerType<IgnoreWaterPower.Config> {
 
+    static final String MOD_ID_PREFIX = "ignore_water_";
+
     /** Per-power modifier id so multiple ignore_water powers stack additively. */
     private static ResourceLocation modWaterSpeed() {
         ResourceLocation powerId = PowerHolder.currentDispatchId();
         String key = powerId != null
             ? (powerId.getNamespace() + "_" + powerId.getPath()).replace('/', '_')
             : "anon";
-        return ResourceLocation.fromNamespaceAndPath("neoorigins", "ignore_water_" + key + "_speed");
+        return ResourceLocation.fromNamespaceAndPath("neoorigins", MOD_ID_PREFIX + key + "_speed");
     }
 
     public record Config(String type) implements PowerConfiguration {
@@ -53,7 +55,7 @@ public class IgnoreWaterPower extends PowerType<IgnoreWaterPower.Config> {
         AttributeInstance inst = player.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY);
         ResourceLocation modId = modWaterSpeed();
         if (inst != null && inst.getModifier(modId) == null) {
-            inst.addPermanentModifier(new AttributeModifier(
+            inst.addTransientModifier(new AttributeModifier(
                 modId, 1.0, AttributeModifier.Operation.ADD_VALUE));
         }
     }
@@ -62,6 +64,13 @@ public class IgnoreWaterPower extends PowerType<IgnoreWaterPower.Config> {
     public void onRevoked(ServerPlayer player, Config config) {
         AttributeInstance inst = player.getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY);
         if (inst != null) inst.removeModifier(modWaterSpeed());
+    }
+
+    /** Drops a copy saved before the modifier was transient, then adds it fresh. */
+    @Override
+    public void onLogin(ServerPlayer player, Config config) {
+        onRevoked(player, config);
+        onGranted(player, config);
     }
 
     // A top-level power_condition gates the current-push capability already, but
