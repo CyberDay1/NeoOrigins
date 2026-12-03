@@ -39,7 +39,7 @@ public final class OriginDetailPanel {
     public static final int HEADER_H = DETAIL_PAD + 32 + 6 + 9 + 4 + 5 + 10; // 76
     private static final int DOT_SIZE = 5;
     private static final int DOT_SPACING = 8;
-    private static final int DOT_COUNT = 4;
+    private static final int DOT_COUNT = 3;
     private static final int LINE_H = 10;
     /** Vertical gap between consecutive power entries. */
     private static final int POWER_GAP = 5;
