@@ -4968,7 +4968,7 @@
   neoorigins:elytra_boost
     Active | Shipped powers: 2 | ElytraBoostPower
     Fields: always_show_icon, cooldown_countdown, cooldown_icon,
-    cooldown_ticks, strength
+    cooldown_ticks, hunger_cost, resource_cost, resource_cost_amount, strength
 
   neoorigins:elytra_flight
     Passive | Shipped powers: 0 | ElytraFlightPower
