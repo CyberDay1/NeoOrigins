@@ -25,13 +25,13 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     private static final int CONTENT_TOP_GAP = 8, HELP_H = 14, BOTTOM_BAR = 34;
 
     private final Screen parent;
-    private final MobOriginDraft draft;
-    private final List<MobCreatorTab> tabs = List.of(
-        new MobIdentityTab(), new MobPowersTab(), new MobSpawnRulesTab(),
-        new MobDropsTab(), new MobJsonPreviewTab());
+    private MobOriginDraft draft;
+    private List<MobCreatorTab> tabs = newTabs();
     private int activeTab = 0;
     private final com.cyberday1.neoorigins.screen.creator.OverlayEscape escape =
         new com.cyberday1.neoorigins.screen.creator.OverlayEscape();
+    private final com.cyberday1.neoorigins.screen.creator.widget.ConfirmOverlay confirm =
+        new com.cyberday1.neoorigins.screen.creator.widget.ConfirmOverlay();
     private int panelX, panelW, contentX, contentY, contentW, contentH;
 
     public MobOriginCreatorScreen(Screen parent, MobOriginDraft draft) {
@@ -39,6 +39,11 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
         this.parent = parent;
         this.draft = draft;
         com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+    }
+
+    private static List<MobCreatorTab> newTabs() {
+        return List.of(new MobIdentityTab(), new MobPowersTab(), new MobSpawnRulesTab(),
+            new MobDropsTab(), new MobJsonPreviewTab());
     }
 
     public MobOriginDraft draft() { return draft; }
@@ -78,6 +83,10 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     private void rebuild() {
         clearWidgets();
         escape.reset();
+        if (confirm.isOpen()) {
+            confirm.build(this);
+            return;
+        }
         int n = tabs.size();
         int tabW = panelW / n;
         for (int i = 0; i < n; i++) {
@@ -91,18 +100,21 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
         tab.init(this, contentX, contentY + HELP_H, contentW, contentH - HELP_H);
         tab.pullFromDraft();
 
-        int by = height - 26, bw = 78, gap = 4;
-        int total = bw * 3 + gap * 2;
+        int by = height - 26, gap = 4, bw = Math.min(78, (width - 16 - gap * 3) / 4);
+        int total = bw * 4 + gap * 3;
         int bx = (width - total) / 2;
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.mob_creator.save"), b -> sendSave())
+                Component.translatable("gui.neoorigins.mob_creator.new"), b -> askNew())
             .bounds(bx, by, bw, 20).build());
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.mob_creator.apply"), b -> sendApply())
+                Component.translatable("gui.neoorigins.mob_creator.save"), b -> sendSave())
             .bounds(bx + bw + gap, by, bw, 20).build());
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.info.close"), b -> onClose())
+                Component.translatable("gui.neoorigins.mob_creator.apply"), b -> sendApply())
             .bounds(bx + (bw + gap) * 2, by, bw, 20).build());
+        addRenderableWidget(Button.builder(
+                Component.translatable("gui.neoorigins.info.close"), b -> onClose())
+            .bounds(bx + (bw + gap) * 3, by, bw, 20).build());
     }
 
     /** Save-block reason shown above the button bar; "" when save is allowed. */
@@ -137,6 +149,29 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
             new com.cyberday1.neoorigins.network.payload.ApplyMobPackPayload());
     }
 
+    /** New: asks first unless the draft would lose nothing. */
+    private void askNew() {
+        tabs.get(activeTab).pushToDraft();
+        if (com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().discardable(draft)) {
+            startNew();
+            return;
+        }
+        confirm.open(Component.translatable("gui.neoorigins.creator.new.title"),
+            Component.translatable("gui.neoorigins.creator.new.body"),
+            Component.translatable("gui.neoorigins.creator.new.confirm"),
+            this::startNew, this::rebuild);
+        rebuild();
+    }
+
+    private void startNew() {
+        draft = com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().renew(draft);
+        tabs = newTabs(); // drops tab state and any picker open in a tab
+        activeTab = 0;
+        blockMsg = "";
+        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+        rebuild();
+    }
+
     private void switchTo(int idx) {
         if (idx == activeTab) return;
         tabs.get(activeTab).pushToDraft();
@@ -148,6 +183,11 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         g.fill(0, 0, width, height, CreatorStyle.SCRIM);
         g.centeredText(font, getTitle(), width / 2, TITLE_Y, CreatorStyle.TEXT);
+        if (confirm.isOpen()) {
+            confirm.renderBackdrop(g);
+            super.extractRenderState(g, mouseX, mouseY, partial);
+            return;
+        }
         CreatorStyle.panel(g, contentX - 1, contentY - CONTENT_TOP_GAP / 2 - 1,
             contentW + 2, contentH + CONTENT_TOP_GAP / 2 + 2);
         tabs.get(activeTab).renderBackdrop(g);
@@ -196,6 +236,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (confirm.isOpen()) return super.mouseScrolled(mx, my, sx, sy);
         if (tabs.get(activeTab).mouseScrolled(mx, my, sx, sy)) return true;
         return super.mouseScrolled(mx, my, sx, sy);
     }
@@ -213,7 +254,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public void onClose() {
-        tabs.get(activeTab).pushToDraft();
+        if (!confirm.isOpen()) tabs.get(activeTab).pushToDraft();
         Minecraft.getInstance().gui.setScreen(parent);
     }
 }

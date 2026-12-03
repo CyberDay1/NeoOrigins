@@ -34,6 +34,23 @@ public final class KeptDraft<D> {
         return draft;
     }
 
+    /** True when dropping {@code d} loses nothing: it matches a fresh draft, or the last confirmed save. */
+    public boolean discardable(D d) {
+        String s = snap(d);
+        return s != null && (s.equals(snap(fresh.get())) || (d == draft && s.equals(saved)));
+    }
+
+    /** New: a fresh draft in place of {@code current}, kept if {@code current} was the kept one. */
+    public D renew(D current) {
+        D d = fresh.get();
+        if (current == draft) {
+            draft = d;
+            sent = null;
+            saved = null;
+        }
+        return d;
+    }
+
     /** The screen is sending {@code d} to the server to be saved. */
     public void saveSent(D d) {
         if (d != null && d == draft) sent = snap(d);
