@@ -3,7 +3,7 @@
 # recognition-source: parser KNOWN_TYPES  (post-migration: CompatRegistries.*Keys())
 # Re-run after each verb migration; this file must stay byte-identical.
 # corpus: src/main/resources/data, example-pack/data
-# files-scanned: 1001   typed-objects: 1631   distinct-types: 194
+# files-scanned: 1001   typed-objects: 1634   distinct-types: 194
 
 == RECOGNIZED VERBS ==
 [action] (95)
@@ -263,7 +263,7 @@ neoorigins:active_teleport	x4	recognized=-	fields={cooldown_icon,cooldown_ticks,
 neoorigins:actor_action	x1	recognized=action	fields={action}
 neoorigins:add_velocity	x7	recognized=action	fields={set,space,y}
 neoorigins:adjacent	x1	recognized=-	fields={adjacent_condition,compare_to,comparison}
-neoorigins:and	x80	recognized=action,condition,item_action,item_condition	fields={actions,conditions}
+neoorigins:and	x81	recognized=action,condition,item_action,item_condition	fields={actions,conditions}
 neoorigins:any_of	x4	recognized=item_condition	fields={conditions}
 neoorigins:apply_effect	x57	recognized=action	fields={amplifier,duration,effect,effects,show_icon}
 neoorigins:area_of_effect	x30	recognized=action	fields={entity_action,include_source,radius}
@@ -287,7 +287,7 @@ neoorigins:command_pack	x1	recognized=-	fields={cooldown_icon,cooldown_ticks,ran
 neoorigins:condition_passive	x57	recognized=-	fields={condition,cooldown_icon,default_off,description,entity_action,hidden,interval,name,toggleable}
 neoorigins:conditional	x1	recognized=-	fields={condition,description,inner_power,name}
 neoorigins:conduit_power_on_land	x1	recognized=-	fields={description,hidden,name}
-neoorigins:config_flag	x1	recognized=condition	fields={key}
+neoorigins:config_flag	x2	recognized=condition	fields={key}
 neoorigins:constant	x2	recognized=condition,item_condition	fields={value}
 neoorigins:cooldown	x1	recognized=condition	fields={power}
 neoorigins:craft_amount_bonus	x1	recognized=-	fields={bonus_count,output_item}
@@ -297,7 +297,7 @@ neoorigins:crop_growth_accelerator	x4	recognized=-	fields={description,growths_p
 neoorigins:crop_harvest_bonus	x3	recognized=-	fields={description,extra_drops,name}
 neoorigins:damage	x39	recognized=action,item_action	fields={amount,damage_type,source,weapon_damage_scale}
 neoorigins:damage_attacker	x5	recognized=action	fields={amount_ratio,source}
-neoorigins:damage_in_water	x11	recognized=-	fields={damage_per_second,description,include_rain,name}
+neoorigins:damage_in_water	x11	recognized=-	fields={damage_per_second,description,include_rain,name,power_condition}
 neoorigins:dash	x4	recognized=action	fields={allow_vertical,set_velocity,strength}
 neoorigins:daytime	x1	recognized=condition	fields={}
 neoorigins:dodge_chance	x3	recognized=-	fields={chance}
@@ -326,7 +326,7 @@ neoorigins:fortune_when_effect	x1	recognized=-	fields={effect,level,target}
 neoorigins:gain_air	x1	recognized=action	fields={amount}
 neoorigins:give	x1	recognized=action	fields={count,item}
 neoorigins:ground_slam	x1	recognized=-	fields={cooldown_icon,cooldown_ticks,damage,knockback_strength,radius}
-neoorigins:has_effect	x1	recognized=condition	fields={effect}
+neoorigins:has_effect	x2	recognized=condition	fields={effect}
 neoorigins:heal	x11	recognized=action	fields={amount}
 neoorigins:height	x1	recognized=condition	fields={compare_to,comparison}
 neoorigins:hide_hud_bar	x2	recognized=-	fields={bar}

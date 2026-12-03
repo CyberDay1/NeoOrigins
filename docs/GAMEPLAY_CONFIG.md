@@ -125,6 +125,17 @@ before the helmet rule is checked, so it costs no helmet durability.
 | `helmet_protection` | bool | `true` | | When true (default), wearing any helmet cancels sun burn for sun-damage origins: the current, vanilla-like behaviour. When false, sun-damage origins burn in daylight even with a helmet equipped, and the helmet takes no durability damage since it is no longer protecting the player. |
 | `helmet_dura_damage_chance` | double | `0.07` | 0.0 – 1.0 | Per-evaluation chance that a damageable helmet takes 1 durability while the player is in direct sun. Evaluated once per `condition_passive` interval (~1 second), so `0.07` averages 1 durability per ~14 seconds: about 40 minutes of continuous sun for a 165-durability iron helmet. Unbreaking still stacks via vanilla `hurtAndBreak`. Set to `0` so helmets never lose durability from sun protection; set to `1` to match the vanilla zombie/skeleton wear rate (very fast). Fire-resistant helmets (the `minecraft:damage_resistant` component covering fire: netherite in vanilla) and unbreakable helmets ignore this value and never wear out. |
 
+## `[water_damage]`: water-weak origins
+
+| Option | Type | Default | Range | Description |
+|---|---|---|---|---|
+| `vampire_water_breathing_protection` | bool | `false` | | When true, the Water Breathing effect stops the Vampire's water and rain damage. Any source of the effect counts: a potion or a command, and also a turtle helmet, whose 10 seconds of Water Breathing refresh whenever the wearer's head is out of water. So a turtle helmet means no rain damage at all, and about 10 seconds of protection per dive. The Vampire's own Deathless Breath power is not the effect and does not count. When false, Water Breathing makes no difference. Other water-weak origins are not affected either way. |
+
+The option is read while the game runs, so it takes effect as soon as the changed file is
+loaded, with no `/reload` needed. It works through a `power_condition` on the built-in
+`vampire_water_weakness` power: a datapack that replaces that power drops it unless it
+repeats the condition.
+
 ## `[mount]`: player-to-player mounting consent
 
 | Option | Type | Default | Range | Description |

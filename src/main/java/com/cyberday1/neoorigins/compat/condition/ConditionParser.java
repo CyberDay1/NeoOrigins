@@ -281,6 +281,8 @@ public final class ConditionParser {
             com.cyberday1.neoorigins.config.GameplayConfig::isOceanOriginsFishDietRequired);
         m.put("ocean_origins.dries_out",
             com.cyberday1.neoorigins.config.GameplayConfig::isOceanOriginsDriesOutEnabled);
+        m.put("water_damage.vampire_water_breathing_protection",
+            com.cyberday1.neoorigins.config.GameplayConfig::vampireWaterBreathingProtection);
         // Add more keys here as new tunables are exposed to JSON.
         CONFIG_FLAG_LOOKUPS = java.util.Collections.unmodifiableMap(m);
     }
