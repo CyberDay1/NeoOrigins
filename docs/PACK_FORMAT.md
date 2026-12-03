@@ -50,6 +50,14 @@ being rearranged: `data/<namespace>/origins/`, `powers/` and `origin_layers/` ar
 as origins, powers and layers respectively. Prefer the NeoOrigins layout above in new
 packs: the shorter paths exist for compatibility, not as an alternative style.
 
+Under the `neoorigins` namespace the shorter paths have two gaps.
+`data/neoorigins/origins/<name>.json` is not read as an origin: use
+`data/neoorigins/origins/origins/<name>.json`. `data/neoorigins/powers/` loads NeoOrigins
+power types and the legacy `origins:` types that are rewritten to one, but not the legacy
+types that are compiled at load (`origins:active_self`, `origins:resource` and so on): use
+`data/neoorigins/origins/powers/`. `data/neoorigins/origin_layers/` is read like any other
+namespace's.
+
 ---
 
 ## pack.mcmeta
