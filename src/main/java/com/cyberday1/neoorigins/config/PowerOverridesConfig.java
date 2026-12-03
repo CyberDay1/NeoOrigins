@@ -158,6 +158,9 @@ public final class PowerOverridesConfig {
         p("cinderborn_natural_armor");  fi("amplifier", 0, 0, 4); ep();
         p("cinderborn_water_weakness"); f("multiplier", 1.0, 0, 100); ep();
 
+        // ── Classic mode ──
+        p("classic_water_vulnerability");f("multiplier", 1.0, 0, 100); ep();
+
         // ── Draconic ──
         p("draconic_active_fireball");  f("speed", 1.5, 0, 10); at("entity_action.actions.0.speed", "entity_action.actions.1.speed", "entity_action.actions.2.speed", "entity_action.actions.3.speed"); fi("cooldown_ticks", 80, 0, 72000); ep();
         p("draconic_size");             f("scale", 1.2, 0.1, 10); fb("modify_reach", false); f("reach_bonus", 0.0, -10, 10); ep();
@@ -196,6 +199,9 @@ public final class PowerOverridesConfig {
         p("feline_hunger_drain");       f("multiplier", 1.3, 0, 10); at("modifier.value"); ep();
         p("feline_water_weakness");     f("multiplier", 1.0, 0, 100); ep();
         p("feline_apex_speed");         f("amount", 0.15, -1, 10); ep();
+
+        // ── Fire Mage ──
+        p("fire_mage_water_weakness");  f("multiplier", 1.0, 0, 100); ep();
 
         // ── Frostborn ──
         p("frostborn_freeze_aura");     fi("amplifier", 3, 0, 255); at("entity_action.on_hit_action.entity_action.entity_action.amplifier"); fi("duration_ticks", 100, 1, 72000); at("entity_action.on_hit_action.entity_action.entity_action.duration", "entity_action.on_hit_action.duration_ticks"); f("radius", 6.0, 0, 64); at("entity_action.on_hit_action.radius", "entity_action.on_hit_action.entity_action.radius"); fi("cooldown_ticks", 200, 0, 72000); ep();
