@@ -1268,13 +1268,11 @@ public final class ConditionParser {
                 var base = source instanceof ServerPlayer sp ? sp.createCommandSourceStack()
                     : source.createCommandSourceStackForNameResolution((net.minecraft.server.level.ServerLevel) source.level());
                 var src = base.withSuppressedOutput().withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
-                // Runs through the dispatcher directly, so no CommandEvent rewrite applies.
+                // No CommandEvent is posted on this path, so no legacy rewrite applies.
                 com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
                     src, command, contextId, "command condition", false);
                 String cmd = command.startsWith("/") ? command.substring(1) : command;
-                var dispatcher = source.level().getServer().getCommands().getDispatcher();
-                int result = dispatcher.execute(cmd, src);
-                return comparison.test(result, target);
+                return comparison.test(com.cyberday1.neoorigins.command.CommandScore.run(src, cmd), target);
             } catch (Exception e) {
                 return comparison.test(0, target);
             }

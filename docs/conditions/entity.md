@@ -923,6 +923,8 @@ Runs an arbitrary server command with suppressed output and compares the value t
 
 **Unusual:** the command is executed every time the condition is evaluated, at permission level 2. A command that throws, and one whose root is blocked by the command guard, both score as a return value of `0`, which is false under the defaults. Check the cost of any JSON-condition written this way carefully.
 
+**What a command scores.** A plain command scores its own result, or the number of successful runs when it sits behind an `execute` subcommand: `seed` scores the seed, `execute if entity @s run seed` scores `1`. `return <value>` scores that value, with or without `execute` in front. `function` scores what the function returns, added up when `execute` runs it for several entities; a function that never reaches a `return` scores `0`.
+
 The command runs as the entity the condition reads, so `@s` and `~ ~ ~` are that entity. Inside [`target_condition`](meta.md#neooriginstarget_condition), or wherever a target-typed condition is read on a mob (the condition of an `if_else` inside `target_action`, an `area_of_effect` `entity_condition`), it runs as the target, mob or player.
 
 ## `neoorigins:advancement`
