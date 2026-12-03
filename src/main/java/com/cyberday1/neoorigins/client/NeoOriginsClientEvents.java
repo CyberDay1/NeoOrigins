@@ -195,6 +195,8 @@ public class NeoOriginsClientEvents {
         // Drop the cached template bundle — it's keyed to the server's loaded
         // origins, not to anything persistent on the client.
         ClientTemplateCache.clear();
+        // Kept creator drafts are per session.
+        com.cyberday1.neoorigins.client.ClientCreatorState.endSession();
         // Drop morph state + cached dummy entities so they don't leak across
         // a disconnect/reconnect within the same client JVM.
         ClientMorphState.clear();

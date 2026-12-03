@@ -16,6 +16,6 @@ public final class ClientMobCreatorState {
         ClientCreatorState.clear();
         mc.gui.setScreen(new com.cyberday1.neoorigins.screen.mobcreator.MobOriginCreatorScreen(
             mc.gui.screen(),
-            new com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft()));
+            ClientCreatorState.mobDraft().open()));
     }
 }

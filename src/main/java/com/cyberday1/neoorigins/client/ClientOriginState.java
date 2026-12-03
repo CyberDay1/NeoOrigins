@@ -57,13 +57,13 @@ public class ClientOriginState {
      * dedicated server and the boot crashes. Routing through this method keeps
      * the constant-pool reference in client-side code only.
      *
-     * <p>2.1: opens the tabbed {@code OriginCreatorScreen} with a fresh draft
-     * (editing an existing origin lands in a later phase). The old
+     * <p>Opens the tabbed {@code OriginCreatorScreen} on the session's kept
+     * draft, so work survives a close (see {@link KeptDraft}). The old
      * {@code OriginEditorScreen} is retained in-tree but no longer opened.
      */
     public static void openEditorScreen() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         mc.gui.setScreen(new com.cyberday1.neoorigins.screen.creator.OriginCreatorScreen(
-            null, new com.cyberday1.neoorigins.screen.creator.model.OriginDraft()));
+            null, ClientCreatorState.originDraft().open()));
     }
 }
