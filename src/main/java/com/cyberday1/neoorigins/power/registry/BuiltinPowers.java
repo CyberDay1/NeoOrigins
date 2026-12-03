@@ -533,6 +533,12 @@ public final class BuiltinPowers {
                 .def(1.5).doc("Multiplier on the forward impulse applied while elytra gliding (default 1.5)."),
             new FieldSpec("cooldown_ticks", Kind.INTEGER, false)
                 .def(40).doc("Ticks before the boost can be triggered again (default 40)."),
+            new FieldSpec("hunger_cost", Kind.INTEGER, false)
+                .def(0).range(0.0, null).doc("Food points spent per boost, saturation first (2 = 1 shank); default 0. A player who can't pay does not boost and consumes no cooldown."),
+            new FieldSpec("resource_cost", Kind.STRING, false)
+                .def("").doc("Optional resource power id whose value is spent per boost; empty = no resource cost. Falls back to hunger when resource bars are globally disabled."),
+            new FieldSpec("resource_cost_amount", Kind.INTEGER, false)
+                .def(0).range(0.0, null).doc("Amount of the resource_cost resource spent per boost; default 0. A player who cannot pay the whole cost does not boost and consumes no cooldown."),
             COOLDOWN_ICON_SPEC,
             COOLDOWN_COUNTDOWN_SPEC,
             ALWAYS_SHOW_ICON_SPEC));
