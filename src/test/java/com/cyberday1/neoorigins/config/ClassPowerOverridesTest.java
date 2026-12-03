@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ClassPowerOverridesTest {
 
-    /** Root fields the shipped JSON omits because the type's codec default is used. */
+    /** Root fields the shipped JSON omits because the type (or its alias remap) defaults them. */
     private static final Set<String> CODEC_DEFAULTED = Set.of(
         "class_beastmaster_diffusal.radius",
         "class_titan_size.modify_reach",
@@ -59,7 +59,8 @@ class ClassPowerOverridesTest {
         "class_blacksmith_quality.weapon_items",
         "class_blacksmith_quality.tool_items",
         "class_blacksmith_quality.armor_items",
-        "class_blacksmith_quality.excluded_items");
+        "class_blacksmith_quality.excluded_items",
+        "classic_water_vulnerability.multiplier");
 
     private final Map<String, ModConfigSpec.ConfigValue<?>> swapped = new HashMap<>();
 

@@ -120,6 +120,12 @@ The tables below list every key the file offers, grouped as the file groups them
 | `cinderborn_natural_armor` | `amplifier` | `0` | 0 to 4 |  |
 | `cinderborn_water_weakness` | `multiplier` | `1.0` | 0 to 100 |  |
 
+### Classic mode
+
+| Power | Key | Default | Range | Writes to |
+|---|---|---|---|---|
+| `classic_water_vulnerability` | `multiplier` | `1.0` | 0 to 100 |  |
+
 ### Draconic
 
 | Power | Key | Default | Range | Writes to |
@@ -188,6 +194,12 @@ The tables below list every key the file offers, grouped as the file groups them
 | `feline_hunger_drain` | `multiplier` | `1.3` | 0 to 10 | `modifier.value` |
 | `feline_water_weakness` | `multiplier` | `1.0` | 0 to 100 |  |
 | `feline_apex_speed` | `amount` | `0.15` | -1 to 10 |  |
+
+### Fire Mage
+
+| Power | Key | Default | Range | Writes to |
+|---|---|---|---|---|
+| `fire_mage_water_weakness` | `multiplier` | `1.0` | 0 to 100 |  |
 
 ### Frostborn
 

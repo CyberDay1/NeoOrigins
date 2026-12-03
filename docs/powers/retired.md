@@ -350,7 +350,7 @@ Deals periodic drown damage to the player while they are in water, and, when `in
 | `multiplier` | float | no | `1.0` | Scale factor applied **on top of** `damage_per_second`: the effective rate is `damage_per_second × multiplier`. Not a synonym: writing both applies both. Setting either to `0` disables the power. |
 | `include_rain` | bool | no | `true` | When true, damage also applies while exposed to rain (`in_water` OR `in_rain`); when false, only while in water. |
 
-Server owners can retune the water-damage rate without a datapack: the built-in `vampire_water_weakness` (and the other bundled water-weakness powers) expose a `multiplier` key in `config/neoorigins/power_overrides.toml`, keyed by power id, that overrides the effective damage. For example:
+Server owners can retune the water-damage rate without a datapack: the built-in `vampire_water_weakness` (and the other bundled water-weakness powers) expose a `multiplier` key in `config/neoorigins/power_overrides.toml`, keyed by power id, that scales the damage. `enderian_water_damage` is the exception: it exposes `damage_per_second` and `include_rain` instead. For example:
 ```toml
 [power_overrides.vampire_water_weakness]
 multiplier = 0.5
