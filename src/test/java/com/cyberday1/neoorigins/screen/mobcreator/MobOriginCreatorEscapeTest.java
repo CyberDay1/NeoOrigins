@@ -1,15 +1,18 @@
 package com.cyberday1.neoorigins.screen.mobcreator;
 
+import com.cyberday1.neoorigins.client.ClientCreatorState;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -18,15 +21,22 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The mob creator backs out of its pickers on Escape the same way as the origin creator. */
+/** The mob creator handles Escape and New the same way as the origin creator. */
 class MobOriginCreatorEscapeTest {
 
     @BeforeAll
     static void boot() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    @BeforeEach
+    void freshSession() {
+        ClientCreatorState.endSession();
     }
 
     private static Minecraft previous;
@@ -93,6 +103,17 @@ class MobOriginCreatorEscapeTest {
             return buttons().stream().anyMatch(b -> b.getMessage().getString().startsWith(startsWith));
         }
 
+        Button keyed(String key) {
+            return buttons().stream()
+                .filter(b -> b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key))
+                .findFirst().orElseThrow(() -> new AssertionError("no button: " + key));
+        }
+
+        boolean hasKey(String key) {
+            return buttons().stream()
+                .anyMatch(b -> b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key));
+        }
+
         /** Tab buttons are registered first, in tab order. */
         void tab(int i) { buttons().get(i).onPress(PRESS); }
     }
@@ -126,5 +147,71 @@ class MobOriginCreatorEscapeTest {
 
         assertTrue(s.escape());
         assertEquals(1, s.closes, "with nothing open, Escape closes the creator");
+    }
+    private static final String NEW = "gui.neoorigins.mob_creator.new";
+    private static final String DISCARD = "gui.neoorigins.creator.new.confirm";
+
+    /** A kept draft with unsaved work, open on the Powers tab with a picker up. */
+    private static Screen withUnsavedWork() {
+        MobOriginDraft d = ClientCreatorState.mobDraft().open();
+        d.name = "Half-made";
+        d.powers.add(new OriginDraft.PowerDraft(null, "neoorigins:attribute_modifier"));
+        d.powers.get(0).rawJson = "{\"attribute\":\"minecraft:armor\",\"amount\":2}";
+        Screen s = new Screen(d);
+        s.tab(1);
+        s.labelled("+ add").onPress(PRESS);
+        assertTrue(s.has("Cancel"), "a picker is open");
+        return s;
+    }
+
+    @Test
+    void newAsksThenStartsAFreshKeptDraft() {
+        Screen s = withUnsavedWork();
+        MobOriginDraft old = s.draft();
+
+        s.keyed(NEW).onPress(PRESS);
+        assertTrue(s.hasKey(DISCARD), "New asks first");
+        assertSame(old, s.draft());
+
+        s.keyed(DISCARD).onPress(PRESS);
+        MobOriginDraft now = s.draft();
+        assertNotSame(old, now);
+        assertEquals("", now.name);
+        assertTrue(now.powers.isEmpty());
+        assertTrue(s.has("Give Spawn Egg"), "back on the Identity tab");
+        assertSame(now, ClientCreatorState.mobDraft().open(), "the kept draft is the fresh one");
+        assertTrue(ClientCreatorState.mobDraft().open().powers.isEmpty(), "reopening shows the fresh draft");
+        assertTrue(s.escape());
+        assertEquals(1, s.closes, "no picker or question left open");
+        s.tab(1);
+        assertFalse(s.has("Cancel"), "nor one left open on the Powers tab");
+    }
+
+    @Test
+    void cancelAndEscapeKeepTheDraft() {
+        Screen s = withUnsavedWork();
+        MobOriginDraft old = s.draft();
+
+        s.keyed(NEW).onPress(PRESS);
+        s.keyed("gui.cancel").onPress(PRESS);
+        assertFalse(s.hasKey(DISCARD));
+
+        s.keyed(NEW).onPress(PRESS);
+        assertTrue(s.escape());
+        assertFalse(s.hasKey(DISCARD), "Escape answered the question");
+
+        assertEquals(0, s.closes);
+        assertSame(old, s.draft());
+        assertEquals("Half-made", old.name);
+        assertEquals(1, old.powers.size());
+        assertSame(old, ClientCreatorState.mobDraft().open());
+    }
+
+    @Test
+    void newSkipsTheQuestionForAnUntouchedDraft() {
+        Screen s = new Screen(ClientCreatorState.mobDraft().open());
+        for (int t : new int[] {1, 2, 3, 0}) s.tab(t); // JSON needs a client
+        s.keyed(NEW).onPress(PRESS);
+        assertFalse(s.hasKey(DISCARD));
     }
 }

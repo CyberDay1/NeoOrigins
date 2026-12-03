@@ -35,10 +35,8 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     private static final int BOTTOM_BAR = 34;
 
     private final Screen parent;
-    private final OriginDraft draft;
-    private final List<CreatorTab> tabs = List.of(
-        new IdentityTab(), new PowersTab(), new AppearanceTab(),
-        new JsonPreviewTab());
+    private OriginDraft draft;
+    private List<CreatorTab> tabs = newTabs();
     private int activeTab = 0;
     /** Template picker overlay; owns its own input/render while open and
      *  suppresses tab interaction (same pattern as the Identity tab's icon
@@ -47,6 +45,8 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     private final com.cyberday1.neoorigins.screen.creator.widget.TemplatePickerOverlay
         templatePicker = new com.cyberday1.neoorigins.screen.creator.widget.TemplatePickerOverlay();
     private final OverlayEscape escape = new OverlayEscape();
+    private final com.cyberday1.neoorigins.screen.creator.widget.ConfirmOverlay
+        confirm = new com.cyberday1.neoorigins.screen.creator.widget.ConfirmOverlay();
 
     private int panelX, panelW;
     private int contentX, contentY, contentW, contentH;
@@ -56,6 +56,10 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
         this.parent = parent;
         this.draft = draft;
         com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+    }
+
+    private static List<CreatorTab> newTabs() {
+        return List.of(new IdentityTab(), new PowersTab(), new AppearanceTab(), new JsonPreviewTab());
     }
 
     /** The shared model every tab reads/writes. */
@@ -106,6 +110,11 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
         clearWidgets();
         escape.reset();
 
+        if (confirm.isOpen()) {
+            confirm.build(this);
+            return;
+        }
+
         // Template picker takes over the screen when open — register only its
         // widgets so clicks/keys land on the overlay, not the tabs underneath.
         if (templatePicker.isOpen()) {
@@ -141,19 +150,22 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
         tab.init(this, contentX, contentY + HELP_H, contentW, contentH - HELP_H);
         tab.pullFromDraft();
 
-        // Save | Apply | Close — server gates each; result shown above the bar.
-        int by = height - 26, bw = 78, gap = 4;
-        int total = bw * 3 + gap * 2;
+        // New | Save | Apply | Close. The server gates Save and Apply; its result shows above the bar.
+        int by = height - 26, gap = 4, bw = Math.min(78, (width - 16 - gap * 3) / 4);
+        int total = bw * 4 + gap * 3;
         int bx = (width - total) / 2;
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.creator.save"), b -> sendSave())
+                Component.translatable("gui.neoorigins.creator.new"), b -> askNew())
             .bounds(bx, by, bw, 20).build());
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.creator.apply"), b -> sendApply())
+                Component.translatable("gui.neoorigins.creator.save"), b -> sendSave())
             .bounds(bx + bw + gap, by, bw, 20).build());
         addRenderableWidget(Button.builder(
-                Component.translatable("gui.neoorigins.info.close"), b -> onClose())
+                Component.translatable("gui.neoorigins.creator.apply"), b -> sendApply())
             .bounds(bx + (bw + gap) * 2, by, bw, 20).build());
+        addRenderableWidget(Button.builder(
+                Component.translatable("gui.neoorigins.info.close"), b -> onClose())
+            .bounds(bx + (bw + gap) * 3, by, bw, 20).build());
     }
 
     /** Save-block reason shown above the button bar; "" when save is allowed. */
@@ -193,6 +205,30 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
             new com.cyberday1.neoorigins.network.payload.ApplyCustomPackPayload());
     }
 
+    /** New: asks first unless the draft would lose nothing. */
+    private void askNew() {
+        tabs.get(activeTab).pushToDraft();
+        if (com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().discardable(draft)) {
+            startNew();
+            return;
+        }
+        confirm.open(Component.translatable("gui.neoorigins.creator.new.title"),
+            Component.translatable("gui.neoorigins.creator.new.body"),
+            Component.translatable("gui.neoorigins.creator.new.confirm"),
+            this::startNew, this::rebuild);
+        rebuild();
+    }
+
+    private void startNew() {
+        draft = com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().renew(draft);
+        tabs = newTabs(); // drops tab state and any picker open in a tab
+        activeTab = 0;
+        templatePicker.close();
+        blockMsg = "";
+        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+        rebuild();
+    }
+
     private void switchTo(int idx) {
         if (idx == activeTab) return;
         tabs.get(activeTab).pushToDraft();
@@ -219,6 +255,12 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         g.fill(0, 0, width, height, CreatorStyle.SCRIM);
         g.centeredText(font, getTitle(), width / 2, TITLE_Y, CreatorStyle.TEXT);
+
+        if (confirm.isOpen()) {
+            confirm.renderBackdrop(g);
+            super.extractRenderState(g, mouseX, mouseY, partial);
+            return;
+        }
 
         if (templatePicker.isOpen()) {
             templatePicker.renderBackdrop(g);
@@ -283,6 +325,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (confirm.isOpen()) return super.mouseScrolled(mx, my, sx, sy);
         if (templatePicker.isOpen()) {
             if (templatePicker.onScroll(mx, my, sy)) return true;
             return super.mouseScrolled(mx, my, sx, sy);
@@ -304,7 +347,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public void onClose() {
-        if (!templatePicker.isOpen()) tabs.get(activeTab).pushToDraft();
+        if (!templatePicker.isOpen() && !confirm.isOpen()) tabs.get(activeTab).pushToDraft();
         Minecraft.getInstance().setScreen(parent);
     }
 }
