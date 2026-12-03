@@ -65,7 +65,14 @@ public record ConditionedOrigin(
                     // Convert to JsonObject for OriginCondition.parse
                     JsonElement json = ops.convertTo(JsonOps.INSTANCE, condVal);
                     if (json.isJsonObject()) {
-                        OriginCondition parsed = OriginCondition.parse(json.getAsJsonObject());
+                        OriginCondition parsed;
+                        try {
+                            parsed = OriginCondition.parse(json.getAsJsonObject());
+                        } catch (RuntimeException e) {
+                            // Fail this entry alone, like a bad origin id.
+                            return DataResult.error(() -> "unreadable condition on origin \"" + rl
+                                + "\" (skipped): " + e.getMessage());
+                        }
                         if (parsed != null) cond = Optional.of(parsed);
                     }
                 }

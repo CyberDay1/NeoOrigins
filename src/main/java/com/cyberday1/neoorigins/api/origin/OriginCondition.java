@@ -46,6 +46,9 @@ public sealed interface OriginCondition {
      * Parse an OriginCondition from a JSON object. Returns null if the
      * condition type is unrecognized (caller should treat as always-false
      * or log a warning).
+     *
+     * @throws RuntimeException on an invalid id, at any depth. Never null for one:
+     *     null reads as "no condition", which would open the origin to everyone.
      */
     static OriginCondition parse(JsonObject json) {
         if (json == null) return null;

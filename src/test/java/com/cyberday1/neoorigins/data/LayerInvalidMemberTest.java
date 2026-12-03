@@ -4,12 +4,15 @@ import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.rig.RealDatapack;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.SharedConstants;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.profiling.InactiveProfiler;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,6 +86,57 @@ class LayerInvalidMemberTest {
             assertTrue(after.contains(ResourceLocation.fromNamespaceAndPath("neoorigins", "fine_addon")));
             assertEquals(before.size() + 1, after.size(), "only the valid addon entry should join");
         }
+    }
+
+    private static final String ELF = "{\"type\":\"origins:origin\",\"layer\":\"origins:origin\",\"origin\":\"mypack:elf\"}";
+    private static final String BAD_LAYER = "{\"type\":\"origins:origin\",\"layer\":\"My Pack:origin\",\"origin\":\"mypack:elf\"}";
+    private static final String BAD_ORIGIN = "{\"type\":\"origins:origin\",\"origin\":\"mypack:Elf\"}";
+
+    /** The entry goes, the rest of the layer stays, and the gated origin never turns unconditional (#126). */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        BAD_LAYER,
+        BAD_ORIGIN,
+        "{\"type\":\"origins:origin\",\"layer\":[],\"origin\":\"mypack:elf\"}",
+        "{\"type\":\"origins:and\",\"conditions\":[" + BAD_ORIGIN + "]}",
+        "{\"type\":\"origins:and\",\"conditions\":[" + ELF + "," + BAD_LAYER + "]}",
+        "{\"type\":\"origins:or\",\"conditions\":[" + BAD_ORIGIN + "," + ELF + "]}",
+        "{\"type\":\"origins:or\",\"conditions\":[" + ELF + ",{\"type\":\"origins:and\",\"conditions\":[" + BAD_ORIGIN + "]}]}",
+    })
+    void aBadIdInAConditionCostsOnlyThatEntry(String condition) {
+        OriginLayer layer = load(Map.of(SUBRACE, subraces(condition))).getLayer(SUBRACE);
+        assertNotNull(layer, "the layer was dropped");
+        assertEquals(List.of(id("mypack:plain"), id("mypack:wood_elf")), layer.getAvailableOriginIds());
+        assertEquals(List.of(id("mypack:plain")), layer.getAvailableOriginIds(Map.of()),
+            "the valid condition must still gate its own entry");
+
+        // The client decodes a synced layer through the same codec.
+        JsonObject synced = subraces(condition);
+        synced.addProperty("id", SUBRACE.toString());
+        OriginLayer client = OriginLayer.CODEC.parse(JsonOps.INSTANCE, synced)
+            .resultOrPartial(err -> { }).orElseThrow();
+        assertEquals(layer.origins(), client.origins());
+    }
+
+    @Test
+    void validConditionsSurviveTheSyncRoundTrip() {
+        OriginLayer layer = load(Map.of(SUBRACE, subraces(
+            "{\"type\":\"origins:or\",\"conditions\":[" + ELF + "]}"))).getLayer(SUBRACE);
+        assertEquals(3, layer.origins().size());
+        var json = OriginLayer.CODEC.encodeStart(JsonOps.INSTANCE, layer).getOrThrow();
+        assertEquals(layer.origins(), OriginLayer.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().origins());
+    }
+
+    private static final ResourceLocation SUBRACE = id("mypack:subrace");
+
+    private static ResourceLocation id(String s) {
+        return ResourceLocation.parse(s);
+    }
+
+    private static JsonObject subraces(String condition) {
+        return JsonParser.parseString("{\"name\":\"Subrace\",\"origins\":[\"mypack:plain\","
+            + "{\"origin\":\"mypack:gated\",\"condition\":" + condition + "},"
+            + "{\"origin\":\"mypack:wood_elf\",\"condition\":" + ELF + "}]}").getAsJsonObject();
     }
 
     @Test
