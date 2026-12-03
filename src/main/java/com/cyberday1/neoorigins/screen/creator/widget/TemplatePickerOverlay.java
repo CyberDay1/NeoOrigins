@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * panel/list chrome as {@link SearchPickerOverlay}; tabs sit between the
  * header and the search box.
  */
-public final class TemplatePickerOverlay {
+public final class TemplatePickerOverlay implements com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay {
 
     public interface Sink { void accept(OriginTemplate template); }
 
@@ -59,7 +59,7 @@ public final class TemplatePickerOverlay {
     private List<OriginTemplate> filtered = List.of();
     private int originsCount, classesCount;
 
-    public boolean isOpen() { return open; }
+    @Override public boolean isOpen() { return open; }
 
     public void open(Sink sink, Runnable onClose) {
         this.open = true;
@@ -72,6 +72,7 @@ public final class TemplatePickerOverlay {
     public void build(CreatorHost parent, int x, int y, int w, int h) {
         this.parent = parent;
         this.x = x; this.y = y; this.w = w; this.h = h;
+        if (open) parent.trackOverlay(this);
         rows.clear();
         rowVal.clear();
 
@@ -172,7 +173,9 @@ public final class TemplatePickerOverlay {
         if (oc != null) oc.run();
     }
 
-    private void cancel() {
+    /** Same as the Cancel button: close and run the opener's onClose. */
+    @Override
+    public void cancel() {
         Runnable oc = onClose;
         close();
         if (oc != null) oc.run();

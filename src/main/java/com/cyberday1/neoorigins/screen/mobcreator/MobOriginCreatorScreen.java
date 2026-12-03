@@ -32,6 +32,8 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
         new MobIdentityTab(), new MobPowersTab(), new MobSpawnRulesTab(),
         new MobDropsTab(), new MobJsonPreviewTab());
     private int activeTab = 0;
+    private final com.cyberday1.neoorigins.screen.creator.OverlayEscape escape =
+        new com.cyberday1.neoorigins.screen.creator.OverlayEscape();
     private int panelX, panelW, contentX, contentY, contentW, contentH;
 
     public MobOriginCreatorScreen(Screen parent, MobOriginDraft draft) {
@@ -58,6 +60,10 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     @Override public void requestRebuild() { rebuild(); }
     @Override public int hostWidth()  { return width; }
     @Override public int hostHeight() { return height; }
+    @Override
+    public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay overlay) {
+        escape.track(overlay);
+    }
 
     @Override
     protected void init() {
@@ -73,6 +79,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
 
     private void rebuild() {
         clearWidgets();
+        escape.reset();
         int n = tabs.size();
         int tabW = panelW / n;
         for (int i = 0; i < n; i++) {
@@ -116,6 +123,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
             return;
         }
         blockMsg = "";
+        com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().saveSent(draft);
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
             new com.cyberday1.neoorigins.network.payload.SaveMobOriginPayload(
                 com.cyberday1.neoorigins.service.MobOriginDraftJson.toJson(draft)));
@@ -202,6 +210,13 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     protected void renderBlurredBackground(float partialTick) { }
 
     @Override public boolean isPauseScreen() { return false; }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        // Escape backs out of the open picker first; vanilla's Escape closes the screen.
+        if (key == 256 /* GLFW_KEY_ESCAPE */ && escape.closeTop()) return true;
+        return super.keyPressed(key, scan, mods);
+    }
 
     @Override
     public void onClose() {

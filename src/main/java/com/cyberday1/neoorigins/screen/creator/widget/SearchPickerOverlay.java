@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * <em>before</em> widgets render) so the search box and row buttons sit on top
  * of the panel instead of being covered by it.
  */
-public final class SearchPickerOverlay {
+public final class SearchPickerOverlay implements com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay {
 
     public interface Sink { void accept(String value); }
 
@@ -53,7 +53,7 @@ public final class SearchPickerOverlay {
     private final List<String> rowVal = new ArrayList<>();
     private final ScrollPanel scroll = new ScrollPanel();
 
-    public boolean isOpen() { return open; }
+    @Override public boolean isOpen() { return open; }
 
     public void open(String title, Supplier<List<String>> source, Sink sink, Runnable onClose) {
         this.open = true;
@@ -72,6 +72,7 @@ public final class SearchPickerOverlay {
     public void build(CreatorHost parent, int x, int y, int w, int h) {
         this.parent = parent;
         this.x = x; this.y = y; this.w = w; this.h = h;
+        if (open) parent.trackOverlay(this);
         rows.clear();
         rowVal.clear();
         all = source.get();
@@ -160,7 +161,9 @@ public final class SearchPickerOverlay {
         if (oc != null) oc.run();
     }
 
-    private void cancel() {
+    /** Same as the Cancel button: close and run the opener's onClose. */
+    @Override
+    public void cancel() {
         Runnable oc = onClose;
         close();
         if (oc != null) oc.run();

@@ -48,6 +48,7 @@ class ResourceBarFieldsFormTest {
         @Override public int hostWidth() { return 480; }
         @Override public int hostHeight() { return 320; }
         @Override public void queueTooltip(List<String> lines, int mx, int my) { }
+        @Override public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay o) { }
     }
 
     private static FormFieldSpec hudChild(String name) {

@@ -62,6 +62,7 @@ class OptionalFieldOmissionTest {
         @Override public int hostWidth() { return 400; }
         @Override public int hostHeight() { return 300; }
         @Override public void queueTooltip(List<String> lines, int mx, int my) { }
+        @Override public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay o) { }
     }
 
     private static FormFieldSpec field(List<FormFieldSpec> form, String name) {

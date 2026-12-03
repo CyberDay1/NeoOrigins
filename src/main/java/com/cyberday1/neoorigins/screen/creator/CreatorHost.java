@@ -39,4 +39,7 @@ public interface CreatorHost {
 
     /** Queue a tooltip to be drawn topmost after all widgets this frame. */
     void queueTooltip(java.util.List<String> lines, int mx, int my);
+
+    /** An open overlay registers as it builds, so Escape closes it before the screen. */
+    void trackOverlay(OverlayEscape.Overlay overlay);
 }
