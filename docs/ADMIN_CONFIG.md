@@ -108,7 +108,7 @@ appeared to do nothing.
 |---|---|
 | Key | `command_power_blacklist`, a list of command roots. |
 | Default | `op`, `deop`, `ban`, `ban-ip`, `pardon`, `pardon-ip`, `kick`, `whitelist`, `stop`, `save-all`, `save-off`, `save-on`, `setidletimeout`, `debug`, `perf`, `datapack`, `reload` |
-| Matching | Case-insensitive on the effective command root. `execute ... run X` is unwrapped so `X` is what gets checked: a blacklisted command can't be smuggled behind an execute chain. |
+| Matching | Case-insensitive on the effective command root. `execute ... run X` and `return run X` are unwrapped so `X` is what gets checked: a blacklisted command can't be smuggled behind either. |
 | Format | List the root only, no slash. |
 
 Commands are not covered by [build protection](#world_protection-build-protection-for-block-powers):

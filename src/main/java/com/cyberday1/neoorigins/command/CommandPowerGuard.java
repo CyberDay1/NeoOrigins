@@ -95,10 +95,10 @@ public final class CommandPowerGuard {
 
     /**
      * The effective command root: leading slash stripped, lowercased. When the
-     * command is an {@code execute} chain, the token after the LAST {@code run}
-     * is returned so a blacklisted command can't hide behind
-     * {@code execute ... run <cmd>} (nesting included). An {@code execute} with
-     * no {@code run} subcommand resolves to {@code "execute"} itself.
+     * command is an {@code execute} or {@code return} chain, the token after the
+     * LAST {@code run} is returned so a blacklisted command can't hide behind
+     * {@code execute ... run <cmd>} or {@code return run <cmd>} (nesting
+     * included). Without a {@code run}, the root is the first token.
      */
     static String extractRoot(String command) {
         if (command == null) return null;
@@ -106,7 +106,7 @@ public final class CommandPowerGuard {
         if (c.startsWith("/")) c = c.substring(1).strip();
         if (c.isEmpty()) return null;
         String[] tokens = c.split("\\s+");
-        if (tokens[0].equalsIgnoreCase("execute")) {
+        if (tokens[0].equalsIgnoreCase("execute") || tokens[0].equalsIgnoreCase("return")) {
             int lastRun = -1;
             for (int i = 0; i < tokens.length; i++) {
                 if (tokens[i].equalsIgnoreCase("run")) lastRun = i;
@@ -114,7 +114,6 @@ public final class CommandPowerGuard {
             if (lastRun >= 0 && lastRun + 1 < tokens.length) {
                 return tokens[lastRun + 1].toLowerCase(Locale.ROOT);
             }
-            return "execute";
         }
         return tokens[0].toLowerCase(Locale.ROOT);
     }
