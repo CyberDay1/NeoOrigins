@@ -46,6 +46,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
      *  list isn't re-fetched per click. */
     private final com.cyberday1.neoorigins.screen.creator.widget.TemplatePickerOverlay
         templatePicker = new com.cyberday1.neoorigins.screen.creator.widget.TemplatePickerOverlay();
+    private final OverlayEscape escape = new OverlayEscape();
 
     private int panelX, panelW;
     private int contentX, contentY, contentW, contentH;
@@ -85,6 +86,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override public int hostWidth()  { return width; }
     @Override public int hostHeight() { return height; }
+    @Override public void trackOverlay(OverlayEscape.Overlay overlay) { escape.track(overlay); }
 
     @Override
     protected void init() {
@@ -102,6 +104,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     private void rebuild() {
         clearWidgets();
+        escape.reset();
 
         // Template picker takes over the screen when open — register only its
         // widgets so clicks/keys land on the overlay, not the tabs underneath.
@@ -174,6 +177,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
             return;
         }
         blockMsg = "";
+        com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().saveSent(draft);
         net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
             new com.cyberday1.neoorigins.network.payload.SaveCustomOriginPayload(
                 com.cyberday1.neoorigins.service.OriginDraftJson.toJson(draft)));
@@ -293,14 +297,8 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        // ESC closes only the template picker when it's open — otherwise the
-        // user loses the whole creator on a single mis-press while browsing
-        // templates. Vanilla's default keyPressed calls onClose() for ESC.
-        if (event.isEscape() && templatePicker.isOpen()) {
-            templatePicker.close();
-            rebuild();
-            return true;
-        }
+        // Escape backs out of the open picker first; vanilla's Escape closes the screen.
+        if (event.isEscape() && escape.closeTop()) return true;
         return super.keyPressed(event);
     }
 

@@ -72,6 +72,9 @@ public final class PowerFormPanel {
         @Override public void queueTooltip(List<String> lines, int mx, int my) {
             parent.queueTooltip(lines, mx, my);
         }
+        @Override public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay overlay) {
+            parent.trackOverlay(overlay);
+        }
     }
 
     /** True when this panel is showing the raw-JSON escape instead of fields. */
