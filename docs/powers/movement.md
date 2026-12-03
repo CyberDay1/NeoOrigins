@@ -124,8 +124,13 @@ Active (keybind) power: while the player is already gliding, pressing the key gi
 |---|---|---|---|---|
 | `strength` | double | no | `1.5` | Multiplier on the forward impulse applied while elytra gliding. |
 | `cooldown_ticks` | int | no | `40` | Ticks before the boost can be triggered again. |
+| `hunger_cost` | int | no | `0` | Food points spent per boost, saturation first (2 = 1 shank). A player who can't pay does not boost and consumes no cooldown. |
+| `resource_cost` | string | no | `""` | Id of a [`neoorigins:resource`](state.md#neooriginsresource) power debited per boost. Empty = no resource cost. Charged as hunger when resource bars are globally disabled. |
+| `resource_cost_amount` | int | no | `0` | Amount drained from `resource_cost` per boost. A player who can't pay the whole cost does not boost and consumes no cooldown. |
 
 Also accepts the three shared cooldown HUD fields (`cooldown_icon`, `cooldown_countdown`, `always_show_icon`) described at the top of this file.
+
+The cost is only paid when a boost fires: pressing the key while not gliding costs nothing and starts no cooldown.
 
 **Example:**
 ```json
@@ -133,6 +138,16 @@ Also accepts the three shared cooldown HUD fields (`cooldown_icon`, `cooldown_co
   "type": "neoorigins:elytra_boost",
   "name": "Elytra Boost",
   "description": "Surge forward mid-glide."
+}
+```
+
+A wing flap that costs one shank of food:
+```json
+{
+  "type": "neoorigins:elytra_boost",
+  "name": "Wing Flap",
+  "description": "Beat your wings mid-glide. Costs food.",
+  "hunger_cost": 2
 }
 ```
 

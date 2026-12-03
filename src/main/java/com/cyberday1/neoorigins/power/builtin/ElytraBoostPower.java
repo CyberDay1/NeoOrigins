@@ -9,11 +9,16 @@ import net.minecraft.world.phys.Vec3;
 /** Gives a firework-rocket-like speed burst while elytra gliding. */
 public class ElytraBoostPower extends AbstractActivePower<ElytraBoostPower.Config> {
 
-    public record Config(float strength, int cooldownTicks, String type, String cooldownIcon, boolean cooldownCountdown,
+    public record Config(float strength, int cooldownTicks, int hungerCost, String resourceCost, int resourceCostAmount,
+        String type, String cooldownIcon, boolean cooldownCountdown,
         boolean alwaysShowIcon) implements AbstractActivePower.Config {
+        // Charged by AbstractActivePower#onActivated only when a boost fires.
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.FLOAT.optionalFieldOf("strength", 1.5f).forGetter(Config::strength),
             Codec.INT.optionalFieldOf("cooldown_ticks", 40).forGetter(Config::cooldownTicks),
+            Codec.INT.optionalFieldOf("hunger_cost", 0).forGetter(Config::hungerCost),
+            Codec.STRING.optionalFieldOf("resource_cost", "").forGetter(Config::resourceCost),
+            Codec.INT.optionalFieldOf("resource_cost_amount", 0).forGetter(Config::resourceCostAmount),
             Codec.STRING.optionalFieldOf("type", "").forGetter(Config::type),
             Codec.STRING.optionalFieldOf("cooldown_icon", "").forGetter(Config::cooldownIcon),
             Codec.BOOL.optionalFieldOf("cooldown_countdown", true).forGetter(Config::cooldownCountdown),

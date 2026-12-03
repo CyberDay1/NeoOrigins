@@ -76,6 +76,11 @@ class ResourceCostWiringTest {
         assertCharges(decode(ShadowOrbPower.Config.CODEC, ""), "shadow_orb");
     }
 
+    @Test
+    void elytraBoostCharges() {
+        assertCharges(decode(ElytraBoostPower.Config.CODEC, ""), "elytra_boost");
+    }
+
     /**
      * {@code summon_minion} charges itself, once per activation, so its cost sits
      * under non-interface names and the base-class accessors must stay empty —

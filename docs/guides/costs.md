@@ -45,7 +45,7 @@ no cooldown starts:
 ```
 
 `active_teleport`, `active_phase`, `active_place_block`, `ground_slam`,
-`tidal_wave`, `shadow_orb`, `tame_mob` and `summon_minion` read the same
+`tidal_wave`, `shadow_orb`, `elytra_boost`, `tame_mob` and `summon_minion` read the same
 two keys: see [Who reads the cost keys](../concepts/costs-and-upkeep.md#who-reads-the-cost-keys).
 
 ## Types that don't read `resource_cost`
