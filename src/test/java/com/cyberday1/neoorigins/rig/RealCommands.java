@@ -15,7 +15,7 @@ import org.mockito.Mockito;
 /**
  * The game's own command dispatcher, with every vanilla command registered,
  * behind a mocked server. Enough to parse any command exactly as the game
- * would; nothing here can execute one against a world.
+ * would; a command that touches the world needs its own stubs.
  */
 public final class RealCommands {
 
@@ -24,13 +24,16 @@ public final class RealCommands {
     private RealCommands() {}
 
     public static synchronized Commands commands() {
-        if (commands == null) {
-            SharedConstants.tryDetectVersion();
-            Bootstrap.bootStrap();
-            commands = new Commands(Commands.CommandSelection.DEDICATED,
-                Commands.createValidationContext(VanillaRegistries.createLookup()));
-        }
+        if (commands == null) commands = fresh();
         return commands;
+    }
+
+    /** An unshared dispatcher, for a test that registers commands of its own. */
+    public static Commands fresh() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        return new Commands(Commands.CommandSelection.DEDICATED,
+            Commands.createValidationContext(VanillaRegistries.createLookup()));
     }
 
     /** A deep-stubbed server whose {@code getCommands()} is {@code commands}. */
