@@ -7,8 +7,10 @@ import com.cyberday1.neoorigins.service.OriginDraftJson;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The creator draft survives a close for the session, and starts over once saved. */
 class KeptDraftTest {
@@ -100,6 +102,44 @@ class KeptDraftTest {
         kept.clear();
 
         assertNotSame(d, kept.open());
+    }
+
+    @Test
+    void renewReplacesTheKeptDraftAndForgetsItsSave() {
+        KeptDraft<OriginDraft> kept = store();
+        OriginDraft d = kept.open();
+        d.name = "Old";
+        kept.saveSent(d);
+
+        OriginDraft fresh = kept.renew(d);
+        kept.result(true); // the old draft's save lands after New
+        assertNotSame(d, fresh);
+        assertSame(fresh, kept.open());
+    }
+
+    @Test
+    void renewOfSomeOtherDraftLeavesTheKeptOne() {
+        KeptDraft<OriginDraft> kept = store();
+        OriginDraft d = kept.open();
+        kept.renew(new OriginDraft());
+        assertSame(d, kept.open());
+    }
+
+    @Test
+    void onlyAnUntouchedOrSavedDraftIsDiscardable() {
+        KeptDraft<OriginDraft> kept = store();
+        OriginDraft d = kept.open();
+        assertTrue(kept.discardable(d));
+
+        d.name = "Work";
+        assertFalse(kept.discardable(d));
+        kept.saveSent(d);
+        assertFalse(kept.discardable(d), "not until the server confirms");
+        kept.result(true);
+        assertTrue(kept.discardable(d));
+
+        d.powers.add(new OriginDraft.PowerDraft(null, "neoorigins:flight"));
+        assertFalse(kept.discardable(d), "unserialisable counts as work");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.screen.creator;
 
+import com.cyberday1.neoorigins.client.ClientCreatorState;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -18,20 +20,30 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The real creator screen, without a window: each picker opened from its button
  * closes on Escape and leaves the creator open; Escape with nothing open closes it.
+ * New asks before it drops unsaved work, and the kept draft follows it.
  */
 class OriginCreatorEscapeTest {
 
     private static final int ESCAPE = 256;
+    private static final String NEW = "gui.neoorigins.creator.new";
+    private static final String DISCARD = "gui.neoorigins.creator.new.confirm";
 
     @BeforeAll
     static void boot() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    @BeforeEach
+    void freshSession() {
+        ClientCreatorState.endSession();
     }
 
     private static Minecraft previous;
@@ -90,10 +102,16 @@ class OriginCreatorEscapeTest {
             return button(b -> b.getMessage().getString().startsWith(startsWith), startsWith);
         }
 
-        void tab(String key) {
-            button(b -> b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key), key)
-                .onPress(PRESS);
+        Button keyed(String key) {
+            return button(b -> b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key), key);
         }
+
+        boolean hasKey(String key) {
+            return children().stream().anyMatch(c -> c instanceof Button b
+                && b.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key));
+        }
+
+        void tab(String key) { keyed(key).onPress(PRESS); }
 
         boolean has(String startsWith) {
             return children().stream().anyMatch(c -> c instanceof Button b
@@ -187,5 +205,99 @@ class OriginCreatorEscapeTest {
         assertTrue(s.escape());
         assertFalse(s.has("Cancel"));
         assertEquals(0, s.closes);
+    }
+    /** A kept draft with unsaved work, open on the Powers tab with a picker up. */
+    private static Screen withUnsavedWork() {
+        OriginDraft d = ClientCreatorState.originDraft().open();
+        d.name = "Half-made";
+        d.powers.addAll(draftWithPowers().powers);
+        Screen s = new Screen(d);
+        s.tab("gui.neoorigins.creator.tab.powers");
+        s.labelled("+ add").onPress(PRESS);
+        assertTrue(s.has("Cancel"), "a picker is open");
+        return s;
+    }
+
+    @Test
+    void newAsksThenStartsAFreshKeptDraft() {
+        Screen s = withUnsavedWork();
+        OriginDraft old = s.draft();
+
+        s.keyed(NEW).onPress(PRESS);
+        assertTrue(s.hasKey(DISCARD), "New asks first");
+        assertSame(old, s.draft(), "nothing dropped before the answer");
+
+        s.keyed(DISCARD).onPress(PRESS);
+        OriginDraft now = s.draft();
+        assertNotSame(old, now);
+        assertEquals("", now.name);
+        assertTrue(now.powers.isEmpty());
+        assertTrue(s.has("pick") && !s.has("+ add"), "back on the Identity tab");
+        assertSame(now, ClientCreatorState.originDraft().open(), "the kept draft is the fresh one");
+        assertTrue(s.escape());
+        assertEquals(1, s.closes, "no picker or question left open");
+        s.tab("gui.neoorigins.creator.tab.powers");
+        assertFalse(s.has("Cancel"), "nor one left open on the Powers tab");
+    }
+
+    @Test
+    void reopeningAfterNewShowsTheFreshDraft() {
+        Screen s = withUnsavedWork();
+        s.keyed(NEW).onPress(PRESS);
+        s.keyed(DISCARD).onPress(PRESS);
+
+        OriginDraft reopened = ClientCreatorState.originDraft().open();
+        assertSame(s.draft(), reopened);
+        assertEquals("", new Screen(reopened).draft().name);
+        assertTrue(reopened.powers.isEmpty(), "the replaced draft is not restored");
+    }
+
+    @Test
+    void cancelKeepsTheDraft() {
+        Screen s = withUnsavedWork();
+        OriginDraft old = s.draft();
+        s.keyed(NEW).onPress(PRESS);
+        s.keyed("gui.cancel").onPress(PRESS);
+
+        assertFalse(s.hasKey(DISCARD));
+        assertSame(old, s.draft());
+        assertEquals("Half-made", old.name);
+        assertEquals(2, old.powers.size());
+        assertSame(old, ClientCreatorState.originDraft().open());
+        assertEquals(0, s.closes);
+    }
+
+    @Test
+    void escapeKeepsTheDraft() {
+        Screen s = withUnsavedWork();
+        OriginDraft old = s.draft();
+        s.keyed(NEW).onPress(PRESS);
+
+        assertTrue(s.escape());
+        assertFalse(s.hasKey(DISCARD), "Escape answered the question");
+        assertEquals(0, s.closes, "and left the creator open");
+        assertSame(old, s.draft());
+        assertEquals(2, old.powers.size());
+        assertSame(old, ClientCreatorState.originDraft().open());
+    }
+
+    @Test
+    void newSkipsTheQuestionWhenNothingWouldBeLost() {
+        OriginDraft d = ClientCreatorState.originDraft().open();
+        Screen s = new Screen(d);
+        for (String t : new String[] {"identity", "powers", "appearance"}) { // JSON needs a client
+            s.tab("gui.neoorigins.creator.tab." + t);
+        }
+        s.keyed(NEW).onPress(PRESS);
+        assertFalse(s.hasKey(DISCARD), "an untouched draft needs no question");
+
+        s.tab("gui.neoorigins.creator.tab.powers"); // off Identity, so its fields don't push over the edit
+        s.draft().name = "Done";
+        ClientCreatorState.originDraft().saveSent(s.draft());
+        ClientCreatorState.setResult(true, "Saved");
+        s.keyed(NEW).onPress(PRESS);
+        assertFalse(s.hasKey(DISCARD), "a saved, unchanged draft needs no question");
+        assertEquals("", s.draft().name);
+        assertSame(s.draft(), ClientCreatorState.originDraft().open());
     }
 }
