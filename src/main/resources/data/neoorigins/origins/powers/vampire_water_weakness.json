@@ -1,5 +1,12 @@
 {
   "type": "neoorigins:damage_in_water",
   "damage_per_second": 1.0,
-  "include_rain": true
+  "include_rain": true,
+  "power_condition": {
+    "type": "neoorigins:and",
+    "conditions": [
+      { "type": "neoorigins:config_flag", "key": "water_damage.vampire_water_breathing_protection" },
+      { "type": "neoorigins:has_effect", "effect": "minecraft:water_breathing" }
+    ]
+  }
 }

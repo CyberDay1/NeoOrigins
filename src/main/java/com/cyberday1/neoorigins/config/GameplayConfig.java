@@ -428,6 +428,27 @@ public final class GameplayConfig {
         return SUN_HELMET_DURA_DAMAGE_CHANCE.get().floatValue();
     }
 
+    // ── Water damage ────────────────────────────────────────────────────
+    public static final ModConfigSpec.BooleanValue VAMPIRE_WATER_BREATHING_PROTECTION;
+
+    static {
+        BUILDER.comment("Tuning for origins that are hurt by water and rain.").push("water_damage");
+
+        VAMPIRE_WATER_BREATHING_PROTECTION = BUILDER
+            .comment("When true, the Water Breathing effect stops the Vampire's water and",
+                     "rain damage. Any source of the effect counts, a turtle helmet",
+                     "included. The Vampire's own Deathless Breath power is not the effect",
+                     "and does not count. Other water-weak origins are not affected.",
+                     "When false (default), Water Breathing makes no difference.")
+            .define("vampire_water_breathing_protection", false);
+
+        BUILDER.pop();
+    }
+
+    public static boolean vampireWaterBreathingProtection() {
+        return VAMPIRE_WATER_BREATHING_PROTECTION.get();
+    }
+
     // ── Mount Power ─────────────────────────────────────────────────────
     // Consent mode for player-to-player mounting.
 

@@ -994,6 +994,7 @@ True when the named server config flag is currently enabled. Pack authors use th
 **Supported keys:**
 - `"ocean_origins.fish_diet_required"`: whether ocean origins enforce fish-only diet
 - `"ocean_origins.dries_out"`: whether ocean origins take dry-out damage on land
+- `"water_damage.vampire_water_breathing_protection"`: whether the Water Breathing effect stops the Vampire's water damage (off by default)
 
 **Example: only enforce fish diet when the server has it enabled**
 ```json
