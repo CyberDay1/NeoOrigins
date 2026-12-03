@@ -269,7 +269,7 @@ Layers are the selection groups shown to the player when they first join. Most p
 |---|---|---|---|---|
 | `order` | int | no | `0` | Layer display order |
 | `name` | string or component | no | layer ID path | Layer title |
-| `origins` | list | no | `[]` | Origins available in this layer (plain IDs, or conditioned entries — see [Sub-Origins](SUB_ORIGINS.md)) |
+| `origins` | list | no | `[]` | Origins available in this layer (plain IDs, or conditioned entries — see [Sub-Origins](SUB_ORIGINS.md)). `#tag` entries are not supported. |
 | `allow_random` | bool | no | `false` | Show the Random button |
 | `exclude_random` | list | no | `[]` | Origin IDs the Random roll never lands on, in the picker and in server-side random assignment. Still pickable directly. |
 | `auto_choose` | bool | no | `false` | Accepted for Origins compatibility but currently has no effect: nothing reads it. |
