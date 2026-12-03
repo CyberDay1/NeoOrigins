@@ -439,8 +439,7 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
 
     /**
      * Layer-aware orphan sweep. Removes every modifier in the swept id families
-     * ({@code neoorigins:power_*} from this power type, {@code neoorigins:size_*}
-     * from {@link SizeScalingPower}) whose owning power is NOT in
+     * ({@link #SWEPT_ID_PREFIXES}) whose owning power is NOT in
      * {@code activePowerIds}, leaving modifiers from still-active powers untouched.
      *
      * <p>This is the safe counterpart to {@link #purgeAllOriginModifiers} for the
@@ -474,7 +473,8 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
      * an id. A new modifier-emitting power type only has to be listed here.
      */
     private static final java.util.List<String> SWEPT_ID_PREFIXES =
-        java.util.List.of(MOD_ID_PREFIX, SizeScalingPower.MOD_ID_PREFIX);
+        java.util.List.of(MOD_ID_PREFIX, SizeScalingPower.MOD_ID_PREFIX,
+            PreventActionPower.SWIM_WALK_ID_PREFIX, IgnoreWaterPower.MOD_ID_PREFIX);
 
     /** True when {@code id} belongs to one of the swept modifier-id families. */
     static boolean isSweptId(Identifier id) {

@@ -111,6 +111,13 @@ public class PreventActionPower extends PowerType<PreventActionPower.Config> {
         if (config.action() == Action.SWIM) setSwimWalk(player, false);
     }
 
+    /** Drops a copy saved before the modifier was transient; the tick adds it back. */
+    @Override
+    public void onLogin(ServerPlayer player, Config config) {
+        if (config.action() == Action.SWIM) setSwimWalk(player, false);
+        onGranted(player, config);
+    }
+
     @Override
     public void onTickBlocked(ServerPlayer player, Config config) {
         if (config.action() == Action.SWIM) setSwimWalk(player, false);
@@ -136,13 +143,15 @@ public class PreventActionPower extends PowerType<PreventActionPower.Config> {
             ? Set.of(PREVENT_SWIM) : Set.of();
     }
 
+    static final String SWIM_WALK_ID_PREFIX = "prevent_swim_";
+
     /** Per-power id, so two swim-blocking powers don't remove each other's modifier. */
     private static Identifier swimWalkModId() {
         Identifier powerId = PowerHolder.currentDispatchId();
         String key = powerId != null
             ? (powerId.getNamespace() + "_" + powerId.getPath()).replace('/', '_')
             : "anon";
-        return Identifier.fromNamespaceAndPath("neoorigins", "prevent_swim_" + key + "_walk");
+        return Identifier.fromNamespaceAndPath("neoorigins", SWIM_WALK_ID_PREFIX + key + "_walk");
     }
 
     /**
@@ -157,7 +166,7 @@ public class PreventActionPower extends PowerType<PreventActionPower.Config> {
         Identifier id = swimWalkModId();
         if (on) {
             if (inst.getModifier(id) == null) {
-                inst.addPermanentModifier(new AttributeModifier(id, 1.0, AttributeModifier.Operation.ADD_VALUE));
+                inst.addTransientModifier(new AttributeModifier(id, 1.0, AttributeModifier.Operation.ADD_VALUE));
             }
         } else {
             inst.removeModifier(id);
