@@ -123,6 +123,28 @@ alone, and the verbs whose payload is unquoted free text (`say`, `me`, `msg`,
 `tell`, `w`, `teammsg`, `tm`) are excluded outright. In an `execute` chain only the
 tail after `run` is excluded, so the selectors ahead of it are still repaired.
 
+### Addons made for Origins-NeoForge
+
+IAFEnvoy's Origins-NeoForge port uses a different pack layout, and NeoOrigins does not
+support it:
+
+- Its files sit in `data/<namespace>/origins/origin/`, `power/` and `layer/`. The folders
+  NeoOrigins reads are in [PACK_FORMAT.md](PACK_FORMAT.md#directory-layout).
+- Its layers can list a tag, such as `"#origins:origin"`. NeoOrigins layers take origin
+  IDs only: a `#tag` entry is skipped with a warning in the log.
+- An addon that only adds its origins to the `#origins:origin` tag therefore adds nothing
+  to the NeoOrigins picker.
+
+To support both mods, also ship the origins in a layout NeoOrigins reads, plus a layer
+file that lists them, for example `data/<namespace>/origins/origin_layers/origin.json`:
+
+```json
+{ "origins": ["mypack:elf", "mypack:dwarf"] }
+```
+
+It merges into the built-in origin list: see
+[Adding origins to the built-in layer](PACK_FORMAT.md#adding-origins-to-the-built-in-layer).
+
 ---
 
 ## Gameplay integrations
