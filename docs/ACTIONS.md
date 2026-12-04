@@ -32,7 +32,7 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 - <a id="caster--target-bientity-actions"></a>[Caster & target actions](actions/bientity.md): Actions with two parties: the caster (actor) and the target.
 - <a id="set--capability-verbs-20"></a>[Targeted, block & integration verbs](actions/targeted.md): Entity sets and toggle flags, event cancelling, attacker reactions, teleports and swaps, item handling, block-target verbs, raycasts, spells and morph verbs.
 - <a id="item-actions"></a>[Item actions](actions/item.md): Actions that run on an item stack.
-- <a id="item-conditions"></a>[Item conditions](conditions/item.md): Conditions on an item stack, used by item filters such as `equipped_item`.
+- <a id="item-conditions"></a><a id="neooriginsempty"></a><a id="neooriginsnbt"></a><a id="neooriginsenchantment"></a><a id="neooriginsingredient"></a><a id="neooriginsamount"></a><a id="neooriginsname"></a><a id="neooriginsfood"></a><a id="neooriginsmeat"></a><a id="neooriginsarmor_value"></a><a id="neooriginsharvest_level"></a><a id="neooriginsdurability"></a><a id="neooriginsconstant-item"></a><a id="neooriginsand--neooriginsor--neooriginsnot-item"></a>[Item conditions](conditions/item.md) are not actions, so they are listed with the other conditions in [CONDITIONS.md](CONDITIONS.md#item-conditions).
 
 <div id="no-anchor-stub"></div>
 
@@ -151,16 +151,3 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="neooriginsremove_enchantment"></a>[`neoorigins:remove_enchantment`](actions/item.md#neooriginsremove_enchantment) | [Item actions](actions/item.md) |
 | <a id="neooriginsand-item"></a>[`neoorigins:and` (item)](actions/item.md#neooriginsand-item) | [Item actions](actions/item.md) |
 | <a id="neooriginsif_else-item"></a>[`neoorigins:if_else` (item)](actions/item.md#neooriginsif_else-item) | [Item actions](actions/item.md) |
-| <a id="neooriginsempty"></a>[`neoorigins:empty`](conditions/item.md#neooriginsempty) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsnbt"></a>[`neoorigins:nbt`](conditions/item.md#neooriginsnbt) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsenchantment"></a>[`neoorigins:enchantment`](conditions/item.md#neooriginsenchantment) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsingredient"></a>[`neoorigins:ingredient`](conditions/item.md#neooriginsingredient) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsamount"></a>[`neoorigins:amount`](conditions/item.md#neooriginsamount) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsname"></a>[`neoorigins:name`](conditions/item.md#neooriginsname) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsfood"></a>[`neoorigins:food`](conditions/item.md#neooriginsfood) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsmeat"></a>[`neoorigins:meat`](conditions/item.md#neooriginsmeat) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsarmor_value"></a>[`neoorigins:armor_value`](conditions/item.md#neooriginsarmor_value) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsharvest_level"></a>[`neoorigins:harvest_level`](conditions/item.md#neooriginsharvest_level) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsdurability"></a>[`neoorigins:durability`](conditions/item.md#neooriginsdurability) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsconstant-item"></a>[`neoorigins:constant` (item)](conditions/item.md#neooriginsconstant-item) | [Item conditions](conditions/item.md) |
-| <a id="neooriginsand--neooriginsor--neooriginsnot-item"></a>[`neoorigins:and` / `neoorigins:or` / `neoorigins:not` (item)](conditions/item.md#neooriginsand--neooriginsor--neooriginsnot-item) | [Item conditions](conditions/item.md) |
