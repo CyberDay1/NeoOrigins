@@ -579,7 +579,7 @@ Iterates inventory slots and runs an item action on each matching stack.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `item_action` | object | yes | — | Item action to run per matching stack |
-| `item_condition` | object | no | — | Item condition to filter stacks (see Item Conditions below); all stacks if absent |
+| `item_condition` | object | no | — | Item condition to filter stacks (see [Item conditions](../conditions/item.md)); all stacks if absent |
 | `slot` | string | no | — | Restrict to a single slot: `mainhand`, `offhand`, `head`, `chest`, `legs`, `feet`, or a raw inventory index; iterates all slots if absent. An unknown name warns and the action does nothing |
 | `process_mode` | string | no | `"items"` | `"items"` counts every item of a processed stack toward `limit`; `"stacks"` counts each stack as 1 |
 | `limit` | int | no | `0` | Stop once this many items / stacks have been processed; `0` = no limit. Checked before each stack, so the stack that crosses the limit is still processed whole |
