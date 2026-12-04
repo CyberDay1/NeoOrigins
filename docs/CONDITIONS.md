@@ -25,7 +25,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 
 **Common comparison fields:** most numeric conditions accept `"comparison"` (one of `==`, `!=`, `<`, `<=`, `>`, `>=`) and `"compare_to"` (number). Defaults to `">="` and `0` unless stated otherwise.
 
-**Item conditions**, the separate verb set that matches against an `ItemStack` (used inside `equipped_item` / `inventory` entity conditions, event-power `item_condition` filters, and `if_else` item actions), is documented in the [Item conditions](conditions/item.md).
+**Item conditions**, the separate verb set that matches against an `ItemStack` (used inside `equipped_item` / `inventory` entity conditions, event-power `item_condition` filters, and `if_else` item actions), is documented on the [Item conditions](conditions/item.md) page.
 
 ---
 
@@ -34,6 +34,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 - <a id="meta-conditions"></a>[Meta conditions](conditions/meta.md): Combinators, wrappers and constants: `and`, `or`, `not`, `actor_condition`, `target_condition` and `constant`.
 - <a id="entity-conditions"></a><a id="more-entity-conditions"></a>[Entity conditions](conditions/entity.md): Conditions on an entity, usually the player: environment, state, equipment, resources and powers.
 - <a id="context-aware-conditions"></a><a id="bientity-conditions"></a><a id="damage-conditions"></a>[Context, bientity & damage conditions](conditions/context.md): Conditions that need a dispatch context: the event in progress, a second entity, or a damage source. Outside that context they return false.
+- <a id="item-conditions"></a>[Item conditions](conditions/item.md): Conditions on an item stack, used by item filters such as `equipped_item`.
 
 <div id="no-anchor-stub"></div>
 
@@ -154,3 +155,16 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsnear_entity"></a>[`neoorigins:near_entity`](conditions/entity.md#neooriginsnear_entity) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsnearby_entities"></a>[`neoorigins:nearby_entities`](conditions/entity.md#neooriginsnearby_entities) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsnear_villager"></a>[`neoorigins:near_villager`](conditions/entity.md#neooriginsnear_villager) | [Entity conditions](conditions/entity.md) |
+| <a id="neooriginsempty"></a>[`neoorigins:empty`](conditions/item.md#neooriginsempty) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsnbt-item"></a>[`neoorigins:nbt` (item)](conditions/item.md#neooriginsnbt) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsenchantment-item"></a>[`neoorigins:enchantment` (item)](conditions/item.md#neooriginsenchantment) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsingredient"></a>[`neoorigins:ingredient`](conditions/item.md#neooriginsingredient) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsamount-item"></a>[`neoorigins:amount` (item)](conditions/item.md#neooriginsamount) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsname"></a>[`neoorigins:name`](conditions/item.md#neooriginsname) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsfood"></a>[`neoorigins:food`](conditions/item.md#neooriginsfood) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsmeat"></a>[`neoorigins:meat`](conditions/item.md#neooriginsmeat) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsarmor_value-item"></a>[`neoorigins:armor_value` (item)](conditions/item.md#neooriginsarmor_value) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsharvest_level"></a>[`neoorigins:harvest_level`](conditions/item.md#neooriginsharvest_level) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsdurability"></a>[`neoorigins:durability`](conditions/item.md#neooriginsdurability) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsconstant-item"></a>[`neoorigins:constant` (item)](conditions/item.md#neooriginsconstant-item) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsand--neooriginsor--neooriginsnot-item"></a>[`neoorigins:and` / `neoorigins:or` / `neoorigins:not` (item)](conditions/item.md#neooriginsand--neooriginsor--neooriginsnot-item) | [Item conditions](conditions/item.md) |
