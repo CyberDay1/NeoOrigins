@@ -446,12 +446,16 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
     /**
      * Best-effort InteractionHand extraction from an interaction dispatch
      * context. BLOCK_USE / ENTITY_USE contexts wrap the cancellable
-     * PlayerInteractEvent, which carries the hand; anything else yields null
-     * and the hands gate fails closed.
+     * PlayerInteractEvent, which carries the hand, and TOTEM_USE publishes the
+     * LivingUseTotemEvent, which does too; anything else yields null and the
+     * hands gate fails closed.
      */
     private static net.minecraft.world.InteractionHand extractHand(Object ctx) {
         if (ctx instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent pie) {
             return pie.getHand();
+        }
+        if (ctx instanceof net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent totem) {
+            return totem.getHandHolding();
         }
         if (ctx instanceof EventPowerIndex.BlockInteractContext bic
                 && bic.event() instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent pie) {
@@ -473,6 +477,7 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
      * interacting hand — the same source {@link #extractHand} reads the hand
      * from, so an Apoli {@code action_on_block_use} with an item_condition
      * (e.g. "shears only") gates on what the player is actually holding.
+     * TOTEM_USE publishes the LivingUseTotemEvent, whose totem is the stack.
      * Returns null (empty stacks included) if the context carries no usable
      * item, in which case the item_condition gate fails closed.
      */
@@ -482,6 +487,9 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         }
         if (ctx instanceof net.minecraft.world.item.ItemStack stack) {
             return stack.isEmpty() ? null : stack;
+        }
+        if (ctx instanceof net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent totem) {
+            return totem.getTotem().isEmpty() ? null : totem.getTotem();
         }
         net.neoforged.neoforge.event.entity.player.PlayerInteractEvent interact = null;
         if (ctx instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent pie) {
