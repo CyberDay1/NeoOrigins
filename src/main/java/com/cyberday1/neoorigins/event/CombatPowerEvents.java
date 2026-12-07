@@ -505,7 +505,9 @@ public class CombatPowerEvents {
                 // Death was vetoed but the player is still at <= 0 HP — patch
                 // health to a small positive value (totem/prevent_death
                 // pattern, see PreventDeathPower.shouldPreventDeath) so they
-                // don't sit dead-at-0 and re-die next tick.
+                // don't sit dead-at-0 and re-die next tick. cancel_event lifts
+                // them itself so a later heal in its chain lands (#172); this
+                // is the fallback for any other canceller.
                 if (dyingSp.getHealth() <= 0.0f) dyingSp.setHealth(1.0f);
                 return;
             }
@@ -522,7 +524,8 @@ public class CombatPowerEvents {
             com.cyberday1.neoorigins.service.EventPowerIndex.Event.KILL,
             new com.cyberday1.neoorigins.service.EventPowerIndex.KillContext(killed, event));
         // A KILL handler may have spared the victim via cancel_event — patch
-        // its health like the DEATH path above and skip the kill bookkeeping.
+        // its health like the DEATH path above (fallback; cancel_event already
+        // lifts it) and skip the kill bookkeeping.
         if (event.isCanceled()) {
             if (killed.getHealth() <= 0.0f) killed.setHealth(1.0f);
             return;

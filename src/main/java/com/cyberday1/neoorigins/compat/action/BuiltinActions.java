@@ -65,6 +65,12 @@ public final class BuiltinActions {
         }
     }
 
+    /** Lifts an entity a cancelled death or kill spared to 1 HP, so later actions in the
+     *  same chain see it alive: vanilla heal does nothing at 0 HP (#172). */
+    static void liftSparedEntity(net.minecraft.world.entity.LivingEntity spared) {
+        if (spared != null && spared.getHealth() <= 0.0f) spared.setHealth(1.0f);
+    }
+
     private static void define(String path, ActionType.Factory factory, List<FieldSpec> fields) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(NeoOrigins.MOD_ID, path);
         ActionType type = new ActionType(id, factory, fields);
@@ -440,6 +446,7 @@ public final class BuiltinActions {
                 if (actionCtx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.KillContext kc
                     && kc.event() != null) {
                     kc.event().setCanceled(true);
+                    liftSparedEntity(kc.killed());
                     return;
                 }
                 if (actionCtx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.ProjectileHitContext phc
@@ -449,6 +456,9 @@ public final class BuiltinActions {
                 }
                 if (actionCtx instanceof net.neoforged.bus.api.ICancellableEvent ce) {
                     ce.setCanceled(true);
+                    if (actionCtx instanceof net.neoforged.neoforge.event.entity.living.LivingDeathEvent lde) {
+                        liftSparedEntity(lde.getEntity());
+                    }
                 }
             },
             List.of());
