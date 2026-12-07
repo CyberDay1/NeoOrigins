@@ -7,7 +7,6 @@ import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.data.GlobalPowerSetDataManager;
-import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import net.minecraft.resources.Identifier;
@@ -98,11 +97,7 @@ public final class GlobalPowerService {
     }
 
     private static boolean isProvidedByOrigin(ServerPlayer player, PlayerOriginData data, Identifier powerId) {
-        for (var entry : data.getOrigins().entrySet()) {
-            var origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-            if (origin != null && origin.powers().contains(powerId)) return true;
-        }
-        return PowerGrantService.isGranted(data, powerId);
+        return ActiveOriginService.originGrants(data, powerId);
     }
 
     /**

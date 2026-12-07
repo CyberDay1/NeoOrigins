@@ -960,13 +960,7 @@ public final class BuiltinActions {
                         NeoOrigins.LOGGER.warn("[CompatB] grant_power: unknown power '{}'", pid);
                         return;
                     }
-                    boolean fromOrigin = false;
-                    for (var entry : data.getOrigins().entrySet()) {
-                        var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-                        if (origin != null && origin.powers().contains(pid)) { fromOrigin = true; break; }
-                    }
-                    if (com.cyberday1.neoorigins.service.PowerGrantService.isGranted(data, pid)) fromOrigin = true;
-                    if (fromOrigin) {
+                    if (com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, pid)) {
                         data.addDynamicGrant(pid);
                         return;
                     }
@@ -1003,13 +997,7 @@ public final class BuiltinActions {
                     if (!data.hasDynamicGrant(pid)) return;
                     var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(pid);
                     if (data.removeDynamicGrant(pid) && holder != null) {
-                        boolean stillGranted = false;
-                        for (var entry : data.getOrigins().entrySet()) {
-                            var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-                            if (origin != null && origin.powers().contains(pid)) { stillGranted = true; break; }
-                        }
-                        if (com.cyberday1.neoorigins.service.PowerGrantService.isGranted(data, pid)) stillGranted = true;
-                        if (!stillGranted) {
+                        if (!com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, pid)) {
                             holder.onRevoked(player);
                             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
                                 new com.cyberday1.neoorigins.api.event.PowerRevokedEvent(player, holder));
