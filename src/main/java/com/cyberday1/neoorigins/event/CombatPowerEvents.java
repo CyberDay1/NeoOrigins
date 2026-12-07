@@ -430,6 +430,22 @@ public class CombatPowerEvents {
     }
 
     /**
+     * TOTEM_USE dispatch (#173). Vanilla consumes the totem in
+     * {@code checkTotemDeathProtection} before {@code LivingDeathEvent} fires, so a
+     * death power never sees a totem-saved death. NeoForge posts this event once per
+     * hand holding a totem, before it is consumed; the event is the context, so
+     * cancel_event keeps the totem and the player goes on to the normal death path.
+     * A restrict_items prevent_use gate returns from that method at HEAD, before
+     * this event is posted, so the two never both act on one death.
+     */
+    @SubscribeEvent
+    public static void onLivingUseTotem(net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
+            sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.TOTEM_USE, event);
+    }
+
+    /**
      * Vanilla-pet persistence for tamed mobs (tame_mob / tame_target). Goal
      * selectors are never saved to entity NBT, and the MinionTracker is
      * in-memory only — so every load from disk (chunk reload, logout+login,
