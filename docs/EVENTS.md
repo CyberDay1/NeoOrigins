@@ -106,8 +106,10 @@ without needing to be parameterised at JSON authoring time.
 `neoorigins:cancel_event` as the `entity_action` vetoes the underlying game
 event, but only where NeoForge exposes a cancellable event:
 
-- **Cancellable**: `death` (lethal blow undone; a player still at 0 HP is left
-  at 1 HP, totem-style), `kill` (spares the victim, same 1-HP patch),
+- **Cancellable**: `death` (lethal blow undone; a player still at 0 HP is
+  lifted to 1 HP, totem-style, the moment `cancel_event` runs, so put
+  `cancel_event` before any `heal` in the chain), `kill` (spares the victim,
+  same 1-HP lift),
   `hit_taken`, `attack`, `land` (negates fall damage), `projectile_hit`,
   `item_use`, `food_eaten`, `effect_applied`, `block_break`, `block_place`,
   `block_use`, `entity_use`, `villager_interact`, `breed`, `tame`, `bonemeal`.
@@ -215,8 +217,10 @@ mechanics.
 Fires when the player themself dies.
 
 **Context:** the cancellable `LivingDeathEvent` itself, so
-`neoorigins:cancel_event` can veto the death. After a veto a player still at
-0 HP is patched to 1 HP (totem-style) so they don't re-die next tick.
+`neoorigins:cancel_event` can veto the death. A player still at 0 HP is lifted
+to 1 HP (totem-style) the moment `cancel_event` runs, so they don't re-die next
+tick. Put `cancel_event` before any `heal` in the chain: vanilla healing does
+nothing at 0 HP, so a `heal` that runs first is lost.
 
 **Dispatch site:** `CombatPowerEvents.onLivingDeath` (dying-player branch,
 fires before the killer branch).
