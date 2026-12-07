@@ -170,11 +170,7 @@ public final class ActiveOriginService {
             boolean isClassLayer = CLASS_LAYER.equals(entry.getKey());
             Origin origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
             if (origin == null) continue;
-            // Apply evolution tier overlays — classes don't evolve, only origins
-            List<ResourceLocation> effectivePowers = isClassLayer
-                ? origin.powers()
-                : origin.powersForTier(evolutionTier);
-            for (ResourceLocation powerId : effectivePowers) {
+            for (ResourceLocation powerId : layerPowers(entry.getKey(), origin, evolutionTier)) {
                 if (AdminConfig.isPowerRestrictedInDimension(powerId, dim)) continue;
                 PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                 if (holder == null) continue;
@@ -411,10 +407,7 @@ public final class ActiveOriginService {
         for (var entry : data.getOrigins().entrySet()) {
             Origin origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
             if (origin == null) continue;
-            boolean isClassLayer = CLASS_LAYER.equals(entry.getKey());
-            List<ResourceLocation> effectivePowers = isClassLayer
-                ? origin.powers() : origin.powersForTier(tier);
-            for (ResourceLocation powerId : effectivePowers) {
+            for (ResourceLocation powerId : layerPowers(entry.getKey(), origin, tier)) {
                 if (!revoked.add(powerId)) continue;
                 PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                 if (holder != null) holder.onRevoked(player);
@@ -483,7 +476,11 @@ public final class ActiveOriginService {
     private static java.util.Set<ResourceLocation> collectActivePowerIds(
             ServerPlayer player, ResourceLocation overrideLayer, ResourceLocation overrideOrigin) {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
-        int tier = data.getEvolutionTier();
+        return collectActivePowerIds(data, overrideLayer, overrideOrigin, data.getEvolutionTier());
+    }
+
+    private static java.util.Set<ResourceLocation> collectActivePowerIds(PlayerOriginData data,
+            ResourceLocation overrideLayer, ResourceLocation overrideOrigin, int tier) {
         java.util.Map<ResourceLocation, ResourceLocation> origins =
             new java.util.HashMap<>(data.getOrigins());
         if (overrideLayer != null) {
@@ -494,10 +491,7 @@ public final class ActiveOriginService {
         for (var entry : origins.entrySet()) {
             Origin origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
             if (origin == null) continue;
-            boolean isClassLayer = CLASS_LAYER.equals(entry.getKey());
-            List<ResourceLocation> effectivePowers = isClassLayer
-                ? origin.powers() : origin.powersForTier(tier);
-            ids.addAll(effectivePowers);
+            ids.addAll(layerPowers(entry.getKey(), origin, tier));
         }
         ids.addAll(data.getDynamicGrantedPowers());
         ids.addAll(PowerGrantService.grantedLeafIds(data));
@@ -509,8 +503,30 @@ public final class ActiveOriginService {
         return collectActivePowerIds(player, null, null);
     }
 
+    /** As {@link #activePowerIds}, but with the origin layers resolved at {@code tier}. */
+    public static java.util.Set<ResourceLocation> activePowerIdsAtTier(ServerPlayer player, int tier) {
+        return collectActivePowerIds(player.getData(OriginAttachments.originData()), null, null, tier);
+    }
+
+    /** What an origin grants on a layer at a tier. The class layer never evolves. */
+    private static List<ResourceLocation> layerPowers(ResourceLocation layerId, Origin origin, int tier) {
+        return CLASS_LAYER.equals(layerId) ? origin.powers() : origin.powersForTier(tier);
+    }
+
+    /** True if one of the player's origins grants the power at their current tier, or an API grant holds it. */
+    public static boolean originGrants(PlayerOriginData data, ResourceLocation powerId) {
+        int tier = data.getEvolutionTier();
+        for (var entry : data.getOrigins().entrySet()) {
+            Origin origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
+            if (origin != null && layerPowers(entry.getKey(), origin, tier).contains(powerId)) return true;
+        }
+        return PowerGrantService.isGranted(data, powerId);
+    }
+
     /**
-     * Revokes powers from oldOrigin and grants powers from newOrigin.
+     * Revokes powers from oldOrigin and grants powers from newOrigin, both at the
+     * player's evolution tier. A power another layer, a dynamic grant or an API grant
+     * holds is neither revoked nor granted again.
      * Posts PowerRevokedEvent / PowerGrantedEvent for each power changed.
      * Grant/revoke bypasses dimension restrictions to ensure clean state transitions.
      */
@@ -525,14 +541,15 @@ public final class ActiveOriginService {
         // API grants tied to this layer end when its origin changes or is cleared.
         List<PlayerOriginData.PowerGrant> layerGrants = java.util.Objects.equals(oldOriginId, newOriginId)
             ? List.of() : data.removePowerGrants(g -> layerId.equals(g.layer()));
-        java.util.Set<ResourceLocation> stillGranted = PowerGrantService.grantedLeafIds(data);
+        int tier = data.getEvolutionTier();
+        // Held through another layer, a dynamic grant or a remaining API grant.
+        java.util.Set<ResourceLocation> heldElsewhere = collectActivePowerIds(player, layerId, null);
         java.util.Set<ResourceLocation> revokedHere = new java.util.HashSet<>();
         if (oldOriginId != null) {
             Origin oldOrigin = OriginDataManager.INSTANCE.getOrigin(oldOriginId);
             if (oldOrigin != null) {
-                for (ResourceLocation powerId : oldOrigin.powers()) {
-                    // An API grant still holds it: leave it in place.
-                    if (stillGranted.contains(powerId)) continue;
+                for (ResourceLocation powerId : new java.util.LinkedHashSet<>(layerPowers(layerId, oldOrigin, tier))) {
+                    if (heldElsewhere.contains(powerId)) continue;
                     PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                     if (holder != null) {
                         revokedHere.add(powerId);
@@ -567,9 +584,9 @@ public final class ActiveOriginService {
         }
         Origin newOrigin = OriginDataManager.INSTANCE.getOrigin(newOriginId);
         if (newOrigin != null) {
-            for (ResourceLocation powerId : newOrigin.powers()) {
-                // Already granted through the API: no second onGranted.
-                if (stillGranted.contains(powerId)) continue;
+            for (ResourceLocation powerId : new java.util.LinkedHashSet<>(layerPowers(layerId, newOrigin, tier))) {
+                // Already held through another source: no second onGranted.
+                if (heldElsewhere.contains(powerId)) continue;
                 PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                 if (holder != null) {
                     holder.onGranted(player);
@@ -631,25 +648,20 @@ public final class ActiveOriginService {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         int tier = data.getEvolutionTier();
         float maxHealthBefore = player.getMaxHealth();
-        java.util.LinkedHashSet<ResourceLocation> revoke = new java.util.LinkedHashSet<>();
-        java.util.LinkedHashSet<ResourceLocation> grant = new java.util.LinkedHashSet<>();
+        // What the player held before the swap and holds after it, across every source.
+        java.util.LinkedHashSet<ResourceLocation> held = new java.util.LinkedHashSet<>();
         for (var entry : data.getOrigins().entrySet()) {
             Origin old = before.get(entry.getKey());
-            Origin now = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-            if (old == now) continue;
-            boolean isClassLayer = CLASS_LAYER.equals(entry.getKey());
-            List<ResourceLocation> oldIds = old == null ? List.of()
-                : isClassLayer ? old.powers() : old.powersForTier(tier);
-            List<ResourceLocation> newIds = now == null ? List.of()
-                : isClassLayer ? now.powers() : now.powersForTier(tier);
-            for (ResourceLocation id : oldIds) if (!newIds.contains(id)) revoke.add(id);
-            for (ResourceLocation id : newIds) if (!oldIds.contains(id)) grant.add(id);
+            if (old != null) held.addAll(layerPowers(entry.getKey(), old, tier));
         }
-        if (revoke.isEmpty() && grant.isEmpty()) return;
-        // A power another layer still grants must not be revoked out from under it.
+        held.addAll(data.getDynamicGrantedPowers());
+        held.addAll(PowerGrantService.grantedLeafIds(data));
         java.util.Set<ResourceLocation> active = collectActivePowerIds(player, null, null);
+        java.util.LinkedHashSet<ResourceLocation> revoke = new java.util.LinkedHashSet<>(held);
         revoke.removeAll(active);
-        grant.removeAll(PowerGrantService.grantedLeafIds(data));
+        java.util.LinkedHashSet<ResourceLocation> grant = new java.util.LinkedHashSet<>(active);
+        grant.removeAll(held);
+        if (revoke.isEmpty() && grant.isEmpty()) return;
         for (ResourceLocation powerId : revoke) {
             PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
             if (holder == null) continue;
@@ -693,9 +705,9 @@ public final class ActiveOriginService {
      *   <li>{@link #revokeAllPowers(ServerPlayer)} — reads the <em>current</em>
      *       attachment and tears down every active power (so call this BEFORE
      *       overwriting the attachment yourself; this method does it for you).</li>
-     *   <li>Overwrites the layer&rarr;origin map with {@code newOrigins}.</li>
+     *   <li>Clears the layer&rarr;origin map.</li>
      *   <li>{@link #invalidate(UUID)} — drops the resolved-power cache.</li>
-     *   <li>Grants each new origin's powers via the grant-only path.</li>
+     *   <li>Sets each layer of {@code newOrigins} and grants its powers via the grant-only path.</li>
      *   <li>Re-reconciles server-global ({@code apoli:global}) powers the blanket
      *       revoke cleared — they're independent of the chosen origins.</li>
      *   <li>Syncs the fresh state to the client.</li>
@@ -715,10 +727,9 @@ public final class ActiveOriginService {
         // 1. Tear down the current (old) power state from the existing attachment.
         revokeAllPowers(player);
 
-        // 2. Overwrite the layer→origin map with the incoming profile.
+        // 2. Clear the layer→origin map; step 4 fills it from the incoming profile.
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         data.clear();
-        newOrigins.forEach(data::setOrigin);
         // A populated profile means the player has made their selections — set the
         // flag so the next login doesn't re-prompt the origin picker. clear() above
         // reset it to false.
@@ -729,9 +740,12 @@ public final class ActiveOriginService {
         // 3. Drop the resolved-power cache so the next read rebuilds from the new map.
         invalidate(player.getUUID());
 
-        // 4. Grant the new origins' powers (oldOrigin = null → grant-only path).
-        newOrigins.forEach((layer, origin) ->
-            applyOriginPowers(player, layer, null, origin));
+        // 4. Set each layer and grant its powers (oldOrigin = null → grant-only path). One at
+        // a time: a layer counts the layers already set as holding what they share.
+        newOrigins.forEach((layer, origin) -> {
+            data.setOrigin(layer, origin);
+            applyOriginPowers(player, layer, null, origin);
+        });
 
         // 5. Restore server-global powers the blanket revoke cleared.
         GlobalPowerService.reconcilePlayer(player);

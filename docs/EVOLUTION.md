@@ -99,6 +99,9 @@ shown yet.
    for it again. See [The Evolution Prompt](#the-evolution-prompt).
 5. Using an **Orb of Origin** resets kills and tier to zero, and clears any
    declined tier.
+6. Any other origin change keeps the tier: the picker, `/neoorigins set` and an
+   advancement upgrade. The old origin's powers at that tier are revoked and the
+   new origin's are granted at once.
 
 ## Commands
 

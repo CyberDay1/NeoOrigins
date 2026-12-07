@@ -572,11 +572,7 @@ public class OriginsCompatCommands {
      */
     private static boolean isFromOrigin(
             com.cyberday1.neoorigins.attachment.PlayerOriginData data, ResourceLocation id) {
-        for (var entry : data.getOrigins().entrySet()) {
-            var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-            if (origin != null && origin.powers().contains(id)) return true;
-        }
-        return com.cyberday1.neoorigins.service.PowerGrantService.isGranted(data, id);
+        return com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, id);
     }
 
     /**
