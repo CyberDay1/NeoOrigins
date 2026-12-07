@@ -98,7 +98,9 @@ See [Make a toggle → Toggleable abilities (no keybind slot)](../guides/toggles
 
 Cancels the currently dispatched event. Used internally by the `food_restriction` alias to reject food consumption.
 
-**Gotcha (context-only):** works only when the current `ActionContextHolder` value carries a cancellable event. That covers `food_eaten` (`FoodContext`), `effect_applied` (`EffectAppliedContext`), `entity_use` / `villager_interact` / `breed` / `tame` (`EntityInteractContext`), `block_use` / `bonemeal` (`BlockInteractContext`), `hit_taken` (`HitTakenContext`: negates the hit), `kill` (`KillContext`: the victim is spared), `projectile_hit` (`ProjectileHitContext`), and any dispatch whose context is itself an `ICancellableEvent` (e.g. `block_place`). No-op for any other context.
+**Gotcha (context-only):** works only when the current `ActionContextHolder` value carries a cancellable event. That covers `food_eaten` (`FoodContext`), `effect_applied` (`EffectAppliedContext`), `entity_use` / `villager_interact` / `breed` / `tame` (`EntityInteractContext`), `block_use` / `bonemeal` (`BlockInteractContext`), `hit_taken` (`HitTakenContext`: negates the hit), `kill` (`KillContext`: the victim is spared), `death` (the `LivingDeathEvent` itself: the death is vetoed), `projectile_hit` (`ProjectileHitContext`), and any dispatch whose context is itself an `ICancellableEvent` (e.g. `block_place`). No-op for any other context.
+
+**Death and kill:** cancelling a `death` or `kill` lifts the spared entity to 1 HP right away if it is at 0 HP, so later actions in the same chain see it alive. Put `cancel_event` before any `heal`: vanilla healing does nothing at 0 HP.
 
 **Example:**
 ```json
