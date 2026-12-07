@@ -1395,7 +1395,7 @@ public final class BuiltinPowers {
                     "projectile_hit", "craft_item", "smelt_item", "enchant_item", "anvil_repair",
                     "bonemeal", "breed", "tame", "food_eaten", "food_finished", "advancement_earned",
                     "trade_completed", "villager_interact", "gained", "lost", "chosen", "wake_up",
-                    "land", "block_use", "entity_use", "item_pickup", "item_use_finish",
+                    "land", "block_use", "entity_use", "item_pickup", "item_use_finish", "totem_use",
                     "power_activated",
                     "effect_applied", "mod_exhaustion", "mod_natural_regen", "mod_trade_price",
                     "mod_craft_amount", "mod_enchant_level", "mod_harvest_drops", "mod_teleport_range",
@@ -1415,14 +1415,14 @@ public final class BuiltinPowers {
             new FieldSpec("block_condition", Kind.REF, false).ref("block_condition.schema.json")
                 .doc("Block-position filter for block events (block_break, block_place, block_use). Ignored on other events."),
             new FieldSpec("hands", Kind.MIXED, false)
-                .doc("Hand filter for interaction events (block_use, entity_use, villager_interact): only fire for the listed hands. Array or single string of 'main_hand'/'off_hand'. Fails closed when the event carries no hand info; ignored elsewhere."),
+                .doc("Hand filter for interaction events (block_use, entity_use, villager_interact) and totem_use: only fire for the listed hands. Array or single string of 'main_hand'/'off_hand'. Fails closed when the event carries no hand info; ignored elsewhere."),
             // `hand` is a documented singular ALIAS the codec reads into the same
             // `hands` component when `hands` is absent, so it binds there rather
             // than to a component of its own.
             new FieldSpec("hand", Kind.MIXED, false).boundTo("hands")
                 .doc("Singular alias for `hands`, read only when `hands` is absent: a single 'main_hand'/'off_hand' string (an array is accepted here too). Matches Apoli's action_on_block_use shape."),
             new FieldSpec("item_condition", Kind.REF, false).ref("item_condition.schema.json")
-                .doc("Item filter for item-carrying events (item_use, item_use_finish, block_use, entity_use, villager_interact): the hook only fires when the used stack matches this Apoli item condition (id / tag / nbt / enchantment, with and/or/not composition). On the interaction events the stack tested is the one in the interacting hand. Fails closed when set but the event carries no item; ignored on events that never carry one."),
+                .doc("Item filter for item-carrying events (item_use, item_use_finish, totem_use, block_use, entity_use, villager_interact): the hook only fires when the used stack matches this Apoli item condition (id / tag / nbt / enchantment, with and/or/not composition). On the interaction events the stack tested is the one in the interacting hand. Fails closed when set but the event carries no item; ignored on events that never carry one."),
             new FieldSpec("effect", Kind.STRING, false)
                 .doc("EFFECT_APPLIED filter: only fire for this exact mob-effect id (e.g. 'spore:mycelium_ef'). Ignored on other events."),
             new FieldSpec("effect_tag", Kind.STRING, false)

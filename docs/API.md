@@ -249,7 +249,7 @@ spelling `item_use_start` also resolves (to `ITEM_USE`); see
 
 ### Interactions
 [`BONEMEAL`](EVENTS.md#bonemeal) • [`FOOD_EATEN`](EVENTS.md#food_eaten) • [`FOOD_FINISHED`](EVENTS.md#food_finished) • [`BLOCK_USE`](EVENTS.md#block_use) • [`ENTITY_USE`](EVENTS.md#entity_use) •
-[`ITEM_PICKUP`](EVENTS.md#item_pickup) • [`ITEM_USE_FINISH`](EVENTS.md#item_use_finish) • [`VILLAGER_INTERACT`](EVENTS.md#villager_interact) • [`TRADE_COMPLETED`](EVENTS.md#trade_completed) •
+[`ITEM_PICKUP`](EVENTS.md#item_pickup) • [`ITEM_USE_FINISH`](EVENTS.md#item_use_finish) • [`TOTEM_USE`](EVENTS.md#totem_use) • [`VILLAGER_INTERACT`](EVENTS.md#villager_interact) • [`TRADE_COMPLETED`](EVENTS.md#trade_completed) •
 [`BREED`](EVENTS.md#breed) • [`TAME`](EVENTS.md#tame) • [`CRAFT_ITEM`](EVENTS.md#craft_item) • [`SMELT_ITEM`](EVENTS.md#smelt_item) • [`ENCHANT_ITEM`](EVENTS.md#enchant_item) •
 [`ANVIL_REPAIR`](EVENTS.md#anvil_repair) • [`ADVANCEMENT_EARNED`](EVENTS.md#advancement_earned)
 

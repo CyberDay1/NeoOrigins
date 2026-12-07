@@ -83,14 +83,14 @@ broken/placed/used:
 tested against the stack the event carries: the `FoodContext` stack on
 `item_use`, `food_eaten`, `item_use_finish` and `food_finished`, the item
 entity's remaining stack on `item_pickup` (empty after a full pickup; see that
-section), and the stack in the interacting hand on `block_use`,
-`entity_use` and `villager_interact`. On an event with no item (or an empty
+section), the totem about to be used on `totem_use`, and the stack in the
+interacting hand on `block_use`, `entity_use` and `villager_interact`. On an event with no item (or an empty
 stack) the gate fails closed.
 
 `hands` (or `hand`) takes `"main_hand"` / `"off_hand"` (also `"mainhand"` /
 `"offhand"`), as a single string or an array. Only the `block_use`,
-`entity_use` and `villager_interact` contexts carry a hand; on every other
-event the gate fails closed. Unknown values are skipped with a warning.
+`entity_use`, `villager_interact` and `totem_use` contexts carry a hand; on
+every other event the gate fails closed. Unknown values are skipped with a warning.
 
 `cooldown_ticks` (default `0`, off) suppresses the action for that many ticks
 after it runs. The timer is per power and per player, stored in the player's
@@ -112,7 +112,8 @@ event, but only where NeoForge exposes a cancellable event:
   same 1-HP lift),
   `hit_taken`, `attack`, `land` (negates fall damage), `projectile_hit`,
   `item_use`, `food_eaten`, `effect_applied`, `block_break`, `block_place`,
-  `block_use`, `entity_use`, `villager_interact`, `breed`, `tame`, `bonemeal`.
+  `block_use`, `entity_use`, `villager_interact`, `breed`, `tame`, `bonemeal`,
+  `totem_use` (the totem is kept and does not save the player).
 - **Not cancellable** (post-hoc or uncancellable NeoForge event;
   `cancel_event` is a silent no-op): `jump`, `item_use_finish`,
   `food_finished`, `item_pickup`, `craft_item`, `smelt_item`, `enchant_item`,
@@ -741,6 +742,62 @@ which fires at use-start). Also synthetically fired by
 `InteractionPowerEvents.onEdibleUseFinish` (for `EdibleItemPower` consumes).
 
 **Typical use:** post-eat buffs, empty-bottle return, drink-finish sound.
+
+---
+
+## `totem_use`
+
+Fires when a totem of undying (or any item with death protection) the player
+is holding is about to save them, before the totem is consumed. Vanilla uses
+the totem before the death is reported, so a `death` power never sees a death
+a totem stopped; this event is the only place to react to (or refuse) the
+totem.
+
+It fires once for each hand holding one, main hand first, and stops at the
+first one that is used. Damage that bypasses invulnerability (`/kill`, the
+void) never fires it, since no totem can save the player there. A
+`restrict_items` power whose `prevent_use` forbids the totem also stops it
+before this event fires.
+
+**Context:** the cancellable `LivingUseTotemEvent` itself. `item_condition`
+tests the totem and `hands` tests the hand holding it.
+
+**Cancelling:** `neoorigins:cancel_event` keeps the totem: it is not consumed
+and does not save the player. With a totem in each hand the event fires again
+for the off hand, so a power that should keep both must cancel both (a
+`cooldown_ticks` would let the second one through). With no totem left to use,
+the player goes on to die normally, so pair it with a `death` power that runs
+`cancel_event`, or the player dies and keeps the totem.
+
+**Dispatch site:** `CombatPowerEvents.onLivingUseTotem` (`LivingUseTotemEvent`,
+fired from `LivingEntity.checkTotemDeathProtection`).
+
+**Typical use:** an origin that saves itself and keeps its totems, a totem
+that only works under a condition, a reaction to being saved by a totem.
+
+```json
+{
+  "type": "neoorigins:action_on_event",
+  "event": "totem_use",
+  "entity_action": { "type": "neoorigins:cancel_event" }
+}
+```
+
+Paired with this, the player is saved without spending the totem:
+
+```json
+{
+  "type": "neoorigins:action_on_event",
+  "event": "death",
+  "entity_action": {
+    "type": "neoorigins:and",
+    "actions": [
+      { "type": "neoorigins:cancel_event" },
+      { "type": "neoorigins:heal", "amount": 10 }
+    ]
+  }
+}
+```
 
 ---
 
