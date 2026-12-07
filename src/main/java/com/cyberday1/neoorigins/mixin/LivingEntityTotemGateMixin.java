@@ -50,4 +50,20 @@ public abstract class LivingEntityTotemGateMixin {
             }
         }
     }
+
+    /**
+     * 26.x vanilla returns {@code protection != null}, which stays set when the off
+     * hand holds death protection whose {@code LivingUseTotemEvent} was cancelled
+     * (totem_use + cancel_event): no totem is used, yet die() is skipped and the
+     * player sits at 0 HP with no death event. A used totem sets health to 1 before
+     * returning, so true at 0 HP means nothing saved them.
+     */
+    @Inject(method = "checkTotemDeathProtection", at = @At("RETURN"), cancellable = true)
+    private void neoorigins$cancelledTotemDoesNotSave(
+            net.minecraft.world.damagesource.DamageSource damageSource,
+            CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() && (Object) this instanceof ServerPlayer sp && sp.getHealth() <= 0.0f) {
+            cir.setReturnValue(false);
+        }
+    }
 }
