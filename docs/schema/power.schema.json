@@ -1541,6 +1541,7 @@
             "entity_use",
             "item_pickup",
             "item_use_finish",
+            "totem_use",
             "power_activated",
             "effect_applied",
             "mod_exhaustion",
@@ -1604,7 +1605,7 @@
           "$ref": "block_condition.schema.json"
         },
         "hands": {
-          "description": "Hand filter for interaction events (block_use, entity_use, villager_interact): only fire for the listed hands. Array or single string of 'main_hand'/'off_hand'. Fails closed when the event carries no hand info; ignored elsewhere.",
+          "description": "Hand filter for interaction events (block_use, entity_use, villager_interact) and totem_use: only fire for the listed hands. Array or single string of 'main_hand'/'off_hand'. Fails closed when the event carries no hand info; ignored elsewhere.",
           "oneOf": [
             {
               "type": "string"
@@ -1626,7 +1627,7 @@
           ]
         },
         "item_condition": {
-          "description": "Item filter for item-carrying events (item_use, item_use_finish, block_use, entity_use, villager_interact): the hook only fires when the used stack matches this Apoli item condition (id / tag / nbt / enchantment, with and/or/not composition). On the interaction events the stack tested is the one in the interacting hand. Fails closed when set but the event carries no item; ignored on events that never carry one.",
+          "description": "Item filter for item-carrying events (item_use, item_use_finish, totem_use, block_use, entity_use, villager_interact): the hook only fires when the used stack matches this Apoli item condition (id / tag / nbt / enchantment, with and/or/not composition). On the interaction events the stack tested is the one in the interacting hand. Fails closed when set but the event carries no item; ignored on events that never carry one.",
           "$ref": "item_condition.schema.json"
         },
         "effect": {

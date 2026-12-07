@@ -83,6 +83,8 @@ public final class EventPowerIndex {
         ENTITY_USE,             // right-click on an entity (general, not villager-specific)
         ITEM_PICKUP,            // item entity picked up
         ITEM_USE_FINISH,        // finished using an item (distinct from ITEM_USE which fires at use-start)
+        TOTEM_USE,              // a held totem is about to save the player (LivingUseTotemEvent, once per
+                                // hand holding one, before it is consumed). Cancellable: the totem is kept.
 
         // ----- Status-effect application -----
         EFFECT_APPLIED,         // a mob effect is about to be applied (fires on MobEffectEvent.Applicable;
