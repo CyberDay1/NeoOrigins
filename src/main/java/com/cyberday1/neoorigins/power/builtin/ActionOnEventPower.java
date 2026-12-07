@@ -123,6 +123,12 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         String type
     ) implements PowerConfiguration {
 
+        /** The same config under another power id. */
+        public Config withPowerId(String id) {
+            return new Config(event, condition, action, modifier, blockCondition, effect, effectTag,
+                powerFilter, hands, itemCondition, immunityTicks, cooldownTicks, id, type);
+        }
+
         public static final Codec<Config> CODEC = new Codec<>() {
             @Override
             public <T> DataResult<Pair<Config, T>> decode(DynamicOps<T> ops, T input) {
@@ -196,7 +202,7 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
                     ? Math.max(0, obj.get("cooldown_ticks").getAsInt())
                     : 0;
                 String pid = obj.has("_power_id")
-                    ? obj.get("_power_id").getAsString() : "neoorigins:action_on_event";
+                    ? obj.get("_power_id").getAsString() : NO_POWER_ID;
 
                 // Optional POWER_ACTIVATED filter: `power` is a single power id
                 // or an array of ids. Unparseable ids are skipped with a warn so
@@ -273,10 +279,21 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
 
     @Override public Codec<Config> codec() { return Config.CODEC; }
 
-    /** Tracks both action and modifier tokens per-player per-config so revoke is clean. */
+    /** Codec default for a config decoded without an injected {@code _power_id}. */
+    static final String NO_POWER_ID = "neoorigins:action_on_event";
+
+    /** Tracks both action and modifier tokens per-player per-power so revoke is clean. */
     private record Tokens(EventPowerIndex.Token action, EventPowerIndex.Token modifier) {}
 
-    private static final java.util.Map<UUID, java.util.Map<Config, Tokens>> tokens = new ConcurrentHashMap<>();
+    // Keyed by power id, not Config: /reload decodes a new Config with new lambdas,
+    // so the old identity key missed on revoke and leaked the handler (#174).
+    private static final java.util.Map<UUID, java.util.Map<Object, Tokens>> tokens = new ConcurrentHashMap<>();
+
+    /** The power id, or the Config itself when none was injected. */
+    private static Object tokenKey(Config config) {
+        String id = config.powerId();
+        return id == null || id.isEmpty() || NO_POWER_ID.equals(id) ? config : id;
+    }
 
     @Override
     public void onGranted(ServerPlayer player, Config config) {
@@ -289,7 +306,7 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         // report was 1.5^5 ≈ 7.6× after five respawns.
         var perConfig = tokens.get(player.getUUID());
         if (perConfig != null) {
-            Tokens existing = perConfig.remove(config);
+            Tokens existing = perConfig.remove(tokenKey(config));
             if (existing != null) {
                 EventPowerIndex.unregister(existing.action());
                 EventPowerIndex.unregister(existing.modifier());
@@ -422,7 +439,7 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         }
 
         tokens.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>())
-            .put(config, new Tokens(actionTok, modTok));
+            .put(tokenKey(config), new Tokens(actionTok, modTok));
     }
 
     /**
@@ -530,7 +547,7 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
     public void onRevoked(ServerPlayer player, Config config) {
         var perConfig = tokens.get(player.getUUID());
         if (perConfig != null) {
-            Tokens t = perConfig.remove(config);
+            Tokens t = perConfig.remove(tokenKey(config));
             if (t != null) {
                 EventPowerIndex.unregister(t.action());
                 EventPowerIndex.unregister(t.modifier());
