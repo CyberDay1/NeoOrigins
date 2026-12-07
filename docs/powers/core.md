@@ -225,7 +225,7 @@ See [EVENTS.md](../EVENTS.md) / the Apoli compat docs for the full condition and
   "entity_action": {
     "type": "neoorigins:damage",
     "amount": 1.0,
-    "source": "fire"
+    "damage_type": "minecraft:on_fire"
   },
   "name": "Nether Intolerance",
   "description": "Burns while in the Nether."
@@ -541,7 +541,7 @@ Multiplies damage dealt or received, optionally filtered to a specific damage ty
 |---|---|---|---|---|
 | `direction` | string | no | `in` | `in` (damage received) or `out` (damage dealt) |
 | `multiplier` | float | no | `1.0` | Damage multiplier (e.g. `2.0` = double, `0.5` = half) |
-| `damage_type` | string | no | _(all types)_ | Optional vanilla damage type to filter, e.g. `drown`, `fire`, `fall` |
+| `damage_type` | string | no | _(all types)_ | Optional damage type to filter, e.g. `drown`, `in_fire`, `fall`, or a damage-type tag such as `#minecraft:is_fire` |
 | `target_group` | string | no | _(any)_ | Outgoing only. Restrict to targets in this entity group: `undead`, `arthropod`, `illager`, `aquatic`. Resolved as the vanilla `minecraft:<group>` entity-type tag. |
 | `condition` | condition | no | _(always)_ | Only applies while this DSL condition passes. |
 | `set_total` | float | no | — | Replaces the damage with this exact value after `multiplier` is applied. |
@@ -568,7 +568,7 @@ The three total fields are the Apoli `set_total` / `max_total` / `min_total` sta
   "type": "neoorigins:modify_damage",
   "direction": "out",
   "multiplier": 1.5,
-  "damage_type": "fire",
+  "damage_type": "#minecraft:is_fire",
   "name": "Fire Mastery",
   "description": "Deals extra fire damage."
 }
@@ -586,9 +586,11 @@ The three total fields are the Apoli `set_total` / `max_total` / `min_total` sta
 }
 ```
 
-**Common damage types:** `fire`, `in_fire`, `lava`, `drown`, `fall`, `freeze`, `magic`, `wither`, `lightning_bolt`, `fly_into_wall`, `generic`
+**Common damage types:** `in_fire` (standing in fire), `on_fire` (burning), `campfire`, `lava`, `hot_floor` (magma block), `drown`, `fall`, `freeze`, `magic`, `wither`, `lightning_bolt`, `fly_into_wall`, `generic`
 
-**Matching:** damage types are matched against both the vanilla message ID (camelCase, e.g. `flyIntoWall`) and the registry key path (snake_case, e.g. `fly_into_wall`). Either convention works. Tag-based filters like `#minecraft:is_fire` match all damage types in that tag.
+Vanilla has no `fire` damage type, so `"damage_type": "fire"` matches nothing. To cover every kind of fire at once, use the tag `#minecraft:is_fire`: it includes the fire, burning, campfire, lava, magma block and fireball types.
+
+**Matching:** damage types are matched against both the vanilla message ID (camelCase, e.g. `flyIntoWall`) and the registry key path (snake_case, e.g. `fly_into_wall`). Either convention works. A namespaced id (e.g. `irons_spellbooks:fire_magic`) matches only that exact type, and a comma-separated list (`in_fire,on_fire`) matches any of its entries. Tag-based filters like `#minecraft:is_fire` match all damage types in that tag.
 
 ---
 
