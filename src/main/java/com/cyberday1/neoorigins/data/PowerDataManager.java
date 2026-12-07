@@ -18,6 +18,7 @@ import com.cyberday1.neoorigins.compat.CompatTranslationLog;
 import com.cyberday1.neoorigins.compat.OriginsFormatDetector;
 import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
 import com.cyberday1.neoorigins.compat.OriginsPowerTranslator;
+import com.cyberday1.neoorigins.power.builtin.ActionOnEventPower;
 import com.cyberday1.neoorigins.power.builtin.ResourcePower;
 import com.cyberday1.neoorigins.power.builtin.TogglePower;
 import com.cyberday1.neoorigins.power.builtin.VariablePower;
@@ -874,12 +875,14 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             o.upkeepCondition().map(ApiConditions::toEntityCondition).orElse(null));
     }
 
-    /** Resource and variable powers store their value under their own id; a typed config may carry another. */
+    /** Resource, variable and action_on_event powers key state by their own id; a typed config may carry another. */
     @SuppressWarnings("unchecked")
     static <C extends PowerConfiguration> C withOwnId(Identifier id, C config) {
         String key = id.toString();
         if (config instanceof ResourcePower.Config rc && !key.equals(rc.powerId())) return (C) rc.withPowerId(key);
         if (config instanceof VariablePower.Config vc && !key.equals(vc.powerId())) return (C) vc.withPowerId(key);
+        if (config instanceof ActionOnEventPower.Config ac
+                && !key.equals(ac.powerId())) return (C) ac.withPowerId(key);
         return config;
     }
 
