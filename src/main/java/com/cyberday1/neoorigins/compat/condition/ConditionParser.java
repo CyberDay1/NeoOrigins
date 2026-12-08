@@ -1691,6 +1691,29 @@ public final class ConditionParser {
         return inverted ? base.negate() : base;
     }
 
+    /**
+     * The {@code fluid} fluid condition: Apoli compares the state's fluid to the
+     * named one. Up to 26.3 a flowing fluid was its own fluid, so
+     * {@code minecraft:water} matched source water only and
+     * {@code minecraft:flowing_water} the rest. 26.4 made source and flowing two
+     * states of one fluid, so the split is kept by the {@code source} property: a
+     * source id matches source states of a flowing-capable fluid, a legacy flowing
+     * id ({@link com.cyberday1.neoorigins.compat.LegacyFluidIds}) the non-source ones,
+     * and a fluid that does not flow matches on the fluid alone.
+     */
+    static java.util.function.Predicate<FluidState> fluidIdMatcher(Identifier named) {
+        Identifier canonical = com.cyberday1.neoorigins.compat.LegacyFluidIds.canonical(named);
+        var fluid = BuiltInRegistries.FLUID.getOptional(canonical).orElse(null);
+        if (fluid == null) {
+            return state -> BuiltInRegistries.FLUID.getKey(state.getType()).equals(named);
+        }
+        if (!(fluid instanceof net.minecraft.world.level.material.FlowingFluid)) {
+            return state -> state.getType() == fluid;
+        }
+        boolean flowing = !canonical.equals(named);
+        return state -> state.getType() == fluid && state.isSource() != flowing;
+    }
+
     private static java.util.function.Predicate<FluidState> compileFluidLeaf(
             JsonObject fc, String contextId) {
         String type = fc.has("type") ? fc.get("type").getAsString() : "";
@@ -1706,8 +1729,7 @@ public final class ConditionParser {
         String fluidId = fc.has("fluid") ? fc.get("fluid").getAsString()
                        : fc.has("id") ? fc.get("id").getAsString() : null;
         if ((bare.equals("fluid") || fluidId != null) && fluidId != null && !fluidId.isBlank()) {
-            Identifier fid = Identifier.parse(fluidId);
-            return state -> BuiltInRegistries.FLUID.getKey(state.getType()).equals(fid);
+            return fluidIdMatcher(Identifier.parse(fluidId));
         }
         if (bare.equals("empty")) return FluidState::isEmpty;
         if (bare.equals("still")) return FluidState::isSource;
