@@ -60,6 +60,39 @@ class LegacyIdsOn264Test {
         assertFalse(ConditionParser.fluidIdMatcher(Identifier.parse("mymod:oil")).test(SOURCE_WATER));
     }
 
+    /** A vanilla fluid predicate in a 26.3 pack keeps its meaning. */
+    @Test
+    void aLegacyFluidPredicateKeepsItsMeaning() {
+        assertEquals(json("{\"fluids\":\"minecraft:water\",\"state\":{\"source\":\"false\"}}"),
+            ConditionParser.legacyFluidPredicate(json("{\"fluids\":\"minecraft:flowing_water\"}")));
+        assertEquals(json("{\"fluids\":[\"minecraft:lava\"],\"state\":{\"source\":\"true\"}}"),
+            ConditionParser.legacyFluidPredicate(json("{\"fluids\":[\"minecraft:lava\"]}")));
+        assertEquals(json("{\"fluids\":\"minecraft:water\"}"),
+            ConditionParser.legacyFluidPredicate(json("{\"fluids\":[\"minecraft:water\",\"minecraft:flowing_water\"]}")),
+            "both forms named: the whole fluid, as before");
+        var tag = json("{\"fluids\":\"#minecraft:water\"}");
+        assertTrue(tag == ConditionParser.legacyFluidPredicate(tag), "a tag already covered both forms");
+        var tested = json("{\"fluids\":\"minecraft:water\",\"state\":{\"source\":\"false\"}}");
+        assertTrue(tested == ConditionParser.legacyFluidPredicate(tested), "a pack that tests source is left alone");
+    }
+
+    /** Plain particles on 26.3 that take options on 26.4 still resolve from a bare id. */
+    @Test
+    void plainParticlesFrom263StillResolve() {
+        var bubbles = com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(
+            Identifier.withDefaultNamespace("bubble_column_up"));
+        assertTrue(bubbles instanceof net.minecraft.core.particles.BubbleColumnUpParticleOptions b && b.popChance() == 0.0F);
+        assertTrue(com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(
+            Identifier.withDefaultNamespace("current_down")) instanceof net.minecraft.core.particles.WaterCurrentDownParticleOptions);
+        assertTrue(com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(
+            Identifier.withDefaultNamespace("item_snowball")) instanceof net.minecraft.core.particles.ItemParticleOption);
+        assertNull(com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(Identifier.withDefaultNamespace("flame")));
+    }
+
+    private static com.google.gson.JsonElement json(String s) {
+        return com.google.gson.JsonParser.parseString(s);
+    }
+
     @Test
     void removedEntityTagsReadAsTheirReplacements() {
         bind(Map.of(

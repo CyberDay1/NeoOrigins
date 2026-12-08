@@ -2024,11 +2024,75 @@ public final class ConditionParser {
     }
 
     private static EntityCondition parseFluidStatePredicate(JsonElement predicateJson, BlockPos offset, String contextId) {
-        return compilePredicate(FluidPredicate.CODEC, predicateJson, "origins:predicate/fluid_state", contextId,
+        return compilePredicate(FluidPredicate.CODEC, legacyFluidPredicate(predicateJson), "origins:predicate/fluid_state", contextId,
             (pred, player) -> {
                 if (!(player.level() instanceof ServerLevel sl)) return false;
                 return pred.matches(sl, player.blockPosition().offset(offset));
             });
+    }
+
+    /**
+     * A vanilla fluid predicate written for 26.3 or earlier, made to match on 26.4 as
+     * it did there. Up to 26.3 {@code minecraft:water} was the source fluid and
+     * {@code minecraft:flowing_water} the flowing one; 26.4 has one fluid with a
+     * {@code source} state property, so a flowing id would no longer decode and a
+     * source id would also match flowing water. Ids are mapped to their fluid (see
+     * {@link com.cyberday1.neoorigins.compat.LegacyFluidIds}) and, when every named
+     * flowing-capable fluid was named by its source id alone or its flowing id
+     * alone, the old split is kept as {@code "state": {"source": ...}} unless the
+     * pack already tests {@code source}. Tags are left alone: they listed both forms
+     * and still match both. Returns {@code json} itself when nothing changes.
+     */
+    static JsonElement legacyFluidPredicate(JsonElement json) {
+        if (!(json instanceof JsonObject obj) || !obj.has("fluids")) return json;
+        JsonElement fluids = obj.get("fluids");
+        List<String> ids = new ArrayList<>();
+        if (fluids.isJsonPrimitive()) ids.add(fluids.getAsString());
+        else if (fluids.isJsonArray()) for (JsonElement el : fluids.getAsJsonArray()) {
+            if (!el.isJsonPrimitive()) return json;
+            ids.add(el.getAsString());
+        } else return json;
+        if (ids.isEmpty() || ids.stream().anyMatch(id -> id.startsWith("#"))) return json;
+
+        java.util.LinkedHashMap<String, int[]> named = new java.util.LinkedHashMap<>(); // canonical -> {source, flowing}
+        boolean changed = false;
+        for (String raw : ids) {
+            Identifier id = Identifier.tryParse(raw);
+            if (id == null) return json;
+            Identifier canonical = com.cyberday1.neoorigins.compat.LegacyFluidIds.canonical(id);
+            changed |= !canonical.equals(id);
+            int[] flags = named.computeIfAbsent(canonical.toString(), k -> new int[2]);
+            flags[canonical.equals(id) ? 0 : 1] = 1;
+        }
+        Boolean source = null;
+        boolean uniform = true;
+        for (var e : named.entrySet()) {
+            var fluid = BuiltInRegistries.FLUID.getOptional(Identifier.parse(e.getKey())).orElse(null);
+            if (!(fluid instanceof net.minecraft.world.level.material.FlowingFluid)) continue;
+            int[] f = e.getValue();
+            Boolean only = f[0] == 1 && f[1] == 0 ? Boolean.TRUE : f[0] == 0 && f[1] == 1 ? Boolean.FALSE : null;
+            if (only == null || (source != null && !source.equals(only))) { uniform = false; break; }
+            source = only;
+        }
+        JsonObject state = obj.get("state") instanceof JsonObject st ? st : null;
+        boolean addState = uniform && source != null && (state == null || !state.has("source"));
+        if (!changed && !addState) return json;
+
+        JsonObject out = obj.deepCopy();
+        if (changed) {
+            if (named.size() == 1) out.addProperty("fluids", named.keySet().iterator().next());
+            else {
+                JsonArray arr = new JsonArray();
+                named.keySet().forEach(arr::add);
+                out.add("fluids", arr);
+            }
+        }
+        if (addState) {
+            JsonObject st = state == null ? new JsonObject() : state.deepCopy();
+            st.addProperty("source", source.toString());
+            out.add("state", st);
+        }
+        return out;
     }
 
     private static EntityCondition parseItemPredicate(JsonElement predicateJson, String contextId) {
@@ -2037,7 +2101,16 @@ public final class ConditionParser {
     }
 
     private static EntityCondition parseLocationPredicate(JsonElement predicateJson, BlockPos offset, String contextId) {
-        return compilePredicate(LocationPredicate.CODEC, predicateJson, "origins:predicate/location", contextId,
+        JsonElement location = predicateJson;
+        if (predicateJson instanceof JsonObject obj && obj.get("fluid") instanceof JsonObject fluid) {
+            JsonElement rewritten = legacyFluidPredicate(fluid);
+            if (rewritten != fluid) {
+                JsonObject copy = obj.deepCopy();
+                copy.add("fluid", rewritten);
+                location = copy;
+            }
+        }
+        return compilePredicate(LocationPredicate.CODEC, location, "origins:predicate/location", contextId,
             (pred, player) -> {
                 if (!(player.level() instanceof ServerLevel sl)) return false;
                 return pred.matches(sl, player.getX() + offset.getX(),
