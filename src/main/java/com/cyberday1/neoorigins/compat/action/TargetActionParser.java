@@ -362,6 +362,8 @@ public final class TargetActionParser {
             if (ptypeOpt.isPresent()
                 && ptypeOpt.get().value() instanceof net.minecraft.core.particles.ParticleOptions po) {
                 options = po;
+            } else {
+                options = com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(pid);
             }
         }
         if (options == null) {

@@ -161,6 +161,8 @@ public class MagicOrbProjectile extends AbstractNeoProjectile {
                         && ptOpt.get().value() instanceof net.minecraft.core.particles.ParticleOptions opt) {
                     return opt;
                 }
+                var legacy = com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(id);
+                if (legacy != null) return legacy;
             }
         }
         return effectTypeTrailParticle(getEffectType());

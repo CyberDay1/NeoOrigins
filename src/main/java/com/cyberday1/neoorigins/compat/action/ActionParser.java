@@ -893,10 +893,12 @@ public final class ActionParser {
         return player -> {
             if (!(player.level() instanceof ServerLevel sl)) return;
             var particleTypeOpt = BuiltInRegistries.PARTICLE_TYPE.get(pid);
-            var particle = particleTypeOpt.isPresent()
+            net.minecraft.core.particles.ParticleOptions particle = particleTypeOpt.isPresent()
                 && particleTypeOpt.get().value() instanceof net.minecraft.core.particles.SimpleParticleType simple
                     ? simple
-                    : net.minecraft.core.particles.ParticleTypes.WITCH;
+                    : java.util.Objects.requireNonNullElse(
+                        com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(pid),
+                        net.minecraft.core.particles.ParticleTypes.WITCH);
             var entity = com.cyberday1.neoorigins.content.ModEntities.LINGERING_AREA.get()
                 .create(sl, EntitySpawnReason.MOB_SUMMONED);
             if (entity == null) return;

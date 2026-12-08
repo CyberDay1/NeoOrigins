@@ -236,6 +236,8 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
         private static ParticleOptions resolveSimple(String id) {
             try {
                 Identifier rl = Identifier.parse(id);
+                ParticleOptions legacy = com.cyberday1.neoorigins.compat.LegacyParticleIds.plainOn263(rl);
+                if (legacy != null) return legacy;
                 ParticleType<?> type = BuiltInRegistries.PARTICLE_TYPE.get(rl)
                     .map(net.minecraft.core.Holder.Reference::value)
                     .orElse(null);
