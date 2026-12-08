@@ -202,15 +202,24 @@ public class WorldPowerEvents {
     @SubscribeEvent
     public static void onLivingHeal(LivingHealEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        float scaled = scaleHeal(sp, event.getAmount());
+        if (scaled != event.getAmount()) event.setAmount(scaled);
+    }
+
+    /**
+     * The MOD_NATURAL_REGEN chain ({@code modify_healing}, natural-regen modifiers)
+     * applied to a heal amount. Shared with {@code LivingEntityNaturalHealMixin}:
+     * 26.4 food regen calls {@code healNaturally}, which skips {@code heal} and so
+     * never fires {@link LivingHealEvent}.
+     */
+    public static float scaleHeal(ServerPlayer sp, float amount) {
         float scaled = com.cyberday1.neoorigins.service.EventPowerIndex.dispatchModifier(
-            sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_NATURAL_REGEN, null, event.getAmount());
-        if (scaled != event.getAmount()) {
-            // Defence-in-depth clamp against non-finite results — see
-            // CombatPowerEvents.onLivingDamage for the full story of
-            // how an unclamped multiply can brick a save via NaN health.
-            if (!Float.isFinite(scaled)) scaled = Float.MAX_VALUE;
-            event.setAmount(scaled);
-        }
+            sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_NATURAL_REGEN, null, amount);
+        // Defence-in-depth clamp against non-finite results — see
+        // CombatPowerEvents.onLivingDamage for the full story of
+        // how an unclamped multiply can brick a save via NaN health.
+        if (scaled != amount && !Float.isFinite(scaled)) scaled = Float.MAX_VALUE;
+        return scaled;
     }
 
     // NeoForge 26.1.2.29+ moved BlockEvent.BreakEvent out to a top-level

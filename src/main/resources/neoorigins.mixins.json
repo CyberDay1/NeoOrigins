@@ -50,6 +50,7 @@
     "RegistryLoadTaskAccessor",
     "EntityForcedSwimmingMixin",
     "LivingEntityForcedSwimmingMixin",
+    "LivingEntityNaturalHealMixin",
     "EntityPreventSwimMixin",
     "LivingEntityPreventSwimMixin",
     "BlockStateBaseCobwebShapeMixin",
