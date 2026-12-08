@@ -51,6 +51,9 @@ class LoaderBlockPredicateLeavesTest {
         FluidState fluid = mock(FluidState.class);
         when(fluid.getType()).thenReturn(spot.fluid());
         when(fluid.isEmpty()).thenReturn(spot.fluid() == Fluids.EMPTY);
+        // Source water: up to 26.3 that was the fluid minecraft:water itself; on 26.4
+        // source and flowing are states of one fluid, told apart by isSource().
+        when(fluid.isSource()).thenReturn(spot.fluid() != Fluids.EMPTY);
 
         ServerLevel level = mock(ServerLevel.class);
         when(level.getBlockState(POS)).thenReturn(state);

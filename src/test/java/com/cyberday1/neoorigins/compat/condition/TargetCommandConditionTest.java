@@ -6,8 +6,7 @@ import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.RealCommands;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -27,35 +26,39 @@ import org.mockito.Mockito;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 
 /** #165: the command condition has a target form that runs as the target. */
 class TargetCommandConditionTest {
 
-    private static final String COMMAND = "execute if entity @s";
+    /**
+     * A test command that records how it was run. Up to 26.3 the test spied on the
+     * dispatcher's {@code execute}; 26.4 runs the parsed chain itself, so the
+     * command reports its own context instead.
+     */
+    private static final String COMMAND = "probe";
 
-    private CommandDispatcher<CommandSourceStack> dispatcher;
+    private Commands commands;
+    private CommandContext<CommandSourceStack> ran;
+    private int probeResult;
     private Zombie zombie;
     private ServerPlayer actor;
     private boolean loadedAdmin;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void rig() {
         CommandPowerGuard.clearParseMemory();
         loadedAdmin = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
-        Commands commands = Mockito.spy(RealCommands.commands());
-        dispatcher = Mockito.spy(commands.getDispatcher());
-        Mockito.doReturn(dispatcher).when(commands).getDispatcher();
+        commands = Mockito.spy(RealCommands.fresh(d -> d.register(Commands.literal(COMMAND).executes(c -> {
+            ran = c;
+            return probeResult;
+        }))));
         MinecraftServer server = RealCommands.server(commands);
 
-        ServerLevel level = Mockito.mock(ServerLevel.class);
-        Mockito.when(level.getServer()).thenReturn(server);
+        ServerLevel level = RealCommands.level(server);
         zombie = Mockito.mock(Zombie.class);
         Mockito.when(zombie.level()).thenReturn(level);
         Mockito.when(zombie.createCommandSourceStackForNameResolution(level)).thenReturn(new CommandSourceStack(
-            CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, LevelBasedPermissionSet.ALL,
+            CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, level, LevelBasedPermissionSet.ALL,
             Component.literal("Zombie"), server).withEntity(zombie));
         actor = Mockito.mock(ServerPlayer.class);
     }
@@ -70,38 +73,33 @@ class TargetCommandConditionTest {
         return JsonParser.parseString(s).getAsJsonObject();
     }
 
-    private static ParseResults<CommandSourceStack> anyParse() {
-        return any();
-    }
-
     private static String condition(int compareTo) {
         return "{\"type\": \"origins:command\", \"command\": \"" + COMMAND + "\", \"compare_to\": " + compareTo + "}";
     }
 
     @Test
     void runsAsTheTarget() throws Exception {
-        Mockito.doReturn(7).when(dispatcher).execute(anyParse());
+        probeResult = 7;
         TargetCondition cond = TargetConditionParser.parse(json(condition(1)), "test");
         assertNotNull(cond);
         assertTrue(cond.test(zombie, actor));
-        Mockito.verify(dispatcher).execute(argThat((ParseResults<CommandSourceStack> parse) -> {
-            CommandSourceStack src = parse.getContext().getSource();
-            return parse.getReader().getString().equals(COMMAND) && src.getEntity() == zombie
-                && src.permissions() == LevelBasedPermissionSet.GAMEMASTER;
-        }));
+        assertNotNull(ran, "the command should have run");
+        CommandSourceStack src = ran.getSource();
+        assertTrue(ran.getInput().equals(COMMAND) && src.getEntity() == zombie
+            && src.permissions() == LevelBasedPermissionSet.GAMEMASTER);
         Mockito.verify(actor, Mockito.never()).createCommandSourceStack();
     }
 
     @Test
     void comparesTheReturnedValue() throws Exception {
-        Mockito.doReturn(7).when(dispatcher).execute(anyParse());
+        probeResult = 7;
         assertFalse(TargetConditionParser.parse(json(condition(10)), "test").test(zombie, actor));
     }
 
     /** The reporter's shape: a command inside target_condition, read on a mob. */
     @Test
     void compilesInsideTargetCondition() throws Exception {
-        Mockito.doReturn(1).when(dispatcher).execute(anyParse());
+        probeResult = 1;
         TargetCondition cond = TargetConditionParser.parse(json(
             "{\"type\": \"neoorigins:target_condition\", \"condition\": " + condition(1) + "}"), "test");
         assertNotNull(cond);
@@ -113,6 +111,7 @@ class TargetCommandConditionTest {
         TargetCondition cond = TargetConditionParser.parse(json(
             "{\"type\": \"neoorigins:command\", \"command\": \"op @s\"}"), "test");
         assertFalse(cond.test(zombie, actor));
-        Mockito.verify(dispatcher, Mockito.never()).execute(anyParse());
+        // Refused before it is even parsed, so nothing can have run.
+        Mockito.verify(commands, Mockito.never()).parseBox();
     }
 }

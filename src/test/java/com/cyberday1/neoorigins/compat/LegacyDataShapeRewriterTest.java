@@ -336,4 +336,28 @@ class LegacyDataShapeRewriterTest {
             "{\"values\":[\"#minecraft:boat\",\"minecraft:splash_potion\",\"mymod:potion\"]}"));
         assertNull(LegacyDataShapeRewriter.rewrite("tags/block/x.json", "{\"values\":[\"minecraft:iron_chain\"]}"));
     }
+
+    /** 26.4 folded the flowing fluids into their source fluid. */
+    @Test
+    void flowingFluidsInAFluidTagBecomeTheirSourceOnce() {
+        assertJson("{\"values\":[\"minecraft:water\",\"minecraft:lava\"]}",
+            LegacyDataShapeRewriter.rewrite("tags/fluid/hot_and_wet.json",
+                "{\"values\":[\"minecraft:water\",\"minecraft:flowing_water\",\"minecraft:flowing_lava\"]}"));
+        assertJson("{\"values\":[{\"id\":\"minecraft:lava\",\"required\":false}]}",
+            LegacyDataShapeRewriter.rewrite("tags/fluids/hot.json",
+                "{\"values\":[{\"id\":\"minecraft:flowing_lava\",\"required\":false}]}"));
+        assertNull(LegacyDataShapeRewriter.rewrite("tags/fluid/x.json",
+            "{\"values\":[\"minecraft:water\",\"#minecraft:lava\",\"mymod:flowing_oil\"]}"),
+            "a modded flowing id is the pack's own business here");
+    }
+
+    /** 26.4 renamed one entity tag and split another. */
+    @Test
+    void removedEntityTagsInAnEntityTagAreMapped() {
+        assertJson("{\"values\":[\"#minecraft:immune_to_freezing\",\"#minecraft:immune_to_regeneration\"]}",
+            LegacyDataShapeRewriter.rewrite("tags/entity_type/hardy.json",
+                "{\"values\":[\"#minecraft:freeze_immune_entity_types\",\"#minecraft:ignores_poison_and_regen\"]}"));
+        assertNull(LegacyDataShapeRewriter.rewrite("tags/entity_type/x.json",
+            "{\"values\":[\"#minecraft:immune_to_freezing\",\"#minecraft:undead\"]}"));
+    }
 }

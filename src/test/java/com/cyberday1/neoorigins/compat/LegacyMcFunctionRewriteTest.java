@@ -2,7 +2,10 @@ package com.cyberday1.neoorigins.compat;
 
 import com.mojang.brigadier.StringReader;
 import net.minecraft.SharedConstants;
-import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.ValidationWrapper;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.commands.arguments.NbtPathArgument;
 import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
@@ -85,11 +88,18 @@ class LegacyMcFunctionRewriteTest {
         Items.PAPER.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
     }
 
+    /** 26.4 arguments parse against a ParseContext: the registries and features a command sees. */
+    private static ParseContext parseContext(HolderGetter.Provider lookup) {
+        return new ParseContext.Simple(PermissionSet.ALL_PERMISSIONS, lookup, FeatureFlags.VANILLA_SET,
+            ValidationWrapper.Provider.IMMEDIATE);
+    }
+
     private static ParticleOptions parseParticle(String command) {
         StringReader reader = new StringReader(command);
         reader.setCursor("particle ".length());
         try {
-            return ParticleArgument.readParticle(reader, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
+            return ParticleArgument.INSTANCE.parse(reader,
+                parseContext(RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)));
         } catch (Exception e) {
             throw new AssertionError("vanilla rejected the rewritten particle: " + command, e);
         }
@@ -250,8 +260,7 @@ class LegacyMcFunctionRewriteTest {
         // Prove it against the real argument type, and prove it still *matches*.
         StringReader reader = new StringReader(rewritten.substring("clear @s ".length()));
         ItemPredicateArgument.Result predicate =
-            ItemPredicateArgument.itemPredicate(CommandBuildContext.simple(registries, FeatureFlags.VANILLA_SET))
-                .parse(reader);
+            ItemPredicateArgument.INSTANCE.parse(reader, parseContext(registries));
         assertEquals(" 1", reader.getRemaining(), "the parser must stop at the maxCount argument");
 
         CompoundTag marker = new CompoundTag();
@@ -339,7 +348,7 @@ class LegacyMcFunctionRewriteTest {
             "execute store result score @s SomniaBH_Link run data get entity @s SelectedItem.tag.SomniaRuneID");
         assertEquals("execute store result score @s SomniaBH_Link run data get entity @s "
                 + "SelectedItem.components.\"minecraft:custom_data\".SomniaRuneID", dot);
-        NbtPathArgument.NbtPath path = new NbtPathArgument().parse(new StringReader(
+        NbtPathArgument.NbtPath path = NbtPathArgument.INSTANCE.parse(new StringReader(
             dot.substring(dot.lastIndexOf(' ') + 1)));
         assertEquals(7, ((NumericTag) path.get(holder).getFirst()).intValue(),
             "the rewritten path must actually resolve against a 1.21 stack");

@@ -72,7 +72,7 @@ class OriginCreatorEscapeTest {
         instance.set(null, previous);
     }
 
-    private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0);
+    private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false);
 
     static OriginDraft withMinecraft(OriginDraft d) {
         installMinecraft();
@@ -91,7 +91,7 @@ class OriginCreatorEscapeTest {
 
         @Override public void onClose() { closes++; }
 
-        boolean escape() { return keyPressed(new KeyEvent(ESCAPE, 0, 0)); }
+        boolean escape() { return keyPressed(new KeyEvent(ESCAPE, 0, 0, false)); }
 
         Button button(Predicate<Button> match, String what) {
             return children().stream()

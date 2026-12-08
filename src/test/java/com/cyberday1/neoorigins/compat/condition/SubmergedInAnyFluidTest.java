@@ -14,8 +14,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityFluidInteraction;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.fluids.FluidType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,21 +35,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SubmergedInAnyFluidTest {
 
-    /** Stands in for a mod's fluid: never registered, so only the type-based paths see it. */
-    private static final FluidType MODDED = new FluidType(FluidType.Properties.create());
-    /** 26.3 tracks fluids, not types; a frozen registry can't build a new one, so it's a mock. */
-    private static final Fluid MODDED_FLUID = Mockito.mock(Fluid.class);
-    static {
-        Mockito.when(MODDED_FLUID.getFluidType()).thenReturn(MODDED);
-    }
+    /**
+     * Stands in for a mod's fluid: never registered, so only the paths that read the
+     * tracked fluid itself see it. A frozen registry can't build a new one, so it's a mock.
+     */
+    private static final Fluid MODDED = Mockito.mock(Fluid.class);
     private static final TagKey<Fluid> HOT = TagKey.create(Registries.FLUID, Identifier.parse("test:hot"));
 
     @BeforeEach
     void bindTag() {
-        // The game binds the vanilla tags, and 26.3 reads water and lava through them.
+        // The game binds the vanilla tags, and water and lava are read through them.
+        // 26.4 has one fluid each: flowing water is a state of minecraft:water.
         applyTags(Map.of(HOT, List.of(Fluids.LAVA.builtInRegistryHolder()),
-            FluidTags.LAVA, List.of(Fluids.LAVA.builtInRegistryHolder(), Fluids.FLOWING_LAVA.builtInRegistryHolder()),
-            FluidTags.WATER, List.of(Fluids.WATER.builtInRegistryHolder(), Fluids.FLOWING_WATER.builtInRegistryHolder())));
+            FluidTags.LAVA, List.of(Fluids.LAVA.builtInRegistryHolder()),
+            FluidTags.WATER, List.of(Fluids.WATER.builtInRegistryHolder())));
     }
 
     @AfterEach
@@ -64,7 +61,7 @@ class SubmergedInAnyFluidTest {
     }
 
     /** Feet in {@code type} up to {@code height}; eyes in {@code eyes}. */
-    private static ServerPlayer in(FluidType type, double height, FluidType eyes) {
+    private static ServerPlayer in(Fluid type, double height, Fluid eyes) {
         ServerPlayer sp = PlayerLifecycle.realPlayer();
         try {
             Field interaction = Entity.class.getDeclaredField("fluidInteraction");
@@ -80,26 +77,25 @@ class SubmergedInAnyFluidTest {
             set(tracker, "height", height);
             set(tracker, "eyesInside", eyes == type);
             list.add(tracker);
-            boolean water = type == NeoForgeMod.WATER_TYPE.value();
-            set(sp, "wasTouchingWater", water);
-            set(sp, "wasEyeInWater", water && eyes == type);
+            // 26.4 dropped wasTouchingWater/wasEyeInWater: isInWater() and
+            // isUnderWater() read the tracker added above.
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
         return sp;
     }
 
-    private static Holder<Fluid> holderOf(FluidType type) {
-        if (type == NeoForgeMod.WATER_TYPE.value()) return Fluids.WATER.builtInRegistryHolder();
-        if (type == NeoForgeMod.LAVA_TYPE.value()) return Fluids.LAVA.builtInRegistryHolder();
-        return Holder.direct(MODDED_FLUID);
+    private static Holder<Fluid> holderOf(Fluid type) {
+        if (type == Fluids.WATER) return Fluids.WATER.builtInRegistryHolder();
+        if (type == Fluids.LAVA) return Fluids.LAVA.builtInRegistryHolder();
+        return Holder.direct(type);
     }
 
-    private static ServerPlayer wading(FluidType type) {
-        return in(type, 0.9, NeoForgeMod.EMPTY_TYPE.value());
+    private static ServerPlayer wading(Fluid type) {
+        return in(type, 0.9, Fluids.EMPTY);
     }
 
-    private static ServerPlayer under(FluidType type) {
+    private static ServerPlayer under(Fluid type) {
         return in(type, 2.0, type);
     }
 
@@ -133,34 +129,34 @@ class SubmergedInAnyFluidTest {
     @Test
     void eyesWithNoFluidMatchesAModdedFluid() {
         assertTrue(test(under(MODDED), ""));
-        assertTrue(test(under(NeoForgeMod.WATER_TYPE.value()), ""));
-        assertTrue(test(under(NeoForgeMod.LAVA_TYPE.value()), ""));
+        assertTrue(test(under(Fluids.WATER), ""));
+        assertTrue(test(under(Fluids.LAVA), ""));
     }
 
     @Test
     void waterAndLavaAtTheFeetMatchOnlyThemselves() {
-        ServerPlayer water = wading(NeoForgeMod.WATER_TYPE.value());
+        ServerPlayer water = wading(Fluids.WATER);
         assertTrue(test(water, ", \"fluid\": \"minecraft:water\", \"at\": \"feet\""));
         assertFalse(test(water, ", \"fluid\": \"minecraft:water\""), "the eyes are dry");
         assertFalse(test(water, ", \"fluid\": \"minecraft:lava\", \"at\": \"feet\""));
-        assertTrue(test(wading(NeoForgeMod.LAVA_TYPE.value()), ", \"fluid\": \"minecraft:lava\", \"at\": \"feet\""));
+        assertTrue(test(wading(Fluids.LAVA), ", \"fluid\": \"minecraft:lava\", \"at\": \"feet\""));
         assertFalse(test(wading(MODDED), ", \"fluid\": \"minecraft:water\", \"at\": \"feet\""));
     }
 
     @Test
     void aFluidThatIsNotWaterOrLavaMatchesOnlyWhatItNames() {
-        ServerPlayer water = under(NeoForgeMod.WATER_TYPE.value());
+        ServerPlayer water = under(Fluids.WATER);
         assertFalse(test(water, ", \"fluid\": \"examplemod:honey\""), "an id naming no fluid matches nothing");
         assertFalse(test(water, ", \"fluid\": \"minecraft:flowing_lava\""));
-        assertTrue(test(under(NeoForgeMod.LAVA_TYPE.value()), ", \"fluid\": \"minecraft:flowing_lava\""),
-            "a fluid id covers its whole fluid type");
-        assertTrue(test(under(NeoForgeMod.LAVA_TYPE.value()), ", \"fluid\": \"lava\""), "a bare path means minecraft:");
+        assertTrue(test(under(Fluids.LAVA), ", \"fluid\": \"minecraft:flowing_lava\""),
+            "a legacy flowing id names its source fluid, as naming either covered the type on 26.3");
+        assertTrue(test(under(Fluids.LAVA), ", \"fluid\": \"lava\""), "a bare path means minecraft:");
     }
 
     @Test
     void aFluidTagMatchesWithOrWithoutTheHash() {
-        ServerPlayer lava = under(NeoForgeMod.LAVA_TYPE.value());
-        ServerPlayer water = under(NeoForgeMod.WATER_TYPE.value());
+        ServerPlayer lava = under(Fluids.LAVA);
+        ServerPlayer water = under(Fluids.WATER);
         assertTrue(test(lava, ", \"fluid\": \"#test:hot\""));
         assertTrue(test(lava, ", \"fluid\": \"test:hot\""), "Apoli writes the tag without a #");
         assertFalse(test(water, ", \"fluid\": \"test:hot\""));
@@ -168,12 +164,12 @@ class SubmergedInAnyFluidTest {
         String origins = "{\"type\": \"origins:submerged_in\", \"fluid\": \"test:hot\"}";
         assertFalse(ConditionParser.parse(JsonParser.parseString(origins).getAsJsonObject(), "test").test(water),
             "the Apoli spelling reads the same way");
-        assertTrue(test(wading(NeoForgeMod.LAVA_TYPE.value()), ", \"fluid\": \"test:hot\", \"at\": \"feet\""));
+        assertTrue(test(wading(Fluids.LAVA), ", \"fluid\": \"test:hot\", \"at\": \"feet\""));
     }
 
     @Test
     void fluidHeightWithNoFluidReadsTheTallestFluid() {
-        ServerPlayer sp = in(MODDED, 0.9, NeoForgeMod.EMPTY_TYPE.value());
+        ServerPlayer sp = in(MODDED, 0.9, Fluids.EMPTY);
         assertTrue(height(sp, ", \"compare_to\": 0.8"));
         assertFalse(height(sp, ", \"compare_to\": 1.0"));
         assertFalse(height(sp, ", \"fluid\": \"minecraft:water\", \"compare_to\": 0.1"));
@@ -182,7 +178,7 @@ class SubmergedInAnyFluidTest {
 
     @Test
     void fluidHeightReadsANamedTagOrFluid() {
-        ServerPlayer sp = in(NeoForgeMod.LAVA_TYPE.value(), 0.5, NeoForgeMod.EMPTY_TYPE.value());
+        ServerPlayer sp = in(Fluids.LAVA, 0.5, Fluids.EMPTY);
         assertTrue(height(sp, ", \"fluid\": \"test:hot\", \"compare_to\": 0.5"));
         assertTrue(height(sp, ", \"fluid\": \"minecraft:flowing_lava\", \"compare_to\": 0.5"));
         assertTrue(height(sp, ", \"fluid\": \"minecraft:lava\", \"compare_to\": 0.5"));

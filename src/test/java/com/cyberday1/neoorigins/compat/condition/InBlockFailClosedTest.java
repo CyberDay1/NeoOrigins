@@ -68,7 +68,7 @@ class InBlockFailClosedTest {
         when(fluidState.isEmpty()).thenReturn(fluid == Fluids.EMPTY);
         when(fluidState.isSource()).thenReturn(fluid == Fluids.WATER || fluid == Fluids.LAVA);
         when(fluidState.is(FluidTags.WATER))
-            .thenReturn(fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER);
+            .thenReturn(fluid == Fluids.WATER);
         return fluidState;
     }
 

@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.Test;
@@ -31,9 +30,8 @@ import static org.mockito.Mockito.when;
 class PredicateOffsetTest {
 
     private static final BlockPos ABOVE = new BlockPos(0, 65, 0);
-    // The default water state is falling=true, so pin it.
-    private static final FluidState STILL_WATER =
-        Fluids.WATER.defaultFluidState().setValue(FlowingFluid.FALLING, false);
+    // 26.4 water: source and flowing are states of one fluid, and the default is the source.
+    private static final FluidState STILL_WATER = Fluids.WATER.defaultFluidState();
 
     private static ServerPlayer player() {
         ServerPlayer sp = PlayerLifecycle.realPlayer();
@@ -79,7 +77,8 @@ class PredicateOffsetTest {
 
     @Test
     void fluidStateFollowsTheOffset() {
-        String water = "{\"state\": {\"falling\": \"false\"}}";
+        // 26.4 has no falling property; source=true names still water the same way.
+        String water = "{\"state\": {\"source\": \"true\"}}";
         assertFalse(test("fluid_state", water, ""));
         assertTrue(test("fluid_state", water, ", \"offsetY\": 1"));
     }

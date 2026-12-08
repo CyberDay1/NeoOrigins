@@ -9,6 +9,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.functions.CommandFunction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -39,6 +40,9 @@ class CommandConditionValueTest {
 
     private final List<String> ran = new ArrayList<>();
     private CommandDispatcher<CommandSourceStack> dispatcher;
+    private Commands commands;
+    /** What the {@code probe} command runs. */
+    private java.util.function.IntSupplier probe = () -> 1;
     private MinecraftServer server;
     private ServerLevel level;
     private Zombie zombie;
@@ -48,22 +52,26 @@ class CommandConditionValueTest {
     void rig() {
         CommandPowerGuard.clearParseMemory();
         loadedAdmin = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
-        Commands commands = RealCommands.fresh();
-        dispatcher = commands.getDispatcher();
-        dispatcher.register(Commands.literal("seven").executes(c -> 7));
-        dispatcher.register(Commands.literal("zero").executes(c -> 0));
-        dispatcher.register(Commands.literal("explode").executes(c -> {
-            throw new IllegalStateException("explode");
-        }));
-        dispatcher.register(Commands.literal("thrice").fork(dispatcher.getRoot(),
-            c -> List.of(c.getSource(), c.getSource(), c.getSource())));
-        dispatcher.register(Commands.literal("mark").then(Commands.literal("a").executes(c -> mark("a")))
-            .then(Commands.literal("b").executes(c -> mark("b"))));
-        dispatcher.register(Commands.literal("self").executes(c -> c.getSource().getEntity() == zombie ? 1 : 0));
+        // 26.4 snapshots the tree into its parse tree when Commands is built, so the
+        // test commands go in at construction; the raw dispatcher is kept for the
+        // Brigadier-only check below.
+        commands = RealCommands.fresh(d -> {
+            dispatcher = d;
+            d.register(Commands.literal("seven").executes(c -> 7));
+            d.register(Commands.literal("zero").executes(c -> 0));
+            d.register(Commands.literal("explode").executes(c -> {
+                throw new IllegalStateException("explode");
+            }));
+            d.register(Commands.literal("thrice").fork(d.getRoot(),
+                c -> List.of(c.getSource(), c.getSource(), c.getSource())));
+            d.register(Commands.literal("mark").then(Commands.literal("a").executes(c -> mark("a")))
+                .then(Commands.literal("b").executes(c -> mark("b"))));
+            d.register(Commands.literal("self").executes(c -> c.getSource().getEntity() == zombie ? 1 : 0));
+            d.register(Commands.literal("probe").executes(c -> probe.getAsInt()));
+        });
 
         server = RealCommands.server(commands);
-        level = Mockito.mock(ServerLevel.class, Mockito.RETURNS_DEEP_STUBS);
-        Mockito.when(level.getServer()).thenReturn(server);
+        level = RealCommands.level(server);
         GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS);
         Mockito.when(level.getGameRules()).thenReturn(rules);
         zombie = Mockito.mock(Zombie.class);
@@ -90,8 +98,10 @@ class CommandConditionValueTest {
 
     private void function(String id, String... lines) {
         Identifier key = Identifier.parse(id);
-        CommandFunction<CommandSourceStack> function =
-            CommandFunction.fromLines(key, dispatcher, source(), List.of(lines));
+        // As ServerFunctionLibrary compiles a function on 26.4: through the parse tree.
+        CommandFunction<CommandSourceStack> function = CommandFunction.fromLines(key,
+            fid -> input -> commands.parseBox().parse(input, ParseContext.of(source())).unpack(),
+            List.of(lines));
         Mockito.when(server.getFunctions().get(key)).thenReturn(Optional.of(function));
     }
 
@@ -179,12 +189,12 @@ class CommandConditionValueTest {
     void answersInsideARunningFunction() {
         function("test:one", "mark a", "return 1");
         List<Boolean> answers = new ArrayList<>();
-        dispatcher.register(Commands.literal("probe").executes(c -> {
+        probe = () -> {
             answers.add(scores("function test:one", 1));
             answers.add(scores("return 5", 5));
             answers.add(scores("seven", 7));
             return 1;
-        }));
+        };
         function("test:outer", "probe", "mark b", "return 9");
         server.getCommands().performPrefixedCommand(source(), "function test:outer");
         assertEquals(List.of(true, true, true), answers);

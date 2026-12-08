@@ -9,7 +9,10 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityFluidInteraction;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -87,7 +91,11 @@ class SunRainEyeBlockTest {
         return sp;
     }
 
-    /** Feet in a water block, head in the air; vanilla's fluid pass sets this flag each tick. */
+    /**
+     * Feet in a water block, head in the air. Vanilla's fluid pass records this each
+     * tick; on 26.4 that is a water tracker in the entity's fluid interaction (the
+     * {@code wasTouchingWater} flag it replaced is gone), so one is added here.
+     */
     private static ServerPlayer wading(boolean roofed, boolean raining) {
         ServerPlayer sp = at(64.0, roofed, raining, false);
         setTouchingWater(sp);
@@ -96,9 +104,20 @@ class SunRainEyeBlockTest {
 
     private static void setTouchingWater(ServerPlayer sp) {
         try {
-            Field f = Entity.class.getDeclaredField("wasTouchingWater");
-            f.setAccessible(true);
-            f.setBoolean(sp, true);
+            Field interaction = Entity.class.getDeclaredField("fluidInteraction");
+            interaction.setAccessible(true);
+            Field trackers = EntityFluidInteraction.class.getDeclaredField("fluidTrackers");
+            trackers.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var list = (java.util.List<Object>) trackers.get(interaction.get(sp));
+            Constructor<?> ctor = Class.forName(EntityFluidInteraction.class.getName() + "$Tracker")
+                .getDeclaredConstructor(Holder.class);
+            ctor.setAccessible(true);
+            Object tracker = ctor.newInstance(Fluids.WATER.builtInRegistryHolder());
+            Field height = tracker.getClass().getDeclaredField("height");
+            height.setAccessible(true);
+            height.setDouble(tracker, 0.9);
+            list.add(tracker);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }

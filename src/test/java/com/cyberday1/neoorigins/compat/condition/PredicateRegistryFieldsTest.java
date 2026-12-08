@@ -69,7 +69,7 @@ class PredicateRegistryFieldsTest {
         when(level.getBlockState(any(BlockPos.class))).thenAnswer(i ->
             FEET.equals(i.getArgument(0)) ? Blocks.SOUL_SAND.defaultBlockState() : Blocks.STONE.defaultBlockState());
         when(level.getFluidState(any(BlockPos.class))).thenAnswer(i ->
-            FEET.equals(i.getArgument(0)) ? Fluids.WATER.getSource(false) : Fluids.EMPTY.defaultFluidState());
+            FEET.equals(i.getArgument(0)) ? Fluids.WATER.getSource() : Fluids.EMPTY.defaultFluidState());
         var biomes = vanilla.lookupOrThrow(Registries.BIOME);
         Holder<Biome> plains = biomes.getOrThrow(Biomes.PLAINS);
         Holder<Biome> desert = biomes.getOrThrow(Biomes.DESERT);

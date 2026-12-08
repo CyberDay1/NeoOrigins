@@ -70,7 +70,7 @@ class MobOriginCreatorEscapeTest {
             ? inv.getArgument(0) : Mockito.RETURNS_DEFAULTS.answer(inv));
     }
 
-    private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0);
+    private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false);
 
     static MobOriginDraft withMinecraft(MobOriginDraft d) {
         installMinecraft();
@@ -89,7 +89,7 @@ class MobOriginCreatorEscapeTest {
 
         @Override public void onClose() { closes++; }
 
-        boolean escape() { return keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)); }
+        boolean escape() { return keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)); }
 
         List<Button> buttons() {
             return children().stream().filter(c -> c instanceof Button).map(c -> (Button) c).toList();
