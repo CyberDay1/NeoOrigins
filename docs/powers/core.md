@@ -594,7 +594,7 @@ The three total fields are the Apoli `set_total` / `max_total` / `min_total` sta
 
 Vanilla has no `fire` damage type, so `"damage_type": "fire"` matches nothing. To cover every kind of fire at once, use the tag `#minecraft:is_fire`: it includes the fire, burning, campfire, lava, magma block and fireball types.
 
-**Matching:** damage types are matched against both the vanilla message ID (camelCase, e.g. `flyIntoWall`) and the registry key path (snake_case, e.g. `fly_into_wall`). Either convention works. A namespaced id (e.g. `irons_spellbooks:fire_magic`) matches only that exact type. Tag-based filters like `#minecraft:is_fire` match all damage types in that tag.
+**Matching:** damage types are matched against both the vanilla message ID (camelCase, e.g. `flyIntoWall`) and the registry key path (snake_case, e.g. `fly_into_wall`). Either convention works. A namespaced id (e.g. `irons_spellbooks:fire_magic`) matches only that exact type, and a comma-separated list (`in_fire,on_fire`) matches any of its entries. Tag-based filters like `#minecraft:is_fire` match all damage types in that tag.
 
 ---
 
