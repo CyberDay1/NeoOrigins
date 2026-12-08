@@ -13,6 +13,7 @@
       "can_sleep": "never"
     },
     "minecraft:visual/fog_color": "#c0d8ff",
+    "minecraft:visual/has_sky_occluder": true,
     "minecraft:visual/sky_color": "#78a7ff"
   },
   "coordinate_scale": 1.0,
