@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Client leak plug for {@code neoorigins:ignore_fluid}.
  *
- * <p>{@code Camera.getFluidInCamera} decides the {@code FogType} — and therefore
+ * <p>{@code Camera.calculateFogType} ({@code getFluidInCamera} before 26.4) decides the {@code FogType} — and therefore
  * underwater/lava fog and the underwater screen distortion — by sampling
  * {@code getFluidState} at the camera position directly. It never consults the
  * entity, so {@code EntityFluidInteractionIgnoreFluidMixin} does <em>not</em>
@@ -36,7 +36,7 @@ public abstract class CameraIgnoreFluidMixin {
     private Entity entity;
 
     @WrapOperation(
-        method = "getFluidInCamera",
+        method = "calculateFogType",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;getFluidState(Lnet/minecraft/core/BlockPos;)"

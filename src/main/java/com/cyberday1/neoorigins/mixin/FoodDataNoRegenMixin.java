@@ -12,8 +12,9 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Short-circuits FoodData.tick's natural-regen branches for players with
  * NoNaturalRegenPower. Both regen paths (saturation-based and hunger-based)
- * gate on {@code player.isHurt()}; we return false from that invocation so
- * the branches are skipped. Exhaustion consumption (top of tick) and
+ * gate on {@code player.canHealNaturally()} (26.4; {@code isHurt()} before, with
+ * the same {@code 0 < health < max} body); we return false from that invocation
+ * so the branches are skipped. Exhaustion consumption (top of tick) and
  * starvation (bottom) are untouched.
  *
  * <p>LivingHealEvent is not affected, so Regeneration potion, beacon,
@@ -24,12 +25,12 @@ public class FoodDataNoRegenMixin {
 
     // 26.1 FoodData.tick now takes ServerPlayer (was Player on 1.21.1) — javac
     // emits the INVOKE on the receiver's static type, so we must match
-    // ServerPlayer.isHurt() not Player.isHurt(). See reference_mixin_owner_match
+    // ServerPlayer.canHealNaturally() not LivingEntity.canHealNaturally(). See reference_mixin_owner_match
     // memory note. require=0 silences the apply-failure if a future MC version
     // refactors FoodData.tick further; the regen-skip just won't apply.
     @ModifyExpressionValue(
         method = "tick",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;isHurt()Z"),
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;canHealNaturally()Z"),
         require = 0
     )
     private boolean neoorigins$skipRegenIfBlocked(boolean original, @Local(argsOnly = true) ServerPlayer sp) {
