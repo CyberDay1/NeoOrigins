@@ -6,14 +6,15 @@ import com.cyberday1.neoorigins.compat.LegacyCommandRewriter;
 import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.ObjectiveArgument;
@@ -44,8 +45,8 @@ import java.util.Set;
 public class OriginsCompatCommands {
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS =
-        (ctx, builder) -> SuggestionContext.suggestResource(
-            PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggestResource(
+            PowerDataManager.INSTANCE.getAllPowers().keySet(), builder));
 
     /**
      * Register the Origins-mod compat commands. Called from
@@ -78,19 +79,19 @@ public class OriginsCompatCommands {
                 .then(Commands.argument("target", EntityArgument.players())
                     .then(Commands.argument("resource", IdentifierArgument.id())
                         .suggests(SUGGEST_TARGET_RESOURCES)
-                        .then(Commands.argument("value", IntegerArgumentType.integer())
+                        .then(Commands.argument("value", IntegerArgument.integer())
                             .executes(OriginsCompatCommands::executeResourceSet)))))
             .then(Commands.literal("change")
                 .then(Commands.argument("target", EntityArgument.players())
                     .then(Commands.argument("resource", IdentifierArgument.id())
                         .suggests(SUGGEST_TARGET_RESOURCES)
-                        .then(Commands.argument("value", IntegerArgumentType.integer())
+                        .then(Commands.argument("value", IntegerArgument.integer())
                             .executes(OriginsCompatCommands::executeResourceChange)))))
             .then(Commands.literal("operation")
                 .then(Commands.argument("target", EntityArgument.players())
                     .then(Commands.argument("resource", IdentifierArgument.id())
                         .suggests(SUGGEST_TARGET_RESOURCES)
-                        .then(Commands.argument("operation", StringArgumentType.word())
+                        .then(Commands.argument("operation", StringArgument.word())
                             .suggests(SUGGEST_OPERATIONS)
                             .then(Commands.argument("source", ScoreHolderArgument.scoreHolder())
                                 .then(Commands.argument("objective", ObjectiveArgument.objective())
@@ -176,7 +177,7 @@ public class OriginsCompatCommands {
                 .requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(
                     net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)))
                 .executes(OriginsCompatCommands::executeScaleBare)
-                .then(Commands.argument("args", StringArgumentType.greedyString())
+                .then(Commands.argument("args", StringArgument.greedyString())
                     .executes(OriginsCompatCommands::executeScale)));
         }
     }
@@ -196,7 +197,7 @@ public class OriginsCompatCommands {
      * Unrecognised forms still return success so the function keeps running.
      */
     private static int executeScale(CommandContext<CommandSourceStack> ctx) {
-        String raw = StringArgumentType.getString(ctx, "args").trim();
+        String raw = StringArgument.getString(ctx, "args").trim();
         String[] parts = raw.split("\\s+");
         // Recognised vanilla-mappable form: `set|reset <type> [value] [targets]`.
         // pehkui:base/width/height → vanilla minecraft:scale attribute (mirrors
@@ -270,21 +271,26 @@ public class OriginsCompatCommands {
 
     /** Suggest the scoreboard-style operators Apoli's /resource operation accepts. */
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_OPERATIONS =
-        (ctx, builder) -> SuggestionContext.suggest(
-            java.util.List.of("=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(
+            java.util.List.of("=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"), builder));
 
     /** Suggest only the resources the resolved target currently has (Apoli parity). */
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_TARGET_RESOURCES =
-        (ctx, builder) -> {
+        SuggestionProviders.serverOnly((server, ctx, builder) -> {
             try {
-                ServerPlayer p = EntityArgument.getPlayer(ctx, "target");
+                // 26.4 suggests against a SuggestionContext, so the target is read
+                // the way vanilla's own suggestions read one: getSuggestedEntities.
+                ServerPlayer p = EntityArgument.getSuggestedEntities(server, ctx, "target")
+                    .filter(e -> e instanceof ServerPlayer).map(e -> (ServerPlayer) e)
+                    .reduce((a, b) -> { throw new IllegalStateException("more than one player"); })
+                    .orElseThrow();
                 return SuggestionContext.suggest(
                     p.getData(CompatAttachments.resourceState()).getAll().keySet(), builder);
             } catch (Exception ignored) {
                 return SuggestionContext.suggestResource(
                     PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
             }
-        };
+        });
 
     /** Resolve the resource key for a player, failing like Apoli if it isn't granted. */
     private static String requireResource(ServerPlayer player, Identifier resource)
@@ -333,7 +339,7 @@ public class OriginsCompatCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "target");
         Identifier resource = IdentifierArgument.getId(ctx, "resource");
-        int value = IntegerArgumentType.getInteger(ctx, "value");
+        int value = IntegerArgument.getInteger(ctx, "value");
         String key = resource.toString();
         int last = 0;
         int affected = 0;
@@ -356,7 +362,7 @@ public class OriginsCompatCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "target");
         Identifier resource = IdentifierArgument.getId(ctx, "resource");
-        int delta = IntegerArgumentType.getInteger(ctx, "value");
+        int delta = IntegerArgument.getInteger(ctx, "value");
         String key = resource.toString();
         int last = 0;
         int affected = 0;
@@ -382,7 +388,7 @@ public class OriginsCompatCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "target");
         Identifier resource = IdentifierArgument.getId(ctx, "resource");
-        String op = StringArgumentType.getString(ctx, "operation");
+        String op = StringArgument.getString(ctx, "operation");
         net.minecraft.world.scores.ScoreHolder sourceHolder = ScoreHolderArgument.getName(ctx, "source", ScoreHolderArgument.EMPTY_WILDCARD);
         net.minecraft.world.scores.Objective objective = ObjectiveArgument.getObjective(ctx, "objective");
         String key = resource.toString();

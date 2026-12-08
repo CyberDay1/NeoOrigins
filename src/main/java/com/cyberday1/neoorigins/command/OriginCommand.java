@@ -15,14 +15,15 @@ import com.cyberday1.neoorigins.service.MountConsentManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import com.cyberday1.neoorigins.service.MobOriginService;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
@@ -40,38 +41,70 @@ public class OriginCommand {
     private static final String[] TIER_NAMES = {"base", "evolved", "ascended", "apex"};
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_TIERS =
-        (ctx, builder) -> SuggestionContext.suggest(TIER_NAMES, builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(TIER_NAMES, builder));
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_LAYERS =
-        (ctx, builder) -> SuggestionContext.suggestResource(
-            LayerDataManager.INSTANCE.getLayers().keySet(), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggestResource(
+            LayerDataManager.INSTANCE.getLayers().keySet(), builder));
 
     /** Suggests layer ids for the last token of a comma/space-separated list. */
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_LAYERS_CSV =
-        (ctx, builder) -> {
+        SuggestionProviders.serverOnly((server, ctx, builder) -> {
             String input = builder.getRemaining();
             int start = input.lastIndexOf(',') + 1;
             while (start < input.length() && input.charAt(start) == ' ') start++;
             var offset = builder.createOffset(builder.getStart() + start);
             return SuggestionContext.suggestResource(
                 LayerDataManager.INSTANCE.getLayers().keySet(), offset);
-        };
+        });
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_ORIGINS =
-        (ctx, builder) -> SuggestionContext.suggestResource(
-            OriginDataManager.INSTANCE.getOrigins().keySet(), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggestResource(
+            OriginDataManager.INSTANCE.getOrigins().keySet(), builder));
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS =
-        (ctx, builder) -> SuggestionContext.suggestResource(
-            PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggestResource(
+            PowerDataManager.INSTANCE.getAllPowers().keySet(), builder));
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_MOB_ORIGINS =
-        (ctx, builder) -> SuggestionContext.suggestResource(
-            MobOriginDataManager.INSTANCE.getMobOrigins().keySet(), builder);
+        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggestResource(
+            MobOriginDataManager.INSTANCE.getMobOrigins().keySet(), builder));
 
     /** Admin gate (gamemaster / permission level 2 equivalent). */
     private static final Predicate<CommandSourceStack> REQUIRE_GM =
         Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
+
+    /**
+     * {@code /neoorigins get}: OPs always, other players only while
+     * {@code public_origin_get} is on. 26.4 copies the command tree into parse and
+     * suggestion trees that only accept a {@code PermissionProviderCheck}
+     * requirement (anything else throws while the server builds its commands), so
+     * the 26.3 {@code REQUIRE_GM.or(...)} lambda became this check. The config is
+     * read on each test, as before.
+     */
+    private static final Predicate<CommandSourceStack> REQUIRE_GM_OR_PUBLIC_GET =
+        Commands.hasPermission(PublicOriginGetCheck.INSTANCE);
+
+    /**
+     * Not registered as a permission check type: vanilla only serializes a check
+     * for the data-generator command report, never at runtime, and registering
+     * one would add an entry to a vanilla registry for no gain.
+     */
+    private static final class PublicOriginGetCheck implements PermissionCheck {
+        static final PublicOriginGetCheck INSTANCE = new PublicOriginGetCheck();
+        private static final com.mojang.serialization.MapCodec<PublicOriginGetCheck> CODEC =
+            com.mojang.serialization.MapCodec.unit(INSTANCE);
+
+        @Override
+        public boolean check(net.minecraft.server.permissions.PermissionSet source) {
+            return source.hasPermission(Permissions.COMMANDS_GAMEMASTER) || AdminConfig.isPublicOriginGetAllowed();
+        }
+
+        @Override
+        public com.mojang.serialization.MapCodec<PublicOriginGetCheck> codec() {
+            return CODEC;
+        }
+    }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         // Primary command tree.
@@ -101,7 +134,7 @@ public class OriginCommand {
                         .executes(OriginCommand::executeEvolveDecline))
                     .then(Commands.argument("player", EntityArgument.player())
                         .requires(REQUIRE_GM)
-                        .then(Commands.argument("tier", StringArgumentType.word())
+                        .then(Commands.argument("tier", StringArgument.word())
                             .suggests(SUGGEST_TIERS)
                             .executes(OriginCommand::executeEvolveSet)))
                     .then(Commands.literal("query")
@@ -118,7 +151,7 @@ public class OriginCommand {
                         .executes(OriginCommand::executeMountDecline)))
                 .then(Commands.literal("get")
                     // OPs always; other players only when public_origin_get is on.
-                    .requires(REQUIRE_GM.or(src -> AdminConfig.isPublicOriginGetAllowed()))
+                    .requires(REQUIRE_GM_OR_PUBLIC_GET)
                     .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> executeGet(ctx, null))
                         .then(Commands.argument("layer", IdentifierArgument.id())
@@ -170,11 +203,11 @@ public class OriginCommand {
                     .then(Commands.argument("player", EntityArgument.player())
                         .requires(REQUIRE_GM)
                         .executes(ctx -> executeGui(ctx, EntityArgument.getPlayer(ctx, "player")))
-                        .then(Commands.argument("layers", StringArgumentType.greedyString())
+                        .then(Commands.argument("layers", StringArgument.greedyString())
                             .suggests(SUGGEST_LAYERS_CSV)
                             .executes(ctx -> {
                                 java.util.List<Identifier> scoped =
-                                    parseLayers(StringArgumentType.getString(ctx, "layers"));
+                                    parseLayers(StringArgument.getString(ctx, "layers"));
                                 if (scoped.isEmpty()) {
                                     ctx.getSource().sendFailure(Component.literal("No valid layer ids given."));
                                     return 0;
@@ -206,14 +239,14 @@ public class OriginCommand {
                             .suggests(SUGGEST_MOB_ORIGINS)
                             .executes(ctx -> executeMobEgg(ctx, null, 1))
                             .then(Commands.argument("entity_type", IdentifierArgument.id())
-                                .suggests((c, b) -> SuggestionContext.suggestResource(
-                                    net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), b))
+                                .suggests(SuggestionProviders.serverOnly((s, c, b) -> SuggestionContext.suggestResource(
+                                    net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), b)))
                                 .executes(ctx -> executeMobEgg(ctx,
                                     IdentifierArgument.getId(ctx, "entity_type"), 1))
-                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+                                .then(Commands.argument("count", IntegerArgument.integer(1, 64))
                                     .executes(ctx -> executeMobEgg(ctx,
                                         IdentifierArgument.getId(ctx, "entity_type"),
-                                        IntegerArgumentType.getInteger(ctx, "count"))))))))
+                                        IntegerArgument.getInteger(ctx, "count"))))))))
                 .then(Commands.literal("reload")
                     .requires(REQUIRE_GM)
                     .executes(ctx -> executeReload(ctx)))
@@ -251,7 +284,7 @@ public class OriginCommand {
 
     private static int executeEvolveSet(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
-        String tierArg = StringArgumentType.getString(ctx, "tier");
+        String tierArg = StringArgument.getString(ctx, "tier");
 
         int tier = parseTier(tierArg);
         if (tier < 0) {

@@ -6,7 +6,7 @@ import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -52,17 +52,17 @@ public final class DebugCommand {
             .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
             .then(Commands.literal("eval")
                 .then(Commands.literal("condition")
-                    .then(Commands.argument("json", StringArgumentType.greedyString())
+                    .then(Commands.argument("json", StringArgument.greedyString())
                         .executes(DebugCommand::evalCondition)))
                 .then(Commands.literal("action")
-                    .then(Commands.argument("json", StringArgumentType.greedyString())
+                    .then(Commands.argument("json", StringArgument.greedyString())
                         .executes(DebugCommand::evalAction))))
             .then(Commands.literal("dump-parse")
                 .then(Commands.literal("condition")
-                    .then(Commands.argument("json", StringArgumentType.greedyString())
+                    .then(Commands.argument("json", StringArgument.greedyString())
                         .executes(ctx -> dumpParse(ctx, false))))
                 .then(Commands.literal("action")
-                    .then(Commands.argument("json", StringArgumentType.greedyString())
+                    .then(Commands.argument("json", StringArgument.greedyString())
                         .executes(ctx -> dumpParse(ctx, true)))));
     }
 
@@ -153,7 +153,7 @@ public final class DebugCommand {
 
     /** Parse the greedy {@code json} arg into an object, reporting failures to the source. */
     private static JsonObject parseJson(CommandContext<CommandSourceStack> ctx) {
-        String raw = StringArgumentType.getString(ctx, "json");
+        String raw = StringArgument.getString(ctx, "json");
         try {
             var el = JsonParser.parseString(raw);
             if (!el.isJsonObject()) {
