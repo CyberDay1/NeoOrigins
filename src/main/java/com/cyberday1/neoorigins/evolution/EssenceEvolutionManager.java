@@ -250,14 +250,14 @@ public final class EssenceEvolutionManager {
      * rebuilt the power cache, and a reset never revoked them.
      *
      * <p>The caller must have already persisted the new tier via
-     * {@link PlayerOriginData#setEvolutionTier}. {@code getEffectivePowers}
-     * resolves powers from the explicit tier argument, not the stored tier, so
-     * the persisted value does not affect the diff itself.
+     * {@link PlayerOriginData#setEvolutionTier}. Both sets are resolved from the
+     * explicit tier arguments, so the persisted value does not affect the diff.
+     * Each set is everything the player holds (class layer, dynamic and API
+     * grants too), so a power another source keeps is neither revoked nor granted twice.
      */
     public static void applyTierPowerChange(ServerPlayer player, int oldTier, int newTier) {
-        PlayerOriginData data = player.getData(OriginAttachments.originData());
-        var oldPowers = getEffectivePowers(player, data, oldTier);
-        var newPowers = getEffectivePowers(player, data, newTier);
+        var oldPowers = com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIdsAtTier(player, oldTier);
+        var newPowers = com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIdsAtTier(player, newTier);
 
         applyPowerDiff(player, oldPowers, newPowers);
 
@@ -267,23 +267,6 @@ public final class EssenceEvolutionManager {
     }
 
     // ── Power diff helpers ─────────────────────────────────────────────
-
-    /**
-     * Collects the effective power set for a player at a given tier,
-     * across all origin layers (excluding class layer).
-     */
-    private static java.util.Set<net.minecraft.resources.Identifier> getEffectivePowers(
-            ServerPlayer player, PlayerOriginData data, int tier) {
-        java.util.Set<net.minecraft.resources.Identifier> powers = new java.util.LinkedHashSet<>();
-        for (var entry : data.getOrigins().entrySet()) {
-            if (net.minecraft.resources.Identifier.fromNamespaceAndPath("neoorigins", "class")
-                    .equals(entry.getKey())) continue;
-            var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-            if (origin == null) continue;
-            powers.addAll(origin.powersForTier(tier));
-        }
-        return powers;
-    }
 
     /**
      * Revokes powers that are in oldPowers but not newPowers, and grants
