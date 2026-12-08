@@ -1131,7 +1131,7 @@
           "default": 0.0
         },
         "fluid": {
-          "description": "Fluid to measure: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: the tallest fluid of any kind.",
+          "description": "Fluid to measure: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: the tallest fluid of any kind.",
           "type": "string"
         }
       },
@@ -2804,7 +2804,7 @@
           ]
         },
         "fluid": {
-          "description": "Fluid to test: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: any fluid.",
+          "description": "Fluid to test: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: any fluid.",
           "type": "string"
         },
         "at": {

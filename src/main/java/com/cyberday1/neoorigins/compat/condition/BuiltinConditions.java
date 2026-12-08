@@ -443,7 +443,7 @@ public final class BuiltinConditions {
             List.of(comparison(">=", "Comparison operator (default >=)."),
                     compareTo(FormFieldSpec.Kind.NUMBER, 0.0, "Fluid-height threshold (default 0)."),
                     new FieldSpec("fluid", FormFieldSpec.Kind.STRING, false)
-                        .doc("Fluid to measure: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: the tallest fluid of any kind.")));
+                        .doc("Fluid to measure: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: the tallest fluid of any kind.")));
 
         // ---- Identifier / tag conditions (delegate to ConditionParser helpers) ----
         define("dimension",
@@ -457,7 +457,7 @@ public final class BuiltinConditions {
         define("submerged_in",
             (json, ctx) -> ConditionParser.parseSubmergedIn(json, ctx),
             List.of(new FieldSpec("fluid", FormFieldSpec.Kind.STRING, false)
-                        .doc("Fluid to test: a fluid id, fluid type id or fluid tag (#tag), modded ones included. Absent: any fluid."),
+                        .doc("Fluid to test: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: any fluid."),
                     new FieldSpec("at", FormFieldSpec.Kind.ENUM, false).def("eyes")
                         .options("eyes", "feet")
                         .doc("Where the fluid must be: eyes (default) or feet, where any fluid in the hitbox counts, so wading in 1-deep fluid passes. Any other value reads eyes.")));
