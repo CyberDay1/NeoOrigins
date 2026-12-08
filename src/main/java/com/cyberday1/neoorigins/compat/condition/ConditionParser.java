@@ -790,9 +790,9 @@ public final class ConditionParser {
         boolean feet = json.has("at") && json.get("at").isJsonPrimitive()
             && "feet".equalsIgnoreCase(json.get("at").getAsString());
         if (fluid.isEmpty()) {
-            if (feet) return p -> p.isInFluidType();
+            if (feet) return p -> p.isInLiquid();
             return p -> p.isUnderWater() || p.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA)
-                || !p.getFirstEyeInFluidType().isAir();
+                || p.getFirstEyeInFluid() != net.minecraft.world.level.material.Fluids.EMPTY;
         }
         FluidMatch match = FluidMatch.parse(fluid);
         if (match == null) {
@@ -801,11 +801,11 @@ public final class ConditionParser {
         String exact = match.tagOnly() ? "" : match.id().toString();
         if (feet) {
             return switch (exact) {
-                case "minecraft:water" -> p -> p.isInFluidType(net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value());
-                case "minecraft:lava"  -> p -> p.isInFluidType(net.neoforged.neoforge.common.NeoForgeMod.LAVA_TYPE.value());
+                case "minecraft:water" -> p -> inFluid(p, net.minecraft.world.level.material.Fluids.WATER);
+                case "minecraft:lava"  -> p -> inFluid(p, net.minecraft.world.level.material.Fluids.LAVA);
                 default -> p -> {
-                    for (var type : match.types()) if (p.isInFluidType(type)) return true;
-                    return false;
+                    var fluids = match.fluids();
+                    return !fluids.isEmpty() && p.isInFluidMatching((e, f, h) -> fluids.contains(f.value()));
                 };
             };
         }
@@ -816,10 +816,20 @@ public final class ConditionParser {
             // actual "submerged" predicate and matches the water branch above.
             case "minecraft:lava"  -> p -> p.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
             default -> p -> {
-                for (var type : match.types()) if (p.isEyeInFluidType(type)) return true;
+                for (var f : match.fluids()) if (p.isEyeInFluid(f)) return true;
                 return false;
             };
         };
+    }
+
+    /**
+     * True when the body scan tracks {@code fluid} at a height above zero. Reads the
+     * tracker directly rather than {@code isInWater()}/{@code isInLava()}, which the
+     * forced-swimming mixin overrides, exactly as 26.3 read its per-type height.
+     */
+    private static boolean inFluid(net.minecraft.world.entity.player.Player p,
+                                   net.minecraft.world.level.material.Fluid fluid) {
+        return p.isInFluidMatching((e, f, h) -> f.value() == fluid);
     }
 
     /** The {@code fluid} field, trimmed; empty when absent. */
@@ -1288,7 +1298,7 @@ public final class ConditionParser {
         double target = json.has("compare_to") ? json.get("compare_to").getAsDouble() : 0.0;
         ComparisonType comparison = ComparisonType.fromString(comp);
         if (fluid.isEmpty()) {
-            return p -> comparison.test(p.getFluidTypeHeight(p.getMaxHeightFluidType()), target);
+            return p -> comparison.test(p.getFluidHeight(p.getMaxHeightFluid()), target);
         }
         FluidMatch match = FluidMatch.parse(fluid);
         if (match == null) {
@@ -1301,7 +1311,7 @@ public final class ConditionParser {
                 case "minecraft:lava"  -> player.getFluidHeight(net.minecraft.tags.FluidTags.LAVA);
                 default -> {
                     double max = 0.0;
-                    for (var type : match.types()) max = Math.max(max, player.getFluidTypeHeight(type));
+                    for (var f : match.fluids()) max = Math.max(max, player.getFluidHeight(f));
                     yield max;
                 }
             };

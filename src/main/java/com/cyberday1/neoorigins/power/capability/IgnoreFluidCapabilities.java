@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.power.capability;
 
+import com.cyberday1.neoorigins.compat.LegacyFluidIds;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -7,12 +8,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraft.world.level.material.Fluids;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,12 +26,14 @@ import java.util.Map;
  * reverse resolution (fluid instance → candidate tag strings) happens here,
  * game-side, where the registries are populated and frozen.
  *
- * <p><b>Fluid types, not fluids.</b> Vanilla water is two fluids —
- * {@code minecraft:water} and {@code minecraft:flowing_water} — sharing one
- * {@link net.neoforged.neoforge.fluids.FluidType}. Ignoring only the still one
- * would leave every poured bucket working, so the cache groups by fluid type:
- * naming any fluid of a type ignores the whole type. This is also what makes
- * modded fluids work, since NeoForge routes all physics through the type.
+ * <p><b>One fluid per kind, plus its legacy flowing id.</b> Up to 26.3, vanilla
+ * water was two fluids, {@code minecraft:water} and {@code minecraft:flowing_water},
+ * sharing one NeoForge {@code FluidType}, and naming either covered the type so a
+ * poured bucket was ignored too. 26.4 merged them into one fluid with a
+ * {@code source} property and NeoForge dropped {@code FluidType}, so a fluid is now
+ * the whole kind, modded ones included. To keep 26.3 packs working, a fluid answers
+ * to its own id and to its old {@code ns:flowing_<path>} id (see
+ * {@link LegacyFluidIds#legacyFlowingAlias}).
  *
  * <p><b>Tags are not cached.</b> Fluid tags rebind on datapack reload, so the
  * tag arm reads {@code Holder#tags()} live. It is only reached for a player who
@@ -61,18 +62,14 @@ public final class IgnoreFluidCapabilities {
     public static final String PHYSICS_PREFIX = "ignore_fluid_physics:";
 
     private static final String[] NO_IDS = new String[0];
-    private static final Fluid[] NO_FLUIDS = new Fluid[0];
 
     /**
-     * Fluid → the id of every fluid sharing its {@link FluidType}, unprefixed so
-     * both modes' tags can be formed from it. Built once, lazily, off the frozen
-     * fluid registry. Volatile + benign-race: two threads may both build it, but
-     * the result is identical and immutable.
+     * Fluid → the ids that name it (its own and its legacy flowing alias),
+     * unprefixed so both modes' tags can be formed from it. Built once, lazily, off
+     * the frozen fluid registry. Volatile + benign-race: two threads may both build
+     * it, but the result is identical and immutable.
      */
     private static volatile Map<Fluid, String[]> byFluid;
-
-    /** Fluid type → its fluids, for the physics-mode mixins that only see a type. */
-    private static volatile Map<FluidType, Fluid[]> byType;
 
     /**
      * True if {@code entity} is a player who currently ignores {@code state}'s fluid.
@@ -91,17 +88,14 @@ public final class IgnoreFluidCapabilities {
 
     /**
      * True if {@code entity} is a player whose {@code "mode": "physics"} power
-     * covers {@code type}: the fluid is still there for them, it just does not
+     * covers {@code fluid}: the fluid is still there for them, it just does not
      * move them.
      */
-    public static boolean ignoresPhysics(Entity entity, FluidType type) {
-        if (type == null || type.isAir()) return false;
+    public static boolean ignoresPhysics(Entity entity, Fluid fluid) {
+        if (fluid == null || fluid == Fluids.EMPTY) return false;
         if (!(entity instanceof Player player)) return false;
         if (!PowerCapabilities.hasActive(player, PHYSICS_MARKER)) return false;
-        for (Fluid fluid : fluidsOf(type)) {
-            if (matches(player, fluid, PHYSICS_PREFIX)) return true;
-        }
-        return false;
+        return matches(player, fluid, PHYSICS_PREFIX);
     }
 
     /**
@@ -112,7 +106,7 @@ public final class IgnoreFluidCapabilities {
     public static boolean inPhysicsIgnoredFluid(Entity entity) {
         if (!(entity instanceof Player player)) return false;
         if (!PowerCapabilities.hasActive(player, PHYSICS_MARKER)) return false;
-        return entity.isInFluidType((e, type, height) -> ignoresPhysics(entity, type));
+        return entity.isInFluidMatching((e, fluid, height) -> ignoresPhysics(entity, fluid.value()));
     }
 
     private static boolean matches(Player player, Fluid fluid, String prefix) {
@@ -145,48 +139,31 @@ public final class IgnoreFluidCapabilities {
         return ids == null ? NO_IDS : ids;
     }
 
-    private static Fluid[] fluidsOf(FluidType type) {
-        if (!ensureBuilt()) return NO_FLUIDS;
-        Fluid[] fluids = byType.get(type);
-        return fluids == null ? NO_FLUIDS : fluids;
-    }
-
     private static boolean ensureBuilt() {
-        if (byFluid != null && byType != null) return true;
+        if (byFluid != null) return true;
         // A failed build is NOT cached — retry next call rather than pinning
         // an empty map for the rest of the session.
         return build();
     }
 
     private static boolean build() {
-        Map<FluidType, List<String>> idsPerType = new IdentityHashMap<>();
-        Map<FluidType, List<Fluid>> fluidsPerType = new IdentityHashMap<>();
-        Map<Fluid, String[]> outFluid = new IdentityHashMap<>();
-        Map<FluidType, Fluid[]> outType = new IdentityHashMap<>();
+        Map<Fluid, String[]> out = new IdentityHashMap<>();
         try {
             for (Fluid fluid : BuiltInRegistries.FLUID) {
                 Identifier key = BuiltInRegistries.FLUID.getKey(fluid);
                 if (key == null) continue;
-                idsPerType.computeIfAbsent(fluid.getFluidType(), t -> new ArrayList<>())
-                    .add(key.toString());
-                fluidsPerType.computeIfAbsent(fluid.getFluidType(), t -> new ArrayList<>())
-                    .add(fluid);
+                Identifier alias = LegacyFluidIds.legacyFlowingAlias(key);
+                out.put(fluid, alias == null
+                    ? new String[] {key.toString()}
+                    : new String[] {key.toString(), alias.toString()});
             }
-            for (Fluid fluid : BuiltInRegistries.FLUID) {
-                List<String> ids = idsPerType.get(fluid.getFluidType());
-                if (ids != null && !ids.isEmpty()) {
-                    outFluid.put(fluid, ids.toArray(new String[0]));
-                }
-            }
-            fluidsPerType.forEach((type, fluids) -> outType.put(type, fluids.toArray(new Fluid[0])));
         } catch (RuntimeException e) {
             // Registry unavailable (harness / very early boot): behave as "ignores
             // nothing" rather than taking the game down, and leave the cache unset
             // so a later call can still build it.
             return false;
         }
-        byType = outType;
-        byFluid = outFluid;
+        byFluid = out;
         return true;
     }
 }

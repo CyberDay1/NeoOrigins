@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -43,7 +43,8 @@ public class OriginButton extends Button {
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partialTick = g.partialTicks();
         UITheme theme = UITheme.current();
 
         // Parchment scroll skin: rolled (closed) when resting, unrolled (open)
@@ -105,6 +106,6 @@ public class OriginButton extends Button {
         Identifier iconId = BuiltInRegistries.ITEM.getKey(icon.getItem());
         Identifier texture = Identifier.fromNamespaceAndPath(
             iconId.getNamespace(), "textures/item/" + iconId.getPath() + ".png");
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0f, 0.0f, 16, 16, 16, 16);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, texture, x, y, 0.0f, 0.0f, 16, 16, 16, 16);
     }
 }

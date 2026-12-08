@@ -209,7 +209,7 @@ public class NeoOrigins {
         // Register client-only keybindings and entity renderers
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
             modEventBus.addListener(com.cyberday1.neoorigins.client.NeoOriginsKeybindings::onRegisterKeyMappings);
-            modEventBus.addListener(com.cyberday1.neoorigins.client.NeoOriginsClientEvents::onRegisterRenderers);
+            com.cyberday1.neoorigins.client.NeoOriginsClientEvents.registerRenderers(modEventBus);
             modEventBus.addListener(com.cyberday1.neoorigins.client.NeoOriginsClientEvents::onAddLayers);
             // UI theme + animated resource-bar FX reload listeners — client
             // resources only (NOT server-side). FX presets live in assets/

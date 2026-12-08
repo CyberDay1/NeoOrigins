@@ -4,7 +4,7 @@ import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.NeoOrigins;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -79,7 +79,7 @@ public class ResourceHudOverlay {
         // Scroll clock: game ticks plus the partial tick, so the strip moves smoothly
         // between ticks and stops while the game is paused.
         double fxTicks = mc.level.getGameTime()
-            + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            + event.getGuiGraphics().deltaTracker().getGameTimeDeltaPartialTick(false);
         double guiScale = mc.getWindow().getGuiScale();
 
         // Decide which bars draw before handing out stacked slots, so a hidden
@@ -148,15 +148,15 @@ public class ResourceHudOverlay {
                 int barV = BAR_HEIGHT + res.barIndex() * BAR_INDEX_OFFSET;          // fill row v
                 int iconU = (BAR_WIDTH + 2) + res.iconIndex() * ICON_INDEX_OFFSET;  // icon column u
                 // Background frame — top 71x5 strip of the sheet.
-                g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f,
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y, 0.0f, 0.0f,
                     BAR_WIDTH, FRAME_HEIGHT, BAR_WIDTH, FRAME_HEIGHT, TEX_SIZE, TEX_SIZE);
                 // Fill portion — overhangs the frame upward by 2px, exactly as Apoli draws it.
                 if (fillW > 0) {
-                    g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y - 2, 0.0f, (float) barV,
+                    g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y - 2, 0.0f, (float) barV,
                         fillW, BAR_HEIGHT, fillW, BAR_HEIGHT, TEX_SIZE, TEX_SIZE);
                 }
                 // Icon — to the left of the bar, on the same row as the fill.
-                g.blit(RenderPipelines.GUI_TEXTURED, tex, x - ICON_SIZE - 2, y - 2,
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x - ICON_SIZE - 2, y - 2,
                     (float) iconU, (float) barV, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, TEX_SIZE, TEX_SIZE);
             } else {
                 // Native NeoOrigins resource (no Apoli sprite index): color-tinted fill in a plain frame.
@@ -256,7 +256,7 @@ public class ResourceHudOverlay {
             // Tile copies across the filled window; start one tile left of the window
             // so the scroll never reveals a gap at the leading edge.
             for (int dx = -drawW; dx < fillW + drawW; dx += drawW) {
-                g.blit(RenderPipelines.GUI_TEXTURED, fx.texture(), x + dx - off, top, 0.0f, 0.0f,
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, fx.texture(), x + dx - off, top, 0.0f, 0.0f,
                     drawW, h, fx.tileW(), fx.tileH(), fx.tileW(), fx.tileH(), color);
             }
             g.disableScissor();
@@ -283,7 +283,7 @@ public class ResourceHudOverlay {
         int fw = fx.frameW(), fh = fx.frameH();
         int winX = x + 1, winY = y + 1, winW = fw - 2, winH = fh - 2;
 
-        g.blit(RenderPipelines.GUI_TEXTURED, fx.frame(), x, y, 0.0f, 0.0f, fw, fh, fw, fh);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, fx.frame(), x, y, 0.0f, 0.0f, fw, fh, fw, fh);
 
         int fillW = Math.round(winW * frac);
         if (fillW > 0) renderFramedFill(g, fx, winX, winY, winW, winH, fillW, tint, tintEnd, color, ticks, guiScale);
@@ -299,14 +299,14 @@ public class ResourceHudOverlay {
         if (!fx.scrolls() && tintEnd != 0) {
             int start = mul != 0 ? mul : 0xFFFFFF;
             for (int c = 0; c < fillW; c++) {
-                g.blit(RenderPipelines.GUI_TEXTURED, fx.texture(), winX + c, winY, (float) c, 0.0f,
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, fx.texture(), winX + c, winY, (float) c, 0.0f,
                     1, winH, 1, fx.tileH(), fx.tileW(), fx.tileH(),
                     ResourceBarGradient.at(start, tintEnd, c, winW));
             }
             return;
         }
         if (!fx.scrolls()) {
-            g.blit(RenderPipelines.GUI_TEXTURED, fx.texture(), winX, winY, 0.0f, 0.0f,
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, fx.texture(), winX, winY, 0.0f, 0.0f,
                 fillW, winH, fillW, fx.tileH(), fx.tileW(), fx.tileH(), argb);
             return;
         }
@@ -319,7 +319,7 @@ public class ResourceHudOverlay {
         g.pose().pushMatrix();
         g.pose().translate(-part, 0.0f);
         for (int dx = -whole; dx <= fillW; dx += loopW) {
-            g.blit(RenderPipelines.GUI_TEXTURED, fx.texture(), winX + dx, winY, 0.0f, 0.0f,
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, fx.texture(), winX + dx, winY, 0.0f, 0.0f,
                 loopW, winH, loopW, fx.tileH(), fx.tileW(), fx.tileH(), argb);
         }
         g.pose().popMatrix();

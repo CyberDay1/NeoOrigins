@@ -1,12 +1,13 @@
 package com.cyberday1.neoorigins.command;
 
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ExecutionCommandSource;
+import net.minecraft.commands.ParseBox;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.execution.CustomCommandExecutor;
 import net.minecraft.commands.execution.CustomModifierExecutor;
 import net.minecraft.commands.execution.ExecutionContext;
@@ -22,14 +23,24 @@ public final class CommandScore {
      * Brigadier runs a plain command: its result, or the number of successful
      * forks under an {@code execute}. {@code return}, {@code function} and
      * {@code execute if function} only run in an {@link ExecutionContext}.
+     *
+     * <p>26.4 parses against a {@link ParseContext} tree ({@code Commands#parseBox})
+     * instead of the {@code CommandSourceStack} dispatcher, so the plain path runs
+     * the flattened chain itself, exactly as {@code CommandDispatcher#execute} did:
+     * {@link ContextChain#executeAll} with the dispatcher's result consumer.
+     * {@link ParseBox.Result#unpack} throws the same syntax errors that
+     * {@code execute} threw for an unparsable or incomplete command.
      */
     public static int run(CommandSourceStack source, String command) throws CommandSyntaxException {
-        CommandDispatcher<CommandSourceStack> dispatcher = source.getServer().getCommands().getDispatcher();
-        ParseResults<CommandSourceStack> parse = dispatcher.parse(command, source);
-        if (parse.getReader().canRead()) return dispatcher.execute(parse);
-        CommandContext<CommandSourceStack> context = parse.getContext().build(command);
-        ContextChain<CommandSourceStack> chain = ContextChain.tryFlatten(context).orElse(null);
-        if (chain == null || !needsExecutionContext(context)) return dispatcher.execute(parse);
+        ParseBox.Result parse = source.getServer().getCommands().parseBox()
+            .parse(command, ParseContext.of(source));
+        ContextChain<CommandSourceStack> chain = parse.unpack();
+        @SuppressWarnings("unchecked")
+        CommandContext<CommandSourceStack> context = (CommandContext<CommandSourceStack>) (CommandContext<?>)
+            parse.getParseResults().getContext().build(command);
+        if (!needsExecutionContext(context)) {
+            return chain.executeAll(source, ExecutionCommandSource.resultConsumer());
+        }
         return runInOwnContext(source, command, context, chain);
     }
 

@@ -121,7 +121,7 @@ public class ProjectileRainRenderer
             if (time < startFall) continue; // not yet falling
 
             // Height above ground: full at start of fall, 0 at the stab.
-            float fallProgress = Mth.clamp((time - startFall) / FALL_TICKS, 0f, 1f);
+            float fallProgress = Math.clamp((time - startFall) / FALL_TICKS, 0f, 1f);
             // Ease-in so the blade accelerates as it drops.
             float eased = fallProgress * fallProgress;
 
@@ -129,7 +129,7 @@ public class ProjectileRainRenderer
             float alpha = 0.35f + 0.55f * fallProgress;
             float fadeOutStart = maxLife - FADE_TICKS;
             if (time > fadeOutStart) {
-                alpha *= Mth.clamp((maxLife - time) / FADE_TICKS, 0f, 1f);
+                alpha *= Math.clamp((maxLife - time) / FADE_TICKS, 0f, 1f);
             }
             if (alpha <= 0.02f) continue;
             int a = (int) (alpha * 255f);

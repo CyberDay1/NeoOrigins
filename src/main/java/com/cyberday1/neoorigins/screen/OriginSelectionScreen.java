@@ -104,7 +104,7 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
         boolean hasPending = presenter.init();
         if (!hasPending) { onClose(); return; }
         int totalW       = Math.max(280, width - 40);
-        leftW            = Mth.clamp((int)(totalW * 0.24f), MIN_LEFT_W, MAX_LEFT_W);
+        leftW            = Math.clamp((int)(totalW * 0.24f), MIN_LEFT_W, MAX_LEFT_W);
         panelX           = (width - totalW) / 2;
         panelBottom      = height - PANEL_BTM_MARGIN;
         rightX           = panelX + leftW + PANEL_GAP;
@@ -223,7 +223,7 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
             Identifier id = presenter.randomId();
             if (id != null) selectOrigin(id);
         }).bounds(panelX, cy, 70, 28).build();
-        randomBtn.visible = layer.allowRandom();
+        randomBtn.setVisible(layer.allowRandom());
         addRenderableWidget(randomBtn);
 
         var backBtn = ParchmentButton.parchment(Component.translatable("gui.neoorigins.button.back"), b -> {
@@ -241,7 +241,8 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
     // ── Rendering ─────────────────────────────────────────────────────────────
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         UITheme theme = UITheme.current();
         // Full-screen scrim — kept dark behind the parchment panels. Painted
         // first so it overpaints the vanilla screen background.
@@ -275,7 +276,7 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
             g.text(font, hint, panelX, hintY, 0xFFEBD9B0, false);
         }
 
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
         detail.render(g);
     }
 
@@ -296,7 +297,7 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (mx >= panelX && mx <= panelX + leftW && my >= listTop && my <= panelBottom) {
-            int next = Mth.clamp(presenter.listScrollOffset() + (sy > 0 ? -1 : 1), 0, getMaxListScroll());
+            int next = Math.clamp(presenter.listScrollOffset() + (sy > 0 ? -1 : 1), 0, getMaxListScroll());
             if (next != presenter.listScrollOffset()) { presenter.setListScrollOffset(next); refreshWidgets(); }
             return true;
         }

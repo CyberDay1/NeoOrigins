@@ -22,7 +22,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
@@ -40,10 +40,10 @@ public class OriginCommand {
     private static final String[] TIER_NAMES = {"base", "evolved", "ascended", "apex"};
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_TIERS =
-        (ctx, builder) -> SharedSuggestionProvider.suggest(TIER_NAMES, builder);
+        (ctx, builder) -> SuggestionContext.suggest(TIER_NAMES, builder);
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_LAYERS =
-        (ctx, builder) -> SharedSuggestionProvider.suggestResource(
+        (ctx, builder) -> SuggestionContext.suggestResource(
             LayerDataManager.INSTANCE.getLayers().keySet(), builder);
 
     /** Suggests layer ids for the last token of a comma/space-separated list. */
@@ -53,20 +53,20 @@ public class OriginCommand {
             int start = input.lastIndexOf(',') + 1;
             while (start < input.length() && input.charAt(start) == ' ') start++;
             var offset = builder.createOffset(builder.getStart() + start);
-            return SharedSuggestionProvider.suggestResource(
+            return SuggestionContext.suggestResource(
                 LayerDataManager.INSTANCE.getLayers().keySet(), offset);
         };
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_ORIGINS =
-        (ctx, builder) -> SharedSuggestionProvider.suggestResource(
+        (ctx, builder) -> SuggestionContext.suggestResource(
             OriginDataManager.INSTANCE.getOrigins().keySet(), builder);
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS =
-        (ctx, builder) -> SharedSuggestionProvider.suggestResource(
+        (ctx, builder) -> SuggestionContext.suggestResource(
             PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_MOB_ORIGINS =
-        (ctx, builder) -> SharedSuggestionProvider.suggestResource(
+        (ctx, builder) -> SuggestionContext.suggestResource(
             MobOriginDataManager.INSTANCE.getMobOrigins().keySet(), builder);
 
     /** Admin gate (gamemaster / permission level 2 equivalent). */
@@ -206,7 +206,7 @@ public class OriginCommand {
                             .suggests(SUGGEST_MOB_ORIGINS)
                             .executes(ctx -> executeMobEgg(ctx, null, 1))
                             .then(Commands.argument("entity_type", IdentifierArgument.id())
-                                .suggests((c, b) -> SharedSuggestionProvider.suggestResource(
+                                .suggests((c, b) -> SuggestionContext.suggestResource(
                                     net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet(), b))
                                 .executes(ctx -> executeMobEgg(ctx,
                                     IdentifierArgument.getId(ctx, "entity_type"), 1))

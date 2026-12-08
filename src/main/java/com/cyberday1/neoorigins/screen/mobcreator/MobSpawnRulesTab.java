@@ -183,7 +183,7 @@ public final class MobSpawnRulesTab implements MobCreatorTab {
             p.widget.setX(contentX + p.xOffset);
             p.widget.setY(screenY);
             boolean rowFits = screenY >= viewTop && screenY + p.widget.getHeight() <= viewBottom;
-            p.widget.visible = rowFits;
+            p.widget.setVisible(rowFits);
             p.widget.active = rowFits;
         }
     }

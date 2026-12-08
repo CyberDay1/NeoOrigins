@@ -65,7 +65,8 @@ public class ActivePowersDebugScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         g.fill(0, 0, width, height, 0xCC060610);
 
         // Title bar
@@ -80,7 +81,7 @@ public class ActivePowersDebugScreen extends Screen {
         int scrollBottom = panelBottom - 2;
         int scrollAreaH = scrollBottom - scrollTop;
         int maxScroll = Math.max(0, contentH - scrollAreaH);
-        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
+        scrollOffset = Math.clamp(scrollOffset, 0, maxScroll);
 
         g.enableScissor(panelX + 1, scrollTop, panelX + panelW - 5, scrollBottom);
         int sy = scrollTop - scrollOffset + PAD;
@@ -142,7 +143,7 @@ public class ActivePowersDebugScreen extends Screen {
         String footer = "powers: " + powers.size() + "   caps: " + caps.size();
         g.text(font, Component.literal(footer), panelX + PAD, panelBottom + 6, 0xFF556677, false);
 
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
     }
 
     @Override
@@ -150,7 +151,7 @@ public class ActivePowersDebugScreen extends Screen {
         if (mx >= panelX && mx <= panelX + panelW && my >= PANEL_TOP && my <= panelBottom) {
             int scrollAreaH = (panelBottom - 2) - (PANEL_TOP + 2);
             int maxScroll = Math.max(0, contentH - scrollAreaH);
-            scrollOffset = Mth.clamp(scrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
+            scrollOffset = Math.clamp(scrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);

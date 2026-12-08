@@ -8,6 +8,7 @@ import mcjty.theoneprobe.api.ProbeMode;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -21,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
  * api jar. The probe side is mocked; the entity and its mob-origin attachment are not.
  */
 // hub: neoorigins/upstream-compat-blocks.md
+@Disabled("No The One Probe build for MC 26.4 yet (2026-12-08): the 26.3 mod declares minecraft 26.3 "
+    + "and FML refuses to load it, so it is off the 26.4 test runtime. Re-enable with a 26.4 TOP.")
 class TopProviderTest {
 
     private final HeadlessWorld world = new HeadlessWorld();

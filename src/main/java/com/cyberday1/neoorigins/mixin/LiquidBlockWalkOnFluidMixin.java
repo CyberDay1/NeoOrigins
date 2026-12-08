@@ -55,7 +55,9 @@ public abstract class LiquidBlockWalkOnFluidMixin {
 
         // Only the topmost block of a fluid column is a walkable surface — if the
         // block above holds the same fluid, this one is submerged.
-        if (level.getFluidState(pos.above()).getType().isSame(fluid.getType())) return;
+        // 26.4 made each fluid one entry (flowing and source are states of it), so
+        // identity is the "same fluid" test that Fluid#isSame used to be.
+        if (level.getFluidState(pos.above()).getType() == fluid.getType()) return;
 
         // The entity's feet must be at or above the surface block — otherwise it's
         // submerged and should be free to swim up (don't trap it under a solid lid).

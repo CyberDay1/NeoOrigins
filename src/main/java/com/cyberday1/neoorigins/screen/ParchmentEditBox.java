@@ -32,7 +32,8 @@ public class ParchmentEditBox extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partialTick = g.partialTicks();
         UITheme theme = UITheme.current();
 
         // Warm parchment fill — match unselected OriginButton tones at idle and
@@ -56,7 +57,7 @@ public class ParchmentEditBox extends EditBox {
         int textShift = Math.max(0, (getHeight() - 8) / 2);
         g.pose().pushMatrix();
         g.pose().translate(2.0f, (float) textShift);
-        super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
+        super.extractWidgetRenderState(g);
         g.pose().popMatrix();
     }
 

@@ -180,18 +180,19 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         g.fill(0, 0, width, height, CreatorStyle.SCRIM);
         g.centeredText(font, getTitle(), width / 2, TITLE_Y, CreatorStyle.TEXT);
         if (confirm.isOpen()) {
             confirm.renderBackdrop(g);
-            super.extractRenderState(g, mouseX, mouseY, partial);
+            super.extractRenderState(g);
             return;
         }
         CreatorStyle.panel(g, contentX - 1, contentY - CONTENT_TOP_GAP / 2 - 1,
             contentW + 2, contentH + CONTENT_TOP_GAP / 2 + 2);
         tabs.get(activeTab).renderBackdrop(g);
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
 
         int n = tabs.size();
         int tabW = panelW / n;

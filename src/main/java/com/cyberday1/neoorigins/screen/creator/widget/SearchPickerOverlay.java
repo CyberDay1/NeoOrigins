@@ -140,11 +140,11 @@ public final class SearchPickerOverlay implements com.cyberday1.neoorigins.scree
                 String v = filtered.get(idx);
                 rowVal.set(i, v);
                 b.setMessage(Component.literal(v));
-                b.visible = true;
+                b.setVisible(true);
                 b.active = true;
             } else {
                 rowVal.set(i, "");
-                b.visible = false;
+                b.setVisible(false);
                 b.active = false;
             }
         }

@@ -443,8 +443,8 @@ public final class FieldWidgetFactory {
             if (pick != null) pick.setPosition(fieldX + box.getWidth() + 4, y);
         }
         @Override public void setVisible(boolean v) {
-            box.visible = v; box.active = v;
-            if (pick != null) { pick.visible = v; pick.active = v; }
+            box.setVisible(v); box.active = v;
+            if (pick != null) { pick.setVisible(v); pick.active = v; }
         }
 
         @Override public JsonElement toJson() {
@@ -528,7 +528,7 @@ public final class FieldWidgetFactory {
             return Component.literal(value == null ? UNSET : Boolean.toString(value));
         }
         @Override public void reposition(int fieldX, int y) { button.setPosition(fieldX, y); }
-        @Override public void setVisible(boolean v) { button.visible = v; button.active = v; }
+        @Override public void setVisible(boolean v) { button.setVisible(v); button.active = v; }
         @Override public JsonElement toJson() {
             return value == null ? null : new JsonPrimitive(value);
         }
@@ -593,7 +593,7 @@ public final class FieldWidgetFactory {
         }
         private Component label() { return Component.literal(values.get(idx)); }
         @Override public void reposition(int fieldX, int y) { button.setPosition(fieldX, y); }
-        @Override public void setVisible(boolean v) { button.visible = v; button.active = v; }
+        @Override public void setVisible(boolean v) { button.setVisible(v); button.active = v; }
         @Override public JsonElement toJson() {
             if (optional && idx == 0) return null;   // "(any)" → key omitted
             String v = values.get(idx);
@@ -676,7 +676,7 @@ public final class FieldWidgetFactory {
             return Component.literal(current.isEmpty() ? "(click to pick)" : current);
         }
         @Override public void reposition(int fieldX, int y) { button.setPosition(fieldX, y); }
-        @Override public void setVisible(boolean v) { button.visible = v; button.active = v; }
+        @Override public void setVisible(boolean v) { button.setVisible(v); button.active = v; }
         @Override public JsonElement toJson() {
             return current.isEmpty() ? null : new JsonPrimitive(current);
         }
@@ -816,8 +816,8 @@ public final class FieldWidgetFactory {
         }
 
         @Override public void setVisible(boolean v) {
-            typeButton.visible = v; typeButton.active = v;
-            clearButton.visible = v; clearButton.active = v;
+            typeButton.setVisible(v); typeButton.active = v;
+            clearButton.setVisible(v); clearButton.active = v;
             for (FieldRow sub : subRows) sub.setVisible(v);
         }
 
@@ -1000,7 +1000,7 @@ public final class FieldWidgetFactory {
         }
 
         @Override public void setVisible(boolean v) {
-            addButton.visible = v; addButton.active = v;
+            addButton.setVisible(v); addButton.active = v;
             for (RefRow item : items) item.setVisible(v);
         }
 
@@ -1172,9 +1172,9 @@ public final class FieldWidgetFactory {
         }
 
         @Override public void setVisible(boolean v) {
-            addButton.visible = v; addButton.active = v;
-            for (EditBox box : boxes) { box.visible = v; box.active = v; }
-            for (Button rm : removeButtons) { rm.visible = v; rm.active = v; }
+            addButton.setVisible(v); addButton.active = v;
+            for (EditBox box : boxes) { box.setVisible(v); box.active = v; }
+            for (Button rm : removeButtons) { rm.setVisible(v); rm.active = v; }
         }
 
         @Override public JsonElement toJson() {
@@ -1310,9 +1310,9 @@ public final class FieldWidgetFactory {
         }
 
         @Override public void setVisible(boolean v) {
-            addButton.visible = v; addButton.active = v;
+            addButton.setVisible(v); addButton.active = v;
             for (ObjectRow row : items) row.setVisible(v);
-            for (Button rm : removeButtons) { rm.visible = v; rm.active = v; }
+            for (Button rm : removeButtons) { rm.setVisible(v); rm.active = v; }
         }
 
         @Override public void drawLabel(GuiGraphicsExtractor g, Font font, int labelX, int y) {
@@ -1533,8 +1533,8 @@ public final class FieldWidgetFactory {
             modeToggle.setPosition(fieldX + fieldW - TOGGLE_W, y);
         }
         @Override public void setVisible(boolean v) {
-            box.visible = v; box.active = v;
-            modeToggle.visible = v; modeToggle.active = v;
+            box.setVisible(v); box.active = v;
+            modeToggle.setVisible(v); modeToggle.active = v;
         }
         @Override public List<String> tooltip() {
             List<String> t = super.tooltip();

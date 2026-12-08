@@ -86,7 +86,8 @@ public class OriginCardButton extends Button {
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partialTick = g.partialTicks();
         UITheme theme = UITheme.current();
         int x = getX();
         int y = getY();

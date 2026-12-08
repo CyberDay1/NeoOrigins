@@ -2,7 +2,7 @@ package com.cyberday1.neoorigins.screen;
 
 import com.cyberday1.neoorigins.client.theme.UITheme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -102,14 +102,14 @@ public final class ScrollButtonRenderer {
         int srcMidW = Math.max(1, TEX_W - 2 * CAP);
         int dstMidW = Math.max(0, w - 2 * cap);
         // Left cap.
-        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0.0f, 0.0f,
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y, 0.0f, 0.0f,
             cap, h, CAP, TEX_H, TEX_W, TEX_H, color);
         // Right cap.
-        g.blit(RenderPipelines.GUI_TEXTURED, tex, x + w - cap, y, (float) (TEX_W - CAP), 0.0f,
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x + w - cap, y, (float) (TEX_W - CAP), 0.0f,
             cap, h, CAP, TEX_H, TEX_W, TEX_H, color);
         // Parchment middle.
         if (dstMidW > 0) {
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, x + cap, y, (float) CAP, 0.0f,
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x + cap, y, (float) CAP, 0.0f,
                 dstMidW, h, srcMidW, TEX_H, TEX_W, TEX_H, color);
         }
     }

@@ -127,7 +127,7 @@ public class OriginInfoScreen extends Screen {
             // Restore any remembered browse position (survives resize), clamped
             // to the rebuilt list in case the available set changed.
             Integer remembered = browseMemory.get(layer.id());
-            if (remembered != null) tab.browseIndex = Mth.clamp(remembered, 0, ids.size() - 1);
+            if (remembered != null) tab.browseIndex = Math.clamp(remembered, 0, ids.size() - 1);
             tabs.add(tab);
         }
         // Powers held from outside any origin: an API grant joins its layer's origin
@@ -323,7 +323,8 @@ public class OriginInfoScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         UITheme theme = UITheme.current();
         // Full-screen scrim — kept dark behind the parchment panel.
         g.fill(0, 0, width, height, theme.overlayColor());
@@ -332,7 +333,7 @@ public class OriginInfoScreen extends Screen {
             var msg = UIThemeUtils.themed(Component.translatable("gui.neoorigins.info.no_origin"));
             g.text(font, msg, width / 2 - font.width(msg) / 2,
                 height / 2 - 10, theme.mutedColor(), false);
-            super.extractRenderState(g, mouseX, mouseY, partial);
+            super.extractRenderState(g);
             return;
         }
 
@@ -355,7 +356,7 @@ public class OriginInfoScreen extends Screen {
 
         detail.renderBody(g);
 
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
     }
 
     @Override

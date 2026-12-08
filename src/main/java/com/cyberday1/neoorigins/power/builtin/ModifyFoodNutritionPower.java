@@ -96,9 +96,9 @@ public class ModifyFoodNutritionPower extends PowerType<ModifyFoodNutritionPower
         float targetSaturation = scaledSaturation(originalNutrition, food.saturation(), targetNutrition);
 
         var foodData = player.getFoodData();
-        int desiredFood = Mth.clamp(preFood + targetNutrition, 0, 20);
+        int desiredFood = Math.clamp(preFood + targetNutrition, 0, 20);
         foodData.setFoodLevel(desiredFood);
-        foodData.setSaturation(Mth.clamp(preSaturation + targetSaturation, 0.0F, (float) desiredFood));
+        foodData.setSaturation(Math.clamp(preSaturation + targetSaturation, 0.0F, (float) desiredFood));
     }
 
     /**

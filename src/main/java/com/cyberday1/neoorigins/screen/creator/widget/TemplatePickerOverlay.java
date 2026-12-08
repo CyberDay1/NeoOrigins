@@ -152,11 +152,11 @@ public final class TemplatePickerOverlay implements com.cyberday1.neoorigins.scr
                 rowVal.set(i, t);
                 b.setMessage(Component.literal(
                     t.displayName() + "   " + t.originId().toString()));
-                b.visible = true;
+                b.setVisible(true);
                 b.active = true;
             } else {
                 rowVal.set(i, null);
-                b.visible = false;
+                b.setVisible(false);
                 b.active = false;
             }
         }

@@ -287,7 +287,8 @@ public class ResourceHudEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         g.fill(0, 0, width, height, 0xCC060610);
 
         Minecraft mc = Minecraft.getInstance();
@@ -361,7 +362,7 @@ public class ResourceHudEditorScreen extends Screen {
         // Title
         g.text(mc.font, title, width / 2 - mc.font.width(title) / 2, height - 16, 0xFFFFFFFF, false);
 
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
 
         // Power name + description tooltip over a hovered cluster icon
         // (drawn last so it sits above everything, including buttons).

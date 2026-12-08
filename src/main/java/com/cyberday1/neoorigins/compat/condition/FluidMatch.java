@@ -1,12 +1,12 @@
 package com.cyberday1.neoorigins.compat.condition;
 
+import com.cyberday1.neoorigins.compat.LegacyFluidIds;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraft.world.level.material.Fluids;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -14,19 +14,24 @@ import java.util.Set;
 
 /**
  * The {@code fluid} field of {@code submerged_in} and {@code fluid_height} when it
- * names something other than water or lava (#157). Entities track fluids by NeoForge
- * {@link FluidType}, so a name resolves to the types it covers: the fluid with that
- * id (and so its flowing form), the fluid type with that id, and every fluid in the
- * fluid tag with that id, which is how Apoli reads the field. A {@code #} prefix
- * names the tag alone.
+ * names something other than water or lava (#157). A name resolves to the fluids it
+ * covers: the fluid with that id and every fluid in the fluid tag with that id,
+ * which is how Apoli reads the field. A {@code #} prefix names the tag alone.
+ *
+ * <p>26.4 made each fluid one registry entry (NeoForge removed {@code FluidType} and
+ * vanilla merged {@code flowing_water}/{@code flowing_lava} into {@code water}/
+ * {@code lava}), so the fluid is now what the entity tracks. A legacy flowing id
+ * resolves to its source fluid through {@link LegacyFluidIds#canonical}, which keeps
+ * {@code "minecraft:flowing_lava"} matching lava as it did on 26.3, where naming
+ * either fluid of a type covered the type.
  */
 final class FluidMatch {
 
     private final Identifier id;
     private final boolean tagOnly;
     private final TagKey<Fluid> tag;
-    /** The id and type arms; the registries are frozen before any condition runs. */
-    private Set<FluidType> byId;
+    /** The id arm; the fluid registry is frozen before any condition runs. */
+    private Set<Fluid> byId;
 
     private FluidMatch(Identifier id, boolean tagOnly) {
         this.id = id;
@@ -46,37 +51,36 @@ final class FluidMatch {
 
     boolean tagOnly() { return tagOnly; }
 
-    /** The fluid types this names now. The tag arm is read live, since tags rebind on reload. */
-    Set<FluidType> types() {
-        Set<FluidType> fromTag = tagTypes();
-        Set<FluidType> fromId = idTypes();
+    /** The fluids this names now. The tag arm is read live, since tags rebind on reload. */
+    Set<Fluid> fluids() {
+        Set<Fluid> fromTag = tagFluids();
+        Set<Fluid> fromId = idFluids();
         if (fromTag.isEmpty()) return fromId;
-        Set<FluidType> out = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Fluid> out = Collections.newSetFromMap(new IdentityHashMap<>());
         out.addAll(fromId);
         out.addAll(fromTag);
         return out;
     }
 
-    private Set<FluidType> idTypes() {
+    private Set<Fluid> idFluids() {
         if (tagOnly) return Set.of();
-        Set<FluidType> cached = byId;
+        Set<Fluid> cached = byId;
         if (cached != null) return cached;
-        Set<FluidType> out = Collections.newSetFromMap(new IdentityHashMap<>());
-        BuiltInRegistries.FLUID.getOptional(id).ifPresent(f -> add(out, f.getFluidType()));
-        NeoForgeRegistries.FLUID_TYPES.getOptional(id).ifPresent(t -> add(out, t));
+        Set<Fluid> out = Collections.newSetFromMap(new IdentityHashMap<>());
+        BuiltInRegistries.FLUID.getOptional(LegacyFluidIds.canonical(id)).ifPresent(f -> add(out, f));
         byId = out;
         return out;
     }
 
-    private Set<FluidType> tagTypes() {
+    private Set<Fluid> tagFluids() {
         var holders = BuiltInRegistries.FLUID.get(tag);
         if (holders.isEmpty()) return Set.of();
-        Set<FluidType> out = Collections.newSetFromMap(new IdentityHashMap<>());
-        holders.get().forEach(h -> add(out, h.value().getFluidType()));
+        Set<Fluid> out = Collections.newSetFromMap(new IdentityHashMap<>());
+        holders.get().forEach(h -> add(out, h.value()));
         return out;
     }
 
-    private static void add(Set<FluidType> out, FluidType type) {
-        if (type != null && !type.isAir()) out.add(type);
+    private static void add(Set<Fluid> out, Fluid fluid) {
+        if (fluid != null && fluid != Fluids.EMPTY) out.add(fluid);
     }
 }

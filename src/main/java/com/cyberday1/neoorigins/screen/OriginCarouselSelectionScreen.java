@@ -195,7 +195,7 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
             Identifier id = presenter.randomIdAmong(browseIds);
             if (id != null) { browseIndex = browseIds.indexOf(id); syncSelection(); }
         }).bounds(panelX, cy, 70, 28).build();
-        randomBtn.visible = layer.allowRandom();
+        randomBtn.setVisible(layer.allowRandom());
         addRenderableWidget(randomBtn);
 
         var backBtn = ParchmentButton.parchment(Component.translatable("gui.neoorigins.button.back"), b -> {
@@ -229,7 +229,8 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
     @Override protected void extractBlurredBackground(GuiGraphicsExtractor g) { /* no blur */ }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         UITheme theme = UITheme.current();
         g.fill(0, 0, width, height, theme.overlayColor());
         if (presenter.isDone()) return;
@@ -260,7 +261,7 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
         // super LAST: the < / > arrows sit inside the panel's header rect and
         // would otherwise be painted over by it. (The two-panel screen has the
         // opposite order because none of its widgets overlap the detail panel.)
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
     }
 
     // ── Input ─────────────────────────────────────────────────────────────────

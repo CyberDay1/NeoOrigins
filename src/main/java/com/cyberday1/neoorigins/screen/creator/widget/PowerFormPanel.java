@@ -460,7 +460,7 @@ public final class PowerFormPanel {
         // header / save bar / neighbouring rows. Off-view rows have visible=false
         // (set in layout()) so their widgets self-skip.
         for (AbstractWidget widget : clipped) {
-            widget.extractRenderState(g, mouseX, mouseY, 0f);
+            widget.extractRenderState(g);
         }
         int rowTop = scroll.contentTop();
         FieldRow hovered = null;

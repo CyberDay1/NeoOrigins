@@ -252,19 +252,20 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         g.fill(0, 0, width, height, CreatorStyle.SCRIM);
         g.centeredText(font, getTitle(), width / 2, TITLE_Y, CreatorStyle.TEXT);
 
         if (confirm.isOpen()) {
             confirm.renderBackdrop(g);
-            super.extractRenderState(g, mouseX, mouseY, partial);
+            super.extractRenderState(g);
             return;
         }
 
         if (templatePicker.isOpen()) {
             templatePicker.renderBackdrop(g);
-            super.extractRenderState(g, mouseX, mouseY, partial); // overlay widgets
+            super.extractRenderState(g); // overlay widgets
             templatePicker.render(g);
             return;
         }
@@ -274,7 +275,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
             contentW + 2, contentH + CONTENT_TOP_GAP / 2 + 2);
 
         tabs.get(activeTab).renderBackdrop(g); // behind overlay input widgets
-        super.extractRenderState(g, mouseX, mouseY, partial); // tab-strip + close
+        super.extractRenderState(g); // tab-strip + close
 
         // Active-tab highlight bar under its tab button.
         int n = tabs.size();

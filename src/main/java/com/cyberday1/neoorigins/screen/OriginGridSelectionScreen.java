@@ -287,8 +287,8 @@ public class OriginGridSelectionScreen extends Screen implements PickerScreen {
 
     private void updatePageControls() {
         boolean paged = pageCount() > 1;
-        if (prevPageBtn != null) prevPageBtn.visible = paged;
-        if (nextPageBtn != null) nextPageBtn.visible = paged;
+        if (prevPageBtn != null) prevPageBtn.setVisible(paged);
+        if (nextPageBtn != null) nextPageBtn.setVisible(paged);
     }
 
     /**
@@ -353,7 +353,7 @@ public class OriginGridSelectionScreen extends Screen implements PickerScreen {
             page = browseIds.indexOf(id) / perPage();
             refreshWidgets();
         }).bounds(GRID_MARGIN, cy, 70, 28).build();
-        randomBtn.visible = layer.allowRandom();
+        randomBtn.setVisible(layer.allowRandom());
         addRenderableWidget(randomBtn);
 
         // Label says where it goes, so the change of meaning is visible rather
@@ -397,7 +397,8 @@ public class OriginGridSelectionScreen extends Screen implements PickerScreen {
     @Override protected void extractBlurredBackground(GuiGraphicsExtractor g) { /* no blur */ }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         UITheme theme = UITheme.current();
         g.fill(0, 0, width, height, theme.overlayColor());
         if (presenter.isDone()) return;
@@ -421,7 +422,7 @@ public class OriginGridSelectionScreen extends Screen implements PickerScreen {
 
         // super LAST: the cards and the detail panel are both drawn by this
         // method, and the page arrows sit in the gutter directly beneath them.
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
     }
 
     private void renderGridChrome(GuiGraphicsExtractor g, UITheme theme, int scrimText) {

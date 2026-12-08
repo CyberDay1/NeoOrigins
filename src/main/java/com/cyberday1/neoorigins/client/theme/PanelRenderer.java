@@ -1,7 +1,7 @@
 package com.cyberday1.neoorigins.client.theme;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -74,6 +74,6 @@ public final class PanelRenderer {
                              int sx, int sy, int sw, int sh,
                              int tw, int th) {
         if (dw <= 0 || dh <= 0) return;
-        g.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, (float) sx, (float) sy, dw, dh, sw, sh, tw, th);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, dx, dy, (float) sx, (float) sy, dw, dh, sw, sh, tw, th);
     }
 }

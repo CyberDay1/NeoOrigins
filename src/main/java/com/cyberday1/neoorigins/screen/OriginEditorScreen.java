@@ -170,7 +170,8 @@ public class OriginEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
         g.fill(0, 0, width, height, 0xCC060610);
 
         g.centeredText(font, Component.translatable("screen.neoorigins.origin_editor"),
@@ -198,7 +199,7 @@ public class OriginEditorScreen extends Screen {
         drawPowerLabels(g);
         drawBarScaleScrollbar(g);
 
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g);
     }
 
     private void drawLayerLabels(GuiGraphicsExtractor g) {
@@ -290,7 +291,7 @@ public class OriginEditorScreen extends Screen {
             int viewH = powersBottom - powersTop;
             int contentH = collectTogglePowers().size() * ROW_H;
             int maxScroll = Math.max(0, contentH - viewH);
-            powersScrollOffset = Mth.clamp(powersScrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
+            powersScrollOffset = Math.clamp(powersScrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
             refreshWidgets();
             return true;
         }
@@ -305,7 +306,7 @@ public class OriginEditorScreen extends Screen {
             }
             int contentH = count * (SLIDER_H + 2);
             int maxScroll = Math.max(0, contentH - viewH);
-            barsScrollOffset = Mth.clamp(barsScrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
+            barsScrollOffset = Math.clamp(barsScrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll);
             refreshWidgets();
             return true;
         }
@@ -361,7 +362,7 @@ public class OriginEditorScreen extends Screen {
 
         private static double scaleToValue(float scale) {
             float range = ResourceHudPositions.MAX_SCALE - ResourceHudPositions.MIN_SCALE;
-            return Mth.clamp((scale - ResourceHudPositions.MIN_SCALE) / range, 0.0, 1.0);
+            return Math.clamp((scale - ResourceHudPositions.MIN_SCALE) / range, 0.0, 1.0);
         }
 
         private static float valueToScale(double v) {

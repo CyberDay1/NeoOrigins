@@ -4,7 +4,7 @@ import com.cyberday1.neoorigins.NeoOrigins;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -230,7 +230,7 @@ public class CooldownHudOverlay {
 
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
-        int mouseX = event.getMouseX(), mouseY = event.getMouseY();
+        int mouseX = event.getGuiGraphics().mouseX(), mouseY = event.getGuiGraphics().mouseY();
 
         for (CooldownClusterLayout.Cell cell : CooldownClusterLayout.fromSaved(screenW, screenH, slots)) {
             if (!cell.iconHit(mouseX, mouseY)) continue;
@@ -275,7 +275,7 @@ public class CooldownHudOverlay {
         if (rs.icon() instanceof ItemStack stack) {
             g.item(stack, iconX, iconY);
         } else if (rs.icon() instanceof Identifier tex) {
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, iconX, iconY,
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, iconX, iconY,
                 0.0f, 0.0f, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
         }
 

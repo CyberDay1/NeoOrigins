@@ -384,9 +384,9 @@ public class CompatEventPowers {
             int nutritionDelta = newNutrition - food.nutrition();
             float saturationDelta = newSaturation - food.saturation();
             var foodData = sp.getFoodData();
-            foodData.setFoodLevel(net.minecraft.util.Mth.clamp(
+            foodData.setFoodLevel(Math.clamp(
                 foodData.getFoodLevel() + nutritionDelta, 0, 20));
-            foodData.setSaturation(net.minecraft.util.Mth.clamp(
+            foodData.setSaturation(Math.clamp(
                 foodData.getSaturationLevel() + saturationDelta,
                 0.0F, (float) foodData.getFoodLevel()));
         }

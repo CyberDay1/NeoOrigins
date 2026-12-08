@@ -4,7 +4,7 @@ import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.power.builtin.LavaVisionPower;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.FogType;
@@ -82,7 +82,7 @@ public final class VisualEffectsHandler {
         // TODO: 26.1 removed RenderSystem.setShaderColor — overlay renders at
         // full opacity for now. A proper alpha-blended overlay needs the new
         // render pipeline (BufferBuilder + RenderType).
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0.0f, 0.0f, w, h, w, h);
+        g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, texture, 0, 0, 0.0f, 0.0f, w, h, w, h);
     }
 
     // ---- Model Color ----

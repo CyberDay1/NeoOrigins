@@ -113,11 +113,11 @@ public record LocationCondition(
         if (structure.isPresent()) {
             var structureHolder = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).get(structure.get());
             if (structureHolder.isEmpty()) return false;
-            if (!level.structureManager().getStructureWithPieceAt(pos.getX(), pos.getY(), pos.getZ(), structureHolder.get().value()).isValid()) return false;
+            if (level.structureManager().getStructureWithPieceAt(pos.getX(), pos.getY(), pos.getZ(), structureHolder.get().value()) == null) return false;
         }
         if (structureTag.isPresent()) {
             TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, structureTag.get());
-            if (!level.structureManager().getStructureWithPieceAt(pos, tag).isValid()) return false;
+            if (level.structureManager().getStructureWithPieceAt(pos, tag) == null) return false;
         }
 
         return true;

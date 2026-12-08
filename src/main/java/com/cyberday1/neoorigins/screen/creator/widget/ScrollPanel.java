@@ -41,7 +41,7 @@ public final class ScrollPanel {
     /** Apply a wheel notch; returns true if the offset actually changed. */
     public boolean onScroll(double sy) {
         int prev = scrollY;
-        scrollY = Mth.clamp(scrollY + (sy > 0 ? -STEP : STEP), 0, maxScroll());
+        scrollY = Math.clamp(scrollY + (sy > 0 ? -STEP : STEP), 0, maxScroll());
         return scrollY != prev;
     }
 
@@ -67,5 +67,5 @@ public final class ScrollPanel {
         g.fill(barX, thumbY, barX + 3, thumbY + thumbH, 0xFF4A90D9);
     }
 
-    private void clamp() { scrollY = Mth.clamp(scrollY, 0, maxScroll()); }
+    private void clamp() { scrollY = Math.clamp(scrollY, 0, maxScroll()); }
 }

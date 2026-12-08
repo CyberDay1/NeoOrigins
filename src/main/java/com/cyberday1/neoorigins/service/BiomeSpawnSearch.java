@@ -6,7 +6,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 
 import java.util.Optional;
 import java.util.Set;
@@ -50,7 +50,7 @@ public final class BiomeSpawnSearch {
      * @param minY/maxY     inclusive vertical band
      */
     public record Query(BiomeSource biomeSource,
-                        BiomeResolver resolver,
+                        NoiseBiomeResolver resolver,
                         Set<Holder<Biome>> matches,
                         int originX, int originY, int originZ,
                         int minY, int maxY) {

@@ -17,6 +17,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.registries.DeferredClientRegister;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -266,22 +267,29 @@ public class NeoOriginsClientEvents {
         }
     }
 
-    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.COBWEB_PROJECTILE.get(), ThrownItemRenderer::new);
-        event.registerEntityRenderer(ModEntities.HOMING_PROJECTILE.get(), ThrownItemRenderer::new);
-        event.registerEntityRenderer(ModEntities.MAGIC_ORB.get(),
+    /**
+     * 26.4 dropped {@code EntityRenderersEvent.RegisterRenderers}: entity renderers
+     * are entries in NeoForge's client-only {@code ENTITY_RENDERER} registry, keyed
+     * by the entity type's id. Call on the client dist only.
+     */
+    public static void registerRenderers(net.neoforged.bus.api.IEventBus modEventBus) {
+        var renderers = new DeferredClientRegister.EntityRenderers(NeoOrigins.MOD_ID);
+        renderers.registerRenderer(ModEntities.COBWEB_PROJECTILE, ThrownItemRenderer::new);
+        renderers.registerRenderer(ModEntities.HOMING_PROJECTILE, ThrownItemRenderer::new);
+        renderers.registerRenderer(ModEntities.MAGIC_ORB,
             com.cyberday1.neoorigins.client.renderer.MagicOrbRenderer::new);
-        event.registerEntityRenderer(ModEntities.LINGERING_AREA.get(),
+        renderers.registerRenderer(ModEntities.LINGERING_AREA,
             com.cyberday1.neoorigins.client.renderer.LingeringAreaRenderer::new);
-        event.registerEntityRenderer(ModEntities.BLACK_HOLE.get(),
+        renderers.registerRenderer(ModEntities.BLACK_HOLE,
             com.cyberday1.neoorigins.client.renderer.BlackHoleRenderer::new);
-        event.registerEntityRenderer(ModEntities.TORNADO.get(),
+        renderers.registerRenderer(ModEntities.TORNADO,
             com.cyberday1.neoorigins.client.renderer.TornadoRenderer::new);
-        event.registerEntityRenderer(ModEntities.PROJECTILE_RAIN.get(),
+        renderers.registerRenderer(ModEntities.PROJECTILE_RAIN,
             com.cyberday1.neoorigins.client.renderer.ProjectileRainRenderer::new);
-        event.registerEntityRenderer(ModEntities.TELEGRAPH.get(),
+        renderers.registerRenderer(ModEntities.TELEGRAPH,
             com.cyberday1.neoorigins.client.renderer.TelegraphRenderer::new);
-        event.registerEntityRenderer(ModEntities.THROWN_SWORD.get(),
+        renderers.registerRenderer(ModEntities.THROWN_SWORD,
             com.cyberday1.neoorigins.client.renderer.ThrownSwordRenderer::new);
+        renderers.register(modEventBus);
     }
 }

@@ -17,6 +17,6 @@ public final class TradeCost {
      * cost is unchanged, since {@code round(n - 0.5)} is {@code n} for a whole n.
      */
     public static int rounded(float scaled, int max) {
-        return Mth.clamp(Math.round(scaled - 0.5f), 1, max);
+        return Math.clamp(Math.round(scaled - 0.5f), 1, max);
     }
 }

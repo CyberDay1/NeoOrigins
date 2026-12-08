@@ -146,6 +146,6 @@ public final class PhaseBounds {
         double low = min + PULL_BACK_INSET;
         double high = max - PULL_BACK_INSET;
         if (low > high) return (min + max) / 2.0;
-        return Mth.clamp(value, low, high);
+        return Math.clamp(value, low, high);
     }
 }

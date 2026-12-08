@@ -37,10 +37,11 @@ public class ParchmentButton extends Button {
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float partialTick = g.partialTicks();
         UITheme theme = UITheme.current();
         boolean enabled = this.active;
-        boolean hovered = isHoveredOrFocused() && enabled;
+        boolean hovered = (isHovered() || isFocused()) && enabled;
 
         // Parchment scroll skin — unrolled (open) on hover with a warm glow,
         // rolled (closed) at rest, dimmed when disabled. Replaces the old flat

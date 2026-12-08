@@ -277,7 +277,7 @@ public final class OriginDetailPanel {
         int scrollBottom = scrollBottom();
         int scrollAreaH = scrollAreaH();
         int maxScroll = maxScroll();
-        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
+        scrollOffset = Math.clamp(scrollOffset, 0, maxScroll);
 
         g.enableScissor(x + 1, scrollTop, x + w - 5, scrollBottom);
         int sy = scrollTop - scrollOffset;
@@ -434,7 +434,7 @@ public final class OriginDetailPanel {
 
     public boolean mouseScrolled(double mx, double my, double sy) {
         if (!inPanel(mx, my)) return false;
-        scrollOffset = Mth.clamp(scrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll());
+        scrollOffset = Math.clamp(scrollOffset + (sy > 0 ? -14 : 14), 0, maxScroll());
         return true;
     }
 
@@ -483,7 +483,7 @@ public final class OriginDetailPanel {
                                        int thumbH, int maxScroll) {
         int travel = scrollAreaH - thumbH;
         if (travel <= 0) { scrollOffset = 0; return; }
-        double frac = Mth.clamp((thumbTop - scrollTop) / travel, 0.0, 1.0);
+        double frac = Math.clamp((thumbTop - scrollTop) / travel, 0.0, 1.0);
         scrollOffset = (int) Math.round(frac * maxScroll);
     }
 }

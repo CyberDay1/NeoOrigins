@@ -13,7 +13,7 @@ import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.ObjectiveArgument;
@@ -44,7 +44,7 @@ import java.util.Set;
 public class OriginsCompatCommands {
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS =
-        (ctx, builder) -> SharedSuggestionProvider.suggestResource(
+        (ctx, builder) -> SuggestionContext.suggestResource(
             PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
 
     /**
@@ -270,7 +270,7 @@ public class OriginsCompatCommands {
 
     /** Suggest the scoreboard-style operators Apoli's /resource operation accepts. */
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_OPERATIONS =
-        (ctx, builder) -> SharedSuggestionProvider.suggest(
+        (ctx, builder) -> SuggestionContext.suggest(
             java.util.List.of("=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"), builder);
 
     /** Suggest only the resources the resolved target currently has (Apoli parity). */
@@ -278,10 +278,10 @@ public class OriginsCompatCommands {
         (ctx, builder) -> {
             try {
                 ServerPlayer p = EntityArgument.getPlayer(ctx, "target");
-                return SharedSuggestionProvider.suggest(
+                return SuggestionContext.suggest(
                     p.getData(CompatAttachments.resourceState()).getAll().keySet(), builder);
             } catch (Exception ignored) {
-                return SharedSuggestionProvider.suggestResource(
+                return SuggestionContext.suggestResource(
                     PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
             }
         };
@@ -383,7 +383,7 @@ public class OriginsCompatCommands {
         java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "target");
         Identifier resource = IdentifierArgument.getId(ctx, "resource");
         String op = StringArgumentType.getString(ctx, "operation");
-        net.minecraft.world.scores.ScoreHolder sourceHolder = ScoreHolderArgument.getName(ctx, "source");
+        net.minecraft.world.scores.ScoreHolder sourceHolder = ScoreHolderArgument.getName(ctx, "source", ScoreHolderArgument.EMPTY_WILDCARD);
         net.minecraft.world.scores.Objective objective = ObjectiveArgument.getObjective(ctx, "objective");
         String key = resource.toString();
 
@@ -609,7 +609,7 @@ public class OriginsCompatCommands {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCommand(CommandEvent event) {
         var original = event.getParseResults();
-        String input = original.getReader().getString();
+        String input = original.commandString();
         if (!LegacyCommandRewriter.needsRewrite(input)) return;
 
         // Never touch a command that already parses to an executable command.
@@ -618,26 +618,29 @@ public class OriginsCompatCommands {
         // commands (e.g. a player's `/attribute @p minecraft:armor ...`)
         // corrupted vanilla attribute commands for the whole pack — see
         // GitHub #92.
-        if (parsesCleanly(original)) return;
+        if (parsesCleanly(original.getParseResults())) return;
 
         String rewritten = LegacyCommandRewriter.rewrite(input);
         if (rewritten.equals(input)) return;
 
-        var dispatcher = original.getContext().getDispatcher();
-        var source = original.getContext().getSource();
-        var reparsed = dispatcher.parse(rewritten, source);
+        // 26.4: the event carries a ParseBox.Result parsed against a ParseContext,
+        // and the parse tree lives on Commands#parseBox, not a public dispatcher.
+        // Reparse with the same ParseContext so permissions and registries match.
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        var parseContext = original.getParseResults().getContext().getSource();
+        var reparsed = server.getCommands().parseBox().parse(rewritten, parseContext);
 
         // Only substitute when the rewrite actually yields a valid command.
         // If it still fails, leave the original so vanilla reports its own
         // error rather than a confusing rewritten one.
-        if (parsesCleanly(reparsed)) {
+        if (parsesCleanly(reparsed.getParseResults())) {
             event.setParseResults(reparsed);
         }
     }
 
     /** True when the parse resolved to a complete, executable command. */
-    private static boolean parsesCleanly(
-            com.mojang.brigadier.ParseResults<net.minecraft.commands.CommandSourceStack> pr) {
+    private static boolean parsesCleanly(com.mojang.brigadier.ParseResults<?> pr) {
         return parseFailure(pr) == null;
     }
 
@@ -647,8 +650,7 @@ public class OriginsCompatCommands {
      * {@code execute ... run} leaves the top-level context without a command,
      * so only the flattened chain can say whether anything executes.
      */
-    private static String parseFailure(
-            com.mojang.brigadier.ParseResults<net.minecraft.commands.CommandSourceStack> pr) {
+    private static <S> String parseFailure(com.mojang.brigadier.ParseResults<S> pr) {
         var error = Commands.getParseException(pr);
         if (error != null) return error.getMessage();
         if (ContextChain.tryFlatten(pr.getContext().build(pr.getReader().getString())).isEmpty()) {
@@ -680,8 +682,8 @@ public class OriginsCompatCommands {
         if (source.getServer() == null) return "no server to parse against";
         String stripped = command.startsWith("/") ? command.substring(1) : command;
         try {
-            return parseFailure(source.getServer().getCommands().getDispatcher()
-                .parse(stripped, source));
+            return parseFailure(source.getServer().getCommands().parseBox()
+                .parse(stripped, net.minecraft.commands.ParseContext.of(source)).getParseResults());
         } catch (Exception e) {
             return String.valueOf(e.getMessage());
         }
