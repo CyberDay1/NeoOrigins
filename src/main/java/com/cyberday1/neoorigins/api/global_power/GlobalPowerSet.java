@@ -3,9 +3,7 @@ package com.cyberday1.neoorigins.api.global_power;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 
@@ -72,8 +70,8 @@ public record GlobalPowerSet(
             if (entry.startsWith("#")) {
                 Identifier tagId = Identifier.tryParse(entry.substring(1));
                 if (tagId == null) continue;
-                TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, tagId);
-                if (BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)) return true;
+                // Through the compat matcher so a tag 26.4 removed still resolves.
+                if (com.cyberday1.neoorigins.compat.condition.EntityTypeMatcher.tag(tagId).test(type)) return true;
             } else {
                 Identifier litId = Identifier.tryParse(entry);
                 if (litId != null && litId.equals(key)) return true;

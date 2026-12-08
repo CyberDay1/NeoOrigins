@@ -395,8 +395,8 @@ public final class TargetConditionParser {
         String raw = json.has("tag") ? json.get("tag").getAsString() : null;
         if (raw == null || raw.isBlank()) return (t, a) -> true; // absent → always true (Apoli)
         String id = raw.startsWith("#") ? raw.substring(1) : raw;
-        TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse(id));
-        return (t, a) -> t.getType().getTags().anyMatch(tk -> tk.equals(tag));
+        var tag = EntityTypeMatcher.tag(Identifier.parse(id));
+        return (t, a) -> tag.test(t.getType());
     }
 
     /** target_group: vanilla mob-category tag (e.g. {@code monsters}). */

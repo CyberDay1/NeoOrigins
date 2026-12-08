@@ -2845,7 +2845,7 @@ public final class ConditionParser {
           : json.has("distance") ? json.get("distance").getAsDouble() : 16.0));
 
         List<net.minecraft.world.entity.EntityType<?>> types = new ArrayList<>();
-        List<TagKey<net.minecraft.world.entity.EntityType<?>>> typeTags = new ArrayList<>();
+        List<java.util.function.Predicate<net.minecraft.world.entity.EntityType<?>>> typeTags = new ArrayList<>();
         List<String> rawTypes = new ArrayList<>();
         if (json.has("entity_type") && json.get("entity_type").isJsonPrimitive()) {
             rawTypes.add(json.get("entity_type").getAsString());
@@ -2856,7 +2856,7 @@ public final class ConditionParser {
         for (String raw : rawTypes) {
             if (raw == null || raw.isBlank()) continue;
             if (raw.startsWith("#")) {
-                typeTags.add(TagKey.create(Registries.ENTITY_TYPE, Identifier.parse(raw.substring(1))));
+                typeTags.add(EntityTypeMatcher.tag(Identifier.parse(raw.substring(1))));
             } else {
                 var typeOpt = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(raw));
                 if (typeOpt.isEmpty()) {
@@ -2883,7 +2883,7 @@ public final class ConditionParser {
         final double dist = distance;
         final double distSq = distance * distance;
         final List<net.minecraft.world.entity.EntityType<?>> finalTypes = List.copyOf(types);
-        final List<TagKey<net.minecraft.world.entity.EntityType<?>>> finalTags = List.copyOf(typeTags);
+        final List<java.util.function.Predicate<net.minecraft.world.entity.EntityType<?>>> finalTags = List.copyOf(typeTags);
         final java.util.function.BiPredicate<ServerPlayer, net.minecraft.world.entity.Entity> finalBi = biCond;
         // Once the count passes this the comparison outcome is settled, so the
         // scan stops early — matters for a ">= 1" check in a crowded area.
@@ -2901,7 +2901,7 @@ public final class ConditionParser {
                     boolean typeMatch = false;
                     for (var t : finalTypes) if (entity.getType() == t) { typeMatch = true; break; }
                     if (!typeMatch) {
-                        for (var tag : finalTags) if (entity.getType().getTags().anyMatch(tk -> tk.equals(tag))) { typeMatch = true; break; }
+                        for (var tag : finalTags) if (tag.test(entity.getType())) { typeMatch = true; break; }
                     }
                     if (!typeMatch) continue;
                 }

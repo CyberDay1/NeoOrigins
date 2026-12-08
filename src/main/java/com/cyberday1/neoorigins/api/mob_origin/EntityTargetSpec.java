@@ -3,9 +3,7 @@ package com.cyberday1.neoorigins.api.mob_origin;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 
 import java.util.List;
@@ -49,8 +47,8 @@ public record EntityTargetSpec(
             return entityType.get().equals(key);
         }
         if (entityTag.isPresent()) {
-            TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, entityTag.get());
-            return BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag);
+            // Through the compat matcher so a tag 26.4 removed still resolves.
+            return com.cyberday1.neoorigins.compat.condition.EntityTypeMatcher.tag(entityTag.get()).test(type);
         }
         if (!entityTypes.isEmpty()) {
             Identifier key = BuiltInRegistries.ENTITY_TYPE.getKey(type);

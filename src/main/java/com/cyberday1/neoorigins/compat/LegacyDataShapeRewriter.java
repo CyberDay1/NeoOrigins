@@ -31,7 +31,9 @@ import java.util.Set;
  * provider needs its {@code type}. The {@code alternative} condition is now {@code any_of},
  * a tag entry names its tag under {@code items}, and a criterion's entity fields take a
  * loot condition, so a legacy condition list or bare entity predicate there is converted.
- * Item, block and entity tags get the ids 26.x renamed or split.
+ * Item, block, entity and fluid tags get the ids 26.x renamed or split: on 26.4
+ * that includes the flowing fluids folded into {@code water}/{@code lava} and the
+ * removed {@code freeze_immune_entity_types}/{@code ignores_poison_and_regen} tags.
  */
 public final class LegacyDataShapeRewriter {
 
@@ -416,15 +418,24 @@ public final class LegacyDataShapeRewriter {
 
     private static final String[][] TAG_DIRS = {
         {"tags/item/", "item"}, {"tags/items/", "item"}, {"tags/block/", "block"}, {"tags/blocks/", "block"},
-        {"tags/entity_type/", "entity_type"}, {"tags/entity_types/", "entity_type"}};
+        {"tags/entity_type/", "entity_type"}, {"tags/entity_types/", "entity_type"},
+        {"tags/fluid/", "fluid"}, {"tags/fluids/", "fluid"}};
 
     // Ids 26.x renamed or split. The legacy boat entity covered every wood, which is #minecraft:boat now.
+    // 26.4 merged the flowing fluids into their source fluid, renamed the freeze-immune tag and split
+    // ignores_poison_and_regen; a tag can only take a union, so that one maps to immune_to_regeneration,
+    // whose vanilla content (#undead) is exactly the old tag's (immune_to_poison adds spiders and nautili).
     private static final Map<String, Map<String, List<String>>> TAG_RENAMES = Map.of(
         "item", Map.of("minecraft:chain", List.of("minecraft:iron_chain")),
         "block", Map.of("minecraft:chain", List.of("minecraft:iron_chain")),
         "entity_type", Map.of(
             "minecraft:boat", List.of("#minecraft:boat"),
-            "minecraft:potion", List.of("minecraft:splash_potion", "minecraft:lingering_potion")));
+            "minecraft:potion", List.of("minecraft:splash_potion", "minecraft:lingering_potion"),
+            "#minecraft:freeze_immune_entity_types", List.of("#minecraft:immune_to_freezing"),
+            "#minecraft:ignores_poison_and_regen", List.of("#minecraft:immune_to_regeneration")),
+        "fluid", Map.of(
+            "minecraft:flowing_water", List.of("minecraft:water"),
+            "minecraft:flowing_lava", List.of("minecraft:lava")));
 
     @Nullable
     private static String tagKind(String path) {
@@ -448,6 +459,12 @@ public final class LegacyDataShapeRewriter {
         if (!(root instanceof JsonObject obj) || !(obj.get("values") instanceof JsonArray values)) return null;
         JsonArray out = new JsonArray();
         boolean changed = false;
+        // Plain ids already listed, so a merged id (flowing_water and water) is not listed twice.
+        Set<String> plain = new java.util.HashSet<>();
+        for (JsonElement value : values) {
+            String id = stringOrNull(value);
+            if (id != null) plain.add(id);
+        }
         for (JsonElement value : values) {
             JsonObject entry = value instanceof JsonObject o ? o : null;
             String id = entry != null ? stringOrNull(entry.get("id")) : stringOrNull(value);
@@ -459,7 +476,7 @@ public final class LegacyDataShapeRewriter {
             changed = true;
             for (String to : current) {
                 if (entry == null) {
-                    out.add(to);
+                    if (plain.add(to)) out.add(to);
                 } else {
                     JsonObject copy = entry.deepCopy();
                     copy.addProperty("id", to);
