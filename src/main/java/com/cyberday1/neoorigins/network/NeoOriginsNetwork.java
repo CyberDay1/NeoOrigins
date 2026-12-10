@@ -1374,12 +1374,8 @@ public class NeoOriginsNetwork {
                 && holder.config() instanceof com.cyberday1.neoorigins.compat.CompatPower.Config cc
                 && cc.cooldownTicks() > 0) {
             // Route B compat powers store cooldowns keyed by power ID string.
-            // Reverse-lookup the power ID from the data manager.
-            key = null;
-            for (var e : PowerDataManager.INSTANCE.getPowers().entrySet()) {
-                if (e.getValue() == holder) { key = e.getKey().toString(); break; }
-            }
-            if (key == null) return;
+            // (A reverse lookup through getPowers() missed them: they are injected.)
+            key = holder.id().toString();
             totalTicks = cc.cooldownTicks();
         } else {
             return;
