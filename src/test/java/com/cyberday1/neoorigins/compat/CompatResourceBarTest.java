@@ -1,8 +1,12 @@
 package com.cyberday1.neoorigins.compat;
 
+import com.cyberday1.neoorigins.client.ClientResourceState;
+import com.cyberday1.neoorigins.client.NeoOriginsClientConfig;
 import com.cyberday1.neoorigins.client.ResourceBarVisibility;
+import com.cyberday1.neoorigins.client.ResourceHudOverlay;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -24,7 +29,8 @@ import static org.mockito.Mockito.mockStatic;
 
 /**
  * Apoli-format {@code origins:resource} bars: one with a hud_render block is
- * drawn at any value, full and spent included, as Apoli draws it (Deano 12-10).
+ * drawn at any value, full and spent included, as Apoli draws it, and reads
+ * that block's label and color as origins:cooldown does since #161 (Deano 12-10).
  */
 class CompatResourceBarTest {
 
@@ -108,5 +114,36 @@ class CompatResourceBarTest {
         var entry = grantAndSync("testpack:mana", """
             { "type": "origins:resource", "min": 0, "max": 100, "start_value": 100 }""");
         assertFalse(entry.alwaysShow());
+    }
+
+    // ---- hud_render label and color ----
+
+    @Test
+    void anEmptyLabelDrawsNoNameLine() {
+        var entry = grantAndSync(MAIN, MAIN_JSON);
+        assertEquals("", entry.label(), "hud_render.label \"\" is the label");
+        boolean loaded = InMemoryConfig.loadIfAbsent(NeoOriginsClientConfig.SPEC);
+        try {
+            var res = new ClientResourceState.ResourceEntry(entry.value(), entry.min(), entry.max(), entry.label(),
+                entry.color(), entry.barIndex(), entry.iconIndex(), entry.spriteLocation(), entry.animated(),
+                entry.tint(), entry.tintEnd(), entry.alwaysShow(), entry.dynamic(), entry.textColor(), entry.textOutline());
+            assertFalse(ResourceHudOverlay.stackBar(MAIN, res, true).label(), "no name line is drawn or stacked");
+        } finally {
+            if (loaded) InMemoryConfig.unload(NeoOriginsClientConfig.SPEC);
+        }
+    }
+
+    @Test
+    void aLabelAndColourAreRead() {
+        var entry = grantAndSync("testpack:mana", """
+            { "type": "origins:resource", "min": 0, "max": 100, "hud_render": { "label": "Glow", "color": "#FF0000" } }""");
+        assertEquals("Glow", entry.label());
+        assertEquals(0xFFFF0000, entry.color());
+    }
+
+    @Test
+    void noLabelFallsBackToTheFileName() {
+        var entry = grantAndSync(MAIN, MAIN_JSON.replace("\"label\": \"\", ", ""));
+        assertEquals("Brilliance Main", entry.label());
     }
 }

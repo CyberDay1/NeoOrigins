@@ -217,7 +217,7 @@ public class ResourceHudOverlay {
      * it draws. The HUD editor builds its stack from this too, so a bar it
      * shows at a default position is where the HUD will draw it.
      */
-    static ResourceBarStacking.Bar stackBar(String key, ClientResourceState.ResourceEntry res, boolean drawn) {
+    public static ResourceBarStacking.Bar stackBar(String key, ClientResourceState.ResourceEntry res, boolean drawn) {
         BarFxManager.BarFx fx = BarFxManager.get(res.animated());
         ResourceBarStacking.Box box;
         if (fx != null && fx.frame() != null) box = ResourceBarStacking.Box.framed(fx.frameH());
