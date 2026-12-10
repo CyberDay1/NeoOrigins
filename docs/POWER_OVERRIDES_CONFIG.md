@@ -169,6 +169,11 @@ The tables below list every key the file offers, grouped as the file groups them
 |  | `cooldown_ticks` | `60` | 0 to 72000 |  |
 | `enderian_water_damage` | `damage_per_second` | `2.0` | 0 to 100 |  |
 |  | `include_rain` | `true` | true / false |  |
+| `enderian_projectile_dodge` | `chance` | `0.5` | 0 to 1 |  |
+|  | `teleport` | `true` | true / false |  |
+|  | `teleport_range` | `16` | 1 to 256 |  |
+
+`enderian_projectile_dodge` is Void Step. `chance = 0.0` turns the dodge off. With `teleport = false` a dodged projectile still does no damage, but the player is not moved. `teleport_range` caps how far the dodge teleport can carry the player.
 
 ### Enderite
 
