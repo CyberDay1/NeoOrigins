@@ -161,7 +161,7 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
                     }
                     if (hud.has("text_outline")) textOutline = hud.get("text_outline").getAsBoolean();
                     // Opt-in: keep the bar on-screen even at full value. By default the
-                    // HUD hides a full bar (Apoli convention); a regenerating meter that
+                    // HUD hides a full native bar once spent; a regenerating meter that
                     // sits at max is then invisible, so authors can force it visible.
                     if (hud.has("always_render")) alwaysShow = hud.get("always_render").getAsBoolean();
                     if (hud.has("dynamic")) dynamic = hud.get("dynamic").getAsBoolean();

@@ -14,9 +14,10 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
  * (mana, stamina, rage, etc.). Each bar's position can be customised
  * via the in-game HUD editor (keybind: Edit HUD).
  *
- * <p>Bars automatically hide when full and reappear when the resource
- * drops below maximum — but not before the resource has been spent once, so a
- * bar that starts at max is still discoverable. See {@link ResourceBarVisibility}.
+ * <p>Native bars hide when full and reappear when the resource drops below
+ * maximum, but not before the resource has been spent once, so a bar that
+ * starts at max is still discoverable. Apoli-format resource bars always draw
+ * and cooldown bars show while cooling. See {@link ResourceBarVisibility}.
  *
  * <p>Drawn as a GUI layer above every vanilla one, so the bars sit in front of
  * the hearts and armor icons rather than behind them (#166).
