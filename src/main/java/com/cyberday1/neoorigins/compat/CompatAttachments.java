@@ -396,6 +396,19 @@ public class CompatAttachments {
     }
 
     /**
+     * True when {@code powerId} has a visible HUD bar of its own, registered
+     * under its id (an active power's hud_render cooldown bar). The ability
+     * cluster then sends no cooldown for it, so the player sees one bar.
+     */
+    public static boolean drawsOwnCooldownBar(net.minecraft.server.level.ServerPlayer player, String powerId) {
+        if (com.cyberday1.neoorigins.config.ContentTogglesConfig.isResourceBarsDisabled()) return false;
+        ResourceMeta meta = getResourceMeta(powerId);
+        if (meta == null || meta.hidden()) return false;
+        var rcond = getResourceRenderCondition(powerId);
+        return rcond == null || rcond.test(player);
+    }
+
+    /**
      * Build and send a {@link com.cyberday1.neoorigins.network.payload.SyncResourcePayload}
      * containing all active resources for this player. Called every 10 ticks from
      * compat resource onTick, or on grant/revoke.
