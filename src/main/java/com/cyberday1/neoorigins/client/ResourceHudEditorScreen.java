@@ -37,7 +37,8 @@ import java.util.Set;
  * <p>Resource bars are drawn by the HUD's own {@link ResourceHudOverlay#drawBar}
  * and stacked as the HUD stacks them. A bar the HUD hides right now is still
  * shown, dimmed and parked above the stack, so it can be placed; it never moves
- * a bar the HUD draws.
+ * a bar the HUD draws. Only a bar dragged this session is pinned on close;
+ * the rest keep following the default stack.
  */
 public class ResourceHudEditorScreen extends Screen {
 
@@ -165,13 +166,25 @@ public class ResourceHudEditorScreen extends Screen {
      * come from the shared cluster layout.
      */
     private void rebuildWidgets(boolean fromCurrent) {
+        // A rebuild from current state (Split / Merge) keeps bars as they are on
+        // screen, since a bar's drag or resize is only written on close.
+        java.util.Map<String, Widget> current = new java.util.HashMap<>();
+        if (fromCurrent) {
+            for (Widget w : widgets) if (w.data() != null) current.put(w.id(), w);
+        }
         widgets.clear();
         // Bars with no saved spot get theirs from relayoutBars, as the HUD stacks them.
         for (var entry : ClientResourceState.getResources().entrySet()) {
+            Widget prev = current.get(entry.getKey());
             ResourceHudPositions.Pos saved = ResourceHudPositions.get(entry.getKey());
-            widgets.add(new Widget(entry.getKey(), entry.getValue(), null,
-                saved != null ? saved.xPct() : 0.0f, saved != null ? saved.yPct() : 0.0f,
-                ResourceHudPositions.getBarScale(entry.getKey()), false));
+            if (prev != null) {
+                widgets.add(new Widget(entry.getKey(), entry.getValue(), null,
+                    prev.xPct(), prev.yPct(), prev.scale(), false));
+            } else {
+                widgets.add(new Widget(entry.getKey(), entry.getValue(), null,
+                    saved != null ? saved.xPct() : 0.0f, saved != null ? saved.yPct() : 0.0f,
+                    ResourceHudPositions.getBarScale(entry.getKey()), false));
+            }
         }
         relayoutBars();
 
@@ -512,11 +525,16 @@ public class ResourceHudEditorScreen extends Screen {
         super.onClose();
     }
 
-    /** Writes this session's layout into {@link ResourceHudPositions} (no disk save). */
+    /**
+     * Writes this session's layout into {@link ResourceHudPositions} (no disk
+     * save). A bar gets a saved spot only if it was dragged this session; an
+     * untouched or only resized bar stays unpinned and keeps following the
+     * default stack (armor shift, gap closing). Every bar's size is kept.
+     */
     void commitLayout() {
         for (Widget w : widgets) {
             if (w.data() == null) continue;
-            ResourceHudPositions.set(w.id(), w.xPct(), w.yPct());
+            if (touched.contains(w.id())) ResourceHudPositions.set(w.id(), w.xPct(), w.yPct());
             ResourceHudPositions.setBarScale(w.id(), w.scale());
         }
         persistAbilityWidgets();
