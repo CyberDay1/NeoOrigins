@@ -20,9 +20,9 @@ Types on this page: [`js_custom`](#neooriginsjs_custom) · [`js_active`](#neoori
 
 These two types delegate power behavior to JavaScript handlers registered from a KubeJS script, either a `startup_scripts/` file, whose registrations survive a script reload, or a `server_scripts/` one, which has to re-register on each reload (see [KUBEJS.md](../KUBEJS.md#reload-behavior)). They only function when KubeJS is on the mod list: the power JSON references a `js_id`, and the script registers the matching handler via the `NeoOrigins.*` bindings. If no handler is registered for the id, the power is inert.
 
-> **1.21.1 vs 26.x:** `js_custom` and `js_active` are registered on 1.21.1, and on 26.1 from 2.2.24. KubeJS has no 26.2 or 26.3 build to compile against, so neither type exists there and a power file naming one is dropped at load.
+> **1.21.1 vs 26.x:** `js_custom` and `js_active` are registered on 1.21.1, and on 26.1 from 2.2.24. KubeJS has no 26.2, 26.3 or 26.4 build to compile against, so neither type exists there and a power file naming one is dropped at load.
 
-They are registered on 1.21.1 and, from 2.2.24, on 26.1. They are absent from the 26.2 and 26.3 builds because KubeJS itself has no release for either to build against, and a power file naming an unregistered type is dropped whole at load. See [KUBEJS.md](../KUBEJS.md).
+They are registered on 1.21.1 and, from 2.2.24, on 26.1. They are absent from the 26.2, 26.3 and 26.4 builds because KubeJS itself has no release for any of them to build against, and a power file naming an unregistered type is dropped whole at load. See [KUBEJS.md](../KUBEJS.md).
 
 ---
 

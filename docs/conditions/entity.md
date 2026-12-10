@@ -446,7 +446,7 @@ Numeric comparison against how far a fluid comes up the entity, in blocks, measu
 <a id="naming-a-fluid"></a>
 **Naming a fluid.** `"minecraft:water"` and `"minecraft:lava"` test water and lava. Any other value is matched by fluid type, the way NeoForge tracks fluids on an entity, so a fluid's still and flowing forms count alike. It matches the fluid with that id, the fluid type with that id, and every fluid in the fluid tag with that id, since Origins packs name a tag here without a `#`. A `#` prefix (`"#c:honey"`) names the tag alone. A value without a namespace gets `minecraft:`. A value that names no fluid, fluid type or fluid tag matches nothing, and a value that is not a resource location makes the condition false with a compat warning.
 
-> **1.21.1 vs 26.x:** modded fluids are seen on 1.21.1 and 26.3; on 26.1 this needs NeoForge 26.1.2.99 or later and on 26.2 NeoForge 26.2.0.50-beta or later. Older 26.1 and 26.2 builds track only fluids in the `minecraft:water` and `minecraft:lava` tags on the entity, so there both conditions see only those.
+> **1.21.1 vs 26.x:** modded fluids are seen on 1.21.1, 26.3 and 26.4; on 26.1 this needs NeoForge 26.1.2.99 or later and on 26.2 NeoForge 26.2.0.50-beta or later. Older 26.1 and 26.2 builds track only fluids in the `minecraft:water` and `minecraft:lava` tags on the entity, so there both conditions see only those.
 
 ## `neoorigins:temperature`
 
