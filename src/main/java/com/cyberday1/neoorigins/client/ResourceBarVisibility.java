@@ -24,6 +24,13 @@ public final class ResourceBarVisibility {
      */
     private static final Set<String> SPENT = ConcurrentHashMap.newKeySet();
 
+    /** {@code cooldownReady} of a resource bar: the spend rule below applies. */
+    public static final int NOT_COOLDOWN = 0;
+    /** A cooldown bar that is full when ready (an active power's hud_render bar). */
+    public static final int READY_AT_MAX = 1;
+    /** A cooldown bar that is empty when ready (origins:cooldown, an inverted active bar). */
+    public static final int READY_AT_MIN = 2;
+
     private ResourceBarVisibility() {}
 
     /**
@@ -35,9 +42,25 @@ public final class ResourceBarVisibility {
         return alwaysShow || fraction < 1.0f || !spent;
     }
 
+    /**
+     * The draw rule with cooldown bars: as Apoli does, a cooldown bar shows only
+     * while cooling down, so it hides whenever it sits at its ready end.
+     */
+    public static boolean shouldDraw(boolean alwaysShow, float fraction, boolean spent, int cooldownReady) {
+        if (alwaysShow) return true;
+        if (cooldownReady == READY_AT_MAX) return fraction < 1.0f;
+        if (cooldownReady == READY_AT_MIN) return fraction > 0.0f;
+        return shouldDraw(false, fraction, spent);
+    }
+
     /** {@link #shouldDraw(boolean, float, boolean)} against the live spend memory. */
     public static boolean shouldDraw(String key, boolean alwaysShow, float fraction) {
         return shouldDraw(alwaysShow, fraction, hasBeenSpent(key));
+    }
+
+    /** {@link #shouldDraw(boolean, float, boolean, int)} against the live spend memory. */
+    public static boolean shouldDraw(String key, boolean alwaysShow, float fraction, int cooldownReady) {
+        return shouldDraw(alwaysShow, fraction, hasBeenSpent(key), cooldownReady);
     }
 
     /**

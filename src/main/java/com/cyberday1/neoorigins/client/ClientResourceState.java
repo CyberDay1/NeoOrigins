@@ -18,7 +18,18 @@ public class ClientResourceState {
     public record ResourceEntry(int value, int min, int max, String label, int color,
                                 int barIndex, int iconIndex, String spriteLocation,
                                 String animated, int tint, int tintEnd, boolean alwaysShow,
-                                boolean dynamic, int textColor, boolean textOutline) {
+                                boolean dynamic, int textColor, boolean textOutline,
+                                int cooldownReady) {
+        /** A resource bar, not a cooldown bar. */
+        public ResourceEntry(int value, int min, int max, String label, int color,
+                             int barIndex, int iconIndex, String spriteLocation,
+                             String animated, int tint, int tintEnd, boolean alwaysShow,
+                             boolean dynamic, int textColor, boolean textOutline) {
+            this(value, min, max, label, color, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline,
+                ResourceBarVisibility.NOT_COOLDOWN);
+        }
+
         public float fraction() {
             int range = max - min;
             if (range <= 0) return 1.0f;
@@ -55,7 +66,7 @@ public class ClientResourceState {
             var v = incoming.get(key);
             ResourceEntry entry = new ResourceEntry(v.value(), v.min(), v.max(), v.label(), v.color(),
                 v.barIndex(), v.iconIndex(), v.spriteLocation(), v.animated(), v.tint(), v.tintEnd(), v.alwaysShow(), v.dynamic(),
-                v.textColor(), v.textOutline());
+                v.textColor(), v.textOutline(), v.cooldownReady());
             resources.put(key, entry);
             ResourceBarVisibility.observe(key, entry.fraction());
         }
@@ -87,7 +98,7 @@ public class ClientResourceState {
             int max = dynMax != null ? dynMax : old.max();
             ResourceEntry entry = new ResourceEntry(e.getValue(), old.min(), max, old.label(),
                 old.color(), old.barIndex(), old.iconIndex(), old.spriteLocation(), old.animated(), old.tint(), old.tintEnd(), old.alwaysShow(), old.dynamic(),
-                old.textColor(), old.textOutline());
+                old.textColor(), old.textOutline(), old.cooldownReady());
             resources.put(e.getKey(), entry);
             ResourceBarVisibility.observe(e.getKey(), entry.fraction());
         }
