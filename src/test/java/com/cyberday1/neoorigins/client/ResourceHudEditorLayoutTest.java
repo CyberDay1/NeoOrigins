@@ -24,6 +24,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -32,8 +33,9 @@ import static org.mockito.ArgumentMatchers.eq;
  * The real HUD editor, without a window, against the HUD's own layout: bars
  * the HUD draws sit where the HUD draws them, a bar the HUD hides is shown
  * dimmed without moving the others, every bar is drawn by the overlay's own
- * per-bar code with the client's label and value switches, and a click on any
- * drawn part of a bar grabs it (Deano 12-10).
+ * per-bar code with the client's label and value switches, a click on any
+ * drawn part of a bar grabs it, and closing pins only the bars dragged
+ * (Deano 12-10).
  */
 class ResourceHudEditorLayoutTest {
 
@@ -84,6 +86,15 @@ class ResourceHudEditorLayoutTest {
         }
 
         Font textFont() { return font; }
+
+        void pressSplit() {
+            children().stream()
+                .filter(c -> c instanceof net.minecraft.client.gui.components.Button b
+                    && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    && t.getKey().equals("screen.neoorigins.hud_editor.split"))
+                .map(c -> (net.minecraft.client.gui.components.Button) c)
+                .findFirst().orElseThrow().onPress(left(0, 0));
+        }
     }
 
     static SyncResourcePayload.Entry sprite(int value, String label) {
@@ -192,5 +203,62 @@ class ResourceHudEditorLayoutTest {
         e.relayoutBars();
         assertEquals(ResourceHudOverlay.defaultBaseY(0, H), e.barAnchor(TOP)[1],
             "TOP drops into the slot LOW left, as the HUD will draw it");
+    }
+
+    // ---- closing pins only what was dragged ----
+
+    @Test
+    void closingWithoutMovingAnythingPinsNoBar() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        e.mouseClicked(left(e.barAnchor(TOP)[0] + 5, e.barAnchor(TOP)[1]), false);  // a click, no drag
+        e.commitLayout();
+        for (String k : List.of(LOW, MID, TOP)) assertNull(ResourceHudPositions.get(k), k + " keeps following the stack");
+    }
+
+    @Test
+    void closingPinsOnlyTheBarThatWasDragged() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        int[] top = e.barAnchor(TOP);
+        e.mouseClicked(left(top[0] + 5, top[1]), false);
+        e.mouseDragged(left(top[0] + 25, top[1] - 30), 20, -30);
+        e.mouseReleased(left(top[0] + 25, top[1] - 30));
+        e.commitLayout();
+        assertNotNull(ResourceHudPositions.get(TOP), "the dragged bar keeps its spot");
+        assertNull(ResourceHudPositions.get(LOW));
+        assertNull(ResourceHudPositions.get(MID));
+    }
+
+    @Test
+    void aBarOnlyResizedKeepsItsSizeAndStaysInTheStack() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        int[] low = e.barAnchor(LOW);
+        assertTrue(e.mouseScrolled(low[0] + 5, low[1], 0, 1));
+        e.commitLayout();
+        assertNull(ResourceHudPositions.get(LOW), "resizing alone does not pin");
+        assertEquals(1.25f, ResourceHudPositions.getBarScale(LOW));
+        assertArrayEquals(at(hud().get(0)), low, "and the HUD still stacks it at the base");
+    }
+
+    @Test
+    void splittingTheClusterKeepsADraggedBarWhereItWasDropped() {
+        threeBarsMiddleHidden();
+        boolean wasSplit = ResourceHudPositions.isSplitCooldown();
+        try {
+            ResourceHudPositions.setSplitCooldown(false);
+            Editor e = new Editor();
+            int[] top = e.barAnchor(TOP);
+            e.mouseClicked(left(top[0] + 5, top[1]), false);
+            e.mouseDragged(left(top[0] + 25, top[1] - 30), 20, -30);
+            e.mouseReleased(left(top[0] + 25, top[1] - 30));
+            e.pressSplit();
+            assertArrayEquals(new int[]{top[0] + 20, top[1] - 30}, e.barAnchor(TOP));
+        } finally {
+            ResourceHudPositions.setSplitCooldown(wasSplit);
+            ResourceHudPositions.removeByPrefix(CooldownClusterLayout.SLOT_KEY_PREFIX);
+            ResourceHudPositions.remove(CooldownHudOverlay.POSITION_KEY);
+        }
     }
 }
