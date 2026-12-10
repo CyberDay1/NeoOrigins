@@ -674,9 +674,9 @@ public final class BuiltinConditions {
                         .doc("Entity condition that activates climbing; absent → always active."),
                     new FieldSpec("hold_condition", FormFieldSpec.Kind.REF, false)
                         .ref("condition.schema.json")
-                        .doc("Entity condition that keeps an active climb going after `condition` stops (evaluated while airborne); absent → hold until touchdown."),
+                        .doc("Entity condition that must also pass for the climb to continue during the 5-tick grace after `condition` fails (evaluated while airborne); absent → the grace runs its full 5 ticks."),
                     new FieldSpec("allow_holding", FormFieldSpec.Kind.BOOLEAN, false).def(true)
-                        .doc("Whether an active climb may persist after `condition` stops (default true).")));
+                        .doc("Whether an active climb gets the 5-tick grace after `condition` fails (default true). The climb continues for up to 5 ticks (a quarter second), which smooths conditions that flicker such as collided_horizontally; Apoli stops at once.")));
         // in_block_anywhere — Apoli semantics: count block positions overlapped by
         // the player's bounding box that match, compared via comparison/compare_to.
         define("in_block_anywhere",
