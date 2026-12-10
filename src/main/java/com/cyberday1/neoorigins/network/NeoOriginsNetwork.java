@@ -1423,18 +1423,17 @@ public class NeoOriginsNetwork {
                 && holder.config() instanceof com.cyberday1.neoorigins.compat.CompatPower.Config cc
                 && cc.cooldownTicks() > 0) {
             // Route B compat powers store cooldowns keyed by power ID string.
-            // Reverse-lookup the power ID from the data manager.
-            key = null;
-            for (var e : PowerDataManager.INSTANCE.getPowers().entrySet()) {
-                if (e.getValue() == holder) { key = e.getKey().toString(); break; }
-            }
-            if (key == null) return;
+            // (A reverse lookup through getPowers() missed them: they are injected.)
+            key = holder.id().toString();
             totalTicks = cc.cooldownTicks();
         } else {
             return;
         }
 
         if (totalOverride >= 0) totalTicks = totalOverride;
+        // A power whose hud_render draws its own cooldown bar would otherwise
+        // show a second bar in the ability cluster, on the same row.
+        if (com.cyberday1.neoorigins.compat.CompatAttachments.drawsOwnCooldownBar(sp, holder.id().toString())) return;
         PlayerOriginData data = sp.getData(OriginAttachments.originData());
         int remaining = data.remainingCooldown(key, sp.tickCount);
         if (remaining > 0) {
