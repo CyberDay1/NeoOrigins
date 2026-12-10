@@ -1,0 +1,137 @@
+package com.cyberday1.neoorigins.compat;
+
+import com.cyberday1.neoorigins.attachment.OriginAttachments;
+import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.network.payload.SyncResourceValuesPayload;
+import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
+import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mockStatic;
+
+/**
+ * Compat cooldown bars (an active power's hud_render, and origins:cooldown)
+ * as the client sees them: a value on every tick the cooldown moves, as
+ * Apoli's client-side progress does (Deano 12-10).
+ */
+class CompatCooldownBarTest {
+
+    static final String TRIGGER = "deanos_origins:multi_stanced_trigger";
+    static final String TIMER = "testpack:shot_timer";
+
+    static final String TRIGGER_JSON = """
+        { "type": "origins:active_self",
+          "entity_action": { "type": "origins:set_resource", "resource": "deanos_origins:multi_stanced_toggle", "value": 1 },
+          "cooldown": 60,
+          "hud_render": { "should_render": true, "sprite_location": "origins:textures/gui/community/huang/resource_bar_02.png", "bar_index": 1 } }""";
+
+    static final String TIMER_JSON = """
+        { "type": "origins:cooldown", "cooldown": 40, "hud_render": { "bar_index": 2 } }""";
+
+    private MockedStatic<PacketDistributor> packets;
+    private MockedStatic<ContentTogglesConfig> toggles;
+    private final List<CustomPacketPayload> sent = new ArrayList<>();
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        LegacyPowerTypeAliases.bootstrap();
+    }
+
+    @BeforeEach
+    void rig() {
+        packets = mockStatic(PacketDistributor.class);
+        packets.when(() -> PacketDistributor.sendToPlayer(any(ServerPlayer.class), any(CustomPacketPayload.class), any(CustomPacketPayload[].class)))
+            .thenAnswer(inv -> { sent.add(inv.getArgument(1)); return null; });
+        toggles = mockStatic(ContentTogglesConfig.class);
+    }
+
+    @AfterEach
+    void tearDown() {
+        toggles.close();
+        packets.close();
+        CompatAttachments.clearResourceMeta();
+        CompatAttachments.clearCooldownDurations();
+    }
+
+    static CompatPower.Config compile(String id, String body) {
+        JsonObject json = JsonParser.parseString(body).getAsJsonObject();
+        OriginsFormatDetector.canonicalizePowerType(json);
+        String type = OriginsFormatDetector.salvageLegacyPowerSpelling(json);
+        var cfg = OriginsCompatPowerLoader.compileForTest(Identifier.parse(id), type, json);
+        assertNotNull(cfg, id + " did not compile");
+        return cfg;
+    }
+
+    /** Ticks the power and returns the bar value each tick's value packet carried (null = none sent). */
+    private List<Integer> tickAndCollect(CompatPower.Config cfg, ServerPlayer sp, String key, int ticks) {
+        List<Integer> seen = new ArrayList<>();
+        for (int t = 0; t < ticks; t++) {
+            sp.tickCount++;
+            cfg.onTick().accept(sp);
+            Integer v = null;
+            for (var p : sent) {
+                if (p instanceof SyncResourceValuesPayload vp && vp.values().containsKey(key)) v = vp.values().get(key);
+            }
+            seen.add(v);
+            sent.clear();
+        }
+        return seen;
+    }
+
+    @Test
+    void anActiveCooldownBarReachesTheClientOnEveryTickItChanges() {
+        var cfg = compile(TRIGGER, TRIGGER_JSON);
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        sp.tickCount = 1;
+        cfg.onGranted().accept(sp);
+        cfg.onTick().accept(sp);          // settle: ready, value at max
+        sent.clear();
+        sp.getData(OriginAttachments.originData()).setCooldown(TRIGGER, sp.tickCount, 60);
+
+        List<Integer> seen = tickAndCollect(cfg, sp, TRIGGER, 70);
+        for (int t = 0; t < 60; t++) {
+            assertEquals(t + 1, seen.get(t), "tick " + (t + 1) + " of the cooldown: " + seen);
+        }
+        for (int t = 60; t < 70; t++) {
+            assertEquals(null, seen.get(t), "nothing moves once ready, so nothing is sent: " + seen);
+        }
+    }
+
+    @Test
+    void anOriginsCooldownBarReachesTheClientOnEveryTickItChanges() {
+        var cfg = compile(TIMER, TIMER_JSON);
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        cfg.onGranted().accept(sp);
+        cfg.onTick().accept(sp);
+        sent.clear();
+        sp.getData(CompatAttachments.resourceState()).set(TIMER, 40);   // what trigger_cooldown arms
+
+        List<Integer> seen = tickAndCollect(cfg, sp, TIMER, 45);
+        for (int t = 0; t < 40; t++) {
+            assertEquals(39 - t, seen.get(t), "tick " + (t + 1) + " of the countdown: " + seen);
+        }
+        for (int t = 40; t < 45; t++) {
+            assertEquals(null, seen.get(t), seen.toString());
+        }
+    }
+}
