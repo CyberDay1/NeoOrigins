@@ -1,13 +1,18 @@
 package com.cyberday1.neoorigins.compat;
 
+import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
+import com.cyberday1.neoorigins.network.payload.SyncCooldownPayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourceValuesPayload;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
@@ -25,12 +30,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
 
 /**
  * Compat cooldown bars (an active power's hud_render, and origins:cooldown)
  * as the client sees them: a value on every tick the cooldown moves, as
- * Apoli's client-side progress does (Deano 12-10).
+ * Apoli's client-side progress does, and no second bar in the ability
+ * cluster for a power that draws its own (Deano 12-10).
  */
 class CompatCooldownBarTest {
 
@@ -132,6 +139,48 @@ class CompatCooldownBarTest {
         }
         for (int t = 40; t < 45; t++) {
             assertEquals(null, seen.get(t), seen.toString());
+        }
+    }
+
+    // ---- one bar per power: the cluster stays out of a power with its own bar ----
+
+    static final String PLAIN = "testpack:plain_blink";
+    static final String PLAIN_JSON = """
+        { "type": "origins:active_self", "entity_action": { "type": "origins:heal", "amount": 1 }, "cooldown": 60 }""";
+    static final String HIDDEN = "testpack:hidden_bar_blink";
+    static final String HIDDEN_JSON = """
+        { "type": "origins:active_self", "entity_action": { "type": "origins:heal", "amount": 1 }, "cooldown": 60,
+          "hud_render": { "should_render": false } }""";
+
+    private static PowerHolder<?> holder(String id, CompatPower.Config cfg) {
+        return new PowerHolder<>(Identifier.parse(id), CompatPower.INSTANCE, cfg,
+            Component.literal(id), Component.empty());
+    }
+
+    /** Slots of the cluster cooldowns sent when each power starts its cooldown. */
+    private List<Integer> clusterCooldownsFor(ServerPlayer sp, String powerId) {
+        sent.clear();
+        sp.getData(OriginAttachments.originData()).setCooldown(powerId, sp.tickCount, 60);
+        NeoOriginsNetwork.syncCooldownForPower(sp, powerId, 60);
+        List<Integer> slots = new ArrayList<>();
+        for (var p : sent) if (p instanceof SyncCooldownPayload c) slots.add(c.slot());
+        return slots;
+    }
+
+    @Test
+    void aPowerWithItsOwnBarSendsNoClusterCooldown() {
+        var withBar = compile(TRIGGER, TRIGGER_JSON);
+        var plain = compile(PLAIN, PLAIN_JSON);
+        var hidden = compile(HIDDEN, HIDDEN_JSON);
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        var holders = List.<PowerHolder<?>>of(holder(TRIGGER, withBar), holder(PLAIN, plain), holder(HIDDEN, hidden));
+        try (var active = mockStatic(ActiveOriginService.class, CALLS_REAL_METHODS)) {
+            active.when(() -> ActiveOriginService.activePowers(sp)).thenReturn(holders);
+            active.when(() -> ActiveOriginService.activeClassPowers(sp)).thenReturn(List.of());
+
+            assertEquals(List.of(), clusterCooldownsFor(sp, TRIGGER), "the hud_render bar is the only bar");
+            assertEquals(List.of(1), clusterCooldownsFor(sp, PLAIN), "no bar of its own: the cluster cell shows it");
+            assertEquals(List.of(2), clusterCooldownsFor(sp, HIDDEN), "should_render false draws no bar, so the cluster does");
         }
     }
 }
