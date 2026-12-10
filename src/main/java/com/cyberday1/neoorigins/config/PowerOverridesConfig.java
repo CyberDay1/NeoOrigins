@@ -184,6 +184,7 @@ public final class PowerOverridesConfig {
         // ── Enderian ──
         p("enderian_teleport");         f("range", 50.0, 1, 256); fi("cooldown_ticks", 60, 0, 72000); ep();
         p("enderian_water_damage");     f("damage_per_second", 2.0, 0, 100); fb("include_rain", true); ep();
+        p("enderian_projectile_dodge"); f("chance", 0.5, 0, 1); fb("teleport", true); fi("teleport_range", 16, 1, 256); ep();
 
         // ── Enderite ──
         p("enderite_teleport");         f("range", 32.0, 1, 256); fi("cooldown_ticks", 60, 0, 72000); ep();
