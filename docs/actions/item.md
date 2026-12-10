@@ -10,7 +10,11 @@ permalink: /actions/item
 
 Actions that run on an item stack.
 
-Item actions operate on a single `ItemStack` and are used inside `equipped_item_action`, `modify_inventory`, and other per-stack contexts. They use the `ItemActionParser` verb set.
+Item actions operate on a single `ItemStack` and are used inside `equipped_item_action`, `modify_inventory`, the `item_action` of `action_on_event`, and other per-stack contexts. They use the `ItemActionParser` verb set.
+
+Where the context has one, the action also knows the player holding the stack (the holder). Only `holder_action` uses it.
+
+An unsupported item action type does nothing and logs one warning per type at load.
 
 ## `neoorigins:merge_nbt`
 
@@ -107,3 +111,40 @@ Conditional item action dispatch.
 | `condition` | item condition | no | always true | Guard; an absent condition passes |
 | `if_action` | item action | no | noop | Runs when condition passes. Object only |
 | `else_action` | item action | no | noop | Runs when condition fails. Object only |
+
+## `neoorigins:if_else_list` (item)
+
+Walks `actions` in order and runs the action of the first entry whose condition passes. Later entries are skipped, even if they would also pass.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `actions` | array of entries | no | empty | Each entry is `{ "condition": <item condition>, "action": <item action> }`. An entry with no condition always passes |
+
+## `neoorigins:holder_action`
+
+Runs an entity action on the player holding the stack. Any entity action works here, including `change_resource`, `heal` and `execute_command`.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `action` | entity action | no | noop | Runs on the holder. Without it the verb does nothing |
+
+Does nothing where there is no holder.
+
+**Example: a resource gain that depends on what was eaten**
+```json
+{
+  "type": "origins:action_on_item_use",
+  "trigger": "finish",
+  "item_action": {
+    "type": "origins:if_else_list",
+    "actions": [
+      { "condition": { "type": "origins:ingredient", "ingredient": { "item": "minecraft:glow_berries" } },
+        "action": { "type": "origins:holder_action",
+          "action": { "type": "origins:change_resource", "resource": "mypack:brilliance", "change": 5 } } },
+      { "condition": { "type": "origins:ingredient", "ingredient": { "item": "minecraft:bread" } },
+        "action": { "type": "origins:holder_action",
+          "action": { "type": "origins:change_resource", "resource": "mypack:brilliance", "change": 30 } } }
+    ]
+  }
+}
+```

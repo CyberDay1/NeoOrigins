@@ -41,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   "event": "food_eaten",
  *   "condition": { ... optional EntityCondition ... },
  *   "entity_action": { ... optional side-effect action ... },
+ *   "item_action": { ... optional item action on the event's stack ... },
  *   "modifier": { ... optional FloatModifier (or array of them) ... },
  *   "power": "neoorigins:ground_slam"  // POWER_ACTIVATED only: id or array of ids
  * }
@@ -102,6 +103,12 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         // no item, mirroring the block_condition / hands gates. Ignored on
         // events that don't carry an item.
         java.util.Optional<com.cyberday1.neoorigins.compat.condition.ItemCondition> itemCondition,
+        // Optional item action run on the event's stack, with the player as
+        // holder, just before entity_action (Apoli's action_on_item_use order).
+        // Origins packs put the per-item branching here (if_else_list +
+        // holder_action); it used to be dropped by the translator and codec.
+        // Skipped when the context carries no item.
+        java.util.Optional<com.cyberday1.neoorigins.compat.action.ItemAction> itemAction,
         // Post-cleanse grace window in level ticks. When >0 AND the action
         // successfully cancels an EFFECT_APPLIED event (sets DO_NOT_APPLY),
         // grant `immunityTicks` ticks of full immunity to the same effect id
@@ -123,10 +130,24 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         String type
     ) implements PowerConfiguration {
 
+        /** The pre-{@code item_action} shape, kept so existing callers compile. */
+        public Config(EventPowerIndex.Event event, EntityCondition condition, EntityAction action,
+                      FloatModifier modifier,
+                      java.util.Optional<java.util.function.BiPredicate<ServerPlayer, net.minecraft.core.BlockPos>> blockCondition,
+                      java.util.Optional<net.minecraft.resources.ResourceLocation> effect,
+                      java.util.Optional<net.minecraft.tags.TagKey<net.minecraft.world.effect.MobEffect>> effectTag,
+                      java.util.Optional<java.util.Set<net.minecraft.resources.ResourceLocation>> powerFilter,
+                      java.util.Optional<java.util.Set<net.minecraft.world.InteractionHand>> hands,
+                      java.util.Optional<com.cyberday1.neoorigins.compat.condition.ItemCondition> itemCondition,
+                      int immunityTicks, int cooldownTicks, String powerId, String type) {
+            this(event, condition, action, modifier, blockCondition, effect, effectTag, powerFilter, hands,
+                itemCondition, java.util.Optional.empty(), immunityTicks, cooldownTicks, powerId, type);
+        }
+
         /** The same config under another power id. */
         public Config withPowerId(String id) {
             return new Config(event, condition, action, modifier, blockCondition, effect, effectTag,
-                powerFilter, hands, itemCondition, immunityTicks, cooldownTicks, id, type);
+                powerFilter, hands, itemCondition, itemAction, immunityTicks, cooldownTicks, id, type);
         }
 
         public static final Codec<Config> CODEC = new Codec<>() {
@@ -264,9 +285,19 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
                             .parse(obj.getAsJsonObject("item_condition")))
                         : java.util.Optional.empty();
 
+                // Optional item_action: run on the event's stack before the
+                // entity action. Parsed with the same ItemActionParser
+                // equipped_item_action / modify_inventory use.
+                java.util.Optional<com.cyberday1.neoorigins.compat.action.ItemAction> itemAct =
+                    (obj.has("item_action") && obj.get("item_action").isJsonObject())
+                        ? java.util.Optional.of(com.cyberday1.neoorigins.compat.action.ItemActionParser
+                            .parse(obj.getAsJsonObject("item_action"), obj))
+                        : java.util.Optional.empty();
+
                 return DataResult.success(Pair.of(
                     new Config(ev, cond, action, modifier, blockCond,
-                        effectFilter, effectTagFilter, powerFilter, handFilter, itemCond, immunity, cooldown, pid, t),
+                        effectFilter, effectTagFilter, powerFilter, handFilter, itemCond, itemAct,
+                        immunity, cooldown, pid, t),
                     ops.empty()));
             }
 
@@ -322,8 +353,8 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
         EventPowerIndex.Token actionTok = null;
         EventPowerIndex.Token modTok = null;
 
-        // Register the side-effect path if an action was declared.
-        if (config.action() != EntityAction.noop()) {
+        // Register the side-effect path if an entity or item action was declared.
+        if (config.action() != EntityAction.noop() || config.itemAction().isPresent()) {
             EventPowerIndex.Handler handler = (sp, ctx) -> {
                 try {
                     if (gate != null && !gate.isConditionSatisfied(sp)) return;
@@ -396,6 +427,15 @@ public class ActionOnEventPower extends PowerType<ActionOnEventPower.Config> {
                                 && cdData.getCustomFloat(cooldownKey(config), 0) > 0) return;
                         // A trigger_cooldown on this power gates it too (#163).
                         if (cdData.isOnCooldown(sp, config.powerId())) return;
+                    }
+                    // item_action first, on the event's stack, then entity_action:
+                    // Apoli's ActionOnItemUsePowerType order. On item_use_finish
+                    // the stack is NeoForge's copy from before the use, so an
+                    // item action that edits it (consume, set_count) changes
+                    // nothing the player keeps.
+                    if (config.itemAction().isPresent()) {
+                        net.minecraft.world.item.ItemStack used = extractItemStack(ctx);
+                        if (used != null) config.itemAction().get().execute(used, sp);
                     }
                     config.action().execute(sp);
                     if (config.cooldownTicks() > 0) {

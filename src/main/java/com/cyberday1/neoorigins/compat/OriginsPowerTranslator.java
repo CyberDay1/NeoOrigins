@@ -792,7 +792,7 @@ public final class OriginsPowerTranslator {
     /**
      * Translates {@code origins:action_on_item_use} to
      * {@code neoorigins:action_on_event}.
-     * Carries over entity_action, condition, and item_condition.
+     * Carries over entity_action, item_action, condition, and item_condition.
      *
      * <p>Apoli's {@code trigger} field (enum {@code TriggerType}) selects when
      * the action fires during item use:
@@ -817,6 +817,8 @@ public final class OriginsPowerTranslator {
         String event = "finish".equals(trigger) ? "item_use_finish" : "item_use";
         out.addProperty("event", event);
         if (src.has("entity_action"))   out.add("entity_action", src.get("entity_action"));
+        // item_action runs on the used stack before entity_action (Apoli order).
+        if (src.has("item_action"))     out.add("item_action", src.get("item_action"));
         if (src.has("condition"))       out.add("condition", src.get("condition"));
         if (src.has("item_condition"))  out.add("item_condition", src.get("item_condition"));
         return Optional.of(out);

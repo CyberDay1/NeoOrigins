@@ -17,6 +17,7 @@ a section below.
   "event": "<KEY>",
   "condition": { ... },          // optional: entity-side gate (object, or array = all must pass)
   "entity_action": { ... },      // for action-style events
+  "item_action": { ... },        // optional: item action on the event's stack (item-carrying events only)
   "modifier": { ... },           // for MOD_* events (object or array); chains with other registered modifiers
   "block_condition": { ... },    // optional: block-side gate (block events only)
   "item_condition": { ... },     // optional: item gate (item-carrying events only)
@@ -43,7 +44,8 @@ shape.
 **Action-path gates.** The `entity_action` runs only when every configured
 gate passes, checked in this order: the `effect` / `effect_tag` filter
 (`effect_applied`), the `power` filter (`power_activated`), `condition`,
-`hands`, `item_condition`, `block_condition`, then `cooldown_ticks`. The
+`hands`, `item_condition`, `block_condition`, then `cooldown_ticks`. When they
+all pass, `item_action` runs first and `entity_action` second. The
 **modifier path consults only `condition`**; `block_condition`,
 `item_condition`, `hands` and `cooldown_ticks` have no effect on `modifier`.
 
@@ -78,6 +80,11 @@ entity's remaining stack on `item_pickup` (empty after a full pickup; see that
 section), the totem about to be used on `totem_use`, and the stack in the
 interacting hand on `block_use`, `entity_use` and `villager_interact`. On an event with no item (or an empty
 stack) the gate fails closed.
+
+`item_action` is an item action (see [Item actions](actions/item.md)) run on
+that same stack, with the player as its holder, so `holder_action` can run
+an entity action on them. On an event with no item it is skipped and
+`entity_action` still runs.
 
 `hands` (or `hand`) takes `"main_hand"` / `"off_hand"` (also `"mainhand"` /
 `"offhand"`), as a single string or an array. Only the `block_use`,
@@ -726,6 +733,9 @@ which fires at use-start). Also synthetically fired by
 
 **Context:** `FoodContext(stack)` wrapping the finished `ItemStack`, so
 `item_condition` filters resolve here the same way they do on `item_use`.
+The stack is NeoForge's copy from before the use, so conditions match the
+item that was used, but an `item_action` that changes the stack (`consume`,
+`set_count`) has no effect on what the player keeps.
 
 **Dispatch site:** `InteractionPowerEvents.onItemUseFinish`
 (`LivingEntityUseItemEvent.Finish`) and

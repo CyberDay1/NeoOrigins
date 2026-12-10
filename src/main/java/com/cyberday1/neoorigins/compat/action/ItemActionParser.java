@@ -17,6 +17,10 @@ import java.util.List;
  * <ul>
  *   <li>{@code origins:and} — chain multiple item actions in order</li>
  *   <li>{@code origins:if_else} — branch on an item-condition (over the stack)</li>
+ *   <li>{@code origins:if_else_list} - run the action of the first entry in
+ *       {@code actions[]} whose item condition passes</li>
+ *   <li>{@code origins:holder_action} - run an entity action on the player
+ *       holding the stack (no-op when the caller has no holder)</li>
  *   <li>{@code origins:merge_nbt} — merge SNBT into the stack's NBT-state, with
  *       known top-level keys (CustomModelData, Charged, ...) routed to their
  *       vanilla data components and unknown keys merged into {@code custom_data}</li>
@@ -44,7 +48,8 @@ public final class ItemActionParser {
      * switch retires.)
      */
     public static final java.util.Set<String> KNOWN_TYPES = java.util.Set.of(
-        "neoorigins:and", "neoorigins:if_else", "neoorigins:merge_nbt",
+        "neoorigins:and", "neoorigins:if_else", "neoorigins:if_else_list",
+        "neoorigins:holder_action", "neoorigins:merge_nbt",
         "neoorigins:consume", "neoorigins:damage", "neoorigins:set_count",
         "neoorigins:remove_enchantment");
 
@@ -75,6 +80,8 @@ public final class ItemActionParser {
             return switch (type) {
                 case "neoorigins:and"        -> parseAnd(json, enclosing);
                 case "neoorigins:if_else"    -> parseIfElse(json, enclosing);
+                case "neoorigins:if_else_list" -> parseIfElseList(json, enclosing);
+                case "neoorigins:holder_action" -> parseHolderAction(json);
                 case "neoorigins:merge_nbt"  -> parseMergeNbt(json);
                 case "neoorigins:consume"    -> parseConsume(json);
                 case "neoorigins:damage"     -> parseDamage(json);
@@ -101,7 +108,7 @@ public final class ItemActionParser {
         for (JsonElement el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions")) {
             if (el.isJsonObject()) list.add(parse(el.getAsJsonObject(), enclosing));
         }
-        return s -> { for (ItemAction a : list) a.execute(s); };
+        return (s, h) -> { for (ItemAction a : list) a.execute(s, h); };
     }
 
     private static ItemAction parseIfElse(JsonObject json, JsonObject enclosing) {
@@ -112,10 +119,55 @@ public final class ItemActionParser {
             ? parse(json.getAsJsonObject("if_action"), enclosing) : ItemAction.noop();
         ItemAction elseAction = json.has("else_action") && json.get("else_action").isJsonObject()
             ? parse(json.getAsJsonObject("else_action"), enclosing) : ItemAction.noop();
-        return s -> {
-            if (cond.test(s)) ifAction.execute(s);
-            else elseAction.execute(s);
+        return (s, h) -> {
+            if (cond.test(s)) ifAction.execute(s, h);
+            else elseAction.execute(s, h);
         };
+    }
+
+    /** One {@code if_else_list} entry: an item condition and the item action it guards. */
+    private record ConditionedAction(
+            com.cyberday1.neoorigins.compat.condition.ItemCondition condition, ItemAction action) {}
+
+    /**
+     * {@code if_else_list}: walk {@code actions[]} in order and run the action of
+     * the first entry whose item condition passes, then stop (Apoli's
+     * IfElseListMetaActionType). An entry with no condition always passes; one
+     * that is not an object is skipped.
+     */
+    private static ItemAction parseIfElseList(JsonObject json, JsonObject enclosing) {
+        List<ConditionedAction> entries = new ArrayList<>();
+        for (JsonElement el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions")) {
+            if (!el.isJsonObject()) continue;
+            JsonObject entry = el.getAsJsonObject();
+            var cond = entry.has("condition") && entry.get("condition").isJsonObject()
+                ? com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(entry.getAsJsonObject("condition"))
+                : com.cyberday1.neoorigins.compat.condition.ItemCondition.alwaysTrue();
+            ItemAction action = entry.has("action") && entry.get("action").isJsonObject()
+                ? parse(entry.getAsJsonObject("action"), enclosing) : ItemAction.noop();
+            entries.add(new ConditionedAction(cond, action));
+        }
+        List<ConditionedAction> frozen = List.copyOf(entries);
+        return (s, h) -> {
+            for (ConditionedAction e : frozen) {
+                if (e.condition().test(s)) {
+                    e.action().execute(s, h);
+                    return;
+                }
+            }
+        };
+    }
+
+    /**
+     * {@code holder_action}: run {@code action}, an entity action, on the player
+     * holding the stack (Apoli's HolderActionItemActionType). Parsed with the
+     * entity {@link ActionParser}, so every entity verb works here. Does nothing
+     * when the caller passes no holder.
+     */
+    private static ItemAction parseHolderAction(JsonObject json) {
+        if (!json.has("action") || !json.get("action").isJsonObject()) return ItemAction.noop();
+        EntityAction action = ActionParser.parse(json.getAsJsonObject("action"), "item_action/holder_action");
+        return (s, h) -> { if (h != null) action.execute(h); };
     }
 
     /**
@@ -149,7 +201,7 @@ public final class ItemActionParser {
                 .recordSnbtMalformed("merge_nbt", snbt);
             return ItemAction.noop();
         }
-        return stack -> {
+        return (stack, h) -> {
             if (stack.isEmpty()) return;
             // Delegate to the shared legacy-tag translator: it routes Potion,
             // CustomModelData, Damage, Unbreakable, RepairCost, display.Name/Lore
@@ -162,13 +214,13 @@ public final class ItemActionParser {
 
     private static ItemAction parseConsume(JsonObject json) {
         int amount = json.has("amount") ? json.get("amount").getAsInt() : 1;
-        return s -> { if (!s.isEmpty()) s.shrink(amount); };
+        return (s, h) -> { if (!s.isEmpty()) s.shrink(amount); };
     }
 
     private static ItemAction parseDamage(JsonObject json) {
         int amount = json.has("amount") ? json.get("amount").getAsInt() : 1;
         boolean ignoreUnbreaking = json.has("ignore_unbreaking") && json.get("ignore_unbreaking").getAsBoolean();
-        return s -> {
+        return (s, h) -> {
             if (s.isEmpty() || !s.isDamageableItem()) return;
             // Direct damage-value bump avoids needing an entity reference.
             // Unbreaking enchantment skip is honoured when ignore_unbreaking
@@ -184,7 +236,7 @@ public final class ItemActionParser {
 
     private static ItemAction parseSetCount(JsonObject json) {
         int count = json.has("count") ? json.get("count").getAsInt() : 1;
-        return s -> { if (!s.isEmpty()) s.setCount(count); };
+        return (s, h) -> { if (!s.isEmpty()) s.setCount(count); };
     }
 
     /**
@@ -224,7 +276,7 @@ public final class ItemActionParser {
         final boolean resetRepairCost = resolveResetRepairCost(json, enclosing);
         final java.util.OptionalInt levels = resolveLevels(json);
         if (ids.isEmpty() && !resetRepairCost) return ItemAction.noop();
-        return stack -> {
+        return (stack, h) -> {
             if (stack.isEmpty()) return;
             if (!ids.isEmpty()) {
                 net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(

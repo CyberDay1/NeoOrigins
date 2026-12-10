@@ -9,7 +9,9 @@ import java.util.List;
 /**
  * Registry descriptor for one ItemStack-targeted action verb. Item analogue of
  * {@link ActionType}. Note the {@link Factory} takes no {@code contextId} —
- * {@code ItemActionParser.parse} operates on the stack alone.
+ * {@code ItemActionParser.parse} needs only the verb's JSON. The compiled action
+ * receives the stack and, when the caller has one, the player holding it
+ * ({@link ItemAction#execute(net.minecraft.world.item.ItemStack, net.minecraft.server.level.ServerPlayer)}).
  *
  * @param id      canonical {@code neoorigins:<verb>} id (also the registry key).
  * @param factory builds the compiled {@link ItemAction} from the verb's JSON.
