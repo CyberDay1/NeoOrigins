@@ -1240,6 +1240,10 @@
             }
           ]
         },
+        "item_action": {
+          "description": "Item action run on the event's stack, with the player as holder, just before entity_action (Apoli's action_on_item_use order). Item-carrying events only; skipped when the event carries no item. On item_use_finish the stack is a copy from before the use, so edits to it (consume, set_count) have no lasting effect.",
+          "$ref": "item_action.schema.json"
+        },
         "cooldown_ticks": {
           "description": "After entity_action fires, suppress further firings of this power for this many ticks (20 = 1s); default 0 = no cooldown. Only gates the action path — modifier chains are unaffected.",
           "type": "integer",
@@ -1284,6 +1288,10 @@
               }
             }
           ]
+        },
+        "item_action": {
+          "description": "Item action run on the event's stack, with the player as holder, just before entity_action (Apoli's action_on_item_use order). Item-carrying events only; skipped when the event carries no item. On item_use_finish the stack is a copy from before the use, so edits to it (consume, set_count) have no lasting effect.",
+          "$ref": "item_action.schema.json"
         },
         "cooldown_ticks": {
           "description": "After entity_action fires, suppress further firings of this power for this many ticks (20 = 1s); default 0 = no cooldown. Only gates the action path — modifier chains are unaffected.",
@@ -1588,6 +1596,10 @@
               }
             }
           ]
+        },
+        "item_action": {
+          "description": "Item action run on the event's stack, with the player as holder, just before entity_action (Apoli's action_on_item_use order). Item-carrying events only; skipped when the event carries no item. On item_use_finish the stack is a copy from before the use, so edits to it (consume, set_count) have no lasting effect.",
+          "$ref": "item_action.schema.json"
         },
         "modifier": {
           "description": "FloatModifier (or array) chained onto the event's value (e.g. exhaustion, regen).",

@@ -4792,8 +4792,8 @@
   neoorigins:action_on_event
     Passive | Shipped powers: 62 | ActionOnEventPower
     Fields: block_condition, condition, cooldown_ticks, effect, effect_tag,
-    entity_action, event, hand, hands, immunity_ticks, item_condition,
-    modifier, power
+    entity_action, event, hand, hands, immunity_ticks, item_action,
+    item_condition, modifier, power
     (hand-written parser: the keys it read from an empty object and from 55
     shipped powers; a branch those never reach may read more)
 
