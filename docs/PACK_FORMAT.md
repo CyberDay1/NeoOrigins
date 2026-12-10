@@ -62,18 +62,18 @@ namespace's.
 
 ## pack.mcmeta
 
-Minecraft 26.3 uses data-pack format `121` (major `121`, minor `0`)
-and resource-pack format `97.1` (major `97`, minor `1`), the `pack_version`
-in the 26.3 game jar's `version.json`.
+Minecraft 26.4 uses data-pack format `129` (major `129`, minor `0`)
+and resource-pack format `104` (the `pack_version` in the 26.4 game jar's
+`version.json`).
 
-> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2 and `121` / `97.1` on 26.3. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
+> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2, `121` / `97.1` on 26.3 and `129` / `104` on 26.4. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
 
 ```json
 {
   "pack": {
     "description": "My NeoOrigins pack",
-    "min_format": 121,
-    "max_format": 121
+    "min_format": 129,
+    "max_format": 129
   }
 }
 ```
@@ -82,14 +82,14 @@ in the 26.3 game jar's `version.json`.
   must declare both `min_format` and `max_format`. Each is a whole number or a
   `[major, minor]` pair. A whole-number `min_format` means `<major>.0` and a
   whole-number `max_format` means every minor version of that major, so
-  `121` to `121` covers every `121.x`.
+  `129` to `129` covers every `129.x`.
 - `pack_format` is optional here; if present it must lie between the two majors.
   `supported_formats` is rejected once `min_format` is above `81` (data) or `64`
   (resource).
 - A pack that carries both `data/` and `assets/` and is also installed as a resource
-  pack can declare `"min_format": 97, "max_format": 121` so it is compatible in
+  pack can declare `"min_format": 104, "max_format": 129` so it is compatible in
   both roles.
-- A `pack.mcmeta` the game rejects (for example `"pack_format": 121` with no
+- A `pack.mcmeta` the game rejects (for example `"pack_format": 129` with no
   `min_format` / `max_format`) is logged as "Error reading pack metadata" and the pack
   is listed with unknown compatibility. A 1.21.1 pack that still declares
   `"pack_format": 48` parses, but is flagged as made for an older version.

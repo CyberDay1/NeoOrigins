@@ -18,9 +18,9 @@ Types on this page: [`become_dragon`](#neooriginsbecome_dragon) · [`xeno_passiv
 
 ## KubeJS bridge powers
 
-`neoorigins:js_custom` and `neoorigins:js_active` do not exist on this version. KubeJS has no 26.3 release to build against, so the 26.3 build registers neither type, and a power file that names either one is dropped at load. They are available on the 1.21.1 and 26.1 builds; see [KUBEJS.md](../KUBEJS.md).
+`neoorigins:js_custom` and `neoorigins:js_active` do not exist on this version. KubeJS has no 26.4 release to build against, so the 26.4 build registers neither type, and a power file that names either one is dropped at load. They are available on the 1.21.1 and 26.1 builds; see [KUBEJS.md](../KUBEJS.md).
 
-> **1.21.1 vs 26.x:** `js_custom` and `js_active` are registered on 1.21.1, and on 26.1 from 2.2.24. KubeJS has no 26.2 or 26.3 build to compile against, so neither type exists there and a power file naming one is dropped at load.
+> **1.21.1 vs 26.x:** `js_custom` and `js_active` are registered on 1.21.1, and on 26.1 from 2.2.24. KubeJS has no 26.2, 26.3 or 26.4 build to compile against, so neither type exists there and a power file naming one is dropped at load.
 
 ---
 

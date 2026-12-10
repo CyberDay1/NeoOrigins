@@ -103,7 +103,7 @@ Start with [Power basics](concepts/power-basics.md) for the fields every power a
 | <a id="neooriginslava_vision"></a>[`lava_vision`](powers/visuals.md#neooriginslava_vision) | Increase vision distance in lava. |
 | <a id="neooriginsoverlay"></a>[`overlay`](powers/visuals.md#neooriginsoverlay) | Full-screen texture overlay with configurable opacity. |
 | <a id="neooriginsshader"></a>[`shader`](powers/visuals.md#neooriginsshader) | Post-processing shader on the player's view. |
-| <a id="neooriginsmodel_color"></a>[`model_color`](powers/visuals.md#neooriginsmodel_color) | RGBA tint on the player model. Not drawn on 26.1, 26.2 or 26.3: the power still loads and syncs, but there is no tint render pass. |
+| <a id="neooriginsmodel_color"></a>[`model_color`](powers/visuals.md#neooriginsmodel_color) | RGBA tint on the player model. Not drawn on 26.1, 26.2, 26.3 or 26.4: the power still loads and syncs, but there is no tint render pass. |
 | <a id="neooriginsentity_model"></a><a id="first-person-view"></a><a id="skin-morphs"></a><a id="morph-sounds"></a><a id="morph-hitbox"></a><a id="morph-definitions"></a>[`entity_model`](powers/visuals.md#neooriginsentity_model) | Replace the player's model with another entity's: a morph. Changes hitbox and voice with it. |
 | <a id="neooriginsinvisibility"></a>[`invisibility`](powers/visuals.md#neooriginsinvisibility) | Turn the player invisible, optionally hiding worn armour too. |
 | <a id="neooriginsprevent_entity_render"></a>[`prevent_entity_render`](powers/visuals.md#neooriginsprevent_entity_render) | Hide matching living entities from this player only; they still act and collide. |
@@ -196,7 +196,7 @@ Start with [Power basics](concepts/power-basics.md) for the fields every power a
 | <a id="neooriginsbare_hand_tool"></a>[`bare_hand_tool`](powers/work.md#neooriginsbare_hand_tool) | Empty hand mines as a named tool, for both drop eligibility and speed. |
 | <a id="neooriginsunderwater_mining_speed"></a>[`underwater_mining_speed`](powers/work.md#neooriginsunderwater_mining_speed) | Remove underwater mining penalty. |
 | <a id="neooriginstree_felling"></a>[`tree_felling`](powers/work.md#neooriginstree_felling) | Chop connected logs in one swing. |
-| <a id="neooriginsultimine"></a>[`ultimine`](powers/work.md#neooriginsultimine) | Vein-mining via FTB Ultimine. **Inert on this line:** the type is registered, but the 26.3 build contains no FTB Ultimine integration (`compat/ftbultimine` is absent), so it does nothing even with FTB Ultimine installed. |
+| <a id="neooriginsultimine"></a>[`ultimine`](powers/work.md#neooriginsultimine) | Vein-mining via FTB Ultimine. **Inert on this line:** the type is registered, but the 26.4 build contains no FTB Ultimine integration (`compat/ftbultimine` is absent), so it does nothing even with FTB Ultimine installed. |
 | <a id="neooriginsfortune_when_effect"></a>[`fortune_when_effect`](powers/work.md#neooriginsfortune_when_effect) | Virtual Fortune level on a block tag (default `#c:ores`) while a named status effect is active. |
 | <a id="neooriginscrop_growth_accelerator"></a>[`crop_growth_accelerator`](powers/work.md#neooriginscrop_growth_accelerator) | Periodic tick boost to nearby crops. |
 | <a id="neooriginscrop_harvest_bonus"></a>[`crop_harvest_bonus`](powers/work.md#neooriginscrop_harvest_bonus) | +N drops per crop break. |
