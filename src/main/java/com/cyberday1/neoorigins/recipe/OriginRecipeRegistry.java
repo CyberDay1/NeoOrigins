@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.recipe;
 
 import com.cyberday1.neoorigins.NeoOrigins;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -24,7 +25,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class OriginRecipeRegistry {
 
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
-        DeferredRegister.create(BuiltInRegistries.RECIPE_SERIALIZER, NeoOrigins.MOD_ID);
+        DeferredRegister.create(Registries.RECIPE_SERIALIZER, NeoOrigins.MOD_ID);
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<OriginGatedRecipe>>
         ORIGIN_GATED_CRAFTING_SERIALIZER =

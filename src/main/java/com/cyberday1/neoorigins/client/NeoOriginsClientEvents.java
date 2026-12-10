@@ -17,7 +17,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.registries.DeferredClientRegister;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -273,7 +273,7 @@ public class NeoOriginsClientEvents {
      * by the entity type's id. Call on the client dist only.
      */
     public static void registerRenderers(net.neoforged.bus.api.IEventBus modEventBus) {
-        var renderers = new DeferredClientRegister.EntityRenderers(NeoOrigins.MOD_ID);
+        var renderers = DependentDeferredRegister.createEntityRenderers(NeoOrigins.MOD_ID);
         renderers.registerRenderer(ModEntities.COBWEB_PROJECTILE, ThrownItemRenderer::new);
         renderers.registerRenderer(ModEntities.HOMING_PROJECTILE, ThrownItemRenderer::new);
         renderers.registerRenderer(ModEntities.MAGIC_ORB,
