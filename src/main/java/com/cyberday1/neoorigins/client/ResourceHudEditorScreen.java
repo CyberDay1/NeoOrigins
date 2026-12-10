@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -33,16 +34,21 @@ import java.util.Set;
  * All geometry comes from {@link CooldownClusterLayout}, the same math the
  * HUD overlay renders and hit-tests with, so what you place here is exactly
  * what you get in-world.
+ *
+ * <p>Resource bars are drawn by the HUD's own {@link ResourceHudOverlay#drawBar}
+ * and stacked as the HUD stacks them. A bar the HUD hides right now is still
+ * shown, dimmed and parked above the stack, so it can be placed; it never moves
+ * a bar the HUD draws.
  */
 public class ResourceHudEditorScreen extends Screen {
 
-    private static final int BAR_WIDTH = 81;
-    private static final int BAR_HEIGHT = 5;
     private static final int GRAB_PAD = 6;       // extra grab area around bar
     private static final int LABEL_HEIGHT = 9;
-    private static final int READOUT_HEIGHT = 9;
 
     private static final int BG_COLOR = 0xAA000000;
+    private static final int BACKDROP = 0xCC060610;
+    /** Laid over a bar the HUD hides right now. */
+    private static final int HIDDEN_DIM = 0xA0060610;
     private static final int BORDER_COLOR = 0xFF333333;
     private static final int BORDER_DRAG = 0xFF55FF55;
     private static final int BORDER_SELECTED = 0xFFFFD75A;
@@ -69,7 +75,10 @@ public class ResourceHudEditorScreen extends Screen {
     }
 
     private final List<Widget> widgets = new ArrayList<>();
-    /** Ability widgets (cluster or split slots) the user moved/scaled this session. */
+    /**
+     * Widgets the user placed this session: ability widgets moved or scaled,
+     * resource bars dragged. A bar only resized keeps following the stack.
+     */
     private final Set<String> touched = new HashSet<>();
     private boolean split;
     private int dragging = -1;
@@ -79,6 +88,11 @@ public class ResourceHudEditorScreen extends Screen {
 
     public ResourceHudEditorScreen() {
         super(Component.translatable("screen.neoorigins.hud_editor"));
+    }
+
+    /** Without a running client: 26.x's Screen takes its font at construction. */
+    ResourceHudEditorScreen(Minecraft minecraft, Font font) {
+        super(minecraft, font, Component.translatable("screen.neoorigins.hud_editor"));
     }
 
     @Override
@@ -153,32 +167,14 @@ public class ResourceHudEditorScreen extends Screen {
      */
     private void rebuildWidgets(boolean fromCurrent) {
         widgets.clear();
-        var resources = ClientResourceState.getResources();
-        int defaultX = width / 2 - 91;
-        int defaultBaseY = ResourceHudOverlay.defaultBaseY(minecraft, height);
-        // The editor shows every bar, so all of them count as drawn here. Slot
-        // heights come from the HUD's own measure of each bar, so a default
-        // position here is where the HUD draws it.
-        var entries = List.copyOf(resources.entrySet());
-        var bars = new ArrayList<ResourceBarStacking.Bar>(entries.size());
-        for (var entry : entries) {
-            bars.add(ResourceHudOverlay.stackBar(entry.getKey(), entry.getValue(), true));
-        }
-        int[] offsets = ResourceBarStacking.stackOffsets(bars);
-        for (int i = 0; i < entries.size(); i++) {
-            var entry = entries.get(i);
+        // Bars with no saved spot get theirs from relayoutBars, as the HUD stacks them.
+        for (var entry : ClientResourceState.getResources().entrySet()) {
             ResourceHudPositions.Pos saved = ResourceHudPositions.get(entry.getKey());
-            float xPct, yPct;
-            if (saved != null) {
-                xPct = saved.xPct();
-                yPct = saved.yPct();
-            } else {
-                xPct = (float) defaultX / width;
-                yPct = (float) (defaultBaseY - offsets[i]) / height;
-            }
-            widgets.add(new Widget(entry.getKey(), entry.getValue(), null, xPct, yPct,
-                bars.get(i).scale(), false));
+            widgets.add(new Widget(entry.getKey(), entry.getValue(), null,
+                saved != null ? saved.xPct() : 0.0f, saved != null ? saved.yPct() : 0.0f,
+                ResourceHudPositions.getBarScale(entry.getKey()), false));
         }
+        relayoutBars();
 
         var slots = editorSlotsOrMock();
         ResourceHudPositions.Pos cluster = ResourceHudPositions.get(CooldownHudOverlay.POSITION_KEY);
@@ -203,6 +199,51 @@ public class ResourceHudEditorScreen extends Screen {
                 if (selected < 0) selected = widgets.size() - 1;
             }
         }
+    }
+
+    /** True when a bar keeps its own spot: saved in hud.json, or dragged this session. */
+    private boolean pinned(Widget w) {
+        return touched.contains(w.id()) || ResourceHudPositions.get(w.id()) != null;
+    }
+
+    /** The stacking entry for a bar widget, at its current size and placement. */
+    private ResourceBarStacking.Bar barOf(Widget w) {
+        return ResourceHudOverlay.stackBar(w.id(), w.data(), ResourceHudOverlay.drawnInGame(w.id(), w.data()),
+            pinned(w), w.scale());
+    }
+
+    /**
+     * Moves every unpinned bar to its slot in the HUD's stack. Bars the HUD
+     * draws get exactly the HUD's offsets; bars it hides right now are parked
+     * above them ({@link ResourceBarStacking#editorOffsets}). Run before each
+     * frame and hit test, so dragging or resizing one bar re-flows the rest.
+     */
+    void relayoutBars() {
+        List<Integer> idx = new ArrayList<>();
+        List<ResourceBarStacking.Bar> bars = new ArrayList<>();
+        for (int i = 0; i < widgets.size(); i++) {
+            if (widgets.get(i).data() == null) continue;
+            idx.add(i);
+            bars.add(barOf(widgets.get(i)));
+        }
+        int[] offsets = ResourceBarStacking.editorOffsets(bars);
+        int baseX = ResourceHudOverlay.defaultBaseX(width);
+        int baseY = ResourceHudOverlay.defaultBaseY(minecraft, height);
+        for (int j = 0; j < idx.size(); j++) {
+            if (offsets[j] == ResourceBarStacking.NO_SLOT) continue;
+            int i = idx.get(j);
+            widgets.set(i, widgets.get(i).at((float) baseX / width, (float) (baseY - offsets[j]) / height));
+        }
+    }
+
+    /** Anchor {x, y} of a resource bar's widget, or null when there is none. */
+    int[] barAnchor(String id) {
+        for (Widget w : widgets) {
+            if (w.data() != null && w.id().equals(id)) {
+                return new int[]{Math.round(w.xPct() * width), Math.round(w.yPct() * height)};
+            }
+        }
+        return null;
     }
 
     /** Writes the ability widgets' current state into {@link ResourceHudPositions} (no disk save). */
@@ -264,9 +305,7 @@ public class ResourceHudEditorScreen extends Screen {
         int bx = Math.round(w.xPct() * width);
         int by = Math.round(w.yPct() * height);
         if (w.data() != null) {
-            float s = w.scale();
-            return new int[]{bx, by - Math.round(LABEL_HEIGHT * s), bx + Math.round(BAR_WIDTH * s),
-                by + Math.round((BAR_HEIGHT + READOUT_HEIGHT) * s)};
+            return ResourceHudOverlay.barBounds(font, w.data(), barOf(w), bx, by);
         }
         int count = w.isCluster() ? slots.size() : 1;
         int ext = Math.round(CooldownClusterLayout.clusterExtent(count) * w.scale());
@@ -289,67 +328,28 @@ public class ResourceHudEditorScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         int mouseX = g.mouseX(), mouseY = g.mouseY(); float partial = g.partialTicks();
-        g.fill(0, 0, width, height, 0xCC060610);
+        g.fill(0, 0, width, height, BACKDROP);
 
         Minecraft mc = Minecraft.getInstance();
         var slots = editorSlotsOrMock();
         CooldownHudOverlay.RenderSlot hoveredSlot = null;
 
+        renderBars(g, partial);
         for (int i = 0; i < widgets.size(); i++) {
             Widget w = widgets.get(i);
+            if (!w.isAbility()) continue;
             int bx = Math.round(w.xPct() * width);
-            int by = Math.round(w.yPct() * height);
-            int border = (i == dragging) ? BORDER_DRAG
-                : (i == selected) ? BORDER_SELECTED : BORDER_COLOR;
-
-            if (w.isAbility()) {
-                int[] b = widgetBounds(w, slots);
-                g.fill(b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1, border);
-                g.fill(b[0], b[1], b[2], b[3], 0x40000000);
-                for (var cell : widgetCells(w, slots)) {
-                    if (renderEditorCell(g, mc, cell, mouseX, mouseY)) {
-                        hoveredSlot = cell.slot();
-                    }
+            int[] b = widgetBounds(w, slots);
+            g.fill(b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1, borderOf(i));
+            g.fill(b[0], b[1], b[2], b[3], 0x40000000);
+            for (var cell : widgetCells(w, slots)) {
+                if (renderEditorCell(g, mc, cell, mouseX, mouseY)) {
+                    hoveredSlot = cell.slot();
                 }
-                String tag = w.isCluster() ? "CD" : CooldownHudOverlay.legacyLabel(w.slot().slot());
-                int tagW = mc.font.width(tag);
-                g.text(mc.font, tag, bx + (b[2] - b[0] - tagW) / 2, b[3] + 2, LABEL_COLOR, false);
-                continue;
             }
-
-            // Drawn at the bar's scale about its anchor, as the HUD draws it.
-            boolean scaled = w.scale() != 1.0f;
-            if (scaled) {
-                g.pose().pushMatrix();
-                g.pose().translate(bx, by);
-                g.pose().scale(w.scale(), w.scale());
-                g.pose().translate(-bx, -by);
-            }
-
-            // Border + background
-            g.fill(bx - 1, by - 1, bx + BAR_WIDTH + 1, by + BAR_HEIGHT + 1, border);
-            g.fill(bx, by, bx + BAR_WIDTH, by + BAR_HEIGHT, BG_COLOR);
-
-            // Fill bar
-            float frac = w.data().fraction();
-            int fillW = Math.round(BAR_WIDTH * frac);
-            if (fillW > 0) {
-                g.fill(bx, by, bx + fillW, by + BAR_HEIGHT, w.data().color());
-            }
-
-            // Label above
-            String label = ResourceHudOverlay.displayLabel(w.data().label());
-            int labelW = mc.font.width(label);
-            ResourceHudOverlay.drawBarText(g, mc.font, label, bx + (BAR_WIDTH - labelW) / 2, by - LABEL_HEIGHT,
-                w.data().textColor(), w.data().textOutline());
-
-            // Value below
-            String readout = w.data().value() + "/" + w.data().max();
-            int readoutW = mc.font.width(readout);
-            ResourceHudOverlay.drawBarText(g, mc.font, readout, bx + (BAR_WIDTH - readoutW) / 2, by + BAR_HEIGHT + 2,
-                w.data().textColor(), w.data().textOutline());
-
-            if (scaled) g.pose().popMatrix();
+            String tag = w.isCluster() ? "CD" : CooldownHudOverlay.legacyLabel(w.slot().slot());
+            int tagW = mc.font.width(tag);
+            g.text(mc.font, tag, bx + (b[2] - b[0] - tagW) / 2, b[3] + 2, LABEL_COLOR, false);
         }
 
         // Scale readout for the selected element, under the buttons.
@@ -371,6 +371,33 @@ public class ResourceHudEditorScreen extends Screen {
             if (tooltip != null) {
                 CooldownHudOverlay.drawTooltip(g, mc, tooltip, mouseX, mouseY, width, height);
             }
+        }
+    }
+
+    private int borderOf(int i) {
+        return (i == dragging) ? BORDER_DRAG : (i == selected) ? BORDER_SELECTED : BORDER_COLOR;
+    }
+
+    /**
+     * Draws every resource bar with the HUD's own per-bar code, at its laid-out
+     * spot, with the label and value lines the client switches allow. A bar the
+     * HUD hides right now is dimmed. Each gets an outline on its real bounds.
+     */
+    void renderBars(GuiGraphicsExtractor g, float partial) {
+        relayoutBars();
+        Minecraft mc = minecraft;
+        double fxTicks = mc != null && mc.level != null ? mc.level.getGameTime() + partial : 0.0;
+        double guiScale = mc != null ? mc.getWindow().getGuiScale() : 1.0;
+        for (int i = 0; i < widgets.size(); i++) {
+            Widget w = widgets.get(i);
+            if (w.data() == null) continue;
+            int bx = Math.round(w.xPct() * width);
+            int by = Math.round(w.yPct() * height);
+            var bar = barOf(w);
+            ResourceHudOverlay.drawBar(g, font, w.data(), bar, bx, by, fxTicks, guiScale);
+            int[] b = ResourceHudOverlay.barBounds(font, w.data(), bar, bx, by);
+            if (!bar.drawn()) g.fill(b[0], b[1], b[2], b[3], HIDDEN_DIM);
+            g.outline(b[0] - 1, b[1] - 1, b[2] - b[0] + 2, b[3] - b[1] + 2, borderOf(i));
         }
     }
 
@@ -409,6 +436,7 @@ public class ResourceHudEditorScreen extends Screen {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double mx = event.x();
         double my = event.y();
+        relayoutBars();
         int i = widgetAt(mx, my);
         if (i < 0) return false;
         Widget w = widgets.get(i);
@@ -433,6 +461,7 @@ public class ResourceHudEditorScreen extends Screen {
     /** The wheel over an element selects and resizes it; elsewhere it does nothing here. */
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        relayoutBars();
         int i = widgetAt(mx, my);
         if (i < 0 || scrollY == 0) return super.mouseScrolled(mx, my, scrollX, scrollY);
         selected = i;
@@ -460,8 +489,10 @@ public class ResourceHudEditorScreen extends Screen {
             Widget w = widgets.get(dragging);
             float newX = (float) (mx - dragOffX) / width;
             float newY = (float) (my - dragOffY) / height;
-            widgets.set(dragging, clampToScreen(w.at(newX, newY)));
-            if (w.isAbility()) touched.add(w.id());
+            Widget moved = clampToScreen(w.at(newX, newY));
+            widgets.set(dragging, moved);
+            // A bar counts as placed once it actually moves: the stack then flows round it.
+            if (w.isAbility() || moved.xPct() != w.xPct() || moved.yPct() != w.yPct()) touched.add(w.id());
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -478,16 +509,19 @@ public class ResourceHudEditorScreen extends Screen {
 
     @Override
     public void onClose() {
-        // Persist all positions
-        for (Widget w : widgets) {
-            if (w.data() != null) {
-                ResourceHudPositions.set(w.id(), w.xPct(), w.yPct());
-                ResourceHudPositions.setBarScale(w.id(), w.scale());
-            }
-        }
-        persistAbilityWidgets();
+        commitLayout();
         ResourceHudPositions.save();
         super.onClose();
+    }
+
+    /** Writes this session's layout into {@link ResourceHudPositions} (no disk save). */
+    void commitLayout() {
+        for (Widget w : widgets) {
+            if (w.data() == null) continue;
+            ResourceHudPositions.set(w.id(), w.xPct(), w.yPct());
+            ResourceHudPositions.setBarScale(w.id(), w.scale());
+        }
+        persistAbilityWidgets();
     }
 
     @Override
