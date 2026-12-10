@@ -1398,6 +1398,8 @@ public final class BuiltinPowers {
                 .doc("Optional DSL condition gating the action/modifier; both only run while it passes (default always)."),
             new FieldSpec("entity_action", Kind.REF, false).boundTo("action").ref("action.schema.json")
                 .doc("EntityAction run on the player as a side-effect when the configured event fires."),
+            new FieldSpec("item_action", Kind.REF, false).ref("item_action.schema.json")
+                .doc("Item action run on the event's stack, with the player as holder, just before entity_action (Apoli's action_on_item_use order). Item-carrying events only; skipped when the event carries no item. On item_use_finish the stack is a copy from before the use, so edits to it (consume, set_count) have no lasting effect."),
             new FieldSpec("modifier", Kind.MIXED, false)
                 .doc("FloatModifier (or array) chained onto the event's value (e.g. exhaustion, regen)."),
             new FieldSpec("block_condition", Kind.REF, false).ref("block_condition.schema.json")

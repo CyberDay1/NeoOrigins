@@ -194,7 +194,7 @@ public final class ActionParser {
         return player -> {
             ItemStack stack = player.getItemBySlot(slot);
             if (stack.isEmpty()) return;
-            action.execute(stack);
+            action.execute(stack, player);
             // Mark slot dirty so vanilla resyncs the modified stack to the
             // client. Without this, NBT/component changes are server-side
             // only until something else triggers a refresh.
@@ -266,7 +266,7 @@ public final class ActionParser {
                 if (stack.isEmpty()) continue;
                 if (!itemCond.test(stack)) continue;
                 int weight = countByItems ? stack.getCount() : 1;
-                itemAction.execute(stack);
+                itemAction.execute(stack, player);
                 applied += weight;
                 if (stack.isEmpty()) inv.setItem(i, ItemStack.EMPTY);
             }
