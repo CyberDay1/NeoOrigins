@@ -130,7 +130,7 @@ It merges into the built-in origin list: see
 | Mod | Mod id | What it adds |
 |---|---|---|
 | **Curios API** | `curios` | Lets conditions inspect equipped curio slots: the `equipped_item` condition's `accessory` slot (optionally narrowed by `slot_type`) and umbrella detection both read worn curios, and `neoorigins:keep_inventory` keeps matching curio-slot items through death. Reflection-based, no hard dependency. |
-| **Accessories** | `accessories` | Wisp Forest's accessory system. The `equipped_item` condition's `accessory` slot, umbrella detection and `keep_inventory` also cover worn Accessories, alongside Curios. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2 and 26.3 builds contain no Accessories code). |
+| **Accessories** | `accessories` | Wisp Forest's accessory system. The `equipped_item` condition's `accessory` slot, umbrella detection and `keep_inventory` also cover worn Accessories, alongside Curios. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2, 26.3 and 26.4 builds contain no Accessories code). |
 | **Vampires Need Umbrellas** | `vampiresneedumbrellas` | An equipped umbrella shields the holder from both weather-damage conditions: `exposed_to_sun` (sun-burn origins) and `in_rain` (rain/water-damage origins like Wet Fur and True Hydrophobia). Every item in the `vampiresneedumbrellas` namespace is treated as an umbrella, detected in either hand or any Curios/Accessories slot. |
 | **Artifacts** | `artifacts` | The Artifacts umbrella (`artifacts:umbrella`) shields the holder from `exposed_to_sun` and `in_rain`, the same as a Vampires Need Umbrellas umbrella. Wired through the `neoorigins:umbrellas` item tag as an optional entry — no dependency, and the entry no-ops when Artifacts is absent. Datapacks can add their own umbrellas to that tag; see [Umbrella items](conditions/entity.md#umbrella-items). |
 | **Ars Nouveau** | `ars_nouveau` | A player whose `neoorigins:entity_group` power uses a group with `invert_instant_effects` (the undead behaviour) is healed rather than harmed by a spell containing Ars Nouveau's Harm effect, mirroring vanilla undead behaviour. Reflection-based. |
@@ -145,13 +145,13 @@ It merges into the built-in origin list: see
 | **Build A Spell** | `buildaspell` | The `neoorigins:cast_spell` action casts an inline Build A Spell spell (`delivery` plus an ordered `components` list) from an origin power. Without Build A Spell installed the action logs a warning and does nothing. Compiled against a checked-in API stub, never bundled. See [Targeted, block & integration verbs](actions/targeted.md#neooriginscast_spell). |
 | **GeckoLib** | `geckolib` | The `neoorigins:trigger_morph_animation` action starts or stops a triggerable animation on the morph model a player is drawn as, when that model is a GeckoLib entity. Only animation names the mob's own author registered can be triggered. Reflection-based. See [Targeted, block & integration verbs](actions/targeted.md#neooriginstrigger_morph_animation). |
 | **Aliens vs Predator** | (targets `com.alien.common.util.AlienPredicates`) | A player holding a `neoorigins:xeno_passive` power is not a viable facehugger host: an optional mixin makes the mod's host check return false for them. Nothing ships that grants the power; pair it with a `mobs_ignore_player` power for the targeting half. The mixin is skipped when the mod is absent. |
-| **Sable** | `sable` | For a player standing on a Sable sub-level (e.g. a Create Aeronautics airship): `neoorigins:active_teleport` converts its ship-space landing spot to real-world space, and `active_teleport`, `active_swap` and the `teleport_to_marker`, `random_teleport` and `swap_positions` actions detach the moved entities from the deck. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2 and 26.3 builds contain no Sable code). |
+| **Sable** | `sable` | For a player standing on a Sable sub-level (e.g. a Create Aeronautics airship): `neoorigins:active_teleport` converts its ship-space landing spot to real-world space, and `active_teleport`, `active_swap` and the `teleport_to_marker`, `random_teleport` and `swap_positions` actions detach the moved entities from the deck. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2, 26.3 and 26.4 builds contain no Sable code). |
 | **Iron's Spells 'n Spellbooks** | `irons_spellbooks` | Three surfaces: the `neoorigins:cast_iron_spell` action casts an Iron's spell from an origin power; a `neoorigins:resource` power can back its bar with the player's Iron's mana pool (`"backing": "irons_spellbooks:mana"`); and `attribute_modifier` powers can modify Iron's custom attributes (max mana, spell power, cooldown reduction, …). Compile-only soft dependency (never bundled). See the full [Iron's Spells 'n Spellbooks](#irons-spells-n-spellbooks) section below. |
 | **Modded attributes** | (any) | `attribute_modifier` powers can target attributes added by other mods (e.g. Iron's Spells, Apothic Attributes). Attribute IDs resolve with or without the `generic.`/`player.` prefix. For Iron's specifically, see the [Iron's Spells 'n Spellbooks](#irons-spells-n-spellbooks) section. |
 | **Figura** | `figura` | Exposes a read-only `neoorigins` Lua global to Figura avatars, so a custom-avatar script can react to the wearer's origin, active powers, capabilities, and evolution tier (e.g. swap models per origin or per tier). Origins declare opaque model keys via the `figura_model` / `figura_models` datapack fields. Compile-only soft dependency; Figura only ever reads NeoOrigins state. Full reference: [FIGURA.md](FIGURA.md). |
 | **Cold Sweat** | `cold_sweat` | Two author-facing primitives (the `neoorigins:modify_temperature` action writes a temperature trait, the `neoorigins:body_temperature` condition reads and compares one) plus a built-in resistance package: 18 origins ship hidden heat/cold resistances via `cold_sweat:*` attributes, so a Cold Sweat install makes them feel at home (or vulnerable) in the right biomes. Compile-only soft dependency (never bundled). See the full [Cold Sweat](#cold-sweat) section below. |
 
-> **1.21.1 vs 26.x:** Accessories and Sable are read on 1.21.1 only. FTB Ultimine works on 1.21.1 and 26.1 but is an inert marker on 26.2 and 26.3. FTB Quests gets a reward type and the tag marker on 1.21.1 and 26.1, and nothing that works on 26.2 or 26.3. See [Availability by Minecraft version](#availability-by-minecraft-version).
+> **1.21.1 vs 26.x:** Accessories and Sable are read on 1.21.1 only. FTB Ultimine works on 1.21.1 and 26.1 but is an inert marker on 26.2, 26.3 and 26.4. FTB Quests gets a reward type and the tag marker on 1.21.1 and 26.1, and nothing that works on 26.2, 26.3 or 26.4. See [Availability by Minecraft version](#availability-by-minecraft-version).
 
 ---
 
@@ -370,10 +370,10 @@ no change on the server or in DS's own config.
 
 What a quest author can use differs by Minecraft version:
 
-| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 |
-|---|---|---|---|---|
-| "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No |
-| `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No |
+| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|
+| "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No | No |
+| `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No | No |
 
 - **1.21.1** registers the reward type at common setup and listens for quest
   completion through FTB Quests' `ObjectCompletedEvent`. Both are wired only
@@ -381,11 +381,11 @@ What a quest author can use differs by Minecraft version:
 - **26.1** registers the same reward type at common setup, against FTB Quests
   26.1's reward API. Completion for the tag marker is read from FTB Quests
   26.1's `FTBQuestsEvent.QuestProgress` (completed quests only).
-- **26.2** and **26.3** have no working FTB Quests support. Neither build
-  compiles against FTB Quests, since none exists for either, and each keeps only a
-  reflection hook for the older `ObjectCompletedEvent`, which FTB Quests' 26.x
-  line no longer has. If FTB Quests is installed the hook finds nothing,
-  logs that tag-marker rewards are inert, and no reward type exists.
+- **26.2**, **26.3** and **26.4** have no working FTB Quests support. None of
+  them compiles against FTB Quests, since none exists for those versions, and
+  each keeps only a reflection hook for the older `ObjectCompletedEvent`, which
+  FTB Quests' 26.x line no longer has. If FTB Quests is installed the hook finds
+  nothing, logs that tag-marker rewards are inert, and no reward type exists.
 
 The `neoorigins:loot_pool_grant` power is unaffected by any of this and works
 on every version.
@@ -398,15 +398,15 @@ Not every integration is compiled into every build. "Yes" means the build
 contains the integration's code; the other mod still has to exist for that
 Minecraft version.
 
-| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 |
-|---|---|---|---|---|
-| Accessories | Yes | No | No | No |
-| EMI | Yes | No | No | No |
-| Sable | Yes | No | No | No |
-| FTB Quests | Reward type and tag marker | Tag marker only | No (see above) | No (see above) |
-| FTB Ultimine | Yes | Yes | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated |
-| KubeJS | Yes | Yes | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) |
-| Everything else on this page | Yes | Yes | Yes | Yes |
+| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|
+| Accessories | Yes | No | No | No | No |
+| EMI | Yes | No | No | No | No |
+| Sable | Yes | No | No | No | No |
+| FTB Quests | Reward type and tag marker | Tag marker only | No (see above) | No (see above) | No (see above) |
+| FTB Ultimine | Yes | Yes | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated |
+| KubeJS | Yes | Yes | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) |
+| Everything else on this page | Yes | Yes | Yes | Yes | Yes |
 
 ---
 
@@ -414,10 +414,10 @@ Minecraft version.
 
 | Mod | Mod id | What it adds |
 |---|---|---|
-| **KubeJS** | `kubejs` | A scripting plugin exposing NeoOrigins to KubeJS: register custom powers, actions, and conditions, and hook origin lifecycle events from JS. **Not available on the Minecraft 26.2 or 26.3 builds:** KubeJS publishes no artifact for either, so the integration is not compiled in there. See [KUBEJS.md](KUBEJS.md#availability). |
+| **KubeJS** | `kubejs` | A scripting plugin exposing NeoOrigins to KubeJS: register custom powers, actions, and conditions, and hook origin lifecycle events from JS. **Not available on the Minecraft 26.2, 26.3 or 26.4 builds:** KubeJS publishes no artifact for any of them, so the integration is not compiled in there. See [KUBEJS.md](KUBEJS.md#availability). |
 | **KeybindJS** | `keybindjs` | Client-side: when KeybindJS is loaded, a key mapping registered outside NeoOrigins under an active power's declared `key` name is used for that power instead of one of NeoOrigins' numbered hotkey slots, so the key is not bound twice. |
 
-> **1.21.1 vs 26.x:** the KubeJS plugin ships on 1.21.1 and 26.1; 26.2 and 26.3 have none, because KubeJS publishes no build for either.
+> **1.21.1 vs 26.x:** the KubeJS plugin ships on 1.21.1 and 26.1; 26.2, 26.3 and 26.4 have none, because KubeJS publishes no build for any of them.
 
 ---
 
@@ -427,7 +427,7 @@ Minecraft version.
 |---|---|---|
 | **JEI** | `jei` | Adds an information panel for the Orb of Origin item. |
 | **REI** | `roughlyenoughitems` | Adds the Orb of Origin to the item list. |
-| **EMI** | `emi` | Adds an information panel for the Orb of Origin item (the same copy as the JEI panel). **1.21.1 only**: the 26.1, 26.2 and 26.3 builds contain no EMI plugin. |
+| **EMI** | `emi` | Adds an information panel for the Orb of Origin item (the same copy as the JEI panel). **1.21.1 only**: the 26.1, 26.2, 26.3 and 26.4 builds contain no EMI plugin. |
 
 > **1.21.1 vs 26.x:** the EMI information panel ships on 1.21.1 only; the 26.x builds contain no EMI plugin, since EMI publishes no 26.x NeoForge build.
 
