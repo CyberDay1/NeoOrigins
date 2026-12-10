@@ -1386,6 +1386,9 @@ public class NeoOriginsNetwork {
         }
 
         if (totalOverride >= 0) totalTicks = totalOverride;
+        // A power whose hud_render draws its own cooldown bar would otherwise
+        // show a second bar in the ability cluster, on the same row.
+        if (com.cyberday1.neoorigins.compat.CompatAttachments.drawsOwnCooldownBar(sp, holder.id().toString())) return;
         PlayerOriginData data = sp.getData(OriginAttachments.originData());
         int remaining = data.remainingCooldown(key, sp.tickCount);
         if (remaining > 0) {
