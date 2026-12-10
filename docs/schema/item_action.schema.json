@@ -10,8 +10,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Item-action verb (and / consume / damage / if_else / merge_nbt / remove_enchantment / set_count). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:and|consume|damage|if_else|merge_nbt|remove_enchantment|set_count)$"
+      "description": "Item-action verb (and / consume / damage / holder_action / if_else / if_else_list / merge_nbt / remove_enchantment / set_count). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:and|consume|damage|holder_action|if_else|if_else_list|merge_nbt|remove_enchantment|set_count)$"
     }
   },
   "oneOf": [
@@ -89,6 +89,27 @@
       ]
     },
     {
+      "$comment": "neoorigins:holder_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:holder_action",
+            "apace:holder_action",
+            "origins:holder_action",
+            "apoli:holder_action",
+            "apugli:holder_action"
+          ]
+        },
+        "action": {
+          "description": "Entity action run on the player holding the stack. Does nothing when there is no holder.",
+          "$ref": "action.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "neoorigins:if_else",
       "properties": {
         "type": {
@@ -111,6 +132,40 @@
         "else_action": {
           "description": "Item action run when the condition does not match.",
           "$ref": "item_action.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:if_else_list",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:if_else_list",
+            "apace:if_else_list",
+            "origins:if_else_list",
+            "apoli:if_else_list",
+            "apugli:if_else_list"
+          ]
+        },
+        "actions": {
+          "description": "Ordered list of {condition, action} entries. Only the first entry whose condition passes runs.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "condition": {
+                "description": "Item condition tested against the stack (absent: always true).",
+                "$ref": "item_condition.schema.json"
+              },
+              "action": {
+                "description": "Item action run when this entry is the first to pass.",
+                "$ref": "item_action.schema.json"
+              }
+            }
+          }
         }
       },
       "required": [
@@ -207,35 +262,45 @@
               "apace:and",
               "apace:consume",
               "apace:damage",
+              "apace:holder_action",
               "apace:if_else",
+              "apace:if_else_list",
               "apace:merge_nbt",
               "apace:remove_enchantment",
               "apace:set_count",
               "apoli:and",
               "apoli:consume",
               "apoli:damage",
+              "apoli:holder_action",
               "apoli:if_else",
+              "apoli:if_else_list",
               "apoli:merge_nbt",
               "apoli:remove_enchantment",
               "apoli:set_count",
               "apugli:and",
               "apugli:consume",
               "apugli:damage",
+              "apugli:holder_action",
               "apugli:if_else",
+              "apugli:if_else_list",
               "apugli:merge_nbt",
               "apugli:remove_enchantment",
               "apugli:set_count",
               "neoorigins:and",
               "neoorigins:consume",
               "neoorigins:damage",
+              "neoorigins:holder_action",
               "neoorigins:if_else",
+              "neoorigins:if_else_list",
               "neoorigins:merge_nbt",
               "neoorigins:remove_enchantment",
               "neoorigins:set_count",
               "origins:and",
               "origins:consume",
               "origins:damage",
+              "origins:holder_action",
               "origins:if_else",
+              "origins:if_else_list",
               "origins:merge_nbt",
               "origins:remove_enchantment",
               "origins:set_count"
