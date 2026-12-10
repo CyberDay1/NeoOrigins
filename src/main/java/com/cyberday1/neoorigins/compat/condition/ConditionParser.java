@@ -1388,8 +1388,10 @@ public final class ConditionParser {
      * neoorigins:climbing_gate — internal condition emitted by the compat
      * translator for conditioned {@code origins:climbing} powers. Carries
      * Apoli's climb state machine: active while {@code condition} holds; once
-     * active, {@code allow_holding} (default true) keeps it active while
-     * airborne and {@code hold_condition} passes, releasing on touchdown.
+     * it fails, {@code allow_holding} (default true) keeps it active for up to
+     * {@link #CLIMB_GATE_GRACE_TICKS} ticks while airborne and
+     * {@code hold_condition} passes. Apoli stops at once; the grace smooths
+     * conditions that flicker, such as {@code collided_horizontally}.
      *
      * <p>The result is memoized per player per tick, which both keeps every
      * same-tick evaluation (capability check, client sync, signature) coherent
@@ -1420,8 +1422,13 @@ public final class ConditionParser {
             try {
                 if (active.test(player)) {
                     result = true;
+                    st.lastActiveTick = now;
                 } else {
-                    result = allowHolding && st.lastResult && !player.onGround()
+                    // Short grace instead of Apoli's instant stop: smooths
+                    // flickering conditions such as collided_horizontally.
+                    result = allowHolding && st.lastResult
+                        && now - st.lastActiveTick <= CLIMB_GATE_GRACE_TICKS
+                        && !player.onGround()
                         && (hold == null || hold.test(player));
                 }
             } finally {
@@ -1433,8 +1440,13 @@ public final class ConditionParser {
         };
     }
 
+    /** Ticks a translated climb keeps holding after its condition fails. */
+    static final int CLIMB_GATE_GRACE_TICKS = 5;
+
     private static final class ClimbGateState {
         long lastTick = Long.MIN_VALUE;
+        // Far in the past without overflowing now - lastActiveTick.
+        long lastActiveTick = Long.MIN_VALUE / 2;
         boolean lastResult;
         boolean computing;
     }
