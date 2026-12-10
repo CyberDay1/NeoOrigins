@@ -1723,7 +1723,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         EntityAction tickAction = parseActionField(json, "entity_action",  idStr);
 
         // HUD display metadata — parse from hud_render block or fall back to defaults.
-        String label = "Resource";
+        String label = null;
         int color = 0xFF55AAFF;
         boolean hidden = json.has("hidden") && json.get("hidden").getAsBoolean();
         // Apoli hud_render sprite indices into resource_bar.png; -1 == unset
@@ -1740,6 +1740,12 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         if (min == 0 && max == 1) hidden = true;
         if (json.has("hud_render") && json.get("hud_render").isJsonObject()) {
             com.google.gson.JsonObject hud = json.getAsJsonObject("hud_render");
+            // label and color as parseCooldown reads them (#161); an empty label draws no name line.
+            if (hud.has("label")) label = hud.get("label").getAsString();
+            if (hud.has("color")) {
+                color = com.cyberday1.neoorigins.power.builtin.ResourcePower.Config.parseColor(
+                    idStr, "color", hud.get("color").getAsString());
+            }
             // Origins compat: should_render=false hides the bar
             boolean shouldRender = !hud.has("should_render") || hud.get("should_render").getAsBoolean();
             if (!shouldRender) {
@@ -1777,20 +1783,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 spriteLocation = hud.get("sprite_location").getAsString();
             }
         }
-        // Derive a human-readable label from the power ID path segment.
-        String path = id.getPath();
-        int lastSlash = path.lastIndexOf('/');
-        if (lastSlash >= 0) path = path.substring(lastSlash + 1);
-        label = path.replace('_', ' ');
-        // Capitalize first letter of each word
-        StringBuilder sb = new StringBuilder();
-        for (String word : label.split(" ")) {
-            if (!word.isEmpty()) {
-                if (sb.length() > 0) sb.append(' ');
-                sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-            }
-        }
-        label = sb.toString();
+        // No label given: a human-readable one from the power id's last path segment.
+        if (label == null) label = prettyLabel(id);
 
         CompatAttachments.registerResourceMeta(key,
             new CompatAttachments.ResourceMeta(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, alwaysShow, false));
