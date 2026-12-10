@@ -158,8 +158,8 @@ It merges into the built-in origin list: see
 | **FTB Teams** | `ftbteams` | Players on the same or an allied FTB team are treated as trusted for mount consent. A teammate or ally can ride your mountable origin without sending a consent request. Reflection-based. |
 | **Open Parties & Claims** | `openpartiesandclaims` | Same as FTB Teams, but using OPAC party membership. Reflection-based. |
 | **Claim mods** (FTB Chunks, Open Parties & Claims and similar) | any | Block-changing powers fire NeoForge's block place, block break and explosion events with the player attached, the same events the player's own building fires, so a claim mod that cancels those events keeps powers out of its claims. No dependency. See [build protection](ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers). |
-| **FTB Quests** | `ftbquests` | **No working support on this build.** There is no FTB Quests for 26.3, so the build does not compile against it: no reward type exists, and the only hook left is a reflection listener for the older `ObjectCompletedEvent`, which FTB Quests' 26.x line no longer has, so `neoorigins_loot_pool_grant:<table_id>` quest tags grant nothing. See [FTB Quests](#ftb-quests). |
-| **FTB Ultimine** | `ftbultimine` | Powers the `neoorigins:ultimine` power: NeoOrigins registers a restriction handler so vein-mining is gated to players holding an active `ultimine` power. The integration is completely dormant unless a loaded pack defines a `neoorigins:ultimine` power. While no pack uses it, FTB Ultimine behaves exactly as vanilla. Once at least one `ultimine` power is loaded, vein-mining is restricted to players who hold one. Block count, tool requirement, and shape follow FTB Ultimine's own server config. The restriction API exposes no override for them. Compile-only soft dependency. **Not available on the Minecraft 26.3 build:** FTB publishes no FTB Ultimine for 26.3, so this build contains no FTB Ultimine code. The `neoorigins:ultimine` power still loads but stays an inert marker, and vein-mining is left ungated. |
+| **FTB Quests** | `ftbquests` | **No working support on this build.** There is no FTB Quests for 26.4, so the build does not compile against it: no reward type exists, and the only hook left is a reflection listener for the older `ObjectCompletedEvent`, which FTB Quests' 26.x line no longer has, so `neoorigins_loot_pool_grant:<table_id>` quest tags grant nothing. See [FTB Quests](#ftb-quests). |
+| **FTB Ultimine** | `ftbultimine` | Powers the `neoorigins:ultimine` power: NeoOrigins registers a restriction handler so vein-mining is gated to players holding an active `ultimine` power. The integration is completely dormant unless a loaded pack defines a `neoorigins:ultimine` power. While no pack uses it, FTB Ultimine behaves exactly as vanilla. Once at least one `ultimine` power is loaded, vein-mining is restricted to players who hold one. Block count, tool requirement, and shape follow FTB Ultimine's own server config. The restriction API exposes no override for them. Compile-only soft dependency. **Not available on the Minecraft 26.4 build:** FTB publishes no FTB Ultimine for 26.4, so this build contains no FTB Ultimine code. The `neoorigins:ultimine` power still loads but stays an inert marker, and vein-mining is left ungated. |
 | **Dragon Survival** | `dragonsurvival` | The `neoorigins:become_dragon` power drives Dragon Survival's own dragon state, so an origin can make its holder a DS dragon of a configured species and stage; DS supplies the actual traits, growth, abilities, altar economy and hunters. Ships with three built-in origins (Cave / Forest / Sea Dragon) gated behind `"required_mods": ["dragonsurvival"]`, so they only load and appear in the picker when DS is installed. Reflection-based, no hard dependency. See the [Dragon Survival](#dragon-survival) section and the caveat below. |
 | **Pehkui** | `pehkui` | No live integration: origin body-scale powers set the vanilla `minecraft:scale` attribute and never write Pehkui's scale. What exists is a stand-in for Pehkui's `/scale` command, registered **only when Pehkui is absent**, so Origins packs whose functions call `scale ...` still parse and run their other lines. The stand-in accepts any arguments; `set`, `add` or `reset` with `pehkui:base`, `pehkui:width`, `pehkui:height`, `pehkui:model_width` or `pehkui:model_height` and a numeric value set the executing player's vanilla scale to that value (`add` behaves like `set`); every other form, including a `reset` with no value and types such as `pehkui:flight`, does nothing and still reports success. See the caveat below. |
 | **Epic Fight** | `epicfight` | Origin scaling is applied to Epic Fight's custom entity renderer via a client-side mixin (it scales Epic Fight's pose by the entity's scale), so scaled origins render correctly with Epic Fight installed. The mixin is optional and skipped when Epic Fight is absent. |
@@ -171,7 +171,7 @@ It merges into the built-in origin list: see
 | **Figura** | `figura` | Exposes a read-only `neoorigins` Lua global to Figura avatars, so a custom-avatar script can react to the wearer's origin, active powers, capabilities, and evolution tier (e.g. swap models per origin or per tier). Origins declare opaque model keys via the `figura_model` / `figura_models` datapack fields. Compile-only soft dependency; Figura only ever reads NeoOrigins state. Full reference: [FIGURA.md](FIGURA.md). |
 | **Cold Sweat** | `cold_sweat` | Two author-facing primitives (the `neoorigins:modify_temperature` action writes a temperature trait, the `neoorigins:body_temperature` condition reads and compares one) plus a built-in resistance package: 18 origins ship hidden heat/cold resistances via `cold_sweat:*` attributes, so a Cold Sweat install makes them feel at home (or vulnerable) in the right biomes. Compile-only soft dependency (never bundled). See the full [Cold Sweat](#cold-sweat) section below. |
 
-> **1.21.1 vs 26.x:** Accessories and Sable are read on 1.21.1 only. FTB Ultimine works on 1.21.1 and 26.1 but is an inert marker on 26.2 and 26.3. FTB Quests gets a reward type and the tag marker on 1.21.1 and 26.1, and nothing that works on 26.2 or 26.3. See [Availability by Minecraft version](#availability-by-minecraft-version).
+> **1.21.1 vs 26.x:** Accessories and Sable are read on 1.21.1 only. FTB Ultimine works on 1.21.1 and 26.1 but is an inert marker on 26.2, 26.3 and 26.4. FTB Quests gets a reward type and the tag marker on 1.21.1 and 26.1, and nothing that works on 26.2, 26.3 or 26.4. See [Availability by Minecraft version](#availability-by-minecraft-version).
 
 ---
 
@@ -390,10 +390,10 @@ no change on the server or in DS's own config.
 
 What a quest author can use differs by Minecraft version:
 
-| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 |
-|---|---|---|---|---|
-| "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No |
-| `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No |
+| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|
+| "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No | No |
+| `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No | No |
 
 - **1.21.1** registers the reward type at common setup and listens for quest
   completion through FTB Quests' `ObjectCompletedEvent`. Both are wired only
@@ -401,11 +401,11 @@ What a quest author can use differs by Minecraft version:
 - **26.1** registers the same reward type at common setup, against FTB Quests
   26.1's reward API. Completion for the tag marker is read from FTB Quests
   26.1's `FTBQuestsEvent.QuestProgress` (completed quests only).
-- **26.2** and **26.3** have no working FTB Quests support. Neither build
-  compiles against FTB Quests, since none exists for either, and each keeps only a
-  reflection hook for the older `ObjectCompletedEvent`, which FTB Quests' 26.x
-  line no longer has. If FTB Quests is installed the hook finds nothing,
-  logs that tag-marker rewards are inert, and no reward type exists.
+- **26.2**, **26.3** and **26.4** have no working FTB Quests support. None of
+  them compiles against FTB Quests, since none exists for those versions, and
+  each keeps only a reflection hook for the older `ObjectCompletedEvent`, which
+  FTB Quests' 26.x line no longer has. If FTB Quests is installed the hook finds
+  nothing, logs that tag-marker rewards are inert, and no reward type exists.
 
 The `neoorigins:loot_pool_grant` power is unaffected by any of this and works
 on every version.
@@ -418,15 +418,15 @@ Not every integration is compiled into every build. "Yes" means the build
 contains the integration's code; the other mod still has to exist for that
 Minecraft version.
 
-| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 |
-|---|---|---|---|---|
-| Accessories | Yes | No | No | No |
-| EMI | Yes | No | No | No |
-| Sable | Yes | No | No | No |
-| FTB Quests | Reward type and tag marker | Reward type and tag marker | No (see above) | No (see above) |
-| FTB Ultimine | Yes | Yes | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated |
-| KubeJS | Yes | Yes | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) |
-| Everything else on this page | Yes | Yes | Yes | Yes |
+| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+|---|---|---|---|---|---|
+| Accessories | Yes | No | No | No | No |
+| EMI | Yes | No | No | No | No |
+| Sable | Yes | No | No | No | No |
+| FTB Quests | Reward type and tag marker | Reward type and tag marker | No (see above) | No (see above) | No (see above) |
+| FTB Ultimine | Yes | Yes | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated | No: the `ultimine` power loads but is an inert marker, and vein-mining is left ungated |
+| KubeJS | Yes | Yes | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) | No: see [KUBEJS.md](KUBEJS.md#availability) |
+| Everything else on this page | Yes | Yes | Yes | Yes | Yes |
 
 ---
 
@@ -434,10 +434,10 @@ Minecraft version.
 
 | Mod | Mod id | What it adds |
 |---|---|---|
-| **KubeJS** | `kubejs` | **Not available on this build.** KubeJS publishes no 26.3 artifact, so the integration is not compiled in: no `NeoOrigins` / `NeoOriginsEvents` globals, no `kubejs_callback` action, no `js_custom` / `js_active` power types. See [KUBEJS.md](KUBEJS.md#availability). |
+| **KubeJS** | `kubejs` | **Not available on this build.** KubeJS publishes no 26.4 artifact, so the integration is not compiled in: no `NeoOrigins` / `NeoOriginsEvents` globals, no `kubejs_callback` action, no `js_custom` / `js_active` power types. See [KUBEJS.md](KUBEJS.md#availability). |
 | **KeybindJS** | `keybindjs` | Client-side: when KeybindJS is loaded, a key mapping registered outside NeoOrigins under an active power's declared `key` name is used for that power instead of one of NeoOrigins' numbered hotkey slots, so the key is not bound twice. |
 
-> **1.21.1 vs 26.x:** the KubeJS plugin ships on 1.21.1 and 26.1; 26.2 and 26.3 have none, because KubeJS publishes no build for either.
+> **1.21.1 vs 26.x:** the KubeJS plugin ships on 1.21.1 and 26.1; 26.2, 26.3 and 26.4 have none, because KubeJS publishes no build for any of them.
 
 ---
 
