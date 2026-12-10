@@ -16,9 +16,10 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  * (mana, stamina, rage, etc.). Each bar's position can be customised
  * via the in-game HUD editor (keybind: Edit HUD).
  *
- * <p>Bars automatically hide when full and reappear when the resource
- * drops below maximum — but not before the resource has been spent once, so a
- * bar that starts at max is still discoverable. See {@link ResourceBarVisibility}.
+ * <p>Native bars hide when full and reappear when the resource drops below
+ * maximum, but not before the resource has been spent once, so a bar that
+ * starts at max is still discoverable. Apoli-format resource bars always draw
+ * and cooldown bars show while cooling. See {@link ResourceBarVisibility}.
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = NeoOrigins.MOD_ID)
 public class ResourceHudOverlay {

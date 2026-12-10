@@ -1735,14 +1735,19 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // Apoli hud_render.condition: the bar renders only while this condition
         // holds (contextual bars). null == always render. Evaluated server-side.
         EntityCondition renderCondition = null;
+        boolean alwaysShow = false;
         // Boolean toggles (min=0, max=1) are internal state, not player-facing bars.
         if (min == 0 && max == 1) hidden = true;
         if (json.has("hud_render") && json.get("hud_render").isJsonObject()) {
             com.google.gson.JsonObject hud = json.getAsJsonObject("hud_render");
             // Origins compat: should_render=false hides the bar
-            if (hud.has("should_render") && !hud.get("should_render").getAsBoolean()) {
+            boolean shouldRender = !hud.has("should_render") || hud.get("should_render").getAsBoolean();
+            if (!shouldRender) {
                 hidden = true;
             }
+            // Apoli draws a rendered resource bar at any value, full included, so
+            // it skips the native hide-when-full rule. always_render, if given, decides.
+            alwaysShow = hud.has("always_render") ? hud.get("always_render").getAsBoolean() : shouldRender;
             // Condition-gated hud_render: the bar is contextual — it renders only
             // while this condition holds. We evaluate it server-side and include the
             // bar in the sync only when it passes; the onTick below drives a full
@@ -1788,7 +1793,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         label = sb.toString();
 
         CompatAttachments.registerResourceMeta(key,
-            new CompatAttachments.ResourceMeta(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, false));
+            new CompatAttachments.ResourceMeta(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, alwaysShow, false));
         // Registered here, not on grant: a reload clears it and does not re-grant online players.
         ResourceBackingRouter.setupBar(key, backing, min, max, startValue);
         if (renderCondition != null) {

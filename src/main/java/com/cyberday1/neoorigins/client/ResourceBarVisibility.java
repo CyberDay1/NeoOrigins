@@ -7,10 +7,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Whether a resource bar should be drawn, and the first-spend memory that
  * decision needs (#105).
  *
- * <p>Hiding a full bar is the Apoli convention, but 32 of the 33 shipped bars
- * that use it also start at max, so a new player saw nothing at all. A bar the
- * player has never spent therefore keeps rendering; once spent, hide-when-full
- * resumes.
+ * <p>Native bars hide when full (a NeoOrigins default, not Apoli's: Apoli
+ * always draws resource bars, so an Apoli-format bar with hud_render sets
+ * {@code alwaysShow}). 32 of the 33 shipped bars that hide also start at max,
+ * so a new player saw nothing at all. A bar the player has never spent
+ * therefore keeps rendering; once spent, hide-when-full resumes. Cooldown
+ * bars show only while cooling down.
  *
  * <p>Deliberately free of Minecraft types so the rule is unit-testable.
  */
