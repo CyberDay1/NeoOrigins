@@ -103,7 +103,7 @@ Start with [Power basics](concepts/power-basics.md) for the fields every power a
 | <a id="neooriginslava_vision"></a>[`lava_vision`](powers/visuals.md#neooriginslava_vision) | Increase vision distance in lava. |
 | <a id="neooriginsoverlay"></a>[`overlay`](powers/visuals.md#neooriginsoverlay) | Full-screen texture overlay with configurable opacity. |
 | <a id="neooriginsshader"></a>[`shader`](powers/visuals.md#neooriginsshader) | Post-processing shader on the player's view. |
-| <a id="neooriginsmodel_color"></a>[`model_color`](powers/visuals.md#neooriginsmodel_color) | RGBA tint on the player model. Not drawn on 26.1, 26.2 or 26.3: the power still loads and syncs, but there is no tint render pass. |
+| <a id="neooriginsmodel_color"></a>[`model_color`](powers/visuals.md#neooriginsmodel_color) | RGBA tint on the player model. Not drawn on 26.1, 26.2, 26.3 or 26.4: the power still loads and syncs, but there is no tint render pass. |
 | <a id="neooriginsentity_model"></a><a id="first-person-view"></a><a id="skin-morphs"></a><a id="morph-sounds"></a><a id="morph-hitbox"></a><a id="morph-definitions"></a>[`entity_model`](powers/visuals.md#neooriginsentity_model) | Replace the player's model with another entity's: a morph. Changes hitbox and voice with it. |
 | <a id="neooriginsinvisibility"></a>[`invisibility`](powers/visuals.md#neooriginsinvisibility) | Turn the player invisible, optionally hiding worn armour too. |
 | <a id="neooriginsprevent_entity_render"></a>[`prevent_entity_render`](powers/visuals.md#neooriginsprevent_entity_render) | Hide matching living entities from this player only; they still act and collide. |

@@ -149,7 +149,7 @@ Tints the player model with an RGBA colour.
 
 > **1.21.1 vs 26.x:** the tint is drawn on 1.21.1 only. 26.x removed `RenderSystem.setShaderColor` and the mod has no replacement pass yet, so the power still loads, honors `enabled` and `condition` and syncs its state, but the model shows no color.
 
-The tint is drawn on 1.21.1, where the client applies a colour multiply during the player render pass. It is not drawn on 26.1, 26.2 or 26.3, because those versions removed `RenderSystem.setShaderColor` and the mod has no replacement pass yet, so nothing paints the model. Everything else about the power is unchanged here: it loads, validates its fields, honours `enabled` and `condition`, and syncs its state to the client. A datapack naming this type is not broken on these versions, it simply shows no colour.
+The tint is drawn on 1.21.1, where the client applies a colour multiply during the player render pass. It is not drawn on 26.1, 26.2, 26.3 or 26.4, because those versions removed `RenderSystem.setShaderColor` and the mod has no replacement pass yet, so nothing paints the model. Everything else about the power is unchanged here: it loads, validates its fields, honours `enabled` and `condition`, and syncs its state to the client. A datapack naming this type is not broken on these versions, it simply shows no colour.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -160,7 +160,7 @@ The tint is drawn on 1.21.1, where the client applies a colour multiply during t
 | `condition` | object | no | — | EntityCondition that gates when the tint is applied. When absent, the tint is always active. When present, the colour only shows while the condition evaluates true. |
 | `enabled` | bool | no | `true` | Kill switch: when false the power stays attached but never tints. Lets a server owner drop one tint from `power_overrides.toml` without editing the datapack. |
 
-When two or more `model_color` powers are active at once, the blend rule is to average the channels rather than let one win: two tints produce their midpoint, three their mean. That is what 1.21.1 draws; on 26.1, 26.2 and 26.3 it stands as the defined rule with no render pass to apply it. A conditioned tint's synced state follows its condition within a quarter of a second on every version, so it appears and clears as the condition flips rather than only on login or toggle.
+When two or more `model_color` powers are active at once, the blend rule is to average the channels rather than let one win: two tints produce their midpoint, three their mean. That is what 1.21.1 draws; on 26.1, 26.2, 26.3 and 26.4 it stands as the defined rule with no render pass to apply it. A conditioned tint's synced state follows its condition within a quarter of a second on every version, so it appears and clears as the condition flips rather than only on login or toggle.
 
 Origins compat: translates `origins:model_color`.
 

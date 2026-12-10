@@ -109,7 +109,7 @@ Each extra log is checked like a log the player broke by hand: a log inside spaw
 
 Grants [FTB Ultimine](https://www.curseforge.com/minecraft/mc-mods/ftb-ultimine) vein-mining to the holder. Soft dependency on `ftbultimine`: when that mod is absent this power is an inert marker and does nothing.
 
-> **1.21.1 vs 26.x:** vein-mining is gated on 1.21.1 and 26.1. FTB publishes no FTB Ultimine for 26.2 or 26.3, so there the power loads as an inert marker and vein-mining is left ungated.
+> **1.21.1 vs 26.x:** vein-mining is gated on 1.21.1 and 26.1. FTB publishes no FTB Ultimine for 26.2, 26.3 or 26.4, so there the power loads as an inert marker and vein-mining is left ungated.
 
 When FTB Ultimine is installed, NeoOrigins registers a restriction handler that permits vein-mining only for players with an **active** `neoorigins:ultimine` power and denies it for everyone else. Because FTB Ultimine treats restriction handlers as an AND-gate (the first handler that disallows wins), adding this power to any origin turns vein-mining into an origin-gated ability: only that origin's holders may ultimine.
 
@@ -408,7 +408,7 @@ The hook is a global loot modifier, so it has to be switched on by a carrier fil
 
 Active power that rolls a vanilla loot table on activation and grants every rolled stack to the player. Lets pack authors deliver weighted, conditional, function-driven rewards through the full vanilla loot infrastructure instead of a flat item list, and (when FTB Quests is installed) reuse the same loot table as a quest reward via a tag-marker. The grant fires once per `grant_id`: after it lands, further activations with the same id do nothing until an origin reset clears the record.
 
-> **1.21.1 vs 26.x:** the FTB Quests reward type and tag marker work on 1.21.1 and 26.1; 26.2 and 26.3 have no working FTB Quests hook, so neither grants anything there. The power itself works on every version.
+> **1.21.1 vs 26.x:** the FTB Quests reward type and tag marker work on 1.21.1 and 26.1; 26.2, 26.3 and 26.4 have no working FTB Quests hook, so neither grants anything there. The power itself works on every version.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
