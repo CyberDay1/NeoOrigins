@@ -456,11 +456,11 @@
           "$ref": "condition.schema.json"
         },
         "hold_condition": {
-          "description": "Entity condition that keeps an active climb going after `condition` stops (evaluated while airborne); absent → hold until touchdown.",
+          "description": "Entity condition that must also pass for the climb to continue during the 5-tick grace after `condition` fails (evaluated while airborne); absent → the grace runs its full 5 ticks.",
           "$ref": "condition.schema.json"
         },
         "allow_holding": {
-          "description": "Whether an active climb may persist after `condition` stops (default true).",
+          "description": "Whether an active climb gets the 5-tick grace after `condition` fails (default true). The climb continues for up to 5 ticks (a quarter second), which smooths conditions that flicker such as collided_horizontally; Apoli stops at once.",
           "type": "boolean",
           "default": true
         }

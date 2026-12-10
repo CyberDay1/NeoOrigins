@@ -498,6 +498,11 @@ sync. Nothing here classloads when AppleSkin is absent.
   Apoli's default, and honours `allow_holding: false`. A `hold_condition` only
   keeps the power switched on after `condition` stops; it does not replace
   sneaking as the hold.
+- **A conditioned `origins:climbing` stops 5 ticks late.** When `condition`
+  fails mid-climb, the climb continues for up to 5 ticks (a quarter second)
+  while the player is airborne and `hold_condition` passes. This smooths
+  conditions that flicker, such as `collided_horizontally`. Apoli stops at
+  once.
 - **Apoli 2.12's `holding_condition` is not read yet.** On `origins:climbing`
   the translator reads only `hold_condition`, so a power that sets
   `holding_condition` behaves as if it had no hold condition.
