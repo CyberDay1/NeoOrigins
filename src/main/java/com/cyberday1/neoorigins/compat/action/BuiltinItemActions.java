@@ -35,6 +35,10 @@ import java.util.Map;
  *       a nested {@code item_action}, run in order.</li>
  *   <li>{@code if_else} — branch on a nested {@code item_condition}; runs
  *       {@code if_action} or {@code else_action} (both nested {@code item_action}).</li>
+ *   <li>{@code if_else_list} - {@code actions[]} of {@code condition} /
+ *       {@code action} pairs; the first passing entry's action runs.</li>
+ *   <li>{@code holder_action} - an entity {@code action} run on the player
+ *       holding the stack.</li>
  *   <li>{@code merge_nbt} — merge an SNBT subtree into the stack's components.</li>
  *   <li>{@code consume} — shrink the stack by {@code amount} (default 1).</li>
  *   <li>{@code damage} — damage the stack by {@code amount} (default 1).</li>
@@ -53,6 +57,9 @@ public final class BuiltinItemActions {
 
     /** The sibling {@code item_condition.schema.json} doc (if_else's condition field). */
     private static final String ITEM_CONDITION_DOC = "item_condition.schema.json";
+
+    /** The entity-action doc (holder_action's action field). */
+    private static final String ENTITY_ACTION_DOC = "action.schema.json";
 
     /** Insertion-ordered so generation/audit output is deterministic. */
     private static final Map<Identifier, ActionType> DESCRIPTORS = new LinkedHashMap<>();
@@ -82,6 +89,23 @@ public final class BuiltinItemActions {
             new FieldSpec("else_action", FormFieldSpec.Kind.REF, false)
                 .ref(DOC)
                 .doc("Item action run when the condition does not match.")));
+        // if_else_list - first entry whose item condition passes runs its action.
+        // Each element is a fixed {condition, action} pair, declared via children.
+        define("if_else_list", List.of(
+            new FieldSpec("actions", FormFieldSpec.Kind.ARRAY, false)
+                .doc("Ordered list of {condition, action} entries. Only the first entry whose condition passes runs.")
+                .children(
+                    new FieldSpec("condition", FormFieldSpec.Kind.REF, false)
+                        .ref(ITEM_CONDITION_DOC)
+                        .doc("Item condition tested against the stack (absent: always true)."),
+                    new FieldSpec("action", FormFieldSpec.Kind.REF, false)
+                        .ref(DOC)
+                        .doc("Item action run when this entry is the first to pass."))));
+        // holder_action - run an entity action on the stack's holder.
+        define("holder_action", List.of(
+            new FieldSpec("action", FormFieldSpec.Kind.REF, false)
+                .ref(ENTITY_ACTION_DOC)
+                .doc("Entity action run on the player holding the stack. Does nothing when there is no holder.")));
         // merge_nbt — merge an SNBT subtree into the stack's components.
         define("merge_nbt", List.of(
             new FieldSpec("nbt", FormFieldSpec.Kind.STRING, false)
