@@ -1,6 +1,8 @@
 package com.cyberday1.neoorigins.compat.action;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Operates on a single ItemStack — Apoli's "item action" model. Parallel
@@ -16,10 +18,17 @@ import net.minecraft.world.item.ItemStack;
  * since {@link ItemStack} is mutated in place by Mojang's API for
  * count / data-component / damage edits, in-place mutation is the
  * common case.
+ *
+ * <p>{@code holder} is the player holding the stack, or {@code null} when
+ * the caller has none. Only {@code holder_action} reads it; combinators
+ * must pass it through to their children.
  */
 @FunctionalInterface
 public interface ItemAction {
-    void execute(ItemStack stack);
+    void execute(ItemStack stack, @Nullable ServerPlayer holder);
 
-    static ItemAction noop() { return s -> {}; }
+    /** Run with no holder; {@code holder_action} is then a no-op. */
+    default void execute(ItemStack stack) { execute(stack, null); }
+
+    static ItemAction noop() { return (s, h) -> {}; }
 }

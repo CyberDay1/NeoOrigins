@@ -151,3 +151,5 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="neooriginsremove_enchantment"></a>[`neoorigins:remove_enchantment`](actions/item.md#neooriginsremove_enchantment) | [Item actions](actions/item.md) |
 | <a id="neooriginsand-item"></a>[`neoorigins:and` (item)](actions/item.md#neooriginsand-item) | [Item actions](actions/item.md) |
 | <a id="neooriginsif_else-item"></a>[`neoorigins:if_else` (item)](actions/item.md#neooriginsif_else-item) | [Item actions](actions/item.md) |
+| <a id="neooriginsif_else_list-item"></a>[`neoorigins:if_else_list` (item)](actions/item.md#neooriginsif_else_list-item) | [Item actions](actions/item.md) |
+| <a id="neooriginsholder_action"></a>[`neoorigins:holder_action`](actions/item.md#neooriginsholder_action) | [Item actions](actions/item.md) |
