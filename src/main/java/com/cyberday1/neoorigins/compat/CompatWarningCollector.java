@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,6 +38,13 @@ public final class CompatWarningCollector {
     private static final Map<String, AtomicInteger> ITEM_CONDITION_UNSUPPORTED = new ConcurrentHashMap<>();
     private static final Map<String, AtomicInteger> MODIFIER_DEFAULTED  = new ConcurrentHashMap<>();
 
+    // Unsupported item action / condition types already warned about. These
+    // fallbacks change behaviour silently (an item action does nothing, an item
+    // condition passes every stack), so each type gets one WARN line, in or
+    // out of a session. Cleared at the start of each reload.
+    private static final Set<String> ITEM_ACTION_WARNED    = ConcurrentHashMap.newKeySet();
+    private static final Set<String> ITEM_CONDITION_WARNED = ConcurrentHashMap.newKeySet();
+
     // Single-counter categories
     private static final AtomicInteger ITEM_ACTION_PARSE_ERRORS    = new AtomicInteger();
     private static final AtomicInteger ITEM_CONDITION_PARSE_ERRORS = new AtomicInteger();
@@ -53,6 +61,8 @@ public final class CompatWarningCollector {
         ITEM_ACTION_UNSUPPORTED.clear();
         ITEM_CONDITION_UNSUPPORTED.clear();
         MODIFIER_DEFAULTED.clear();
+        ITEM_ACTION_WARNED.clear();
+        ITEM_CONDITION_WARNED.clear();
         ITEM_ACTION_PARSE_ERRORS.set(0);
         ITEM_CONDITION_PARSE_ERRORS.set(0);
         MODIFIER_PARSE_ERRORS.set(0);
@@ -89,7 +99,9 @@ public final class CompatWarningCollector {
     public static void recordItemActionUnsupported(String type) {
         if (SESSION.get()) {
             ITEM_ACTION_UNSUPPORTED.computeIfAbsent(type, k -> new AtomicInteger()).incrementAndGet();
-            NeoOrigins.LOGGER.debug("[CompatB] item_action unsupported type '{}' — no-op", type);
+        }
+        if (ITEM_ACTION_WARNED.add(type)) {
+            NeoOrigins.LOGGER.warn("[CompatB] item_action type '{}' is not supported; it does nothing", type);
         } else {
             NeoOrigins.LOGGER.debug("[CompatB] item_action unsupported type '{}' — no-op", type);
         }
@@ -107,7 +119,9 @@ public final class CompatWarningCollector {
     public static void recordItemConditionUnsupported(String type) {
         if (SESSION.get()) {
             ITEM_CONDITION_UNSUPPORTED.computeIfAbsent(type, k -> new AtomicInteger()).incrementAndGet();
-            NeoOrigins.LOGGER.debug("[CompatB] item_condition unsupported type '{}' — defaults to true", type);
+        }
+        if (ITEM_CONDITION_WARNED.add(type)) {
+            NeoOrigins.LOGGER.warn("[CompatB] item_condition type '{}' is not supported; it passes every stack", type);
         } else {
             NeoOrigins.LOGGER.debug("[CompatB] item_condition unsupported type '{}' — defaults to true", type);
         }
