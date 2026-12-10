@@ -126,7 +126,7 @@ await check('infers target version 1.21.1 from pack_format 48', async () => {
 	assert(res.targetVersion === '1.21.1', `got ${res.targetVersion}`);
 });
 
-for (const [version, format] of [['26.1', 101], ['26.2', 107], ['26.3', 121]] as const) {
+for (const [version, format] of [['26.1', 101], ['26.2', 107], ['26.3', 121], ['26.4', 129]] as const) {
 	await check(`round-trips MC ${version} with datapack format ${format}`, async () => {
 		assert(packFormatFor(version) === format, 'wrong version selector format');
 		const bytes = await exportBytes(makeDraft(), format);

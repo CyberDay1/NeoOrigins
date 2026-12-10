@@ -29,7 +29,8 @@ const VERSIONS = [
 	{ id: '1.21.1', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/1.21.1/1.21.1.jar' },
 	{ id: '26.1', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/26.1.2/26.1.2.jar' },
 	{ id: '26.2', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/26.2/26.2.jar' },
-	{ id: '26.3', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/26.3/26.3.jar' }
+	{ id: '26.3', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/26.3/26.3.jar' },
+	{ id: '26.4', jar: 'C:/Users/conno/curseforge/minecraft/Install/versions/26.4/26.4.jar' }
 ];
 
 const DIMENSIONS = ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'];

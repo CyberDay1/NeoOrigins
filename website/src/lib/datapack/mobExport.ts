@@ -51,7 +51,7 @@ export function validateMobDraftIds(draft: MobOriginDraft): string[] {
 
 /**
  * Build a complete mob-origin datapack `.zip` Blob from the current draft.
- * `packFormat` defaults to 48 (MC 1.21.1); pass 101 for MC 26.1, 107 for MC 26.2 or 121 for MC 26.3.
+ * `packFormat` defaults to 48 (MC 1.21.1); pass 101 for MC 26.1, 107 for MC 26.2, 121 for MC 26.3 or 129 for MC 26.4.
  */
 export async function exportMobDatapack(
 	draft: MobOriginDraft,

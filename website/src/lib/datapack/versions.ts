@@ -4,7 +4,7 @@
 // exist in that version. The choice is only used to stamp `pack.mcmeta`
 // in the export bundle (see `$lib/datapack/export.ts`).
 
-export type TargetMcVersion = '1.21.1' | '26.1' | '26.2' | '26.3';
+export type TargetMcVersion = '1.21.1' | '26.1' | '26.2' | '26.3' | '26.4';
 
 export interface TargetVersionOption {
 	id: TargetMcVersion;
@@ -16,7 +16,8 @@ export const TARGET_VERSIONS: readonly TargetVersionOption[] = [
 	{ id: '1.21.1', label: 'MC 1.21.1', packFormat: 48 },
 	{ id: '26.1', label: 'MC 26.1', packFormat: 101 },
 	{ id: '26.2', label: 'MC 26.2', packFormat: 107 },
-	{ id: '26.3', label: 'MC 26.3', packFormat: 121 }
+	{ id: '26.3', label: 'MC 26.3', packFormat: 121 },
+	{ id: '26.4', label: 'MC 26.4 (beta)', packFormat: 129 }
 ] as const;
 
 export const DEFAULT_TARGET_VERSION: TargetMcVersion = '1.21.1';
