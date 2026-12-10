@@ -97,7 +97,7 @@ public class ResourceHudOverlay {
             // resource has not been spent since the last sync (#105), which would
             // otherwise leave a bar that starts at max invisible from the start.
             boolean drawn = ResourceBarVisibility.shouldDraw(
-                entry.getKey(), res.alwaysShow(), res.fraction());
+                entry.getKey(), res.alwaysShow(), res.fraction(), res.cooldownReady());
             bars.add(stackBar(entry.getKey(), res, drawn));
         }
         int[] offsets = ResourceBarStacking.stackOffsets(bars);

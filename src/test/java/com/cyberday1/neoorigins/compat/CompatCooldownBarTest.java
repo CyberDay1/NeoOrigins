@@ -2,16 +2,21 @@ package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
+import com.cyberday1.neoorigins.client.ClientResourceState;
+import com.cyberday1.neoorigins.client.ResourceBarVisibility;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import com.cyberday1.neoorigins.network.payload.SyncCooldownPayload;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourceValuesPayload;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.netty.buffer.Unpooled;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -28,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -36,8 +43,9 @@ import static org.mockito.Mockito.mockStatic;
 /**
  * Compat cooldown bars (an active power's hud_render, and origins:cooldown)
  * as the client sees them: a value on every tick the cooldown moves, as
- * Apoli's client-side progress does, and no second bar in the ability
- * cluster for a power that draws its own (Deano 12-10).
+ * Apoli's client-side progress does; on screen only while cooling down; and
+ * no second bar in the ability cluster for a power that draws its own
+ * (Deano 12-10).
  */
 class CompatCooldownBarTest {
 
@@ -182,5 +190,64 @@ class CompatCooldownBarTest {
             assertEquals(List.of(1), clusterCooldownsFor(sp, PLAIN), "no bar of its own: the cluster cell shows it");
             assertEquals(List.of(2), clusterCooldownsFor(sp, HIDDEN), "should_render false draws no bar, so the cluster does");
         }
+    }
+
+    // ---- shown only while cooling down ----
+
+    /** The bar as the client holds it after a full sync, through the wire codec. */
+    private static ClientResourceState.ResourceEntry clientBar(ServerPlayer sp, String key) {
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        SyncResourcePayload.STREAM_CODEC.encode(buf, new SyncResourcePayload(CompatAttachments.fullSyncEntries(sp)));
+        ClientResourceState.clear();
+        ClientResourceState.apply(SyncResourcePayload.STREAM_CODEC.decode(buf).resources());
+        var bar = ClientResourceState.getResources().get(key);
+        assertNotNull(bar, key + " reached the client");
+        return bar;
+    }
+
+    private static boolean drawn(String key, ClientResourceState.ResourceEntry bar) {
+        return ResourceBarVisibility.shouldDraw(key, bar.alwaysShow(), bar.fraction(), bar.cooldownReady());
+    }
+
+    @Test
+    void anActiveCooldownBarIsHiddenWhenReadyAndShownWhileCooling() {
+        var cfg = compile(TRIGGER, TRIGGER_JSON);
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        sp.tickCount = 1;
+        cfg.onGranted().accept(sp);
+
+        var ready = clientBar(sp, TRIGGER);
+        assertEquals(ResourceBarVisibility.READY_AT_MAX, ready.cooldownReady());
+        assertFalse(drawn(TRIGGER, ready), "ready from login: no bar, even though it was never used");
+
+        sp.getData(OriginAttachments.originData()).setCooldown(TRIGGER, sp.tickCount, 60);
+        sp.tickCount += 10;
+        cfg.onTick().accept(sp);
+        assertTrue(drawn(TRIGGER, clientBar(sp, TRIGGER)), "cooling down: the bar shows");
+
+        sp.tickCount += 60;
+        cfg.onTick().accept(sp);
+        assertFalse(drawn(TRIGGER, clientBar(sp, TRIGGER)), "ready again: hidden again");
+    }
+
+    @Test
+    void anOriginsCooldownBarIsHiddenWhenReadyAndShownWhileCounting() {
+        var cfg = compile(TIMER, TIMER_JSON);
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        cfg.onGranted().accept(sp);
+
+        var ready = clientBar(sp, TIMER);
+        assertEquals(ResourceBarVisibility.READY_AT_MIN, ready.cooldownReady());
+        assertFalse(drawn(TIMER, ready), "0 is ready: no bar");
+
+        sp.getData(CompatAttachments.resourceState()).set(TIMER, 40);
+        cfg.onTick().accept(sp);
+        assertTrue(drawn(TIMER, clientBar(sp, TIMER)), "counting down: the bar shows");
+    }
+
+    @Test
+    void anInvertedActiveBarIsReadyWhenEmpty() {
+        compile(TRIGGER, TRIGGER_JSON.replace("\"bar_index\": 1", "\"bar_index\": 1, \"inverted\": true"));
+        assertEquals(ResourceBarVisibility.READY_AT_MIN, CompatAttachments.getResourceMeta(TRIGGER).cooldownReady());
     }
 }

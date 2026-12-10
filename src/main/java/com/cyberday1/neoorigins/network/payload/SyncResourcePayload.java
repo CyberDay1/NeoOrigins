@@ -21,7 +21,16 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
     public record Entry(int value, int min, int max, String label, int color,
                         int barIndex, int iconIndex, String spriteLocation,
                         String animated, int tint, int tintEnd, boolean alwaysShow,
-                        boolean dynamic, int textColor, boolean textOutline) {
+                        boolean dynamic, int textColor, boolean textOutline, int cooldownReady) {
+        /** A resource bar, not a cooldown bar. */
+        public Entry(int value, int min, int max, String label, int color,
+                     int barIndex, int iconIndex, String spriteLocation,
+                     String animated, int tint, int tintEnd, boolean alwaysShow,
+                     boolean dynamic, int textColor, boolean textOutline) {
+            this(value, min, max, label, color, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, 0);
+        }
+
         /** Default text styling: the stock grey label, no outline. */
         public Entry(int value, int min, int max, String label, int color,
                      int barIndex, int iconIndex, String spriteLocation,
@@ -58,6 +67,7 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
             buf.writeBoolean(e.getValue().dynamic());
             buf.writeInt(e.getValue().textColor());
             buf.writeBoolean(e.getValue().textOutline());
+            buf.writeByte(e.getValue().cooldownReady());
         }
     }
 
@@ -81,7 +91,8 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
             boolean dynamic = buf.readBoolean();
             int textColor = buf.readInt();
             boolean textOutline = buf.readBoolean();
-            map.put(key, new Entry(value, min, max, label, color, barIndex, iconIndex, spriteLocation, animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline));
+            int cooldownReady = buf.readByte();
+            map.put(key, new Entry(value, min, max, label, color, barIndex, iconIndex, spriteLocation, animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady));
         }
         return new SyncResourcePayload(map);
     }

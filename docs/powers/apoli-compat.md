@@ -204,6 +204,8 @@ Arming: the [`neoorigins:trigger_cooldown`](../actions/effects.md#neooriginstrig
 
 Which bar is drawn: with no `hud_render`, every spelling draws the native bar. With a `hud_render` block, `origins:cooldown` (and `apoli:`/`apace:`) draws Apoli's sprite bar with `bar_index` and `icon_index` defaulting to 0, as Apoli does, while `neoorigins:cooldown` keeps the native bar unless the block sets `sprite_location`, `bar_index` or `icon_index`.
 
+When the bar shows: only while the timer runs. A ready timer draws no bar, as in Apoli, and both spellings behave the same. The cooldown bar an active power such as `origins:active_self` draws from its own `hud_render` follows the same rule, and that power then shows no second bar in the ability cluster.
+
 The duration and bar settings are shared by every holder of the power, and losing the power only clears that player's own timer. Up to 2.2.27, one player losing it also stripped the registered duration from everyone else until the next `/reload` or restart.
 
 **Example: a labelled, coloured 5-second cooldown bar**

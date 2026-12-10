@@ -184,9 +184,22 @@ public class CompatAttachments {
     public record ResourceMeta(int min, int max, String label, int color, boolean hidden,
                                int barIndex, int iconIndex, String spriteLocation,
                                String animated, int tint, int tintEnd, boolean alwaysShow,
-                               boolean dynamic, int textColor, boolean textOutline) {
+                               boolean dynamic, int textColor, boolean textOutline,
+                               int cooldownReady) {
         /** The HUD's label/readout colour when hud_render.text_color is not set. */
         public static final int DEFAULT_TEXT_COLOR = 0xFFCCCCCC;
+
+        /**
+         * A resource bar ({@code cooldownReady} 0, see
+         * {@link com.cyberday1.neoorigins.client.ResourceBarVisibility#NOT_COOLDOWN}).
+         */
+        public ResourceMeta(int min, int max, String label, int color, boolean hidden,
+                            int barIndex, int iconIndex, String spriteLocation,
+                            String animated, int tint, int tintEnd, boolean alwaysShow,
+                            boolean dynamic, int textColor, boolean textOutline) {
+            this(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, 0);
+        }
 
         /** Default text styling: the stock grey, no outline. */
         public ResourceMeta(int min, int max, String label, int color, boolean hidden,
@@ -433,7 +446,7 @@ public class CompatAttachments {
                 meta.barIndex(), meta.iconIndex(),
                 meta.spriteLocation() == null ? "" : meta.spriteLocation(),
                 meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline()));
+                meta.textColor(), meta.textOutline(), meta.cooldownReady()));
         }
         // Externally-backed bars (e.g. irons_spellbooks:mana) have no entry in
         // the ResourceState store — their value lives in the backing pool. Emit
@@ -456,7 +469,7 @@ public class CompatAttachments {
                 meta.barIndex(), meta.iconIndex(),
                 meta.spriteLocation() == null ? "" : meta.spriteLocation(),
                 meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline()));
+                meta.textColor(), meta.textOutline(), meta.cooldownReady()));
         }
         return entries;
     }
