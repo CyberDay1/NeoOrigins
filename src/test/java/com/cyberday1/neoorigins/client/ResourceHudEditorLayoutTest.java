@@ -1,0 +1,197 @@
+package com.cyberday1.neoorigins.client;
+
+import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+
+/**
+ * The real HUD editor, without a window, against the HUD's own layout: bars
+ * the HUD draws sit where the HUD draws them, a bar the HUD hides is shown
+ * dimmed without moving the others, every bar is drawn by the overlay's own
+ * per-bar code with the client's label and value switches, and a click on any
+ * drawn part of a bar grabs it (Deano 12-10).
+ */
+class ResourceHudEditorLayoutTest {
+
+    static final int W = 640, H = 360;
+    static final String LOW = "test:a_low", MID = "test:b_mid", TOP = "test:c_top";
+    static final Identifier SHEET = Identifier.fromNamespaceAndPath("neoorigins", "textures/gui/resource_bar.png");
+
+    private boolean loadedClient;
+
+    @BeforeAll
+    static void boot() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    @BeforeEach
+    void fresh() {
+        loadedClient = InMemoryConfig.loadIfAbsent(NeoOriginsClientConfig.SPEC);
+        ClientResourceState.clear();
+    }
+
+    @AfterEach
+    void tearDown() {
+        NeoOriginsClientConfig.SHOW_RESOURCE_LABELS.set(true);
+        NeoOriginsClientConfig.SHOW_RESOURCE_VALUES.set(true);
+        if (loadedClient) InMemoryConfig.unload(NeoOriginsClientConfig.SPEC);
+        for (String k : List.of(LOW, MID, TOP)) {
+            ResourceHudPositions.remove(k);
+            ResourceHudPositions.setBarScale(k, 1.0f);
+        }
+        ClientResourceState.clear();
+    }
+
+    /** A font 6 px per character, so text has a width. */
+    static Font font() {
+        return Mockito.mock(Font.class, inv -> inv.getMethod().getName().equals("width")
+            && inv.getArguments().length == 1 && inv.getArgument(0) instanceof String str
+            ? str.length() * 6 : Mockito.RETURNS_DEFAULTS.answer(inv));
+    }
+
+    static final class Editor extends ResourceHudEditorScreen {
+        Editor() {
+            // 26.x: the font is fixed at construction, and there is no client here.
+            super(null, font());
+            this.width = W;
+            this.height = H;
+            init();
+        }
+
+        Font textFont() { return font; }
+    }
+
+    static SyncResourcePayload.Entry sprite(int value, String label) {
+        return new SyncResourcePayload.Entry(value, 0, 100, label, 0xFF55AAFF, 0, 0, "", "", 0, 0, false, false);
+    }
+
+    /** Three sprite bars; the middle one full after a spend, so the HUD hides it. */
+    static void threeBarsMiddleHidden() {
+        Map<String, SyncResourcePayload.Entry> in = new LinkedHashMap<>();
+        in.put(LOW, sprite(50, "Low"));
+        in.put(MID, sprite(40, "Mid"));
+        in.put(TOP, sprite(30, "Top"));
+        ClientResourceState.apply(in);
+        ClientResourceState.applyValues(Map.of(MID, 100));   // spent, then refilled
+    }
+
+    static List<ResourceHudOverlay.Placed> hud() {
+        return ResourceHudOverlay.layout(List.copyOf(ClientResourceState.getResources().entrySet()),
+            W, H, ResourceHudOverlay.defaultBaseY(0, H));
+    }
+
+    /** A left-button event at {@code x, y}, the 26.x mouse handler shape. */
+    static MouseButtonEvent left(double x, double y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+    }
+
+    static int[] at(ResourceHudOverlay.Placed p) { return new int[]{p.x(), p.y()}; }
+
+    @Test
+    void visibleBarsSitWhereTheHudDrawsThemAndAHiddenOneMovesNothing() {
+        threeBarsMiddleHidden();
+        var hud = hud();
+        assertEquals(List.of(LOW, TOP), hud.stream().map(ResourceHudOverlay.Placed::key).toList(), "the HUD hides MID");
+
+        Editor e = new Editor();
+        assertArrayEquals(at(hud.get(0)), e.barAnchor(LOW));
+        assertArrayEquals(at(hud.get(1)), e.barAnchor(TOP), "the hidden bar holds no slot under TOP");
+
+        int[] mid = e.barAnchor(MID);
+        assertNotNull(mid, "a hidden bar is still in the editor, to be placed");
+        var top = hud.get(1);
+        int[] midBox = ResourceHudOverlay.barBounds(e.textFont(), ClientResourceState.getResources().get(MID),
+            ResourceHudOverlay.stackBar(MID, ClientResourceState.getResources().get(MID), false), mid[0], mid[1]);
+        int[] topBox = ResourceHudOverlay.barBounds(e.textFont(), top.res(), top.bar(), top.x(), top.y());
+        assertTrue(midBox[3] < topBox[1], "parked above the drawn stack, clear of TOP: "
+            + midBox[3] + " vs " + topBox[1]);
+    }
+
+    @Test
+    void whenNothingIsHiddenTheEditorStackIsTheHudStack() {
+        Map<String, SyncResourcePayload.Entry> in = new LinkedHashMap<>();
+        in.put(LOW, sprite(50, "Low"));
+        in.put(MID, sprite(40, ""));
+        in.put(TOP, sprite(30, "Top"));
+        ClientResourceState.apply(in);
+        Editor e = new Editor();
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()), p.key());
+    }
+
+    @Test
+    void barsAreDrawnByTheOverlaysCodeAndAHiddenOneIsDimmed() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        GuiGraphicsExtractor g = Mockito.mock(GuiGraphicsExtractor.class);
+        e.renderBars(g, 0.0f);
+
+        int[] low = e.barAnchor(LOW);
+        // The Apoli sprite bar: the 71x5 frame strip at the anchor, the icon 10 px left of it.
+        // 26.x blit: (pipeline, sheet, x, y, u, v, w, h, uWidth, vHeight, texW, texH).
+        Mockito.verify(g).blit(RenderPipelines.GUI_TEXTURED, SHEET, low[0], low[1], 0.0f, 0.0f, 71, 5, 71, 5, 256, 256);
+        Mockito.verify(g).blit(eq(RenderPipelines.GUI_TEXTURED), eq(SHEET), eq(low[0] - 10), eq(low[1] - 2),
+            Mockito.anyFloat(), Mockito.anyFloat(), eq(8), eq(8), eq(8), eq(8), eq(256), eq(256));
+        Mockito.verify(g, Mockito.never()).fill(low[0] - 1, low[1] - 1, low[0] + 82, low[1] + 6, 0xFF333333);
+        // Only MID, which the HUD hides, is dimmed.
+        Mockito.verify(g, Mockito.times(1)).fill(anyInt(), anyInt(), anyInt(), anyInt(), eq(0xA0060610));
+    }
+
+    @Test
+    void theLabelAndValueSwitchesApplyInTheEditor() {
+        threeBarsMiddleHidden();
+        NeoOriginsClientConfig.SHOW_RESOURCE_LABELS.set(false);
+        NeoOriginsClientConfig.SHOW_RESOURCE_VALUES.set(false);
+        Editor e = new Editor();
+        GuiGraphicsExtractor g = Mockito.mock(GuiGraphicsExtractor.class);
+        e.renderBars(g, 0.0f);
+        Mockito.verify(g, Mockito.never()).text(Mockito.any(Font.class), Mockito.anyString(),
+            anyInt(), anyInt(), anyInt(), Mockito.anyBoolean());
+
+        NeoOriginsClientConfig.SHOW_RESOURCE_LABELS.set(true);
+        g = Mockito.mock(GuiGraphicsExtractor.class);
+        e.renderBars(g, 0.0f);
+        Mockito.verify(g).text(Mockito.any(Font.class), eq("Low"), anyInt(), anyInt(), anyInt(), eq(false));
+        Mockito.verify(g, Mockito.never()).text(Mockito.any(Font.class), eq("50/100"),
+            anyInt(), anyInt(), anyInt(), Mockito.anyBoolean());
+    }
+
+    @Test
+    void aClickOnTheIconGrabsTheBar() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        int[] low = e.barAnchor(LOW);
+        // The icon spans x-10..x-2; the old 81 px box started at x, so x-9 was out of reach.
+        assertTrue(e.mouseClicked(left(low[0] - 9, low[1]), false));
+        assertTrue(e.mouseDragged(left(low[0] - 9, low[1] - 40), 0, -40));
+        e.mouseReleased(left(low[0] - 9, low[1] - 40));
+        assertEquals(low[1] - 40, e.barAnchor(LOW)[1], "LOW followed the drag");
+        e.relayoutBars();
+        assertEquals(ResourceHudOverlay.defaultBaseY(0, H), e.barAnchor(TOP)[1],
+            "TOP drops into the slot LOW left, as the HUD will draw it");
+    }
+}
