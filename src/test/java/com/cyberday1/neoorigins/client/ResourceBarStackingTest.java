@@ -211,4 +211,23 @@ class ResourceBarStackingTest {
         assertArrayEquals(new int[] { 0, NO_SLOT, 26 },
             offsets(text("a", Box.PLAIN), placedBig, text("c", Box.PLAIN)));
     }
+
+    // ---- the HUD editor's stack ----
+
+    @Test
+    void theEditorGivesDrawnBarsTheHudsOffsetsAndParksHiddenOnesAbove() {
+        Bar[] bars = { shown("a"), hidden("b"), shown("c"), placed("d"), hidden("e") };
+        int[] hud = offsets(bars);
+        int[] editor = ResourceBarStacking.editorOffsets(List.of(bars));
+        assertEquals(hud[0], editor[0]);
+        assertEquals(hud[2], editor[2], "c keeps the slot the HUD gives it");
+        assertEquals(NO_SLOT, editor[3], "a placed bar stays where it was placed");
+        assertEquals(2 * OLD, editor[1], "b parks one stride above the top drawn bar");
+        assertEquals(3 * OLD, editor[4], "e parks above b");
+    }
+
+    @Test
+    void withEverythingHiddenTheEditorStillStacksFromTheBase() {
+        assertArrayEquals(new int[] { 0, OLD }, ResourceBarStacking.editorOffsets(List.of(hidden("a"), hidden("b"))));
+    }
 }

@@ -61,8 +61,52 @@ public class ResourceHudOverlay {
      * {@code leftHeight} is 0 before the first HUD frame; 49 is the no-armor stack.
      */
     static int defaultBaseY(Minecraft mc, int screenH) {
-        int left = mc.gui.leftHeight;
-        return screenH - (left > 0 ? left : 49);
+        return defaultBaseY(mc != null ? mc.gui.leftHeight : 0, screenH);
+    }
+
+    static int defaultBaseY(int leftHeight, int screenH) {
+        return screenH - (leftHeight > 0 ? leftHeight : 49);
+    }
+
+    /** X of every unplaced bar's anchor. */
+    static int defaultBaseX(int screenW) {
+        return screenW / 2 - 91;
+    }
+
+    /**
+     * Whether the HUD draws this bar right now. Hide when full, unless the bar
+     * opted into always_render or has not been spent since the last sync (#105);
+     * a cooldown bar only while cooling down.
+     */
+    static boolean drawnInGame(String key, ClientResourceState.ResourceEntry res) {
+        return ResourceBarVisibility.shouldDraw(key, res.alwaysShow(), res.fraction(), res.cooldownReady());
+    }
+
+    /** One bar the HUD draws, at its anchor. */
+    record Placed(String key, ClientResourceState.ResourceEntry res, ResourceBarStacking.Bar bar, int x, int y) {}
+
+    /**
+     * Where the HUD draws each bar it draws, in stacking order: a saved spot,
+     * else its slot in the default stack. Hidden bars are left out and leave
+     * no gap, and neither does a bar placed by a saved position.
+     */
+    static java.util.List<Placed> layout(java.util.List<java.util.Map.Entry<String, ClientResourceState.ResourceEntry>> entries,
+                                         int screenW, int screenH, int baseY) {
+        var bars = new java.util.ArrayList<ResourceBarStacking.Bar>(entries.size());
+        for (var entry : entries) {
+            bars.add(stackBar(entry.getKey(), entry.getValue(), drawnInGame(entry.getKey(), entry.getValue())));
+        }
+        int[] offsets = ResourceBarStacking.stackOffsets(bars);
+        var out = new java.util.ArrayList<Placed>();
+        for (int i = 0; i < entries.size(); i++) {
+            if (!bars.get(i).drawn()) continue;
+            String key = entries.get(i).getKey();
+            ResourceHudPositions.Pos saved = ResourceHudPositions.get(key);
+            int x = saved != null ? Math.round(saved.xPct() * screenW) : defaultBaseX(screenW);
+            int y = saved != null ? Math.round(saved.yPct() * screenH) : baseY - offsets[i];
+            out.add(new Placed(key, entries.get(i).getValue(), bars.get(i), x, y));
+        }
+        return out;
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
@@ -78,121 +122,143 @@ public class ResourceHudOverlay {
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
-        // Default base position for bars without a saved override
-        int defaultBaseX = screenW / 2 - 91;
-        int defaultBaseY = defaultBaseY(mc, screenH);
-
         // Scroll clock: game ticks plus the partial tick, so the strip moves smoothly
         // between ticks and stops while the game is paused.
         double fxTicks = mc.level.getGameTime()
             + delta.getGameTimeDeltaPartialTick(false);
         double guiScale = mc.getWindow().getGuiScale();
 
-        // Decide which bars draw before handing out stacked slots, so a hidden
-        // or dragged-out bar leaves no gap behind it.
-        var entries = java.util.List.copyOf(resources.entrySet());
-        var bars = new java.util.ArrayList<ResourceBarStacking.Bar>(entries.size());
-        for (var entry : entries) {
-            var res = entry.getValue();
-            // Hide when full — unless the bar opted into always_render, or the
-            // resource has not been spent since the last sync (#105), which would
-            // otherwise leave a bar that starts at max invisible from the start.
-            boolean drawn = ResourceBarVisibility.shouldDraw(
-                entry.getKey(), res.alwaysShow(), res.fraction(), res.cooldownReady());
-            bars.add(stackBar(entry.getKey(), res, drawn));
+        for (Placed p : layout(java.util.List.copyOf(resources.entrySet()), screenW, screenH, defaultBaseY(mc, screenH))) {
+            drawBar(g, mc.font, p.res(), p.bar(), p.x(), p.y(), fxTicks, guiScale);
         }
-        int[] offsets = ResourceBarStacking.stackOffsets(bars);
+    }
 
-        for (int i = 0; i < entries.size(); i++) {
-            if (!bars.get(i).drawn()) continue;
-            var entry = entries.get(i);
-            var res = entry.getValue();
+    /** Box width of the bar itself: an Apoli sprite or native bar, an unframed FX bar, or its frame. */
+    static int barWidth(ClientResourceState.ResourceEntry res) {
+        BarFxManager.BarFx fx = BarFxManager.get(res.animated());
+        if (fx != null && fx.frame() != null) return fx.frameW();
+        return fx != null ? FX_BAR_WIDTH : BAR_WIDTH;
+    }
 
-            // Look up saved position, fall back to default stacked layout
-            ResourceHudPositions.Pos saved = ResourceHudPositions.get(entry.getKey());
-            int x, y;
-            if (saved != null) {
-                x = Math.round(saved.xPct() * screenW);
-                y = Math.round(saved.yPct() * screenH);
-            } else {
-                x = defaultBaseX;
-                y = defaultBaseY - offsets[i];
+    /**
+     * Draws one bar with its anchor at {@code x, y}: box, fill, icon, label
+     * above and value below, at the bar's scale about the anchor. The HUD and
+     * the HUD editor both draw with this, so the editor shows the real bar.
+     */
+    public static void drawBar(GuiGraphics g, net.minecraft.client.gui.Font font,
+                               ClientResourceState.ResourceEntry res, ResourceBarStacking.Bar bar,
+                               int x, int y, double fxTicks, double guiScale) {
+        // Per-bar scale set in the origin editor, anchored at the bar's
+        // top-left corner so the label and readout scale with the bar.
+        float scale = bar.scale();
+        boolean scaled = scale != 1.0f;
+        if (scaled) {
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0.0f);
+            g.pose().scale(scale, scale, 1.0f);
+            g.pose().translate(-x, -y, 0.0f);
+        }
+
+        BarFxManager.BarFx fx = BarFxManager.get(res.animated());
+        boolean framed = fx != null && fx.frame() != null;
+        // Unframed animated bars use a slightly narrower box than native/Apoli
+        // bars; framed ones take the width of their frame.
+        int barW = barWidth(res);
+
+        float frac = res.fraction();
+        int fillW = Math.round(barW * frac);
+
+        if (framed) {
+            renderFramedBar(g, fx, x, y, frac, res.tint(), res.tintEnd(), res.color(),
+                res.min(), res.max(), fxTicks, guiScale);
+        } else if (fx != null) {
+            // Animated FX preset takes precedence over both the Apoli sprite
+            // and the native color fill.
+            renderAnimatedBar(g, fx, x, y, fillW, res.tint(), res.min(), res.max(), fxTicks);
+        } else if (res.barIndex() >= 0) {
+            // Faithful Apoli render. Honour a pack-declared sprite_location (community
+            // sheets are restyled bars at the same coordinates); fall back to our
+            // vendored default sheet when none is given or the id is malformed.
+            ResourceLocation tex = resolveSheet(res.spriteLocation());
+            int barV = BAR_HEIGHT + res.barIndex() * BAR_INDEX_OFFSET;          // fill row v
+            int iconU = (BAR_WIDTH + 2) + res.iconIndex() * ICON_INDEX_OFFSET;  // icon column u
+            // Background frame — top 71x5 strip of the sheet.
+            g.blit(tex, x, y, BAR_WIDTH, FRAME_HEIGHT, 0.0f, 0.0f,
+                BAR_WIDTH, FRAME_HEIGHT, TEX_SIZE, TEX_SIZE);
+            // Fill portion — overhangs the frame upward by 2px, exactly as Apoli draws it.
+            if (fillW > 0) {
+                g.blit(tex, x, y - 2, fillW, BAR_HEIGHT, 0.0f, (float) barV,
+                    fillW, BAR_HEIGHT, TEX_SIZE, TEX_SIZE);
             }
-
-            // Per-bar scale set in the origin editor, anchored at the bar's
-            // top-left corner so the label and readout scale with the bar.
-            float scale = bars.get(i).scale();
-            boolean scaled = scale != 1.0f;
-            if (scaled) {
-                g.pose().pushPose();
-                g.pose().translate(x, y, 0.0f);
-                g.pose().scale(scale, scale, 1.0f);
-                g.pose().translate(-x, -y, 0.0f);
-            }
-
-            BarFxManager.BarFx fx = BarFxManager.get(res.animated());
-            boolean framed = fx != null && fx.frame() != null;
-            // Unframed animated bars use a slightly narrower box than native/Apoli
-            // bars; framed ones take the width of their frame.
-            int barW = framed ? fx.frameW() : (fx != null) ? FX_BAR_WIDTH : BAR_WIDTH;
-
-            float frac = res.fraction();
-            int fillW = Math.round(barW * frac);
-
-            if (framed) {
-                renderFramedBar(g, fx, x, y, frac, res.tint(), res.tintEnd(), res.color(),
-                    res.min(), res.max(), fxTicks, guiScale);
-            } else if (fx != null) {
-                // Animated FX preset takes precedence over both the Apoli sprite
-                // and the native color fill.
-                renderAnimatedBar(g, fx, x, y, fillW, res.tint(), res.min(), res.max(), fxTicks);
-            } else if (res.barIndex() >= 0) {
-                // Faithful Apoli render. Honour a pack-declared sprite_location (community
-                // sheets are restyled bars at the same coordinates); fall back to our
-                // vendored default sheet when none is given or the id is malformed.
-                ResourceLocation tex = resolveSheet(res.spriteLocation());
-                int barV = BAR_HEIGHT + res.barIndex() * BAR_INDEX_OFFSET;          // fill row v
-                int iconU = (BAR_WIDTH + 2) + res.iconIndex() * ICON_INDEX_OFFSET;  // icon column u
-                // Background frame — top 71x5 strip of the sheet.
-                g.blit(tex, x, y, BAR_WIDTH, FRAME_HEIGHT, 0.0f, 0.0f,
-                    BAR_WIDTH, FRAME_HEIGHT, TEX_SIZE, TEX_SIZE);
-                // Fill portion — overhangs the frame upward by 2px, exactly as Apoli draws it.
-                if (fillW > 0) {
-                    g.blit(tex, x, y - 2, fillW, BAR_HEIGHT, 0.0f, (float) barV,
-                        fillW, BAR_HEIGHT, TEX_SIZE, TEX_SIZE);
-                }
-                // Icon — to the left of the bar, on the same row as the fill.
-                g.blit(tex, x - ICON_SIZE - 2, y - 2, ICON_SIZE, ICON_SIZE,
-                    (float) iconU, (float) barV, ICON_SIZE, ICON_SIZE, TEX_SIZE, TEX_SIZE);
-            } else {
-                // Native NeoOrigins resource (no Apoli sprite index): color-tinted fill in a plain frame.
-                g.fill(x - 1, y - 1, x + BAR_WIDTH + 1, y + FRAME_HEIGHT + 1, BORDER_COLOR);
-                g.fill(x, y, x + BAR_WIDTH, y + FRAME_HEIGHT, BG_COLOR);
-                if (fillW > 0) {
-                    g.fill(x, y, x + fillW, y + FRAME_HEIGHT, res.color());
-                }
-            }
-
-            // Label above bar, value readout below it. The stack measured both
-            // lines at this scale (stackBar), so this is where its slot left room.
-            var bar = bars.get(i);
-            if (bar.label()) {
-                String label = displayLabel(res.label());
-                int labelW = mc.font.width(label);
-                drawBarText(g, mc.font, label, x + (barW - labelW) / 2, y - ResourceBarStacking.LINE,
-                    res.textColor(), res.textOutline());
-            }
-            if (bar.readout()) {
-                String readout = res.value() + "/" + res.max();
-                int readoutW = mc.font.width(readout);
-                drawBarText(g, mc.font, readout, x + (barW - readoutW) / 2, y + bar.box().readoutY(),
-                    res.textColor(), res.textOutline());
-            }
-
-            if (scaled) {
-                g.pose().popPose();
+            // Icon — to the left of the bar, on the same row as the fill.
+            g.blit(tex, x - ICON_SIZE - 2, y - 2, ICON_SIZE, ICON_SIZE,
+                (float) iconU, (float) barV, ICON_SIZE, ICON_SIZE, TEX_SIZE, TEX_SIZE);
+        } else {
+            // Native NeoOrigins resource (no Apoli sprite index): color-tinted fill in a plain frame.
+            g.fill(x - 1, y - 1, x + BAR_WIDTH + 1, y + FRAME_HEIGHT + 1, BORDER_COLOR);
+            g.fill(x, y, x + BAR_WIDTH, y + FRAME_HEIGHT, BG_COLOR);
+            if (fillW > 0) {
+                g.fill(x, y, x + fillW, y + FRAME_HEIGHT, res.color());
             }
         }
+
+        // Label above bar, value readout below it. The stack measured both
+        // lines at this scale (stackBar), so this is where its slot left room.
+        if (bar.label()) {
+            String label = displayLabel(res.label());
+            int labelW = font.width(label);
+            drawBarText(g, font, label, x + (barW - labelW) / 2, y - ResourceBarStacking.LINE,
+                res.textColor(), res.textOutline());
+        }
+        if (bar.readout()) {
+            String readout = readout(res);
+            int readoutW = font.width(readout);
+            drawBarText(g, font, readout, x + (barW - readoutW) / 2, y + bar.box().readoutY(),
+                res.textColor(), res.textOutline());
+        }
+
+        if (scaled) {
+            g.pose().popPose();
+        }
+    }
+
+    private static String readout(ClientResourceState.ResourceEntry res) {
+        return res.value() + "/" + res.max();
+    }
+
+    /**
+     * Screen bounds {x0, y0, x1, y1} of everything {@link #drawBar} draws for
+     * this bar at anchor {@code x, y}, scale included: the HUD editor's hit box.
+     */
+    public static int[] barBounds(net.minecraft.client.gui.Font font, ClientResourceState.ResourceEntry res,
+                                  ResourceBarStacking.Bar bar, int x, int y) {
+        BarFxManager.BarFx fx = BarFxManager.get(res.animated());
+        int barW = barWidth(res);
+        int x0, x1;
+        if (fx != null && fx.frame() != null) {
+            x0 = x;
+            x1 = x + barW;
+        } else if (fx == null && res.barIndex() >= 0) {
+            x0 = x - ICON_SIZE - 2;          // the icon left of the sprite bar
+            x1 = x + BAR_WIDTH;
+        } else {
+            x0 = x - 1;                      // a 1 px border round the box
+            x1 = x + barW + 1;
+        }
+        if (bar.label()) {
+            int w = font.width(displayLabel(res.label()));
+            x0 = Math.min(x0, x + (barW - w) / 2);
+            x1 = Math.max(x1, x + (barW - w) / 2 + w);
+        }
+        if (bar.readout()) {
+            int w = font.width(readout(res));
+            x0 = Math.min(x0, x + (barW - w) / 2);
+            x1 = Math.max(x1, x + (barW - w) / 2 + w);
+        }
+        float s = bar.scale();
+        return new int[]{
+            x + (int) Math.floor((x0 - x) * s), y - bar.scaledTop(),
+            x + (int) Math.ceil((x1 - x) * s - 1e-4), y + bar.scaledBottom()};
     }
 
     /** A bar label as shown: a translation key when the language has it, else the text itself. */
@@ -218,6 +284,12 @@ public class ResourceHudOverlay {
      * shows at a default position is where the HUD will draw it.
      */
     public static ResourceBarStacking.Bar stackBar(String key, ClientResourceState.ResourceEntry res, boolean drawn) {
+        return stackBar(key, res, drawn, ResourceHudPositions.get(key) != null, ResourceHudPositions.getBarScale(key));
+    }
+
+    /** {@link #stackBar(String, ClientResourceState.ResourceEntry, boolean)} with the placement and size given. */
+    static ResourceBarStacking.Bar stackBar(String key, ClientResourceState.ResourceEntry res, boolean drawn,
+                                            boolean placed, float scale) {
         BarFxManager.BarFx fx = BarFxManager.get(res.animated());
         ResourceBarStacking.Box box;
         if (fx != null && fx.frame() != null) box = ResourceBarStacking.Box.framed(fx.frameH());
@@ -229,8 +301,7 @@ public class ResourceHudOverlay {
         boolean label = NeoOriginsClientConfig.isShowResourceLabels()
             && res.label() != null && !res.label().isEmpty();
         boolean readout = NeoOriginsClientConfig.isShowResourceValues();
-        return new ResourceBarStacking.Bar(key, drawn, ResourceHudPositions.get(key) != null,
-            box, label, readout, ResourceHudPositions.getBarScale(key));
+        return new ResourceBarStacking.Bar(key, drawn, placed, box, label, readout, scale);
     }
 
     /**

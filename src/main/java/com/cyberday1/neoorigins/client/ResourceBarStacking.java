@@ -98,6 +98,34 @@ public final class ResourceBarStacking {
     }
 
     /**
+     * The HUD editor's stack: every bar the HUD stacks gets the offset
+     * {@link #stackOffsets} gives it, so the editor shows it where the HUD draws
+     * it. A bar the HUD hides right now, with no saved position, is parked above
+     * the top of that stack in order, so it can still be placed without moving
+     * any bar the HUD draws. Only a bar with a saved position gets
+     * {@link #NO_SLOT}.
+     */
+    public static int[] editorOffsets(List<Bar> bars) {
+        int[] offsets = stackOffsets(bars);
+        Bar below = null;
+        int y = 0;
+        for (int i = 0; i < offsets.length; i++) {
+            if (offsets[i] != NO_SLOT) {
+                below = bars.get(i);
+                y = offsets[i];
+            }
+        }
+        for (int i = 0; i < offsets.length; i++) {
+            Bar b = bars.get(i);
+            if (b.drawn() || b.hasSavedPosition()) continue;
+            if (below != null) y += stride(below, b);
+            offsets[i] = y;
+            below = b;
+        }
+        return offsets;
+    }
+
+    /**
      * Distance between two neighbouring anchors: the lower bar's top plus the
      * upper bar's bottom, each at its own scale. The 16 px floor scales by the
      * mean of the two.
