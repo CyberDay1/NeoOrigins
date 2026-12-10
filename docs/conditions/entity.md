@@ -1057,13 +1057,13 @@ True when the player is currently on a climbable block (vanilla ladder, vine, or
 
 ## `neoorigins:climbing_gate`
 
-Internal state machine that drives conditioned `origins:climbing` powers. It is emitted by the compat translator when a climbing power carries a `condition` / `hold_condition`, so it is not normally hand-authored, documented for completeness and for authors debugging converted Apoli packs. It tracks per-player climb state: climbing starts while `condition` holds and, when `allow_holding`, keeps going while the player is airborne until `hold_condition` fails or they touch the ground. The gate only decides whether the power is on. Holding still on a wall is sneaking against it, set by `wall_climbing`'s own `allow_holding`, which the translator copies onto the power too.
+Internal state machine that drives conditioned `origins:climbing` powers. It is emitted by the compat translator when a climbing power carries a `condition` / `hold_condition`, so it is not normally hand-authored, documented for completeness and for authors debugging converted Apoli packs. It tracks per-player climb state: climbing runs while `condition` holds. When `allow_holding`, the climb continues for up to 5 ticks (a quarter second) after `condition` fails, while the player is airborne and `hold_condition` passes, then stops until `condition` holds again. This smooths conditions that flicker, such as `collided_horizontally`. Apoli stops at once. The gate only decides whether the power is on. Holding still on a wall is sneaking against it, set by `wall_climbing`'s own `allow_holding`, which the translator copies onto the power too.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `condition` | entity condition | no | always active | Condition that activates climbing; absent → always active. |
-| `hold_condition` | entity condition | no | hold until touchdown | Condition that keeps an active climb going after `condition` stops (evaluated while airborne); absent → hold until the player lands. |
-| `allow_holding` | boolean | no | `true` | Whether an active climb may persist after `condition` stops. |
+| `hold_condition` | entity condition | no | always passes | Condition that must also pass for the climb to continue during the 5-tick grace after `condition` fails (evaluated while airborne); absent → the grace runs its full 5 ticks. |
+| `allow_holding` | boolean | no | `true` | Whether an active climb gets the 5-tick grace after `condition` fails. |
 
 ## `neoorigins:out_of_combat`
 
