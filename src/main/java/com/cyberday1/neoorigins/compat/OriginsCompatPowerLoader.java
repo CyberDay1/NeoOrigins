@@ -1154,9 +1154,13 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             int iconIndex = hud.has("icon_index") ? hud.get("icon_index").getAsInt() : 0;
             final boolean inverted = hud.has("inverted") && hud.get("inverted").getAsBoolean();
             final int barMax = cooldown;
+            // Shown only while cooling down (Apoli): the client hides it at its ready end.
             CompatAttachments.registerResourceMeta(idStr,
                 new CompatAttachments.ResourceMeta(0, barMax, prettyLabel(id), 0xFF55AAFF,
-                    barHidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true));
+                    barHidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true,
+                    CompatAttachments.ResourceMeta.DEFAULT_TEXT_COLOR, false,
+                    inverted ? com.cyberday1.neoorigins.client.ResourceBarVisibility.READY_AT_MIN
+                        : com.cyberday1.neoorigins.client.ResourceBarVisibility.READY_AT_MAX));
             barGranted = player -> {
                 int rem = player.getData(OriginAttachments.originData()).remainingCooldown(idStr, player.tickCount);
                 player.getData(CompatAttachments.resourceState()).set(idStr, inverted ? rem : (barMax - rem));
@@ -1927,8 +1931,11 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         }
         if (label == null) label = prettyLabel(id);
 
+        // 0 is ready, so the bar shows only while counting down (Apoli).
         CompatAttachments.registerResourceMeta(key,
-            new CompatAttachments.ResourceMeta(0, cooldown, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true));
+            new CompatAttachments.ResourceMeta(0, cooldown, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true,
+                CompatAttachments.ResourceMeta.DEFAULT_TEXT_COLOR, false,
+                com.cyberday1.neoorigins.client.ResourceBarVisibility.READY_AT_MIN));
         CompatAttachments.registerCooldownDuration(key, cooldown);
         if (renderCondition != null) {
             CompatAttachments.registerResourceRenderCondition(key, renderCondition);
