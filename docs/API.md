@@ -78,7 +78,7 @@ paths are cross-linked in each detail doc.
 
 The type index, grouped by category with a one-line summary per type, is on [Power Types](POWER_TYPES.md). Each category has its own page under `powers/`.
 
-> **1.21.1 vs 26.x:** `model_color` draws nothing on 26.x; `js_active` and `js_custom` are registered on 1.21.1 and 26.1 only; `ultimine` is an inert marker on 26.2 and 26.3.
+> **1.21.1 vs 26.x:** `model_color` draws nothing on 26.x; `js_active` and `js_custom` are registered on 1.21.1 and 26.1 only; `ultimine` is an inert marker on 26.2, 26.3 and 26.4.
 
 ---
 

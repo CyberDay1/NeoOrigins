@@ -713,7 +713,7 @@ Opens a 3×3 crafting menu for the target player, anchored at the player's posit
 
 Invokes a KubeJS-registered callback by id, handing it the acting player. Use it to run custom script logic from a power. Requires the registered callback to exist; no-ops otherwise.
 
-> **1.21.1 vs 26.x:** available on 1.21.1 and 26.1; 26.2 and 26.3 have no KubeJS integration, so the action does not exist there.
+> **1.21.1 vs 26.x:** available on 1.21.1 and 26.1; 26.2, 26.3 and 26.4 have no KubeJS integration, so the action does not exist there.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

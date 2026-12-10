@@ -59,7 +59,7 @@ namespace's.
 Minecraft 1.21.1 uses data-pack format `48` and resource-pack format `34` (the
 `pack_version` in the 1.21.1 game jar's `version.json`).
 
-> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2 and `121` / `97.1` on 26.3. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
+> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2, `121` / `97.1` on 26.3 and `129` / `104` on 26.4. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
 
 ```json
 {

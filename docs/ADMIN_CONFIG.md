@@ -21,10 +21,10 @@ game/server is closed.
 > gameplay tuning) and `power_overrides.toml` (COMMON: per-power stat
 > overrides). This doc covers `admin.toml` only.
 
-> **Minecraft 26.3.** NeoForge 26.3 calls COMMON configs LOCAL. Nothing
-> else changes for `admin.toml`: it still has no per-world override. Only
-> `content.toml`'s per-world copy moves, to `<world>/syncedconfig/`; see
-> [CONTENT_CONFIG.md](CONTENT_CONFIG.md).
+> **Minecraft 26.3 and 26.4.** NeoForge 26.3 and 26.4 call COMMON configs
+> LOCAL. Nothing else changes for `admin.toml`: it still has no per-world
+> override. Only `content.toml`'s per-world copy moves, to
+> `<world>/syncedconfig/`; see [CONTENT_CONFIG.md](CONTENT_CONFIG.md).
 
 ## Debug flags
 
