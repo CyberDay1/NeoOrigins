@@ -1379,13 +1379,18 @@ public class NeoOriginsNetwork {
             for (var e : PowerDataManager.INSTANCE.getPowers().entrySet()) {
                 if (e.getValue() == holder) { key = e.getKey().toString(); break; }
             }
-            if (key == null) return;
+            // Not a datapack power (code-registered, or a test holder): its
+            // cooldown is keyed by its own id, as on 1.21.1.
+            if (key == null) key = holder.id().toString();
             totalTicks = cc.cooldownTicks();
         } else {
             return;
         }
 
         if (totalOverride >= 0) totalTicks = totalOverride;
+        // A power whose hud_render draws its own cooldown bar would otherwise
+        // show a second bar in the ability cluster, on the same row.
+        if (com.cyberday1.neoorigins.compat.CompatAttachments.drawsOwnCooldownBar(sp, holder.id().toString())) return;
         PlayerOriginData data = sp.getData(OriginAttachments.originData());
         int remaining = data.remainingCooldown(key, sp.tickCount);
         if (remaining > 0) {
