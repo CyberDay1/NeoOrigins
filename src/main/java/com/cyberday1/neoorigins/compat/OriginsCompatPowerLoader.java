@@ -59,8 +59,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
     /** Edge-detection tracker for resource hud_render.condition show/hide transitions.
      *  Key: {@code <playerUUID>:rcond:<resourceKey>}. Value: previous tick's condition result. */
     private static final java.util.Map<String, Boolean> PREV_RENDER_CONDITIONS = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Edge-detection tracker for synthetic cooldown bars (Route B active_self hud_render).
-     *  Key: {@code <playerUUID>:cdbar:<powerId>}. Value: previous tick's bar value. */
+    /** Last value sent for each cooldown bar, so a bar syncs on the tick it changes.
+     *  Key: {@code <playerUUID>:cdbar:<powerId>} (active_self hud_render) or
+     *  {@code <playerUUID>:cd:<powerId>} (origins:cooldown). */
     private static final java.util.Map<String, Integer> PREV_COOLDOWN_BAR = new java.util.concurrent.ConcurrentHashMap<>();
     /**
      * Safety-net tracker for the gamemode auto-revert (see {@link #parseActionOverTime}).
@@ -1238,8 +1239,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 int val = inverted ? rem : (barMax - rem);
                 String pk = player.getUUID() + ":cdbar:" + idStr;
                 Integer prev = PREV_COOLDOWN_BAR.put(pk, val);
-                if (prev == null || prev != val) state.set(idStr, val);
-                if (state.isDirty() && player.tickCount % 10 == 0) {
+                // Sent on every change, not on a 10-tick cadence, so the bar fills
+                // smoothly as Apoli's client-side progress does.
+                if (prev == null || prev != val) {
+                    state.set(idStr, val);
                     state.clearDirty();
                     CompatAttachments.syncResourceValuesToClient(player);
                 }
@@ -2186,14 +2189,16 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             .onRevoked(player -> {
                 player.getData(CompatAttachments.resourceState()).remove(key);
                 PREV_RENDER_CONDITIONS.remove(player.getUUID() + ":rcond:" + key);
+                PREV_COOLDOWN_BAR.remove(player.getUUID() + ":cd:" + key);
                 CompatAttachments.syncResourcesToClient(player);
             })
             .onTick(player -> {
                 var state = player.getData(CompatAttachments.resourceState());
                 int cur = state.get(key, 0);
-                if (cur > 0) state.set(key, cur - 1);
-                // Sync to client every 10 ticks when dirty — value-only payload.
-                if (state.isDirty() && player.tickCount % 10 == 0) {
+                if (cur > 0) state.set(key, --cur);
+                // Value-only sync whenever the countdown moved, so the bar runs smoothly.
+                Integer prev = PREV_COOLDOWN_BAR.put(player.getUUID() + ":cd:" + key, cur);
+                if (prev == null || prev != cur) {
                     state.clearDirty();
                     CompatAttachments.syncResourceValuesToClient(player);
                 }
