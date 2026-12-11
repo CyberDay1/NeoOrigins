@@ -2,7 +2,14 @@ package com.cyberday1.neoorigins.power.builtin;
 
 import com.cyberday1.neoorigins.api.power.PowerConfiguration;
 import com.cyberday1.neoorigins.api.power.PowerType;
+import com.cyberday1.neoorigins.compat.condition.ItemCondition;
+import com.cyberday1.neoorigins.compat.condition.ItemConditionParser;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,6 +29,7 @@ import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Blacksmith quality craftsmanship — equipment the player crafts or upgrades
@@ -35,7 +43,8 @@ import java.util.List;
  * </ul>
  * What counts as which is decided by {@link #classify}; packs widen it with
  * {@code weapon_items}/{@code tool_items}/{@code armor_items} and narrow it
- * with {@code excluded_items}.
+ * with {@code excluded_items}; {@code item_condition} limits the whole power
+ * to the stacks it matches.
  *
  * <p>Called from {@link com.cyberday1.neoorigins.event.CraftingPowerEvents}
  * on crafting and smithing events.
@@ -74,7 +83,8 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
         List<String> weaponItems,
         List<String> toolItems,
         List<String> armorItems,
-        List<String> excludedItems
+        List<String> excludedItems,
+        Optional<ItemFilter> itemCondition
     ) implements PowerConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.DOUBLE.optionalFieldOf("bonus_mining_speed", 0.25).forGetter(Config::bonusMiningSpeed),
@@ -94,10 +104,31 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
             Codec.STRING.listOf().optionalFieldOf("weapon_items", List.of()).forGetter(Config::weaponItems),
             Codec.STRING.listOf().optionalFieldOf("tool_items", List.of()).forGetter(Config::toolItems),
             Codec.STRING.listOf().optionalFieldOf("armor_items", List.of()).forGetter(Config::armorItems),
-            Codec.STRING.listOf().optionalFieldOf("excluded_items", List.of()).forGetter(Config::excludedItems)
+            Codec.STRING.listOf().optionalFieldOf("excluded_items", List.of()).forGetter(Config::excludedItems),
+            // Absent = every recognised item, as before. Appended last for codec order stability.
+            ItemFilter.CODEC.optionalFieldOf("item_condition").forGetter(Config::itemCondition)
         ).apply(inst, Config::new));
     }
 
+    /**
+     * A parsed {@code item_condition}, kept beside its JSON so the config
+     * encodes back to what the pack wrote. Uses the shared Apoli item-condition
+     * parser, as {@code restrict_items} and {@code action_on_event} do.
+     */
+    public record ItemFilter(JsonObject json, ItemCondition condition) {
+        static final Codec<ItemFilter> CODEC = Codec.PASSTHROUGH.comapFlatMap(
+            dynamic -> {
+                JsonElement json = dynamic.convert(JsonOps.INSTANCE).getValue();
+                if (!json.isJsonObject()) {
+                    return DataResult.error(() -> "quality_equipment: item_condition must be a JSON object");
+                }
+                JsonObject obj = json.getAsJsonObject();
+                return DataResult.success(new ItemFilter(obj, ItemConditionParser.parse(obj)));
+            },
+            filter -> new Dynamic<>(JsonOps.INSTANCE, filter.json()));
+
+        public boolean test(ItemStack stack) { return condition.test(stack); }
+    }
 
     @Override
     public Codec<Config> codec() { return Config.CODEC; }
@@ -117,11 +148,14 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
 
     /**
      * The one classifier behind {@link #isQualityEligible} and {@link #onItemCrafted}.
-     * {@code config} adds the pack's forced and excluded items; null = auto-detection only.
+     * {@code config} adds the pack's forced and excluded items and its item_condition
+     * (a stack failing it gets nothing); null = auto-detection only.
      */
     public static Gear classify(ItemStack stack, @Nullable Config config) {
         if (stack.isEmpty()) return Gear.NONE;
         if (config != null && matchesAny(stack, config.excludedItems())) return Gear.NONE;
+        if (config != null && config.itemCondition().isPresent()
+                && !config.itemCondition().get().test(stack)) return Gear.NONE;
         Item item = stack.getItem();
         boolean tool = item instanceof DiggerItem || item instanceof ShearsItem || hasAnyTag(stack, TOOL_TAGS);
         boolean weapon = item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem

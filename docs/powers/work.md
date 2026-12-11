@@ -217,6 +217,7 @@ Equipment the player crafts or upgrades at a smithing table receives bonus attri
 | `tool_items` | array | no | `[]` | Item ids or `#tags` that also get the break-speed bonus. |
 | `armor_items` | array | no | `[]` | Item ids or `#tags` that also get the armor-toughness bonus. Toughness needs a head, chest, legs or feet slot; without one the item still gets the durability bonus. |
 | `excluded_items` | array | no | `[]` | Item ids or `#tags` that never get any quality bonus, durability included. Wins over every other list. |
+| `item_condition` | object | no | none | Item condition limiting which items get any quality bonus, durability included. Omit to cover every recognised item. |
 
 **Working with modded workstations:** the buff normally rides the vanilla crafting and smithing paths. `intercept_menus` opts additional container screens in by menu-type id, so an item taken out of, say, a mod's own smithing anvil is buffed the same way:
 
@@ -237,6 +238,17 @@ Ids that no loaded mod registers simply never match, so listing a menu from a mo
 ```
 
 The same fields can be set for the built-in Blacksmith in `config/neoorigins/power_overrides.toml` under `[power_overrides.class_blacksmith_quality]`, without a datapack.
+
+**Limiting the power to some items:** `item_condition` takes the same item condition as `restrict_items` and `action_on_event` (`ingredient` id or tag, `nbt`, `enchantment`, `and` / `or` / `not`, ...). Only stacks that pass it get any bonus, durability included; a stack that passes is still sorted into tool, weapon and armor as below, and `excluded_items` still wins. This limits the power to pickaxes and swords:
+
+```json
+"item_condition": {
+  "type": "origins:ingredient",
+  "ingredient": [{ "tag": "minecraft:pickaxes" }, { "tag": "minecraft:swords" }]
+}
+```
+
+`item_condition` is datapack-only: it has no `power_overrides.toml` entry.
 
 **What gets buffed:**
 - **Tools** (pickaxe, axe, shovel, hoe, shears, plus anything in `#minecraft:pickaxes`, `#minecraft:axes`, `#minecraft:shovels`, `#minecraft:hoes`, `#c:tools/mining_tool` or `#c:tools/shear`): +break speed via the `BLOCK_BREAK_SPEED` attribute while held in the main hand

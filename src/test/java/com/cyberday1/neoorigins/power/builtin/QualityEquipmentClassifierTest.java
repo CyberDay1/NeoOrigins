@@ -34,6 +34,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +50,8 @@ class QualityEquipmentClassifierTest {
         ResourceLocation.fromNamespaceAndPath("neoorigins", "quality_attack_damage");
     private static final ResourceLocation MINING_ID =
         ResourceLocation.fromNamespaceAndPath("neoorigins", "quality_mining_speed");
+    private static final String DIAMOND_PICKAXE_ONLY = """
+        {"item_condition": {"type": "origins:ingredient", "ingredient": {"item": "minecraft:diamond_pickaxe"}}}""";
 
     private ModConfigSpec.ConfigValue<?> swappedOut;
 
@@ -237,6 +240,56 @@ class QualityEquipmentClassifierTest {
         var entries = miningEntries(result.get(DataComponents.ATTRIBUTE_MODIFIERS));
         assertEquals(1, entries.size());
         assertTrue(entries.get(0).attribute().is(Attributes.BLOCK_BREAK_SPEED));
+    }
+
+    // ── #175: item_condition scopes the power ───────────────────────────────
+
+    @Test
+    void noItemConditionChangesNothing() {
+        var config = config("{}");
+        assertTrue(config.itemCondition().isEmpty());
+        for (var item : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND_CHESTPLATE, Items.BOW, Items.STICK)) {
+            ItemStack stack = new ItemStack(item);
+            assertEquals(QualityEquipmentPower.classify(stack, null), QualityEquipmentPower.classify(stack, config), item.toString());
+        }
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        QualityEquipmentPower.onItemCrafted(null, sword, config);
+        assertNotNull(sword.getComponentsPatch().get(DataComponents.MAX_DAMAGE));
+    }
+
+    @Test
+    void aMatchingItemIsStamped() {
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        QualityEquipmentPower.onItemCrafted(null, pickaxe, config(DIAMOND_PICKAXE_ONLY));
+        assertEquals(1, miningEntries(pickaxe.get(DataComponents.ATTRIBUTE_MODIFIERS)).size());
+        assertEquals(Items.DIAMOND_PICKAXE.components().get(DataComponents.MAX_DAMAGE)
+            + (int) Math.ceil(Items.DIAMOND_PICKAXE.components().get(DataComponents.MAX_DAMAGE) * 0.10),
+            pickaxe.getMaxDamage());
+    }
+
+    @Test
+    void aNonMatchingItemGetsNothing() {
+        var config = config(DIAMOND_PICKAXE_ONLY);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        assertFalse(QualityEquipmentPower.isQualityEligible(sword, config));
+        QualityEquipmentPower.onItemCrafted(null, sword, config);
+        assertNull(sword.getComponentsPatch().get(DataComponents.MAX_DAMAGE));
+        assertNull(sword.getComponentsPatch().get(DataComponents.ATTRIBUTE_MODIFIERS));
+    }
+
+    @Test
+    void anItemConditionMustBeAnObject() {
+        JsonObject obj = JsonParser.parseString("""
+            {"item_condition": "minecraft:diamond_pickaxe"}""").getAsJsonObject();
+        assertTrue(QualityEquipmentPower.Config.CODEC.parse(JsonOps.INSTANCE, obj).isError());
+    }
+
+    @Test
+    void theItemConditionEncodesBackAsWritten() {
+        var config = config(DIAMOND_PICKAXE_ONLY);
+        var encoded = QualityEquipmentPower.Config.CODEC.encodeStart(JsonOps.INSTANCE, config).getOrThrow();
+        assertEquals(JsonParser.parseString(DIAMOND_PICKAXE_ONLY).getAsJsonObject().get("item_condition"),
+            encoded.getAsJsonObject().get("item_condition"));
     }
 
     @Test
