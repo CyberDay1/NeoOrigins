@@ -148,11 +148,13 @@ public final class NeoOriginsClientConfig {
 
         SHOW_RESOURCE_LABELS = BUILDER
             .comment("Draw each resource bar's name above it. A pack can also hide one",
-                     "bar's name by giving it an empty hud_render label.")
+                     "bar's name by giving it an empty hud_render label. The HUD editor's",
+                     "Name button turns one bar's name on or off over this switch.")
             .define("show_resource_labels", true);
 
         SHOW_RESOURCE_VALUES = BUILDER
-            .comment("Draw each resource bar's value/max readout below it.")
+            .comment("Draw each resource bar's value/max readout below it. The HUD",
+                     "editor's Count button turns one bar's readout on or off over this switch.")
             .define("show_resource_values", true);
 
         HUD_ABILITY_DISPLAY = BUILDER

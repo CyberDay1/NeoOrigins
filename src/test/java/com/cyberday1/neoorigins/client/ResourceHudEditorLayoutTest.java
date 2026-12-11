@@ -109,6 +109,8 @@ class ResourceHudEditorLayoutTest {
         for (String k : List.of(LOW, MID, TOP)) {
             ResourceHudPositions.remove(k);
             ResourceHudPositions.setBarScale(k, 1.0f);
+            ResourceHudPositions.setBarLabel(k, null);
+            ResourceHudPositions.setBarValue(k, null);
         }
         ClientResourceState.clear();
     }
@@ -130,12 +132,24 @@ class ResourceHudEditorLayoutTest {
         Font textFont() { return font; }
 
         void pressSplit() {
-            children().stream()
+            button("screen.neoorigins.hud_editor.split").onPress(left(0, 0));
+        }
+
+        /** The button whose label is the translation {@code key}, with its arguments. */
+        net.minecraft.client.gui.components.Button button(String key) {
+            return children().stream()
                 .filter(c -> c instanceof net.minecraft.client.gui.components.Button b
                     && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
-                    && t.getKey().equals("screen.neoorigins.hud_editor.split"))
+                    && t.getKey().equals(key))
                 .map(c -> (net.minecraft.client.gui.components.Button) c)
-                .findFirst().orElseThrow().onPress(left(0, 0));
+                .findFirst().orElseThrow();
+        }
+
+        /** Clicks a bar without moving it, which selects it. */
+        void select(String id) {
+            int[] a = barAnchor(id);
+            mouseClicked(left(a[0] + 5, a[1]), false);
+            mouseReleased(left(a[0] + 5, a[1]));
         }
     }
 
@@ -225,6 +239,99 @@ class ResourceHudEditorLayoutTest {
         Mockito.verify(g).text(Mockito.any(Font.class), eq("Low"), anyInt(), anyInt(), anyInt(), eq(false));
         Mockito.verify(g, Mockito.never()).text(Mockito.any(Font.class), eq("50/100"),
             anyInt(), anyInt(), anyInt(), Mockito.anyBoolean());
+    }
+
+    /** The ON / OFF a Name or Count button shows, from its translation argument. */
+    static String state(net.minecraft.client.gui.components.Button b) {
+        var t = (net.minecraft.network.chat.contents.TranslatableContents) b.getMessage().getContents();
+        var arg = (net.minecraft.network.chat.Component) t.getArgs()[0];
+        return ((net.minecraft.network.chat.contents.TranslatableContents) arg.getContents()).getKey();
+    }
+
+    @Test
+    void aBarsOwnNameAndCountWinOverTheSwitchesInTheEditorAndTheHud() {
+        threeBarsMiddleHidden();
+        NeoOriginsClientConfig.SHOW_RESOURCE_LABELS.set(false);
+        ResourceHudPositions.setBarLabel(LOW, true);           // names off, but on for LOW
+        ResourceHudPositions.setBarValue(TOP, false);          // counts on, but off for TOP
+        Editor e = new Editor();
+        GuiGraphicsExtractor g = Mockito.mock(GuiGraphicsExtractor.class);
+        e.renderBars(g, 0.0f);
+        Mockito.verify(g).text(Mockito.any(Font.class), eq("Low"), anyInt(), anyInt(), anyInt(), eq(false));
+        Mockito.verify(g, Mockito.never()).text(Mockito.any(Font.class), eq("Top"),
+            anyInt(), anyInt(), anyInt(), Mockito.anyBoolean());
+        Mockito.verify(g).text(Mockito.any(Font.class), eq("50/100"), anyInt(), anyInt(), anyInt(), eq(false));
+        Mockito.verify(g, Mockito.never()).text(Mockito.any(Font.class), eq("30/100"),
+            anyInt(), anyInt(), anyInt(), Mockito.anyBoolean());
+
+        // The HUD stacks the bars with the same text lines, and a toggle pins nothing.
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()), p.key());
+        var low = hud().get(0).bar();
+        assertTrue(low.label() && low.readout());
+        var top = hud().get(1).bar();
+        assertTrue(!top.label() && !top.readout());
+        assertNull(ResourceHudPositions.get(LOW));
+        assertNull(ResourceHudPositions.get(TOP));
+    }
+
+    @Test
+    void nameAndCountFlipTheSelectedBarAndHideForTheCluster() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        var name = e.button("screen.neoorigins.hud_editor.name");
+        var count = e.button("screen.neoorigins.hud_editor.count");
+        assertTrue(!name.visible && !count.visible, "the cluster is selected at first, and it has neither");
+
+        e.select(TOP);
+        assertTrue(name.visible && count.visible);
+        assertEquals("options.on", state(name));
+        int[] before = e.barAnchor(LOW);
+        name.onPress(left(0, 0));
+        assertEquals("options.off", state(name));
+        assertEquals(Boolean.FALSE, ResourceHudPositions.getBarLabel(TOP));
+        assertNull(ResourceHudPositions.getBarLabel(LOW), "only the selected bar");
+        e.relayoutBars();
+        assertArrayEquals(before, e.barAnchor(LOW));
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()), p.key());
+
+        name.onPress(left(0, 0));
+        assertEquals("options.on", state(name));
+        assertNull(ResourceHudPositions.getBarLabel(TOP), "back to what the switch says: follow it again");
+
+        count.onPress(left(0, 0));
+        assertEquals("options.off", state(count));
+        assertEquals(Boolean.FALSE, ResourceHudPositions.getBarValue(TOP));
+    }
+
+    @Test
+    void nameIsGreyedOutForABarWithNoLabel() {
+        Map<String, SyncResourcePayload.Entry> in = new LinkedHashMap<>();
+        in.put(LOW, sprite(50, ""));
+        ClientResourceState.apply(in);
+        Editor e = new Editor();
+        e.select(LOW);
+        var name = e.button("screen.neoorigins.hud_editor.name");
+        assertTrue(name.visible && !name.active);
+        assertEquals("options.off", state(name));
+        assertTrue(e.button("screen.neoorigins.hud_editor.count").active);
+    }
+
+    @Test
+    void resetClearsTheBarsToggles() throws java.io.IOException {
+        // Reset saves hud.json; it goes in the test run's own config dir, and is removed if new.
+        java.nio.file.Path file = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("neoorigins").resolve("hud.json");
+        boolean existed = java.nio.file.Files.exists(file);
+        try {
+            threeBarsMiddleHidden();
+            ResourceHudPositions.setBarLabel(LOW, false);
+            ResourceHudPositions.setBarValue(MID, false);
+            Editor e = new Editor();
+            e.button("screen.neoorigins.hud_editor.reset").onPress(left(0, 0));
+            assertNull(ResourceHudPositions.getBarLabel(LOW));
+            assertNull(ResourceHudPositions.getBarValue(MID));
+        } finally {
+            if (!existed) java.nio.file.Files.deleteIfExists(file);
+        }
     }
 
     @Test
