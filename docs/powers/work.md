@@ -208,13 +208,13 @@ Equipment the player crafts or upgrades at a smithing table receives bonus attri
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `bonus_mining_speed` | double | no | `0.25` | `ADD_MULTIPLIED_BASE` modifier on `mining_efficiency`. That attribute's base is 0, so this only scales the bonus an Efficiency enchantment adds. |
+| `bonus_mining_speed` | double | no | `0.25` | Block break speed bonus for tools while held in the main hand: an `ADD_MULTIPLIED_BASE` modifier on `block_break_speed` (base 1.0), so `0.25` mines 25% faster. It multiplies the final dig speed, so it stacks with Efficiency and Haste. |
 | `bonus_attack_damage` | double | no | `0.20` | Attack damage multiplier for weapons (+20%) |
 | `bonus_armor_toughness` | double | no | `1.0` | Flat armor toughness bonus for armor pieces |
 | `durability_multiplier` | double | no | `0.10` | Max durability increase for all damageable items (+10%) |
 | `intercept_menus` | array | no | `[]` | Extra menu-type ids whose result slot also grants the buff when the finished item is taken. |
 | `weapon_items` | array | no | `[]` | Item ids or `#tags` that also get the attack-damage bonus. |
-| `tool_items` | array | no | `[]` | Item ids or `#tags` that also get the mining-speed bonus. |
+| `tool_items` | array | no | `[]` | Item ids or `#tags` that also get the break-speed bonus. |
 | `armor_items` | array | no | `[]` | Item ids or `#tags` that also get the armor-toughness bonus. Toughness needs a head, chest, legs or feet slot; without one the item still gets the durability bonus. |
 | `excluded_items` | array | no | `[]` | Item ids or `#tags` that never get any quality bonus, durability included. Wins over every other list. |
 
@@ -239,7 +239,7 @@ Ids that no loaded mod registers simply never match, so listing a menu from a mo
 The same fields can be set for the built-in Blacksmith in `config/neoorigins/power_overrides.toml` under `[power_overrides.class_blacksmith_quality]`, without a datapack.
 
 **What gets buffed:**
-- **Tools** (pickaxe, axe, shovel, hoe, shears, plus anything in `#minecraft:pickaxes`, `#minecraft:axes`, `#minecraft:shovels`, `#minecraft:hoes`, `#c:tools/mining_tool` or `#c:tools/shear`): +mining speed via `MINING_EFFICIENCY` attribute
+- **Tools** (pickaxe, axe, shovel, hoe, shears, plus anything in `#minecraft:pickaxes`, `#minecraft:axes`, `#minecraft:shovels`, `#minecraft:hoes`, `#c:tools/mining_tool` or `#c:tools/shear`): +break speed via the `BLOCK_BREAK_SPEED` attribute while held in the main hand
 - **Weapons** (sword, axe, trident, plus anything in `#minecraft:swords`, `#minecraft:axes`, `#c:tools/melee_weapon` or `#c:tools/spear`, plus any item that is not a tool and whose default attributes add main-hand attack damage, which covers modded weapons built on a plain item, such as Expanded Combat's): +attack damage via `ATTACK_DAMAGE` attribute
 - **Armor** (armor items and anything in `#c:armors`): +armor toughness via `ARMOR_TOUGHNESS` attribute
 - **All damageable items**: +max durability via `MAX_DAMAGE` component
@@ -253,7 +253,7 @@ The same fields can be set for the built-in Blacksmith in `config/neoorigins/pow
 }
 ```
 
-Bonuses are applied when the item is taken from a crafting or smithing result (or an `intercept_menus` result slot) via attribute modifiers stored on the item; smelting does not apply them. Items already carrying the quality modifier are not double-buffed.
+Bonuses are applied when the item is taken from a crafting or smithing result (or an `intercept_menus` result slot) via attribute modifiers stored on the item; smelting does not apply them. Items already carrying the quality modifier are not double-buffed. Tools stamped by earlier versions carry the mining bonus on `mining_efficiency`, where it did nothing; the game now reads it as break speed, and the item is rewritten on its next restamp or smithing upgrade.
 
 Smithing-table upgrades are part of the buffed surface: when a quality item is upgraded (e.g. diamond → netherite), the attribute snapshot is rebuilt from the upgraded item's own base stats and the durability bonus is recomputed against the upgraded item's base durability, so the bonus scales with the new material instead of carrying the old item's stale values.
 

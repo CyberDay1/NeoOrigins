@@ -18,6 +18,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.List;
  * Blacksmith quality craftsmanship — equipment the player crafts or upgrades
  * at a smithing table receives bonus attributes:
  * <ul>
- *   <li>Tools (pickaxe, axe, shovel, hoe, shears): +mining speed</li>
+ *   <li>Tools (pickaxe, axe, shovel, hoe, shears): +block break speed</li>
  *   <li>Weapons (sword, axe, trident, and any non-tool whose default
  *       attributes add main-hand attack damage): +attack damage</li>
  *   <li>Armor (helmet, chest, legs, boots): +armor toughness</li>
@@ -41,6 +42,10 @@ import java.util.List;
  */
 public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Config> {
 
+    // Rides BLOCK_BREAK_SPEED (base 1.0). Before #175 it rode MINING_EFFICIENCY,
+    // whose base is 0, so the percent-of-base bonus was always 0. The id is kept:
+    // stripModifier matches by id on any attribute, so restamping replaces the
+    // old entry, and migrateLegacyMiningSpeed moves it on items never restamped.
     private static final ResourceLocation QUALITY_MINING_SPEED =
         ResourceLocation.fromNamespaceAndPath("neoorigins", "quality_mining_speed");
     private static final ResourceLocation QUALITY_ATTACK_DAMAGE =
@@ -92,6 +97,7 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
             Codec.STRING.listOf().optionalFieldOf("excluded_items", List.of()).forGetter(Config::excludedItems)
         ).apply(inst, Config::new));
     }
+
 
     @Override
     public Codec<Config> codec() { return Config.CODEC; }
@@ -230,8 +236,9 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
         ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
 
         if (isTool && config.bonusMiningSpeed > 0) {
+            // Same id as the old MINING_EFFICIENCY entry, so the strip drops that too.
             modifiers = stripModifier(modifiers, QUALITY_MINING_SPEED)
-                .withModifierAdded(Attributes.MINING_EFFICIENCY,
+                .withModifierAdded(Attributes.BLOCK_BREAK_SPEED,
                     new AttributeModifier(QUALITY_MINING_SPEED,
                         config.bonusMiningSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
                     EquipmentSlotGroup.MAINHAND);
@@ -382,13 +389,14 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
             fresh = result.getItem().getDefaultAttributeModifiers(result);
         }
         for (var entry : quality) {
-            fresh = fresh.withModifierAdded(entry.attribute(), entry.modifier(), entry.slot());
+            var attribute = isLegacyMiningEntry(entry) ? Attributes.BLOCK_BREAK_SPEED : entry.attribute();
+            fresh = fresh.withModifierAdded(attribute, entry.modifier(), entry.slot());
         }
         result.set(DataComponents.ATTRIBUTE_MODIFIERS, fresh);
     }
 
     /**
-     * True for any modifier id this power applies: the single mining-speed and
+     * True for any modifier id this power applies: the single break-speed and
      * attack-damage ids, plus all four per-slot armor-toughness ids. Used by the
      * smithing-upgrade re-derive path to recognize carried-over quality modifiers.
      */
@@ -399,6 +407,30 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
             || id.equals(QUALITY_ARMOR_TOUGHNESS_CHEST)
             || id.equals(QUALITY_ARMOR_TOUGHNESS_LEGS)
             || id.equals(QUALITY_ARMOR_TOUGHNESS_FEET);
+    }
+
+    /** The pre-#175 mining bonus: our id on MINING_EFFICIENCY, where it never did anything. */
+    static boolean isLegacyMiningEntry(ItemAttributeModifiers.Entry entry) {
+        return entry.attribute().is(Attributes.MINING_EFFICIENCY)
+            && entry.modifier().id().equals(QUALITY_MINING_SPEED);
+    }
+
+    /**
+     * Moves a pre-#175 mining bonus to BLOCK_BREAK_SPEED in the modifiers the
+     * game reads, so items stamped by older versions work without being
+     * restamped. The stored component is left as is; the next restamp or
+     * smithing upgrade rewrites it. Called for every stack from
+     * {@link com.cyberday1.neoorigins.event.CraftingPowerEvents#onItemAttributeModifiers}.
+     */
+    public static void migrateLegacyMiningSpeed(ItemAttributeModifierEvent event) {
+        ItemAttributeModifiers.Entry legacy = null;
+        for (var entry : event.getModifiers()) {
+            if (isLegacyMiningEntry(entry)) { legacy = entry; break; }
+        }
+        if (legacy == null) return;
+        event.removeModifier(Attributes.MINING_EFFICIENCY, QUALITY_MINING_SPEED);
+        // False when the stack already has the new entry: then dropping the old one is all.
+        event.addModifier(Attributes.BLOCK_BREAK_SPEED, legacy.modifier(), legacy.slot());
     }
 
     /** Rebuild an ItemAttributeModifiers without any entry whose modifier has the given ID. */

@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.player.BonemealEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.enchanting.EnchantmentLevelSetEvent;
@@ -312,6 +313,12 @@ public class CraftingPowerEvents {
     public static void applyQualityAttributes(ServerPlayer sp, ItemStack result) {
         ActiveOriginService.forEachOfType(sp, QualityEquipmentPower.class,
             config -> QualityEquipmentPower.onItemCrafted(sp, result, config));
+    }
+
+    /** Items quality-stamped before #175 carry a dead mining bonus; serve it as break speed. */
+    @SubscribeEvent
+    public static void onItemAttributeModifiers(ItemAttributeModifierEvent event) {
+        QualityEquipmentPower.migrateLegacyMiningSpeed(event);
     }
 
     /**
