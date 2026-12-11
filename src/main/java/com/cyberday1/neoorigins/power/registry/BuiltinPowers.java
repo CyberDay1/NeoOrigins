@@ -726,7 +726,7 @@ public final class BuiltinPowers {
                 .def(16).doc("Max teleport distance in blocks on a dodge when enabled (default 16).")));
         define("quality_equipment", QualityEquipmentPower.class, List.of(
             new FieldSpec("bonus_mining_speed", Kind.NUMBER, false)
-                .def(0.25).doc("Fraction of base mining speed added to crafted tools (default 0.25)."),
+                .def(0.25).doc("Block break speed bonus for crafted tools while held in the main hand, as a fraction: 0.25 = +25% (default 0.25). Multiplies the final dig speed, so it stacks with Efficiency and Haste."),
             new FieldSpec("bonus_attack_damage", Kind.NUMBER, false)
                 .def(0.20).doc("Fraction of base attack damage added to crafted weapons (default 0.20)."),
             new FieldSpec("bonus_armor_toughness", Kind.NUMBER, false)
@@ -741,7 +741,7 @@ public final class BuiltinPowers {
                 .doc("Item ids or #tags that also get the attack-damage bonus, on top of auto-detection (swords, axes, tridents, the weapon item tags, and any non-tool whose default attributes add main-hand attack damage). Unknown ids and tags never match."),
             new FieldSpec("tool_items", Kind.ARRAY, false)
                 .itemPattern(TOKEN_OR_ID_PATTERN)
-                .doc("Item ids or #tags that also get the mining-speed bonus, on top of auto-detection (pickaxes, axes, shovels, hoes, shears and the tool item tags). Unknown ids and tags never match."),
+                .doc("Item ids or #tags that also get the break-speed bonus, on top of auto-detection (pickaxes, axes, shovels, hoes, shears and the tool item tags). Unknown ids and tags never match."),
             new FieldSpec("armor_items", Kind.ARRAY, false)
                 .itemPattern(TOKEN_OR_ID_PATTERN)
                 .doc("Item ids or #tags that also get the armor-toughness bonus, on top of auto-detection (armor items and #c:armors). Toughness needs a head, chest, legs or feet slot; an item without one still gets the durability bonus. Unknown ids and tags never match."),
