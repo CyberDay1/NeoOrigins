@@ -17,8 +17,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,6 +29,7 @@ import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.component.Weapon;
 import net.minecraft.world.item.equipment.Equippable;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +54,8 @@ class QualityEquipmentClassifierTest {
     private static final String POWER = "neoorigins:class_blacksmith_quality";
     private static final Identifier ATTACK_ID =
         Identifier.fromNamespaceAndPath("neoorigins", "quality_attack_damage");
+    private static final Identifier MINING_ID =
+        Identifier.fromNamespaceAndPath("neoorigins", "quality_mining_speed");
 
     private static final Item PLAIN_WEAPON = Items.MACE;
     private static final Item TOOL = Items.NETHERITE_HOE;
@@ -185,6 +190,74 @@ class QualityEquipmentClassifierTest {
         assertTrue(stack.getComponentsPatch().isEmpty(), "excluded stack was modified");
     }
 
+    // ── #175: the mining bonus rides block_break_speed ──────────────────────
+
+    @Test
+    void craftedToolsGetBreakSpeedNotMiningEfficiency() {
+        ItemStack tool = new ItemStack(TOOL);
+        QualityEquipmentPower.onItemCrafted(null, tool, config("{}"));
+        var entries = miningEntries(tool.get(DataComponents.ATTRIBUTE_MODIFIERS));
+        assertEquals(1, entries.size());
+        var entry = entries.get(0);
+        assertTrue(entry.attribute().is(Attributes.BLOCK_BREAK_SPEED));
+        assertEquals(0.25, entry.modifier().amount(), 1e-9);
+        assertEquals(AttributeModifier.Operation.ADD_MULTIPLIED_BASE, entry.modifier().operation());
+        assertEquals(EquipmentSlotGroup.MAINHAND, entry.slot());
+    }
+
+    @Test
+    void theBonusRaisesBreakSpeedOnlyInTheMainHand() {
+        ItemStack tool = new ItemStack(TOOL);
+        QualityEquipmentPower.onItemCrafted(null, tool, config("{}"));
+        assertEquals(1.25, breakSpeedHolding(tool, EquipmentSlot.MAINHAND), 1e-9);
+        assertEquals(1.0, breakSpeedHolding(tool, EquipmentSlot.OFFHAND), 1e-9);
+    }
+
+    @Test
+    void restampingALegacyToolLeavesOneBreakSpeedEntry() {
+        ItemStack tool = legacyTool();
+        QualityEquipmentPower.onItemCrafted(null, tool, config("{}"));
+        var entries = miningEntries(tool.get(DataComponents.ATTRIBUTE_MODIFIERS));
+        assertEquals(1, entries.size(), "the old mining_efficiency entry must not linger beside the new one");
+        assertTrue(entries.get(0).attribute().is(Attributes.BLOCK_BREAK_SPEED));
+    }
+
+    @Test
+    void aLegacyEntryIsServedAsBreakSpeed() {
+        ItemStack tool = legacyTool();
+        var event = new ItemAttributeModifierEvent(tool, tool.get(DataComponents.ATTRIBUTE_MODIFIERS));
+        QualityEquipmentPower.migrateLegacyMiningSpeed(event);
+        var entries = miningEntries(event.build());
+        assertEquals(1, entries.size());
+        assertTrue(entries.get(0).attribute().is(Attributes.BLOCK_BREAK_SPEED));
+        assertEquals(0.25, entries.get(0).modifier().amount(), 1e-9);
+        assertEquals(EquipmentSlotGroup.MAINHAND, entries.get(0).slot());
+    }
+
+    @Test
+    void aStackWithBothEntriesKeepsOnlyTheNewOne() {
+        ItemStack tool = legacyTool();
+        var both = tool.get(DataComponents.ATTRIBUTE_MODIFIERS).withModifierAdded(Attributes.BLOCK_BREAK_SPEED,
+            new AttributeModifier(MINING_ID, 0.5, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
+            EquipmentSlotGroup.MAINHAND);
+        var event = new ItemAttributeModifierEvent(tool, both);
+        QualityEquipmentPower.migrateLegacyMiningSpeed(event);
+        var entries = miningEntries(event.build());
+        assertEquals(1, entries.size());
+        assertEquals(0.5, entries.get(0).modifier().amount(), 1e-9);
+    }
+
+    @Test
+    void aSmithingUpgradeMovesALegacyEntryToBreakSpeed() {
+        ItemStack input = legacyTool();
+        ItemStack result = new ItemStack(TOOL);
+        result.set(DataComponents.ATTRIBUTE_MODIFIERS, input.get(DataComponents.ATTRIBUTE_MODIFIERS));
+        QualityEquipmentPower.onSmithingUpgrade(input, result);
+        var entries = miningEntries(result.get(DataComponents.ATTRIBUTE_MODIFIERS));
+        assertEquals(1, entries.size());
+        assertTrue(entries.get(0).attribute().is(Attributes.BLOCK_BREAK_SPEED));
+    }
+
     @Test
     void overrideDefaultsMatchTheCodecDefaults() {
         var codec = config("{}");
@@ -238,6 +311,30 @@ class QualityEquipmentClassifierTest {
                 new AttributeModifier(Identifier.fromNamespaceAndPath("test", "dmg"), amount,
                     AttributeModifier.Operation.ADD_VALUE), group)
             .build();
+    }
+
+    /** A tool as an older version stamped it: the bonus on mining_efficiency. */
+    private static ItemStack legacyTool() {
+        ItemStack tool = new ItemStack(TOOL);
+        tool.set(DataComponents.ATTRIBUTE_MODIFIERS, tool.getAttributeModifiers()
+            .withModifierAdded(Attributes.MINING_EFFICIENCY,
+                new AttributeModifier(MINING_ID, 0.25, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
+                EquipmentSlotGroup.MAINHAND));
+        return tool;
+    }
+
+    private static List<ItemAttributeModifiers.Entry> miningEntries(ItemAttributeModifiers modifiers) {
+        return modifiers.modifiers().stream().filter(e -> e.modifier().id().equals(MINING_ID)).toList();
+    }
+
+    /** What LivingEntity#collectEquipmentChanges does with a stack entering {@code slot}. */
+    private static double breakSpeedHolding(ItemStack stack, EquipmentSlot slot) {
+        AttributeMap attributes = new AttributeMap(Player.createAttributes().build());
+        stack.forEachModifier(slot, (attribute, modifier) -> {
+            var instance = attributes.getInstance(attribute);
+            if (instance != null) instance.addTransientModifier(modifier);
+        });
+        return attributes.getValue(Attributes.BLOCK_BREAK_SPEED);
     }
 
     private static DataComponentMap.Builder damageable() {
