@@ -43,6 +43,8 @@
   "screen.neoorigins.hud_editor.split": "분할",
   "screen.neoorigins.hud_editor.merge": "병합",
   "screen.neoorigins.hud_editor.scale": "크기: %s%%",
+  "screen.neoorigins.hud_editor.name": "이름: %s",
+  "screen.neoorigins.hud_editor.count": "수치: %s",
   "screen.neoorigins.origin_info": "기원 정보",
   "screen.neoorigins.debug_powers": "활성화된 능력 (디버그)",
   "gui.neoorigins.info.no_origin": "아직 선택된 기원이 없습니다.",
