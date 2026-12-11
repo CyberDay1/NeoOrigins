@@ -110,6 +110,8 @@
   "screen.neoorigins.hud_editor.split": "Rozdziel",
   "screen.neoorigins.hud_editor.merge": "Scal",
   "screen.neoorigins.hud_editor.scale": "Skala: %s%%",
+  "screen.neoorigins.hud_editor.name": "Nazwa: %s",
+  "screen.neoorigins.hud_editor.count": "Wartość: %s",
   "screen.neoorigins.origin_info": "Informacje o pochodzeniu",
   "screen.neoorigins.debug_powers": "Aktywne moce (debug)",
   "gui.neoorigins.info.no_origin": "Nie wybrano jeszcze pochodzenia.",

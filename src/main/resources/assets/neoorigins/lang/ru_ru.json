@@ -37,6 +37,8 @@
   "screen.neoorigins.hud_editor.split": "Разделить",
   "screen.neoorigins.hud_editor.merge": "Объединить",
   "screen.neoorigins.hud_editor.scale": "Масштаб: %s%%",
+  "screen.neoorigins.hud_editor.name": "Название: %s",
+  "screen.neoorigins.hud_editor.count": "Значение: %s",
   "screen.neoorigins.origin_info": "Информация о происхождении",
   "screen.neoorigins.debug_powers": "Активные способности (отладка)",
   "gui.neoorigins.info.no_origin": "Происхождение ещё не выбрано.",

@@ -38,6 +38,12 @@ import java.util.Set;
  * shown, dimmed and parked above the stack, so it can be placed; it never moves
  * a bar the HUD draws. Only a bar dragged this session is pinned on close;
  * the rest keep following the default stack.
+ *
+ * <p>With a bar selected, <b>Name</b> and <b>Count</b> show or hide that bar's
+ * name and value/max readout, over the client-wide switches; flipping one back
+ * to what the switch says drops the bar's own setting. The stack, the editor's
+ * hit boxes and the HUD all read the same per-bar setting through
+ * {@link ResourceHudOverlay#stackBar}.
  */
 public class ResourceHudEditorScreen extends Screen {
 
@@ -83,7 +89,7 @@ public class ResourceHudEditorScreen extends Screen {
     private int dragging = -1;
     private int selected = -1;           // widget targeted by +/- and scroll scale
     private double dragOffX, dragOffY;
-    private Button rotateBtn, splitBtn;
+    private Button rotateBtn, splitBtn, nameBtn, countBtn;
 
     public ResourceHudEditorScreen() {
         super(Component.translatable("screen.neoorigins.hud_editor"));
@@ -117,7 +123,11 @@ public class ResourceHudEditorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.neoorigins.hud_editor.reset"), b -> {
             for (var w : widgets) {
                 ResourceHudPositions.remove(w.id());
-                if (w.data() != null) ResourceHudPositions.setBarScale(w.id(), 1.0f);
+                if (w.data() != null) {
+                    ResourceHudPositions.setBarScale(w.id(), 1.0f);
+                    ResourceHudPositions.setBarLabel(w.id(), null);
+                    ResourceHudPositions.setBarValue(w.id(), null);
+                }
             }
             ResourceHudPositions.remove(CooldownHudOverlay.POSITION_KEY);
             ResourceHudPositions.removeByPrefix(CooldownClusterLayout.SLOT_KEY_PREFIX);
@@ -134,6 +144,70 @@ public class ResourceHudEditorScreen extends Screen {
             b -> nudgeScale(-SCALE_STEP)).bounds(cx + 70, 6, 20, 20).build());
         addRenderableWidget(Button.builder(Component.literal("+"),
             b -> nudgeScale(SCALE_STEP)).bounds(cx + 95, 6, 20, 20).build());
+
+        // A second row, so the first still fits the narrowest GUI scale.
+        nameBtn = addRenderableWidget(Button.builder(textLabel(true, false), b -> toggleText(true))
+            .bounds(cx - 82, 30, 80, 20).build());
+        countBtn = addRenderableWidget(Button.builder(textLabel(false, false), b -> toggleText(false))
+            .bounds(cx + 2, 30, 80, 20).build());
+        updateTextButtons();
+    }
+
+    /** The selected widget when it is a resource bar, else null. */
+    private Widget selectedBar() {
+        if (selected < 0 || selected >= widgets.size()) return null;
+        Widget w = widgets.get(selected);
+        return w.data() != null ? w : null;
+    }
+
+    private static boolean hasLabel(Widget w) {
+        return w.data().label() != null && !w.data().label().isEmpty();
+    }
+
+    /** Whether the bar draws its name ({@code name}) or its count, as the HUD resolves it. */
+    private static boolean textShown(Widget w, boolean name) {
+        return name
+            ? hasLabel(w) && ResourceHudPositions.textShown(ResourceHudPositions.getBarLabel(w.id()),
+                NeoOriginsClientConfig.isShowResourceLabels())
+            : ResourceHudPositions.textShown(ResourceHudPositions.getBarValue(w.id()),
+                NeoOriginsClientConfig.isShowResourceValues());
+    }
+
+    /** Flips the selected bar's name or count; saved with the rest of the layout on close. */
+    private void toggleText(boolean name) {
+        Widget w = selectedBar();
+        if (w == null) return;
+        if (name) {
+            ResourceHudPositions.setBarLabel(w.id(), ResourceHudPositions.flipped(
+                ResourceHudPositions.getBarLabel(w.id()), NeoOriginsClientConfig.isShowResourceLabels()));
+        } else {
+            ResourceHudPositions.setBarValue(w.id(), ResourceHudPositions.flipped(
+                ResourceHudPositions.getBarValue(w.id()), NeoOriginsClientConfig.isShowResourceValues()));
+        }
+        // A text line adds rows above or below, so keep a placed bar on screen.
+        widgets.set(selected, clampToScreen(w));
+        updateTextButtons();
+    }
+
+    /**
+     * Name and Count show the selected bar's state and hide when the selection
+     * is the ability cluster or a slot, which have neither. Name is greyed out
+     * on a bar whose pack gave it an empty label: there is no name to show.
+     */
+    private void updateTextButtons() {
+        if (nameBtn == null) return;      // a rebuild during init, before the buttons
+        Widget w = selectedBar();
+        nameBtn.visible = countBtn.visible = w != null;
+        if (w == null) return;
+        nameBtn.active = hasLabel(w);
+        nameBtn.setMessage(textLabel(true, textShown(w, true)));
+        countBtn.setMessage(textLabel(false, textShown(w, false)));
+    }
+
+    /** "Name: ON" or "Count: OFF", in the vanilla ON / OFF words. */
+    private static Component textLabel(boolean name, boolean on) {
+        return Component.translatable(name ? "screen.neoorigins.hud_editor.name" : "screen.neoorigins.hud_editor.count",
+            Component.translatable(on ? "options.on" : "options.off"));
     }
 
     private Component splitLabel() {
@@ -205,6 +279,7 @@ public class ResourceHudEditorScreen extends Screen {
                 if (selected < 0) selected = widgets.size() - 1;
             }
         }
+        updateTextButtons();
     }
 
     /** True when a bar keeps its own spot: saved in hud.json, or dragged this session. */
@@ -358,11 +433,12 @@ public class ResourceHudEditorScreen extends Screen {
         }
 
         // Scale readout for the selected element, under the buttons.
+        updateTextButtons();
         if (selected >= 0 && selected < widgets.size()) {
             int pct = Math.round(widgets.get(selected).scale() * 100);
             g.drawCenteredString(mc.font,
                 Component.translatable("screen.neoorigins.hud_editor.scale", pct),
-                width / 2, 30, 0xFFFFFFFF);
+                width / 2, nameBtn.visible ? 54 : 30, 0xFFFFFFFF);
         }
 
         // Title
@@ -386,7 +462,8 @@ public class ResourceHudEditorScreen extends Screen {
 
     /**
      * Draws every resource bar with the HUD's own per-bar code, at its laid-out
-     * spot, with the label and value lines the client switches allow. A bar the
+     * spot, with the label and value lines the client switches and the bar's own
+     * Name / Count toggles allow. A bar the
      * HUD hides right now is dimmed. Each gets an outline on its real bounds.
      */
     void renderBars(GuiGraphics g, float partial) {
@@ -446,6 +523,7 @@ public class ResourceHudEditorScreen extends Screen {
         Widget w = widgets.get(i);
         dragging = i;
         selected = i;
+        updateTextButtons();
         dragOffX = mx - Math.round(w.xPct() * width);
         dragOffY = my - Math.round(w.yPct() * height);
         return true;
@@ -469,6 +547,7 @@ public class ResourceHudEditorScreen extends Screen {
         int i = widgetAt(mx, my);
         if (i < 0 || scrollY == 0) return super.mouseScrolled(mx, my, scrollX, scrollY);
         selected = i;
+        updateTextButtons();
         nudgeScale(scrollY > 0 ? SCALE_STEP : -SCALE_STEP);
         return true;
     }

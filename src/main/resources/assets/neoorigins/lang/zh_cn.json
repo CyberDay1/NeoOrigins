@@ -110,6 +110,8 @@
   "screen.neoorigins.hud_editor.split": "拆分",
   "screen.neoorigins.hud_editor.merge": "合并",
   "screen.neoorigins.hud_editor.scale": "缩放：%s%%",
+  "screen.neoorigins.hud_editor.name": "名称：%s",
+  "screen.neoorigins.hud_editor.count": "数值：%s",
   "screen.neoorigins.origin_info": "起源信息",
   "screen.neoorigins.debug_powers": "激活的能力（调试）",
   "gui.neoorigins.info.no_origin": "尚未选择起源。",

@@ -110,6 +110,8 @@
   "screen.neoorigins.hud_editor.split": "Separar",
   "screen.neoorigins.hud_editor.merge": "Mesclar",
   "screen.neoorigins.hud_editor.scale": "Escala: %s%%",
+  "screen.neoorigins.hud_editor.name": "Nome: %s",
+  "screen.neoorigins.hud_editor.count": "Valor: %s",
   "screen.neoorigins.origin_info": "Informações da Origem",
   "screen.neoorigins.debug_powers": "Poderes Ativos (depuração)",
   "gui.neoorigins.info.no_origin": "Nenhuma origem selecionada ainda.",
