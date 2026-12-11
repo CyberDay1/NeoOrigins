@@ -258,6 +258,54 @@ class QualityEquipmentClassifierTest {
         assertTrue(entries.get(0).attribute().is(Attributes.BLOCK_BREAK_SPEED));
     }
 
+    // ── #175: item_condition scopes the power ───────────────────────────────
+
+    @Test
+    void noItemConditionChangesNothing() {
+        var config = config("{}");
+        assertTrue(config.itemCondition().isEmpty());
+        for (var item : List.of(WEAPON, TOOL, HELMET, RANGED, PLAIN, PLAIN_WEAPON)) {
+            ItemStack stack = new ItemStack(item);
+            assertEquals(QualityEquipmentPower.classify(stack, null), QualityEquipmentPower.classify(stack, config), item.toString());
+        }
+        ItemStack weapon = new ItemStack(WEAPON);
+        QualityEquipmentPower.onItemCrafted(null, weapon, config);
+        int base = WEAPON.components().get(DataComponents.MAX_DAMAGE);
+        assertEquals(base + (int) Math.ceil(base * 0.10), weapon.getMaxDamage());
+    }
+
+    @Test
+    void aMatchingItemIsStamped() {
+        ItemStack tool = new ItemStack(TOOL);
+        QualityEquipmentPower.onItemCrafted(null, tool, toolOnly());
+        assertEquals(1, miningEntries(tool.get(DataComponents.ATTRIBUTE_MODIFIERS)).size());
+        int base = TOOL.components().get(DataComponents.MAX_DAMAGE);
+        assertEquals(base + (int) Math.ceil(base * 0.10), tool.getMaxDamage());
+    }
+
+    @Test
+    void aNonMatchingItemGetsNothing() {
+        var config = toolOnly();
+        ItemStack weapon = new ItemStack(WEAPON);
+        assertFalse(QualityEquipmentPower.isQualityEligible(weapon, config));
+        QualityEquipmentPower.onItemCrafted(null, weapon, config);
+        assertTrue(weapon.getComponentsPatch().isEmpty(), "non-matching stack was modified");
+    }
+
+    @Test
+    void anItemConditionMustBeAnObject() {
+        JsonObject obj = JsonParser.parseString("""
+            {"item_condition": "minecraft:diamond_pickaxe"}""").getAsJsonObject();
+        assertTrue(QualityEquipmentPower.Config.CODEC.parse(JsonOps.INSTANCE, obj).isError());
+    }
+
+    @Test
+    void theItemConditionEncodesBackAsWritten() {
+        var config = toolOnly();
+        var encoded = QualityEquipmentPower.Config.CODEC.encodeStart(JsonOps.INSTANCE, config).getOrThrow();
+        assertEquals(toolOnlyJson().get("item_condition"), encoded.getAsJsonObject().get("item_condition"));
+    }
+
     @Test
     void overrideDefaultsMatchTheCodecDefaults() {
         var codec = config("{}");
@@ -311,6 +359,17 @@ class QualityEquipmentClassifierTest {
                 new AttributeModifier(Identifier.fromNamespaceAndPath("test", "dmg"), amount,
                     AttributeModifier.Operation.ADD_VALUE), group)
             .build();
+    }
+
+    /** A config whose item_condition matches only TOOL, by id. */
+    private static JsonObject toolOnlyJson() {
+        String toolId = BuiltInRegistries.ITEM.getKey(TOOL).toString();
+        return JsonParser.parseString("{\"item_condition\": {\"type\": \"origins:ingredient\", "
+            + "\"ingredient\": {\"item\": \"" + toolId + "\"}}}").getAsJsonObject();
+    }
+
+    private static QualityEquipmentPower.Config toolOnly() {
+        return QualityEquipmentPower.Config.CODEC.parse(JsonOps.INSTANCE, toolOnlyJson()).getOrThrow();
     }
 
     /** A tool as an older version stamped it: the bonus on mining_efficiency. */

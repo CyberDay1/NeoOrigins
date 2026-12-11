@@ -6869,6 +6869,10 @@
             "pattern": "^#?[A-Za-z0-9_.:/-]+$"
           }
         },
+        "item_condition": {
+          "description": "Optional Apoli-style item condition (id / tag / nbt / enchantment, with and/or/not composition) limiting which items get any quality bonus, durability included. A stack that fails it is left alone; one that passes is still classified as tool / weapon / armor as usual. Omit to cover every recognised item.",
+          "$ref": "item_condition.schema.json"
+        },
         "condition": {
           "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
           "$ref": "condition.schema.json"
