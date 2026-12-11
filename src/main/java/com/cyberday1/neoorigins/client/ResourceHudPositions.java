@@ -31,15 +31,22 @@ import java.util.Map;
  *   "positions": {
  *     "<id>": { "xPct": 0.5, "yPct": 0.9, "scale": 1.0, "vertical": false }
  *   },
- *   "bar_scales": { "<resource id>": 1.5 }
+ *   "bar_scales": { "<resource id>": 1.5 },
+ *   "bar_labels": { "<resource id>": false },
+ *   "bar_values": { "<resource id>": true }
  * }
  * }</pre>
  * {@code scale} (0.5–2.0, default 1.0) and {@code vertical} (cluster
  * orientation, default false = horizontal) only carry meaning on the ability
  * cluster / split ability slots; resource bars ignore them. A bar's size lives in
  * {@code bar_scales} instead, which leaves out bars at 1.0 and is omitted when
- * empty. The legacy v1 format (a bare {@code id → {xPct,yPct}} map) is still
- * read transparently.
+ * empty. {@code bar_labels} and {@code bar_values} are the HUD editor's per-bar
+ * Name and Count toggles: an entry shows or hides that bar's name or value/max
+ * readout whatever the {@code show_resource_labels} / {@code show_resource_values}
+ * client switch says, and a bar with no entry follows the switch (see
+ * {@link #textShown}). Like {@code bar_scales} they never count as a saved
+ * position and are omitted when empty. The legacy v1 format (a bare
+ * {@code id → {xPct,yPct}} map) is still read transparently.
  */
 public final class ResourceHudPositions {
 
@@ -68,9 +75,12 @@ public final class ResourceHudPositions {
     private static final Type MAP_TYPE = new TypeToken<Map<String, Pos>>() {}.getType();
 
     private static final Type SCALE_MAP_TYPE = new TypeToken<Map<String, Float>>() {}.getType();
+    private static final Type FLAG_MAP_TYPE = new TypeToken<Map<String, Boolean>>() {}.getType();
 
     private static Map<String, Pos> positions = new HashMap<>();
     private static Map<String, Float> barScales = new HashMap<>();
+    private static Map<String, Boolean> barLabels = new HashMap<>();
+    private static Map<String, Boolean> barValues = new HashMap<>();
     private static boolean splitCooldown = false;
     private static boolean loaded = false;
 
@@ -119,6 +129,52 @@ public final class ResourceHudPositions {
         else scales.put(resourceId, clamped);
     }
 
+    /** A bar's own Name toggle: true or false when set in the HUD editor, null to follow the client switch. */
+    public static Boolean getBarLabel(String resourceId) {
+        ensureLoaded();
+        return barLabels.get(resourceId);
+    }
+
+    /** Sets or, with null, clears a bar's Name toggle. Like a scale, it does not pin the bar. */
+    public static void setBarLabel(String resourceId, Boolean shown) {
+        ensureLoaded();
+        putFlag(barLabels, resourceId, shown);
+    }
+
+    /** A bar's own Count toggle: true or false when set in the HUD editor, null to follow the client switch. */
+    public static Boolean getBarValue(String resourceId) {
+        ensureLoaded();
+        return barValues.get(resourceId);
+    }
+
+    /** Sets or, with null, clears a bar's Count toggle. Like a scale, it does not pin the bar. */
+    public static void setBarValue(String resourceId, Boolean shown) {
+        ensureLoaded();
+        putFlag(barValues, resourceId, shown);
+    }
+
+    static void putFlag(Map<String, Boolean> flags, String resourceId, Boolean shown) {
+        if (shown == null) flags.remove(resourceId);
+        else flags.put(resourceId, shown);
+    }
+
+    /**
+     * Whether a bar draws its name (or its count): the bar's own toggle when it
+     * has one, in either direction, else the client-wide switch.
+     */
+    public static boolean textShown(Boolean perBar, boolean global) {
+        return perBar != null ? perBar : global;
+    }
+
+    /**
+     * The entry a Name or Count click leaves: the opposite of what the bar
+     * shows now, or null (follow the switch) when that is what the switch says.
+     */
+    public static Boolean flipped(Boolean perBar, boolean global) {
+        boolean next = !textShown(perBar, global);
+        return next == global ? null : next;
+    }
+
     public static void remove(String resourceId) {
         ensureLoaded();
         positions.remove(resourceId);
@@ -145,7 +201,7 @@ public final class ResourceHudPositions {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
             try (Writer w = Files.newBufferedWriter(CONFIG_PATH)) {
-                GSON.toJson(encode(new Layout(splitCooldown, positions, barScales)), w);
+                GSON.toJson(encode(new Layout(splitCooldown, positions, barScales, barLabels, barValues)), w);
             }
         } catch (IOException e) {
             NeoOrigins.LOGGER.warn("Failed to save HUD positions: {}", e.getMessage());
@@ -162,19 +218,30 @@ public final class ResourceHudPositions {
             splitCooldown = layout.splitCooldown();
             positions = layout.positions();
             barScales = layout.barScales();
+            barLabels = layout.barLabels();
+            barValues = layout.barValues();
         } catch (Exception e) {
             NeoOrigins.LOGGER.warn("Failed to load HUD positions: {}", e.getMessage());
         }
     }
 
     /** Everything {@code hud.json} holds. */
-    record Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales) {}
+    record Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales,
+                  Map<String, Boolean> barLabels, Map<String, Boolean> barValues) {
+
+        /** A layout with no per-bar Name or Count toggles. */
+        Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales) {
+            this(splitCooldown, positions, barScales, new HashMap<>(), new HashMap<>());
+        }
+    }
 
     static JsonObject encode(Layout layout) {
         JsonObject root = new JsonObject();
         root.addProperty("split_cooldown", layout.splitCooldown());
         root.add("positions", GSON.toJsonTree(layout.positions(), MAP_TYPE));
         if (!layout.barScales().isEmpty()) root.add("bar_scales", GSON.toJsonTree(layout.barScales(), SCALE_MAP_TYPE));
+        if (!layout.barLabels().isEmpty()) root.add("bar_labels", GSON.toJsonTree(layout.barLabels(), FLAG_MAP_TYPE));
+        if (!layout.barValues().isEmpty()) root.add("bar_values", GSON.toJsonTree(layout.barValues(), FLAG_MAP_TYPE));
         return root;
     }
 
@@ -185,18 +252,24 @@ public final class ResourceHudPositions {
         boolean split = false;
         Map<String, Pos> read;
         Map<String, Float> scales = null;
+        Map<String, Boolean> labels = null;
+        Map<String, Boolean> values = null;
         if (obj.has("positions")) {
             // v2 — wrapper object with layout flags.
             split = obj.has("split_cooldown") && obj.get("split_cooldown").getAsBoolean();
             read = GSON.fromJson(obj.get("positions"), MAP_TYPE);
             if (obj.has("bar_scales")) scales = GSON.fromJson(obj.get("bar_scales"), SCALE_MAP_TYPE);
+            if (obj.has("bar_labels")) labels = GSON.fromJson(obj.get("bar_labels"), FLAG_MAP_TYPE);
+            if (obj.has("bar_values")) values = GSON.fromJson(obj.get("bar_values"), FLAG_MAP_TYPE);
         } else {
             // legacy v1 — the whole file is the position map.
             read = GSON.fromJson(obj, MAP_TYPE);
         }
         return new Layout(split,
             read != null ? new HashMap<>(read) : new HashMap<>(),
-            scales != null ? new HashMap<>(scales) : new HashMap<>());
+            scales != null ? new HashMap<>(scales) : new HashMap<>(),
+            labels != null ? new HashMap<>(labels) : new HashMap<>(),
+            values != null ? new HashMap<>(values) : new HashMap<>());
     }
 
     private ResourceHudPositions() {}

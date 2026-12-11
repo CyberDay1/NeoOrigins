@@ -279,11 +279,14 @@ public class ResourceHudOverlay {
         else if (fx != null) box = ResourceBarStacking.Box.ANIMATED;
         else if (res.barIndex() >= 0) box = ResourceBarStacking.Box.SPRITE;
         else box = ResourceBarStacking.Box.PLAIN;
-        // The client switches feed the stack too, so a bar drawn without its text
-        // lines gives their room back instead of leaving gaps between bars.
-        boolean label = NeoOriginsClientConfig.isShowResourceLabels()
+        // The client switches, or the bar's own Name / Count toggle from the HUD
+        // editor, feed the stack too, so a bar drawn without its text lines gives
+        // their room back instead of leaving gaps between bars.
+        boolean label = ResourceHudPositions.textShown(ResourceHudPositions.getBarLabel(key),
+                NeoOriginsClientConfig.isShowResourceLabels())
             && res.label() != null && !res.label().isEmpty();
-        boolean readout = NeoOriginsClientConfig.isShowResourceValues();
+        boolean readout = ResourceHudPositions.textShown(ResourceHudPositions.getBarValue(key),
+            NeoOriginsClientConfig.isShowResourceValues());
         return new ResourceBarStacking.Bar(key, drawn, placed, box, label, readout, scale);
     }
 

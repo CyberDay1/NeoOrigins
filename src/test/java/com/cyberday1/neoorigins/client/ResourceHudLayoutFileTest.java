@@ -89,6 +89,57 @@ class ResourceHudLayoutFileTest {
     }
 
     @Test
+    void perBarNameAndCountTogglesSurviveASaveAndLoad() {
+        Map<String, Boolean> labels = new HashMap<>(Map.of("neoorigins:stamina", true, "neoorigins:dash_cd", false));
+        Map<String, Boolean> values = new HashMap<>(Map.of("neoorigins:dash_cd", false));
+
+        JsonObject written = ResourceHudPositions.encode(
+            new Layout(false, new HashMap<>(), new HashMap<>(), labels, values));
+        assertEquals(JsonParser.parseString("{\"neoorigins:stamina\": true, \"neoorigins:dash_cd\": false}"),
+            written.get("bar_labels"));
+        assertEquals(JsonParser.parseString("{\"neoorigins:dash_cd\": false}"), written.get("bar_values"));
+
+        Layout back = roundTrip(new Layout(false, new HashMap<>(), new HashMap<>(), labels, values));
+        assertEquals(labels, back.barLabels());
+        assertEquals(values, back.barValues());
+    }
+
+    @Test
+    void noTogglesLeaveNoKeys() {
+        JsonObject written = ResourceHudPositions.encode(new Layout(false, new HashMap<>(), new HashMap<>()));
+        assertFalse(written.has("bar_labels"), written.toString());
+        assertFalse(written.has("bar_values"), written.toString());
+
+        Map<String, Boolean> labels = new HashMap<>();
+        ResourceHudPositions.putFlag(labels, "a", false);
+        ResourceHudPositions.putFlag(labels, "a", null);
+        assertEquals(Map.of(), labels, "clearing a toggle drops its entry");
+    }
+
+    @Test
+    void aFileFromBeforeTheTogglesLoadsWithNone() {
+        Layout read = ResourceHudPositions.decode(JsonParser.parseString(
+            "{\"split_cooldown\": false, \"positions\": {}, \"bar_scales\": {\"a\": 1.5}}"));
+        assertEquals(Map.of(), read.barLabels());
+        assertEquals(Map.of(), read.barValues());
+        assertEquals(Map.of("a", 1.5f), read.barScales());
+
+        Layout legacy = ResourceHudPositions.decode(JsonParser.parseString("{\"a\": {\"xPct\": 0.25, \"yPct\": 0.75}}"));
+        assertEquals(Map.of(), legacy.barLabels());
+        assertEquals(Map.of(), legacy.barValues());
+    }
+
+    /** Like a size, a toggle is not a saved spot: the bar keeps following the stack. */
+    @Test
+    void aToggleAloneDoesNotPinABar() {
+        Layout read = ResourceHudPositions.decode(JsonParser.parseString(
+            "{\"positions\": {}, \"bar_labels\": {\"a\": false}, \"bar_values\": {\"a\": true}}"));
+        assertEquals(Map.of(), read.positions());
+        assertEquals(Map.of("a", false), read.barLabels());
+        assertEquals(Map.of("a", true), read.barValues());
+    }
+
+    @Test
     void somethingOtherThanAnObjectIsIgnored() {
         assertNull(ResourceHudPositions.decode(JsonParser.parseString("[]")));
     }
