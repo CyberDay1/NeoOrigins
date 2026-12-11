@@ -747,7 +747,9 @@ public final class BuiltinPowers {
                 .doc("Item ids or #tags that also get the armor-toughness bonus, on top of auto-detection (armor items and #c:armors). Toughness needs a head, chest, legs or feet slot; an item without one still gets the durability bonus. Unknown ids and tags never match."),
             new FieldSpec("excluded_items", Kind.ARRAY, false)
                 .itemPattern(TOKEN_OR_ID_PATTERN)
-                .doc("Item ids or #tags that never get any quality bonus, durability included. Wins over every other list and over auto-detection. Unknown ids and tags never match.")));
+                .doc("Item ids or #tags that never get any quality bonus, durability included. Wins over every other list and over auto-detection. Unknown ids and tags never match."),
+            new FieldSpec("item_condition", Kind.REF, false).ref("item_condition.schema.json")
+                .doc("Optional Apoli-style item condition (id / tag / nbt / enchantment, with and/or/not composition) limiting which items get any quality bonus, durability included. A stack that fails it is left alone; one that passes is still classified as tool / weapon / armor as usual. Omit to cover every recognised item.")));
         define("rare_wandering_loot", RareWanderingLootPower.class, List.of(
             new FieldSpec("master_slots", Kind.INTEGER, false)
                 .def(3).doc("Random master-tier villager trades added to wandering traders (default 3)."),
