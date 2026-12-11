@@ -6810,7 +6810,7 @@
           "const": "neoorigins:quality_equipment"
         },
         "bonus_mining_speed": {
-          "description": "Fraction of base mining speed added to crafted tools (default 0.25).",
+          "description": "Block break speed bonus for crafted tools while held in the main hand, as a fraction: 0.25 = +25% (default 0.25). Multiplies the final dig speed, so it stacks with Efficiency and Haste.",
           "type": "number",
           "default": 0.25
         },
@@ -6846,7 +6846,7 @@
           }
         },
         "tool_items": {
-          "description": "Item ids or #tags that also get the mining-speed bonus, on top of auto-detection (pickaxes, axes, shovels, hoes, shears and the tool item tags). Unknown ids and tags never match.",
+          "description": "Item ids or #tags that also get the break-speed bonus, on top of auto-detection (pickaxes, axes, shovels, hoes, shears and the tool item tags). Unknown ids and tags never match.",
           "type": "array",
           "items": {
             "type": "string",
