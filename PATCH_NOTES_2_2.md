@@ -1,5 +1,49 @@
 # NeoOrigins 2.2 — Patch Notes
 
+## v2.2.46
+
+> NeoOrigins now ships a jar for Minecraft 26.4, published as a beta while NeoForge 26.4 is in beta. Cooldown bars drain smoothly, show only while cooling down, and no longer add a second bar in the ability cluster, and Apoli-format resource bars stay on screen when full. The HUD editor draws and stacks bars where the HUD does, and saves a spot only for the bars you drag. Servers can tune or turn off the Enderian's Void Step. A translated climbing power lets go shortly after its condition stops, and Apoli's `action_on_item_use` runs its `item_action`, with `if_else_list` and `holder_action` now available as item actions.
+>
+> **Supports:** Minecraft 26.1.x (Java 25) · Minecraft 26.2 (Java 25) · Minecraft 26.3 (Java 25) · Minecraft 26.4 (Java 25, beta) · Minecraft 1.21.1 (Java 21)
+
+### Changes
+
+- **Minecraft 26.4 is supported, as a beta.** Each release now has a fifth jar, for Minecraft 26.4, which needs NeoForge 26.4.0.4-beta or newer. NeoForge 26.4 is still in beta, so the 26.4 file is marked beta on CurseForge and Modrinth until NeoForge's 26.4 line is stable. The other jars are unchanged. The website's datapack editor can export packs for 26.4 as well, and the docs cover 26.4 wherever they compare versions. The integrations each build carries are listed under [Availability by Minecraft version](docs/COMPATIBILITY.md#availability-by-minecraft-version).
+
+- **Cooldown bars show only while cooling down.** The bar of an `origins:cooldown` or `neoorigins:cooldown` power, and the cooldown bar an active power such as `origins:active_self` draws from its own `hud_render`, showed at full from each login until the power was first used. It now appears when the cooldown starts and goes away when the power is ready again, as in Apoli. See [`origins:cooldown`](docs/powers/apoli-compat.md#originscooldown).
+
+- **Apoli-format resource bars stay on screen when full.** An `origins:resource` with a `hud_render` block hid its bar whenever it was full, once it had been spent, the way a `neoorigins:resource` bar does. Apoli always draws a resource bar, so a converted pack's bar could vanish while it still mattered. It now always draws, unless its `hud_render` sets `should_render` or `always_render` to `false`. `neoorigins:resource` bars still hide when full, and `always_render` still keeps one on screen. See [`neoorigins:resource`](docs/powers/state.md#neooriginsresource).
+
+- **The HUD editor saves a spot only for the bars you drag.** Closing the editor saved a position for every bar, including the ones left alone, so after one visit no bar moved up with the armor row or closed the gap when another bar hid. Now only a dragged bar keeps a saved spot, and the rest, resized or not, keep following the stack. A spot saved by an older version stays until **Reset All**.
+
+### Configuration
+
+- **Void Step can be tuned or turned off in `power_overrides.toml`.** The Enderian's chance to teleport away from a projectile had no table. `[power_overrides.enderian_projectile_dodge]` now offers `chance` (`0.5`), `teleport` (`true`) and `teleport_range` (`16`). `chance = 0.0` turns the dodge off, and `teleport = false` keeps the dodge but no longer moves the player: the projectile still does no damage. Nothing changes until the table is edited, and a change applies on `/reload` or a restart. See [Enderian](docs/POWER_OVERRIDES_CONFIG.md#enderian).
+
+### Bug Fixes
+
+- **Cooldown bars drain smoothly.** A `hud_render` cooldown bar got its value from the server only every 10 ticks, so a 3-second cooldown filled in seven jumps. The value is now sent on every tick it changes, and only while a cooldown runs.
+
+- **An active power with its own cooldown bar no longer draws a second one.** A power such as `origins:active_self` with a cooldown and its own `hud_render` bar also got a cooldown bar in the ability cluster, which sits on the same row as the resource bars, so the two overlapped. A power whose own bar is showing now shows its cooldown only there.
+
+- **The HUD editor shows bars where the HUD draws them.** The editor drew every bar as a plain box as wide as the heart row, so it looked lined up with the hearts while the sprite bar in game, narrower and with its icon to the left, sat somewhere else. It also stacked bars the HUD was hiding, which pushed the others out of place, and drew names and values with those options off. The editor now draws each bar with the HUD's own code, follows the name and value options, and shows a bar the HUD is hiding dimmed above the stack, where it can be placed without moving the others.
+
+- **`origins:resource` reads `label` and `color` from `hud_render`.** An Apoli-format resource always took its bar's name from its id, so an empty `label` could not hide the name line, and its `color` was ignored. Both are now read, as they already were for cooldown bars. See [`neoorigins:resource`](docs/powers/state.md#neooriginsresource).
+
+- **A translated climbing power lets go once its condition stops.** An `origins:climbing` power with a `condition` kept the player on the wall, still able to climb, after the condition stopped, until they touched the ground. Only a new climb was refused. The climb now continues for at most 5 ticks, a quarter second, after the condition fails, which smooths conditions that flicker, such as `collided_horizontally`, and landing ends it at once. `hold_condition` and `allow_holding` now decide only whether that grace applies. Apoli stops at once, and the difference is listed under [Caveats and known gaps](docs/COMPATIBILITY.md#caveats-and-known-gaps). See [`climbing_gate`](docs/conditions/entity.md#neooriginsclimbing_gate).
+
+- **Apoli's `action_on_item_use` runs its `item_action`.** The `item_action` was dropped when the power was translated, so a power that had only one, such as one that adds to a resource when a food is eaten, did nothing. It now runs on the used stack, before any `entity_action`, as in Apoli. On the `finish` trigger the stack is a copy from before the use, so an item action that changes the stack, such as `consume`, has no effect there. See [`item_use_finish`](docs/EVENTS.md#item_use_finish).
+
+- **Unsupported item actions and item conditions are logged.** An item action or item condition type NeoOrigins doesn't support did nothing, or passed every stack, with a note only at debug level, so a power using one seemed to fail for no reason. Each such type is now logged as a warning, once per load or `/reload`.
+
+### Pack Author Features
+
+- **`action_on_event` takes an `item_action`.** It runs on the stack the event carries, with the player as its holder, just before `entity_action`. It applies on the events that carry an item and is skipped on the others, where `entity_action` still runs. See [`action_on_event`](docs/powers/core.md#neooriginsaction_on_event).
+
+- **`if_else_list` and `holder_action` item actions.** `if_else_list` runs the action of the first entry whose item condition passes, and an entry with no condition always passes. `holder_action` runs an entity action on the player holding the stack, and does nothing when no player holds it. Apoli packs can use both under their `origins:` names. See [`if_else_list`](docs/actions/item.md#neooriginsif_else_list-item) and [`holder_action`](docs/actions/item.md#neooriginsholder_action).
+
+---
+
 ## v2.2.45
 
 > The impact rating now has three dots, so High fills them all, and the `command` condition scores `return` and `function`. Layer files in `data/neoorigins/origin_layers/` now load, one bad id in a layer condition no longer hides the whole layer, and the swim and `ignore_water` water speed no longer outlives its power. Servers can let Water Breathing protect the Vampire and tune two more water weaknesses. In the origin and mob creators, Escape closes the open picker first, the draft is kept for the session, and a New button starts over. Pack authors can give `elytra_boost` a hunger or resource cost. A `heal` after cancelling a death now lands, a new `totem_use` event lets a power keep the totem, and an `action_on_event` power no longer keeps firing after it is lost. Changing origin now swaps evolution tier powers at once, and the Elytrian's Sky Piercer works on 26.x.
