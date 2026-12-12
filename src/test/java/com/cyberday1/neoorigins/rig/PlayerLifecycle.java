@@ -51,6 +51,14 @@ public final class PlayerLifecycle {
         return new ServerPlayer(server, level, profile, ClientInformation.createDefault());
     }
 
+    /** As {@link #realPlayer()}, holding {@code powerIds} as grant_power leaves them, so the HUD sync sends their bars. */
+    public static ServerPlayer realPlayerHolding(String... powerIds) {
+        ServerPlayer sp = realPlayer();
+        var data = sp.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        for (String id : powerIds) data.addDynamicGrant(net.minecraft.resources.Identifier.parse(id));
+        return sp;
+    }
+
     public static void grant(PowerHolder<?> holder, ServerPlayer sp)   { holder.onGranted(sp); }
     public static void revoke(PowerHolder<?> holder, ServerPlayer sp)  { holder.onRevoked(sp); }
     public static void respawn(PowerHolder<?> holder, ServerPlayer sp) { holder.onRespawn(sp); }
