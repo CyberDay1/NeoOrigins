@@ -212,7 +212,7 @@ class CompatCooldownBarTest {
     @Test
     void anActiveCooldownBarIsHiddenWhenReadyAndShownWhileCooling() {
         var cfg = compile(TRIGGER, TRIGGER_JSON);
-        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(TRIGGER);
         sp.tickCount = 1;
         cfg.onGranted().accept(sp);
 
@@ -233,7 +233,7 @@ class CompatCooldownBarTest {
     @Test
     void anOriginsCooldownBarIsHiddenWhenReadyAndShownWhileCounting() {
         var cfg = compile(TIMER, TIMER_JSON);
-        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(TIMER);
         cfg.onGranted().accept(sp);
 
         var ready = clientBar(sp, TIMER);

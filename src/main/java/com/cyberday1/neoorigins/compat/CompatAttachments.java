@@ -81,6 +81,25 @@ public class CompatAttachments {
 
         public Map<String, Integer> getAll() { return Map.copyOf(values); }
 
+        /**
+         * Moves values saved under a pre-2.2.8 slash id onto the current id. A world from
+         * before 2.2.8 kept the old key, and the next login seeded the new one beside it,
+         * so the player saw the bar twice. When both exist the current key wins: it is the
+         * one every action has used since. True when anything moved.
+         */
+        public boolean migrateLegacyKeys() {
+            boolean moved = false;
+            for (String key : new java.util.ArrayList<>(values.keySet())) {
+                String current = resolveLegacySyntheticId(key);
+                if (current.equals(key)) continue;
+                Integer value = values.remove(key);
+                values.putIfAbsent(current, value);
+                moved = true;
+            }
+            if (moved) dirty = true;
+            return moved;
+        }
+
         // ---- Wildcard support ----
         // Apoli-derivative packs (Origins++, Medieval Origins Revival, etc.)
         // commonly write resource selectors with `*` segments — for example
@@ -431,12 +450,56 @@ public class CompatAttachments {
             new com.cyberday1.neoorigins.network.payload.SyncResourcePayload(fullSyncEntries(player)));
     }
 
-    /** The bars a full sync sends this player. */
+    /**
+     * True when {@code key} belongs to a power in {@code held}: the power's own id, or a
+     * child embedded in it (a parent grants its children itself, so they are not listed).
+     */
+    static boolean ownsResourceKey(java.util.Set<String> held, String key) {
+        if (held.contains(key)) return true;
+        int split = key.indexOf(com.cyberday1.neoorigins.data.EmbeddedPowerLoading.SEGMENT);
+        return split > 0 && held.contains(key.substring(0, split));
+    }
+
+    /** Every power id the player holds, ignoring dimension restrictions. */
+    private static java.util.Set<String> heldPowerKeys(net.minecraft.server.level.ServerPlayer player) {
+        var held = new java.util.HashSet<String>();
+        for (var id : com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIds(player)) held.add(id.toString());
+        return held;
+    }
+
+    /**
+     * Login cleanup of stored bar values: a pre-2.2.8 slash key moves onto its current key,
+     * and a bar value whose power the player no longer holds is dropped. Values with no bar
+     * (variables, a power whose pack is not loaded) are kept, and so is everything while one
+     * of the player's origins fails to resolve, since its powers would look unowned.
+     */
+    public static void dropStaleResources(net.minecraft.server.level.ServerPlayer player) {
+        var state = player.getData(resourceState());
+        state.migrateLegacyKeys();
+        var origins = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData()).getOrigins();
+        if (origins.isEmpty()) return;
+        for (var originId : origins.values()) {
+            if (com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(originId) == null) return;
+        }
+        var held = heldPowerKeys(player);
+        for (String key : state.getAll().keySet()) {
+            if (getResourceMeta(key) != null && !ownsResourceKey(held, key)) state.remove(key);
+        }
+    }
+
+    /**
+     * The bars a full sync sends this player: only for powers they hold. A stored value
+     * outlives its power (an origin changed in an older version, or a pre-2.2.8 slash key
+     * beside its current one) and would otherwise draw as a second or ghost bar.
+     */
     public static Map<String, com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry> fullSyncEntries(
             net.minecraft.server.level.ServerPlayer player) {
         var state = player.getData(resourceState());
         var entries = new HashMap<String, com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry>();
+        var held = heldPowerKeys(player);
         for (var e : state.getAll().entrySet()) {
+            if (!resolveLegacySyntheticId(e.getKey()).equals(e.getKey())) continue;
+            if (!ownsResourceKey(held, e.getKey())) continue;
             ResourceMeta meta = getResourceMeta(e.getKey());
             if (meta == null || meta.hidden()) continue;
             var rcond = getResourceRenderCondition(e.getKey());

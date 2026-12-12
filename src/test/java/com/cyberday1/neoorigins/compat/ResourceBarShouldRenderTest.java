@@ -62,7 +62,7 @@ class ResourceBarShouldRenderTest {
         var power = new ResourcePower();
         var config = power.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
         var holder = new PowerHolder<>(ResourceLocation.parse(KEY), power, config, Component.empty(), Component.empty());
-        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(KEY);
         holder.onGranted(sp);
         return CompatAttachments.fullSyncEntries(sp).containsKey(KEY);
     }
@@ -72,7 +72,7 @@ class ResourceBarShouldRenderTest {
             "{\"type\": \"" + type + "\"" + extra + ", \"hud_render\": " + hud(shouldRender) + "}").getAsJsonObject();
         var config = OriginsCompatPowerLoader.compileForTest(ResourceLocation.parse(KEY), type, json);
         assertNotNull(config, type + " did not compile");
-        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(KEY);
         config.onGranted().accept(sp);
         return CompatAttachments.fullSyncEntries(sp).containsKey(KEY);
     }

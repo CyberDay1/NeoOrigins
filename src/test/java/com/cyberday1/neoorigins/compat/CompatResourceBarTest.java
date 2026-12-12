@@ -69,7 +69,7 @@ class CompatResourceBarTest {
     /** The bar a full sync sends for {@code body}, granted to a fresh player; null if none. */
     static com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry grantAndSync(String id, String body) {
         var cfg = CompatCooldownBarTest.compile(id, body);
-        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(id);
         cfg.onGranted().accept(sp);
         return CompatAttachments.fullSyncEntries(sp).get(id);
     }
