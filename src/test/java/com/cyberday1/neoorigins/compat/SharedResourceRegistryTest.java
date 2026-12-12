@@ -59,6 +59,9 @@ class SharedResourceRegistryTest {
         origins = mockStatic(ActiveOriginService.class);
         origins.when(() -> ActiveOriginService.allPowers(any(ServerPlayer.class)))
             .thenAnswer(inv -> held.getOrDefault(inv.getArgument(0), List.of()));
+        origins.when(() -> ActiveOriginService.activePowerIds(any(ServerPlayer.class)))
+            .thenAnswer(inv -> held.getOrDefault(inv.getArgument(0), List.of()).stream()
+                .map(PowerHolder::id).collect(java.util.stream.Collectors.toSet()));
         router = mockStatic(ResourceBackingRouter.class, CALLS_REAL_METHODS);
         router.when(() -> ResourceBackingRouter.read(any(ServerPlayer.class), eq(MANA), anyInt()))
             .thenAnswer(inv -> pools.get(inv.<ServerPlayer>getArgument(0)));
