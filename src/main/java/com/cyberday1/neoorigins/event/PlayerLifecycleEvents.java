@@ -243,6 +243,9 @@ public class PlayerLifecycleEvents {
 
         com.cyberday1.neoorigins.service.KeylessToggleRelease.release(sp);
 
+        // Before onLogin, which seeds any bar that has no stored value yet.
+        com.cyberday1.neoorigins.compat.CompatAttachments.dropStaleResources(sp);
+
         ActiveOriginService.forEach(sp, holder -> holder.onLogin(sp));
 
         // Clamp health to the (possibly changed) max — catches stale health
