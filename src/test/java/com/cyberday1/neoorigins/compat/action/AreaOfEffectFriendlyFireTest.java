@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.compat.action;
 
+import com.cyberday1.neoorigins.compat.condition.TargetConditionParser;
 import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.service.MinionTracker;
 import com.cyberday1.neoorigins.service.PetFixtures;
@@ -26,6 +27,8 @@ import org.mockito.Mockito;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -34,7 +37,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** area_of_effect's ignore_friendly_fire skips all five [friendly_fire] filters, never the caster. */
+/**
+ * area_of_effect's ignore_friendly_fire skips all five [friendly_fire] filters, never the caster.
+ * Left out, a filter that passes only the caster's own pets skips them as well.
+ */
 class AreaOfEffectFriendlyFireTest {
 
     private MockedStatic<GameplayConfig> config;
@@ -132,5 +138,123 @@ class AreaOfEffectFriendlyFireTest {
             .thenReturn(List.<LivingEntity>of(source));
         heal(", \"ignore_friendly_fire\": true").execute(source);
         verify(source, never()).heal(anyFloat());
+    }
+    // ---- a filter that passes only the caster's pets ----
+
+    private static EntityAction parse(String json) {
+        return ActionParser.parse(JsonParser.parseString(json).getAsJsonObject(), "test:aoe");
+    }
+
+    /** Apoli bientity heal over the caster's horse and wolf, beside mobs that are not theirs. */
+    private void apoliHeal(String condition, String extra, List<Mob> mine, List<Mob> others) {
+        var all = new java.util.ArrayList<LivingEntity>(mine);
+        all.addAll(others);
+        parse("""
+            { "type": "origins:area_of_effect", "radius": 8%s,
+              "bientity_condition": %s,
+              "bientity_action": { "type": "origins:target_action",
+                "action": { "type": "origins:heal", "amount": 2 } } }
+            """.formatted(extra, condition)).execute(caster(all.toArray(LivingEntity[]::new)));
+    }
+
+    private List<Mob> myHorseAndWolf() {
+        return List.of(PetFixtures.horse(casterId, true), PetFixtures.wolf(casterId, true));
+    }
+
+    private List<Mob> strangers() {
+        return List.of(PetFixtures.horse(UUID.randomUUID(), true), PetFixtures.wolf(UUID.randomUUID(), true),
+            near(Cow.class), near(Villager.class));
+    }
+
+    /** Every filter is on, protect_animals included, and the pack never writes ignore_friendly_fire. */
+    @Test
+    void anApoliOwnerBuffReachesTheCastersOwnHorseAndWolf() {
+        var mine = myHorseAndWolf();
+        var others = strangers();
+        apoliHeal("{ \"type\": \"origins:owner\" }", "", mine, others);
+        for (Mob pet : mine) verify(pet).heal(2.0F);
+        for (Mob mob : others) verify(mob, never()).heal(anyFloat());
+    }
+
+    @Test
+    void anAndWithOwnerInItReachesThemToo() {
+        var mine = myHorseAndWolf();
+        apoliHeal("""
+            { "type": "apoli:and", "conditions": [
+              { "type": "origins:target_condition", "condition": { "type": "origins:living" } },
+              { "type": "apoli:owner" } ] }""", "", mine, strangers());
+        for (Mob pet : mine) verify(pet).heal(2.0F);
+    }
+
+    @Test
+    void anEntityConditionOwnerReachesThemToo() {
+        var mine = myHorseAndWolf();
+        var all = new java.util.ArrayList<LivingEntity>(mine);
+        all.addAll(strangers());
+        parse("""
+            { "type": "neoorigins:area_of_effect", "radius": 8, "include_source": false,
+              "entity_condition": { "type": "neoorigins:owner" },
+              "entity_action": { "type": "neoorigins:heal", "amount": 2 } }
+            """).execute(caster(all.toArray(LivingEntity[]::new)));
+        for (Mob pet : mine) verify(pet).heal(2.0F);
+    }
+
+    /** An explicit false is the pack asking for the filters back. */
+    @Test
+    void anExplicitFalseKeepsTheFiltersOnForAnOwnerFilter() {
+        var mine = myHorseAndWolf();
+        apoliHeal("{ \"type\": \"origins:owner\" }", ", \"ignore_friendly_fire\": false", mine, strangers());
+        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+    }
+
+    /** not owner passes strangers' mobs; the filters still spare what they protect. */
+    @Test
+    void notOwnerStillSkipsOwnPetsAndKeepsTheFilters() {
+        var mine = myHorseAndWolf();
+        Mob strangersHorse = PetFixtures.horse(UUID.randomUUID(), true);
+        Mob villager = near(Villager.class);
+        apoliHeal("{ \"type\": \"origins:not\", \"condition\": { \"type\": \"origins:owner\" } }",
+            "", mine, List.of(strangersHorse, villager));
+        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+        verify(villager, never()).heal(anyFloat());
+        config.when(GameplayConfig::ffProtectAnimals).thenReturn(false);
+        apoliHeal("{ \"type\": \"origins:owner\", \"inverted\": true }", "", mine, List.of(strangersHorse));
+        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+        verify(strangersHorse).heal(2.0F);
+    }
+
+    /** owner OR living passes your pets through owner, but passes mobs that are not yours as well. */
+    @Test
+    void anOrWithOwnerInItKeepsTheFilters() {
+        config.when(GameplayConfig::ffProtectAnimals).thenReturn(false);
+        var mine = myHorseAndWolf();
+        Mob strangersHorse = PetFixtures.horse(UUID.randomUUID(), true);
+        apoliHeal("""
+            { "type": "origins:or", "conditions": [
+              { "type": "origins:owner" },
+              { "type": "origins:target_condition", "condition": { "type": "origins:living" } } ] }""",
+            "", mine, List.of(strangersHorse));
+        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+        verify(strangersHorse).heal(2.0F);
+    }
+
+    private static boolean selectsPets(String json) {
+        return TargetConditionParser.selectsOnlyActorsPets(JsonParser.parseString(json).getAsJsonObject());
+    }
+
+    @Test
+    void onlyFiltersThatPassNothingButPetsCount() {
+        assertTrue(selectsPets("{\"type\":\"owner\"}"));
+        assertTrue(selectsPets("{\"type\":\"apoli:owner\"}"));
+        assertTrue(selectsPets("{\"type\":\"origins:target_condition\",\"condition\":{\"type\":\"origins:owner\"}}"));
+        assertTrue(selectsPets("{\"type\":\"origins:and\",\"conditions\":[{\"type\":\"origins:and\","
+            + "\"conditions\":[{\"type\":\"origins:owner\"}]},{\"type\":\"origins:can_see\"}]}"));
+        assertFalse(selectsPets("{\"type\":\"origins:owner\",\"inverted\":true}"));
+        assertFalse(selectsPets("{\"type\":\"origins:and\",\"inverted\":true,\"conditions\":[{\"type\":\"origins:owner\"}]}"));
+        assertFalse(selectsPets("{\"type\":\"origins:and\",\"conditions\":[{\"type\":\"origins:owner\",\"inverted\":true}]}"));
+        assertFalse(selectsPets("{\"type\":\"origins:and\"}"));
+        assertFalse(selectsPets("{\"type\":\"origins:or\",\"conditions\":[{\"type\":\"origins:owner\"}]}"));
+        assertFalse(selectsPets("{\"type\":\"origins:not\",\"condition\":{\"type\":\"origins:owner\"}}"));
+        assertFalse(selectsPets("{\"type\":\"origins:can_see\"}"));
     }
 }
