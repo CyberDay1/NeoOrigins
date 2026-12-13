@@ -1,5 +1,39 @@
 # NeoOrigins 2.2 — Patch Notes
 
+## v2.2.47
+
+> Worlds played before an update no longer show a second, frozen copy of an Apoli-format resource bar, or a bar for an origin the player has left. The HUD editor can show or hide each bar's name and count on its own. Quality tools mine faster as their bonus promised, and pack authors can limit `quality_equipment` to some items. Pets of every kind are now treated alike: your own area attacks spare your horses, llamas, camels and modded pets, the pet powers reach them, and the new `owner` and `tamed` conditions let a pack pick out your pets, with Origins packs' `origins:owner` and `origins:tamed` working as written.
+>
+> **Supports:** Minecraft 26.1.x (Java 25) · Minecraft 26.2 (Java 25) · Minecraft 26.3 (Java 25) · Minecraft 26.4 (Java 25, beta) · Minecraft 1.21.1 (Java 21)
+
+### Changes
+
+- **The HUD editor can show or hide one bar's name and count.** The `show_resource_labels` and `show_resource_values` client options turn every bar's name or count on or off at once. With a resource bar selected, the editor now has **Name** and **Count** buttons that show or hide that bar's name and `value/max` readout, whatever the options say, so a stamina bar can keep its name while short cooldowns drop theirs. Setting a bar back to match the option makes it follow the option again. The choice is saved per bar in `config/neoorigins/hud.json`, and **Reset All** clears it. See [`[hud]`](docs/CLIENT_CONFIG.md#hud-heads-up-display) and [Cooldowns & HUD](docs/concepts/cooldowns-and-hud.md).
+
+- **Your own area attacks spare every pet you own.** The `protect_owned_pets` friendly-fire filter in `gameplay.toml` only covered tamed wolves, cats and parrots, so an `area_of_effect` from your own power still hit your horses, donkeys, mules, llamas and camels. It now covers every pet you own: those, modded pets that implement vanilla's `OwnableEntity`, and [`tame_mob`](docs/powers/mobs.md#neooriginstame_mob) pets. See [`[friendly_fire]`](docs/GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering).
+
+- **The pet powers reach every pet you own.** `tamed_animal_boost` and `tamed_potion_diffusal` only looked at vanilla-style animals, so modded pets built on other mob types and `tame_mob` pets got nothing. Both now count a pet the same way as the new [`owner`](docs/conditions/context.md#neooriginsowner) condition, and both skip an animal that still carries an owner but is no longer tamed. Their radius and what they apply are unchanged. See [`tamed_animal_boost`](docs/powers/mobs.md#neooriginstamed_animal_boost) and [`tamed_potion_diffusal`](docs/powers/mobs.md#neooriginstamed_potion_diffusal).
+
+### Bug Fixes
+
+- **No more duplicate resource bars on older worlds.** A save from before 2.2.8 kept the value of a resource inside an `origins:multiple` power under its old name, next to the one in use, and every stored value with a bar was sent to the client, whether or not the player still had that power. Once 2.2.46 began drawing Apoli-format resource bars even when full, the frozen copy showed up as a second bar, and sometimes a bar for an origin the player had left. Only the bars of powers the player has are now sent. On login, a value under the old name moves to the current one, keeping the current value when both exist, and stored values for the bars of powers the player no longer has are removed, as an origin change already does. A power switched off by its `power_condition` keeps its bar.
+
+- **Quality tools mine faster (#175).** `quality_equipment` put its `bonus_mining_speed` on the `mining_efficiency` attribute as a share of its base, but that base is 0, so the bonus only scaled what an Efficiency enchantment added and a plain tool mined no faster. It now goes on `block_break_speed`, whose base is 1, while the tool is in the main hand, so the default `0.25` mines 25% faster, on top of Efficiency and Haste. Tools stamped by an earlier version count as break speed straight away and are rewritten on their next restamp or smithing upgrade. See [`quality_equipment`](docs/powers/work.md#neooriginsquality_equipment).
+
+### Pack Author Features
+
+- **`quality_equipment` takes an `item_condition` (#175).** The power covered every tool, weapon and armor piece it recognised. The new `item_condition` takes the same item condition as `restrict_items` and `action_on_event`, and only a stack that passes it gets any bonus, durability included. A passing stack is still sorted into tool, weapon and armor as before, and `excluded_items` still wins. Left out, nothing changes. An item stamped before the condition was added keeps its bonus, and the field is set in datapacks only, with no `power_overrides.toml` entry. See [`quality_equipment`](docs/powers/work.md#neooriginsquality_equipment).
+
+- **`owner` and `tamed` conditions.** The bientity condition [`owner`](docs/conditions/context.md#neooriginsowner) passes when the target is the actor's pet, in `area_of_effect`, `prevent_entity_use`, `entity_glow`, `nearby_entities` and the bientity `if_else`. In an entity condition tested against a mob, such as an `area_of_effect` `entity_condition`, it passes when that mob is the power holder's pet. A pet is any tamed animal or horse, any modded mob that implements `OwnableEntity`, or a `tame_mob` pet, and owners are matched by UUID, so it works while the owner is offline. It does not count NeoOrigins summons, foxes, allays, or modded mobs that keep track of their owner some other way. The entity condition [`tamed`](docs/conditions/entity.md#neooriginstamed) passes for a tamed mob, whoever owns it, and never for a player.
+
+### Compatibility (Apoli / Origins)
+
+- **Origins packs' `owner` and `tamed` work.** NeoOrigins had neither `origins:owner` nor `origins:tamed`, and a `bientity_condition` using an unknown condition can't be read, so an `area_of_effect` filtered by `owner` affected nothing at all. Both now map onto the conditions above, in any namespace. NeoOrigins' `tamed` also counts horses and modded pets, where Origins only counts animals tamed the way wolves are. See [Legacy Origins packs](docs/COMPATIBILITY.md#legacy-origins-packs).
+
+- **An `area_of_effect` aimed at your own pets reaches them.** With `protect_owned_pets` now covering every pet, an Origins pack's `area_of_effect` that buffs your pets through an `owner` filter would have had all its targets skipped, since Origins packs never set the NeoOrigins-only `ignore_friendly_fire`. When that field is left out and the filter can only pass your own pets (`owner` itself, or an `and` with `owner` in it), the friendly-fire filters now stand down for that action. An explicit `"ignore_friendly_fire": false` keeps them on, and a `not owner` or an `or` filter leaves them on as before. See [`area_of_effect`](docs/actions/meta.md#neooriginsarea_of_effect).
+
+---
+
 ## v2.2.46
 
 > NeoOrigins now ships a jar for Minecraft 26.4, published as a beta while NeoForge 26.4 is in beta. Cooldown bars drain smoothly, show only while cooling down, and no longer add a second bar in the ability cluster, and Apoli-format resource bars stay on screen when full. The HUD editor draws and stacks bars where the HUD does, and saves a spot only for the bars you drag. Servers can tune or turn off the Enderian's Void Step. A translated climbing power lets go shortly after its condition stops, and Apoli's `action_on_item_use` runs its `item_action`, with `if_else_list` and `holder_action` now available as item actions.
