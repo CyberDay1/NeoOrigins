@@ -139,6 +139,12 @@ True when the entity is non-null and not removed. No fields.
 
 True when `isAlive()` returns true. No fields.
 
+## `neoorigins:tamed`
+
+True when the entity is a tamed pet. No fields. Apoli's `origins:tamed`. A player is never tamed, so this is meant for a mob, for example inside a [`target_condition`](meta.md#neooriginstarget_condition) or an `area_of_effect` `entity_condition`.
+
+Tamables and horses use their tame flag, so a skeleton-trap horse counts even with no owner. Other modded mobs that implement vanilla's `OwnableEntity` count when they have an owner, and NeoOrigins [`tame_mob`](../powers/mobs.md#neooriginstame_mob) pets always count. To ask whose pet it is, use the bientity [`owner`](context.md#neooriginsowner).
+
 ## `neoorigins:always_active`
 
 Unconditionally true. No fields. Apoli-format packs use it as an explicit "no gate" marker on `action_over_time` and `conditional` wrappers, where omitting `condition` entirely would be ambiguous. Equivalent to `{ "type": "neoorigins:constant", "value": true }`. The universal `inverted` flag still applies, so `{ "type": "neoorigins:always_active", "inverted": true }` is always false.

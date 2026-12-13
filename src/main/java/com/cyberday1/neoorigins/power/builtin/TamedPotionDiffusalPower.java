@@ -6,7 +6,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /**
- * When the player receives a positive potion effect, also applies it to nearby tamed animals.
+ * When the player receives a positive potion effect, also applies it to their pets in range
+ * (any pet {@link com.cyberday1.neoorigins.service.PetOwnership} counts).
  * Handled via MobEffectEvent.Added in CombatPowerEvents.
  */
 public class TamedPotionDiffusalPower extends PowerType<TamedPotionDiffusalPower.Config> {

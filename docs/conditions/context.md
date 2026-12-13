@@ -112,9 +112,9 @@ These evaluate against a pair: the entity under test (actor) plus a target pulle
 - `ProjectileHitContext`: target = the entity hit (if any)
 - otherwise: null, condition returns false
 
-**Apoli `bientity_condition` fields.** Where a field is typed *bientity condition* (`area_of_effect.bientity_condition`, `prevent_entity_use.bientity_condition`, `entity_glow.bientity_condition`, the bientity `if_else` gate, `nearby_entities.bientity_condition`), the pair is handed in directly rather than pulled from the dispatch context. Those slots accept [`target_condition`](meta.md#neooriginstarget_condition) and [`actor_condition`](meta.md#neooriginsactor_condition) (each wrapping a condition in `condition`, evaluated against that side of the pair), `can_see`, `distance` (actor to target, same fields as below), `constant`, and the combinators `and`/`all_of`, `or`/`any_of`, `not`; `inverted` is honoured on every node. Anything else cannot be compiled, and each call site documents what it does about that.
+**Apoli `bientity_condition` fields.** Where a field is typed *bientity condition* (`area_of_effect.bientity_condition`, `prevent_entity_use.bientity_condition`, `entity_glow.bientity_condition`, the bientity `if_else` gate, `nearby_entities.bientity_condition`), the pair is handed in directly rather than pulled from the dispatch context. Those slots accept [`target_condition`](meta.md#neooriginstarget_condition) and [`actor_condition`](meta.md#neooriginsactor_condition) (each wrapping a condition in `condition`, evaluated against that side of the pair), `can_see`, `distance` (actor to target, same fields as below), [`owner`](#neooriginsowner), `constant`, and the combinators `and`/`all_of`, `or`/`any_of`, `not`; `inverted` is honoured on every node. Anything else cannot be compiled, and each call site documents what it does about that.
 
-`actor_condition` takes any ordinary condition. The target may be any entity, so `target_condition` takes only the verbs that can read a non-player: `living`, `on_fire`/`fire`, `entity_type`/`target_type` (`entity_type` or `type_id`, an ID or a `#tag`), `in_tag` (an entity-type tag), `target_group`, `health`, `relative_health`, `has_effect`/`status_effect` (presence only; amplifier fields are ignored), `nbt`, `in_block_anywhere` (every block the target's hitbox overlaps, same fields as the entity condition), `constant`, `always_active`, `command` (run as the target, so `@s` is the target), a nested `target_condition` (read on the same target), and `and`/`all_of`, `or`/`any_of`, `not` over those. A target that is not a living entity never passes a `target_condition`.
+`actor_condition` takes any ordinary condition. The target may be any entity, so `target_condition` takes only the verbs that can read a non-player: `living`, [`tamed`](entity.md#neooriginstamed), `on_fire`/`fire`, `entity_type`/`target_type` (`entity_type` or `type_id`, an ID or a `#tag`), `in_tag` (an entity-type tag), `target_group`, `health`, `relative_health`, `has_effect`/`status_effect` (presence only; amplifier fields are ignored), `nbt`, `in_block_anywhere` (every block the target's hitbox overlaps, same fields as the entity condition), `constant`, `always_active`, `command` (run as the target, so `@s` is the target), a nested `target_condition` (read on the same target), and `and`/`all_of`, `or`/`any_of`, `not` over those. A target that is not a living entity never passes a `target_condition`.
 
 Both wrappers also work in a plain entity-condition slot. There `actor_condition` reads the entity under test, and `target_condition` reads the context target by the extraction rules above, with the same verb rule for a mob target.
 
@@ -134,6 +134,37 @@ True when the actor has line-of-sight to the target. No fields.
 ## `neoorigins:equal`
 
 True when target UUID == actor UUID. No fields.
+
+## `neoorigins:owner`
+
+True when the target is the actor's pet. No fields. Apoli's `origins:owner`, which Origins packs use as written.
+
+A pet is any tamed pet (wolf, cat, parrot, horse, donkey, mule, llama, camel), any modded mob that implements vanilla's `OwnableEntity` (whatever its base class), and NeoOrigins [`tame_mob`](../powers/mobs.md#neooriginstame_mob) pets. Owners are compared by UUID, so this works while the owner is offline. It does not count NeoOrigins summons, fox trust lists, allays, or modded summons with their own owner field that do not implement `OwnableEntity` (Iron's Spellbooks summons, for example).
+
+In an `area_of_effect`, `owner` picks out your own pets; `"inverted": true` spares them. A buff aimed at your pets also needs `ignore_friendly_fire: true`, because the server's [`protect_owned_pets`](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering) filter skips them by default:
+
+```json
+{
+  "type": "neoorigins:action_over_time",
+  "interval": 40,
+  "entity_action": {
+    "type": "neoorigins:area_of_effect",
+    "radius": 48,
+    "include_source": false,
+    "ignore_friendly_fire": true,
+    "bientity_condition": { "type": "neoorigins:owner" },
+    "entity_action": {
+      "type": "neoorigins:apply_effect",
+      "effects": [
+        { "effect": "minecraft:strength", "duration": 80, "amplifier": 0, "show_particles": false },
+        { "effect": "minecraft:regeneration", "duration": 80, "amplifier": 0, "show_particles": false }
+      ]
+    }
+  }
+}
+```
+
+In a plain entity-condition slot it reads the context target by the extraction rules above. In an entity-condition slot tested against a mob (`area_of_effect.entity_condition`, `entity_glow`), it asks whether that mob is the power holder's pet.
 
 ## `neoorigins:target_type`
 

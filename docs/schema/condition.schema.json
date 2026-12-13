@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -2304,6 +2304,23 @@
       ]
     },
     {
+      "$comment": "neoorigins:owner",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:owner",
+            "apace:owner",
+            "origins:owner",
+            "apoli:owner",
+            "apugli:owner"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "neoorigins:passenger",
       "properties": {
         "type": {
@@ -2856,6 +2873,23 @@
       ]
     },
     {
+      "$comment": "neoorigins:tamed",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:tamed",
+            "apace:tamed",
+            "origins:tamed",
+            "apoli:tamed",
+            "apugli:tamed"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "neoorigins:target_condition",
       "properties": {
         "type": {
@@ -3299,6 +3333,7 @@
               "apace:or",
               "apace:origin",
               "apace:out_of_combat",
+              "apace:owner",
               "apace:passenger",
               "apace:power",
               "apace:power_active",
@@ -3320,6 +3355,7 @@
               "apace:submerged_in",
               "apace:submerged_in_water",
               "apace:swimming",
+              "apace:tamed",
               "apace:target_condition",
               "apace:target_group",
               "apace:target_type",
@@ -3420,6 +3456,7 @@
               "apoli:or",
               "apoli:origin",
               "apoli:out_of_combat",
+              "apoli:owner",
               "apoli:passenger",
               "apoli:power",
               "apoli:power_active",
@@ -3441,6 +3478,7 @@
               "apoli:submerged_in",
               "apoli:submerged_in_water",
               "apoli:swimming",
+              "apoli:tamed",
               "apoli:target_condition",
               "apoli:target_group",
               "apoli:target_type",
@@ -3541,6 +3579,7 @@
               "apugli:or",
               "apugli:origin",
               "apugli:out_of_combat",
+              "apugli:owner",
               "apugli:passenger",
               "apugli:power",
               "apugli:power_active",
@@ -3562,6 +3601,7 @@
               "apugli:submerged_in",
               "apugli:submerged_in_water",
               "apugli:swimming",
+              "apugli:tamed",
               "apugli:target_condition",
               "apugli:target_group",
               "apugli:target_type",
@@ -3662,6 +3702,7 @@
               "neoorigins:or",
               "neoorigins:origin",
               "neoorigins:out_of_combat",
+              "neoorigins:owner",
               "neoorigins:passenger",
               "neoorigins:power",
               "neoorigins:power_active",
@@ -3683,6 +3724,7 @@
               "neoorigins:submerged_in",
               "neoorigins:submerged_in_water",
               "neoorigins:swimming",
+              "neoorigins:tamed",
               "neoorigins:target_condition",
               "neoorigins:target_group",
               "neoorigins:target_type",
@@ -3783,6 +3825,7 @@
               "origins:or",
               "origins:origin",
               "origins:out_of_combat",
+              "origins:owner",
               "origins:passenger",
               "origins:power",
               "origins:power_active",
@@ -3804,6 +3847,7 @@
               "origins:submerged_in",
               "origins:submerged_in_water",
               "origins:swimming",
+              "origins:tamed",
               "origins:target_condition",
               "origins:target_group",
               "origins:target_type",

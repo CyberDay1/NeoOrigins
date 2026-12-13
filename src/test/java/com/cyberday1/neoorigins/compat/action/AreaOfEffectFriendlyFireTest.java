@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.service.MinionTracker;
+import com.cyberday1.neoorigins.service.PetFixtures;
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
@@ -81,8 +82,7 @@ class AreaOfEffectFriendlyFireTest {
     }
 
     private List<Mob> protectedMobs() {
-        Wolf pet = near(Wolf.class);
-        when(pet.getOwnerReference()).thenReturn(net.minecraft.world.entity.EntityReference.of(casterId));
+        Wolf pet = PetFixtures.wolf(casterId, true);
         Mob minion = near(net.minecraft.world.entity.monster.zombie.Zombie.class);
         minions.when(() -> MinionTracker.isTrackedMinionOf(minion, casterId)).thenReturn(true);
         return List.of(pet, minion, near(Cow.class), near(Villager.class), near(IronGolem.class));
@@ -107,6 +107,22 @@ class AreaOfEffectFriendlyFireTest {
         var mobs = protectedMobs();
         heal(", \"ignore_friendly_fire\": true").execute(caster(mobs.toArray(LivingEntity[]::new)));
         for (Mob mob : mobs) verify(mob).heal(2.0F);
+    }
+
+    /** protect_owned_pets used to check TamableAnimal only, so your horses took your AoE. */
+    @Test
+    void theOwnedPetsFilterSparesEveryPetTheCasterOwns() {
+        config.when(GameplayConfig::ffProtectAnimals).thenReturn(false);
+        config.when(GameplayConfig::ffProtectMinions).thenReturn(false);
+        List<Mob> mine = List.of(PetFixtures.horse(casterId, true), PetFixtures.moddedPet(casterId),
+            PetFixtures.tameMobPet(casterId), PetFixtures.wolf(casterId, true));
+        List<Mob> notMine = List.of(PetFixtures.horse(UUID.randomUUID(), true), PetFixtures.horse(null, false),
+            PetFixtures.wolf(casterId, false));
+        var all = new java.util.ArrayList<LivingEntity>(mine);
+        all.addAll(notMine);
+        heal("").execute(caster(all.toArray(LivingEntity[]::new)));
+        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+        for (Mob mob : notMine) verify(mob).heal(2.0F);
     }
 
     @Test
