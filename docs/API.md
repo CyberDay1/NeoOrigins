@@ -125,6 +125,7 @@ Alias spellings (dispatch to the same verb, not counted above): `riding` → `pa
 [`neoorigins:creative_flying`](conditions/entity.md#neooriginscreative_flying) • [`neoorigins:moving`](conditions/entity.md#neooriginsmoving) • [`neoorigins:passenger`](conditions/entity.md#neooriginspassenger-alias-neooriginsriding) •
 [`neoorigins:using_item`](conditions/entity.md#neooriginsusing_item) • [`neoorigins:equipped_item`](conditions/entity.md#neooriginsequipped_item) • [`neoorigins:enchantment`](conditions/entity.md#neooriginsenchantment) •
 [`neoorigins:resource`](conditions/entity.md#neooriginsresource) • [`neoorigins:living`](conditions/entity.md#neooriginsliving) • [`neoorigins:exists`](conditions/entity.md#neooriginsexists) • [`neoorigins:ticking`](conditions/entity.md#neooriginsticking) •
+[`neoorigins:tamed`](conditions/entity.md#neooriginstamed) •
 [`neoorigins:advancement`](conditions/entity.md#neooriginsadvancement) • [`neoorigins:air`](conditions/entity.md#neooriginsair) • [`neoorigins:body_temperature`](conditions/entity.md#neooriginsbody_temperature) •
 [`neoorigins:climbing`](conditions/entity.md#neooriginsclimbing) • [`neoorigins:climbing_gate`](conditions/entity.md#neooriginsclimbing_gate) •
 [`neoorigins:collided_horizontally`](conditions/entity.md#neooriginscollided_horizontally) • [`neoorigins:creative_mode`](conditions/entity.md#neooriginscreative_mode) •
@@ -139,7 +140,7 @@ Alias spellings (dispatch to the same verb, not counted above): `riding` → `pa
 
 ### Entity & damage
 [`neoorigins:entity_type`](conditions/entity.md#neooriginsentity_type) • [`neoorigins:target_type`](conditions/context.md#neooriginstarget_type) • [`neoorigins:target_group`](conditions/context.md#neooriginstarget_group) •
-[`neoorigins:can_see`](conditions/context.md#neooriginscan_see) • [`neoorigins:damage_type`](conditions/context.md#neooriginsdamage_type) • [`neoorigins:damage_tag`](conditions/context.md#neooriginsdamage_tag) •
+[`neoorigins:can_see`](conditions/context.md#neooriginscan_see) • [`neoorigins:owner`](conditions/context.md#neooriginsowner) • [`neoorigins:damage_type`](conditions/context.md#neooriginsdamage_type) • [`neoorigins:damage_tag`](conditions/context.md#neooriginsdamage_tag) •
 [`neoorigins:damage_name`](conditions/context.md#neooriginsdamage_name-alias-neooriginsname) • [`neoorigins:from_fire`](conditions/context.md#neooriginsfrom_fire) • [`neoorigins:from_projectile`](conditions/context.md#neooriginsfrom_projectile) •
 [`neoorigins:from_explosion`](conditions/context.md#neooriginsfrom_explosion) • [`neoorigins:actor_condition`](conditions/meta.md#neooriginsactor_condition) •
 [`neoorigins:target_condition`](conditions/meta.md#neooriginstarget_condition) •

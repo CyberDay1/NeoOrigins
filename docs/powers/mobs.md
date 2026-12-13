@@ -184,7 +184,7 @@ Excluded entities can't be tamed (`tame_mob` shows its actionbar message) and ar
 
 ## `neoorigins:tamed_animal_boost`
 
-Boosts stats (max health, movement speed) on every tamed animal owned by the player within a radius. Every 60 ticks it adds permanent attribute modifiers with fixed ids (saved on the animal) and heals the animal to full the first time. Revoking the power only strips animals inside the radius at that moment. A shut `power_condition` strips them the same way on the next scan and the boost comes back once it opens, without the heal to full.
+Boosts stats (max health, movement speed) on every pet the player owns within a radius. A pet is anything the [`owner`](../conditions/context.md#neooriginsowner) condition counts: tamed animals and horses, modded mobs that implement `OwnableEntity`, and [`tame_mob`](#neooriginstame_mob) pets. Every 60 ticks it adds permanent attribute modifiers with fixed ids (saved on the pet) and heals the pet to full the first time. Revoking the power only strips pets inside the radius at that moment. A shut `power_condition` strips them the same way on the next scan and the boost comes back once it opens, without the heal to full.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -208,11 +208,11 @@ Boosts stats (max health, movement speed) on every tamed animal owned by the pla
 
 ## `neoorigins:tamed_potion_diffusal`
 
-When the player receives a positive mob effect, it's also applied to nearby tamed animals owned by the player. Handled via `MobEffectEvent.Added`.
+When the player receives a positive mob effect, it's also applied to every pet the player owns within the radius, counted as for [`tamed_animal_boost`](#neooriginstamed_animal_boost). Handled via `MobEffectEvent.Added`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `radius` | double | no | `16.0` | Scan radius for nearby tamed animals |
+| `radius` | double | no | `16.0` | Scan radius for your pets |
 
 **Example:**
 ```json

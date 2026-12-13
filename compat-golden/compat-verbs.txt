@@ -103,7 +103,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (111)
+[condition] (113)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -184,6 +184,7 @@
   neoorigins:or
   neoorigins:origin
   neoorigins:out_of_combat
+  neoorigins:owner
   neoorigins:passenger
   neoorigins:power
   neoorigins:power_active
@@ -202,6 +203,7 @@
   neoorigins:submerged_in
   neoorigins:submerged_in_water
   neoorigins:swimming
+  neoorigins:tamed
   neoorigins:target_condition
   neoorigins:target_group
   neoorigins:target_type

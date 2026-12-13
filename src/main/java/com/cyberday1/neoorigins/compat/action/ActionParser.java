@@ -846,9 +846,7 @@ public final class ActionParser {
     /** The [friendly_fire] filters in gameplay.toml; area_of_effect's ignore_friendly_fire skips them. */
     private static boolean friendlyFireProtected(net.minecraft.world.entity.LivingEntity entity, java.util.UUID casterUuid) {
         if (GameplayConfig.ffProtectOwnedPets()
-                && entity instanceof net.minecraft.world.entity.TamableAnimal tame
-                && tame.getOwnerReference() != null
-                && tame.getOwnerReference().getUUID().equals(casterUuid)) return true;
+                && com.cyberday1.neoorigins.service.PetOwnership.isOwnedBy(entity, casterUuid)) return true;
         if (GameplayConfig.ffProtectMinions()
                 && com.cyberday1.neoorigins.service.MinionTracker.isTrackedMinionOf(entity, casterUuid)) return true;
         if (GameplayConfig.ffProtectAnimals()
