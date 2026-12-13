@@ -130,6 +130,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsticking"></a>[`neoorigins:ticking`](conditions/entity.md#neooriginsticking) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsexists"></a>[`neoorigins:exists`](conditions/entity.md#neooriginsexists) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsliving"></a>[`neoorigins:living`](conditions/entity.md#neooriginsliving) | [Entity conditions](conditions/entity.md) |
+| <a id="neooriginstamed"></a>[`neoorigins:tamed`](conditions/entity.md#neooriginstamed) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsalways_active"></a>[`neoorigins:always_active`](conditions/entity.md#neooriginsalways_active) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginscreative_flying"></a>[`neoorigins:creative_flying`](conditions/entity.md#neooriginscreative_flying) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginscreative_mode"></a>[`neoorigins:creative_mode`](conditions/entity.md#neooriginscreative_mode) | [Entity conditions](conditions/entity.md) |
@@ -194,6 +195,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsdistance"></a>[`neoorigins:distance`](conditions/context.md#neooriginsdistance) | [Context, bientity & damage conditions](conditions/context.md) |
 | <a id="neooriginscan_see"></a>[`neoorigins:can_see`](conditions/context.md#neooriginscan_see) | [Context, bientity & damage conditions](conditions/context.md) |
 | <a id="neooriginsequal"></a>[`neoorigins:equal`](conditions/context.md#neooriginsequal) | [Context, bientity & damage conditions](conditions/context.md) |
+| <a id="neooriginsowner"></a>[`neoorigins:owner`](conditions/context.md#neooriginsowner) | [Context, bientity & damage conditions](conditions/context.md) |
 | <a id="neooriginstarget_type"></a>[`neoorigins:target_type`](conditions/context.md#neooriginstarget_type) | [Context, bientity & damage conditions](conditions/context.md) |
 | <a id="neooriginstarget_group"></a>[`neoorigins:target_group`](conditions/context.md#neooriginstarget_group) | [Context, bientity & damage conditions](conditions/context.md) |
 | <a id="neooriginsin_set"></a>[`neoorigins:in_set`](conditions/context.md#neooriginsin_set) | [Context, bientity & damage conditions](conditions/context.md) |

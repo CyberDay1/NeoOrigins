@@ -20,7 +20,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
@@ -383,13 +382,14 @@ class PowerConditionGrantGateTest {
         ServerPlayer sp = PlayerLifecycle.realPlayer();
         var health = new AttributeInstance(Attributes.MAX_HEALTH, i -> { });
         var speed = new AttributeInstance(Attributes.MOVEMENT_SPEED, i -> { });
-        Wolf wolf = Mockito.mock(Wolf.class);
-        Mockito.when(wolf.getOwner()).thenReturn(sp);
+        Wolf wolf = com.cyberday1.neoorigins.service.PetFixtures.wolf(sp.getUUID(), true);
         Mockito.when(wolf.getUUID()).thenReturn(UUID.randomUUID());
         Mockito.when(wolf.getAttribute(Attributes.MAX_HEALTH)).thenReturn(health);
         Mockito.when(wolf.getAttribute(Attributes.MOVEMENT_SPEED)).thenReturn(speed);
-        Mockito.when(sp.level().getEntitiesOfClass(ArgumentMatchers.eq(Animal.class), ArgumentMatchers.any(AABB.class)))
-            .thenReturn(List.of(wolf));
+        Mockito.when(sp.level().getEntitiesOfClass(ArgumentMatchers.eq(LivingEntity.class),
+                ArgumentMatchers.any(AABB.class), ArgumentMatchers.<java.util.function.Predicate<LivingEntity>>any()))
+            .thenAnswer(inv -> inv.<java.util.function.Predicate<LivingEntity>>getArgument(2).test(wolf)
+                ? List.of(wolf) : List.of());
         sp.tickCount = 59;
 
         tick(holder, sp);
