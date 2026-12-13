@@ -722,8 +722,14 @@ public final class ActionParser {
         final float  blockRadius       = json.has("radius") ? radius : BLOCK_SWEEP_DEFAULT_RADIUS;
         final boolean finalIncludeSelf = includeSelf;
         // The pack takes over target selection: skips every [friendly_fire] filter below.
+        // Absent, a filter that passes only the caster's own pets picked them on purpose
+        // (Apoli packs never write the field), so it skips them too; an explicit false wins.
+        boolean filterSelectsOwnPets =
+            (biCond != null && TargetConditionParser.selectsOnlyActorsPets(biCondJson))
+            || (targetCond != null && TargetConditionParser.selectsOnlyActorsPets(condJson));
         final boolean finalIgnoreFriendlyFire = json.has("ignore_friendly_fire")
-            && json.get("ignore_friendly_fire").getAsBoolean();
+            ? json.get("ignore_friendly_fire").getAsBoolean()
+            : filterSelectsOwnPets;
         final String  finalShape       = shape;
         final double  finalConeCos     = coneCos;
         final BiEntityAction finalBiAction = biAction;

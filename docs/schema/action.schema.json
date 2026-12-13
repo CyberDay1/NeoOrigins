@@ -311,9 +311,8 @@
           "default": false
         },
         "ignore_friendly_fire": {
-          "description": "Skip the server's friendly-fire filters (protect_owned_pets, protect_minions, protect_animals, protect_villagers, protect_iron_golems in gameplay.toml) so this AoE hits those mobs too. Does not change whether the caster is included (see include_source).",
-          "type": "boolean",
-          "default": false
+          "description": "Skip the server's friendly-fire filters (protect_owned_pets, protect_minions, protect_animals, protect_villagers, protect_iron_golems in gameplay.toml) so this AoE hits those mobs too. Left out, it is false unless entity_condition or bientity_condition passes only the caster's own pets (owner, or an and with owner in it): those pets were picked on purpose, so they are not skipped. Write false to keep the filters on even then. Does not change whether the caster is included (see include_source).",
+          "type": "boolean"
         },
         "block_action": {
           "description": "Apoli block fan-out: action run at every BLOCK position in radius (centered on the context block when one resolves, else the source's feet), each published as the context block. Sweep radius is radius when set (capped at 16), else 2.",

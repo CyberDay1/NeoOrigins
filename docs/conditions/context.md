@@ -141,7 +141,7 @@ True when the target is the actor's pet. No fields. Apoli's `origins:owner`, whi
 
 A pet is any tamed pet (wolf, cat, parrot, horse, donkey, mule, llama, camel), any modded mob that implements vanilla's `OwnableEntity` (whatever its base class), and NeoOrigins [`tame_mob`](../powers/mobs.md#neooriginstame_mob) pets. Owners are compared by UUID, so this works while the owner is offline. It does not count NeoOrigins summons, fox trust lists, allays, or modded summons with their own owner field that do not implement `OwnableEntity` (Iron's Spellbooks summons, for example).
 
-In an `area_of_effect`, `owner` picks out your own pets; `"inverted": true` spares them. A buff aimed at your pets also needs `ignore_friendly_fire: true`, because the server's [`protect_owned_pets`](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering) filter skips them by default:
+In an `area_of_effect`, `owner` picks out your own pets; `"inverted": true` spares them. A filter that passes only your pets (`owner` itself, or an `and` with `owner` in it) reaches them past the server's [`protect_owned_pets`](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering) filter, so a buff aimed at your pets works as an Apoli pack writes it, with no `ignore_friendly_fire`:
 
 ```json
 {
@@ -151,7 +151,6 @@ In an `area_of_effect`, `owner` picks out your own pets; `"inverted": true` spar
     "type": "neoorigins:area_of_effect",
     "radius": 48,
     "include_source": false,
-    "ignore_friendly_fire": true,
     "bientity_condition": { "type": "neoorigins:owner" },
     "entity_action": {
       "type": "neoorigins:apply_effect",

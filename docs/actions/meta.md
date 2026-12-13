@@ -178,7 +178,7 @@ Iterates every living entity within the radius and runs `entity_action` against 
 | `shape` | string or object | no | `"sphere"` | `"cube"` skips the distance cull (plain AABB); anything else culls by squared distance. May also be an object: `{ "type": "cone", "angle": 60 }` additionally restricts the sphere to a cone of that full width (degrees) around the caster's look direction |
 | `include_source` | bool | no | see below | Whether the source entity is included |
 | `include_target` | bool | no | see below | Apoli spelling of `include_source`, read only when `include_source` is absent |
-| `ignore_friendly_fire` | bool | no | `false` | Skip the server's friendly-fire filters for this AoE (see below) |
+| `ignore_friendly_fire` | bool | no | see below | Skip the server's friendly-fire filters for this AoE (see below) |
 | `entity_action` | action | no | noop | Runs per affected entity (mobs + players for entity-general verbs) |
 | `bientity_action` | bientity action | no | — | Apoli form: runs as (caster, affected entity). Takes precedence over `entity_action` |
 | `entity_condition` | condition | no | always-true | Target filter; entity-general conditions filter mobs + players (see above) |
@@ -188,7 +188,7 @@ Iterates every living entity within the radius and runs `entity_action` against 
 
 **Apoli `bientity_action` form.** Apoli's own `area_of_effect` names its per-target action `bientity_action` and its filter `bientity_condition`, both taking the (actor, target) pair, usually wrapped in `target_action` / `target_condition`. Both spellings are accepted. Two defaults differ between the forms: the caster is included by default with `entity_action` (long-standing behaviour) but **excluded** by default with `bientity_action`, matching Apoli; otherwise a cone attack damages the player who cast it. A `bientity_condition` that cannot be evaluated against a non-player entity skips the entity fan-out entirely and is reported in the compat summary, since silently dropping an *exclusion* filter would hit bystanders it was written to spare.
 
-**Friendly fire.** By default, mob targets pass through the server's `[friendly_fire]` filters in `gameplay.toml`: `protect_owned_pets` (every pet the caster owns, as [`owner`](../conditions/context.md#neooriginsowner) counts them), `protect_minions` (the caster's summons), `protect_animals`, `protect_villagers` and `protect_iron_golems`. Set `ignore_friendly_fire: true` to skip all five for this action, for example a curse meant to hit villagers or a purge that kills your own summons. The caster is never added by this field; `include_source` still decides that. Narrow the targets with `entity_condition` or `bientity_condition` instead when only some of the protected mobs should be hit. See [friendly-fire filtering](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering).
+**Friendly fire.** By default, mob targets pass through the server's `[friendly_fire]` filters in `gameplay.toml`: `protect_owned_pets` (every pet the caster owns, as [`owner`](../conditions/context.md#neooriginsowner) counts them), `protect_minions` (the caster's summons), `protect_animals`, `protect_villagers` and `protect_iron_golems`. Set `ignore_friendly_fire: true` to skip all five for this action, for example a curse meant to hit villagers or a purge that kills your own summons. Left out, the field counts as `false`, except when `entity_condition` or `bientity_condition` passes only the caster's own pets: [`owner`](../conditions/context.md#neooriginsowner) itself, an `and` with `owner` in it, or `target_condition` around one. Such a filter picked those pets on purpose, so they are not skipped. Apoli packs never write this field, and their pet buffs work as written. `or`, `not` and an inverted `owner` do not count, since they pass mobs that are not your pets. Write `ignore_friendly_fire: false` to keep the filters on even for an `owner` filter. The caster is never added by this field; `include_source` still decides that. Narrow the targets with `entity_condition` or `bientity_condition` instead when only some of the protected mobs should be hit. See [friendly-fire filtering](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering).
 
 **Block fan-out (Apoli `block_action` form).** When `block_action` is set, the action additionally sweeps every **block position** within `radius`, centered on the context block position when one resolves (raycast hit, `block_use`/`bonemeal` event, `block_action_at`) and on the source's feet otherwise. Each position is published as the context block, so nested block verbs (`grow`/`bonemeal`, `transform_block`, `offset`, `execute_command`) self-resolve. `block_condition` gates each position; `shape: "sphere"` culls by distance as for entities. With no `radius` written the block sweep covers 2 blocks (33 positions) rather than borrowing the entity sweep default of 16, which is 17,077 positions per activation. A `radius` you do write applies to both sweeps, and the block sweep caps it at 16. Apoli packs use small radii here (e.g. 2). Block verbs check [build protection](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers) at each position separately, so a sweep that crosses into spawn protection or a claim changes only the open positions.
 
@@ -213,12 +213,11 @@ Iterates every living entity within the radius and runs `entity_action` against 
   "entity_action": { "type": "neoorigins:apply_effect", "effect": "minecraft:regeneration", "duration": 60 } }
 ```
 
-**Example: buff every pet you own nearby, modded pets included.** `ignore_friendly_fire` lets the AoE reach the pets `protect_owned_pets` would skip, and the [`owner`](../conditions/context.md#neooriginsowner) filter keeps it to yours.
+**Example: buff every pet you own nearby, modded pets included.** The [`owner`](../conditions/context.md#neooriginsowner) filter keeps it to your pets, and because it passes nothing else, `protect_owned_pets` does not skip them: no `ignore_friendly_fire` needed.
 ```json
 { "type": "neoorigins:area_of_effect",
   "radius": 48,
   "include_source": false,
-  "ignore_friendly_fire": true,
   "bientity_condition": { "type": "neoorigins:owner" },
   "entity_action": { "type": "neoorigins:apply_effect", "effect": "minecraft:strength", "duration": 80 } }
 ```
