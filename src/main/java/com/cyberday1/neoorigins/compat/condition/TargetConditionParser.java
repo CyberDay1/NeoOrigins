@@ -309,6 +309,32 @@ public final class TargetConditionParser {
         };
     }
 
+    /**
+     * True when the filter can only pass the actor's own pets: an {@code owner} leaf, an
+     * {@code and}/{@code all_of} with such a member, or {@code target_condition} around one.
+     * Inverted nodes, {@code or}/{@code any_of} and {@code not} never qualify. Reads either
+     * slot, bientity or entity-general, since {@code owner} means the same in both.
+     */
+    public static boolean selectsOnlyActorsPets(JsonObject json) {
+        if (json == null) return false;
+        if (json.has("inverted") && json.get("inverted").getAsBoolean()) return false;
+        switch (canonicalType(json)) {
+            case "neoorigins:owner" -> { return true; }
+            case "neoorigins:target_condition" -> {
+                return json.has("condition") && json.get("condition").isJsonObject()
+                    && selectsOnlyActorsPets(json.getAsJsonObject("condition"));
+            }
+            case "neoorigins:and", "neoorigins:all_of" -> {
+                if (!json.has("conditions") || !json.get("conditions").isJsonArray()) return false;
+                for (var el : json.getAsJsonArray("conditions")) {
+                    if (el.isJsonObject() && selectsOnlyActorsPets(el.getAsJsonObject())) return true;
+                }
+                return false;
+            }
+            default -> { return false; }
+        }
+    }
+
     /** and/all_of or or/any_of over bientity children; null unless EVERY child compiles. */
     private static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntityAndOr(
             JsonObject json, String contextId, boolean matchAll, boolean actorPerTick) {
