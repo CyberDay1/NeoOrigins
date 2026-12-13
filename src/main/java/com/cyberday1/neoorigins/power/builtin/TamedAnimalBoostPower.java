@@ -3,20 +3,19 @@ package com.cyberday1.neoorigins.power.builtin;
 import com.cyberday1.neoorigins.api.power.PowerConfiguration;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.api.power.PowerType;
+import com.cyberday1.neoorigins.service.PetOwnership;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.AABB;
 
 /**
- * Boosts tamed animals' stats (health, speed, attack) owned by the player.
- * Periodically scans nearby tamed animals and applies attribute modifiers.
+ * Boosts the max health and speed of the player's pets in range: any pet
+ * {@link PetOwnership} counts, modded and tame_mob pets included.
  */
 public class TamedAnimalBoostPower extends PowerType<TamedAnimalBoostPower.Config> {
 
@@ -56,13 +55,7 @@ public class TamedAnimalBoostPower extends PowerType<TamedAnimalBoostPower.Confi
 
         ResourceLocation healthModId = modId("health_boost");
         ResourceLocation speedModId = modId("speed_boost");
-        AABB area = player.getBoundingBox().inflate(config.radius());
-        var animals = player.level().getEntitiesOfClass(Animal.class, area);
-        for (Animal animal : animals) {
-            if (!(animal instanceof OwnableEntity ownable)) continue;
-            var owner = ownable.getOwner();
-            if (owner == null || !player.getUUID().equals(owner.getUUID())) continue;
-
+        for (LivingEntity animal : PetOwnership.petsNear(player, config.radius())) {
             // Permanent (not transient) modifiers — transient modifiers aren't
             // serialized with the entity, so the boost evaporates on chunk/world
             // reload. Mollan-reported: boosted wolves came back at base HP after
@@ -103,13 +96,7 @@ public class TamedAnimalBoostPower extends PowerType<TamedAnimalBoostPower.Confi
     private static void strip(ServerPlayer player, Config config, boolean gated) {
         ResourceLocation healthModId = modId("health_boost");
         ResourceLocation speedModId = modId("speed_boost");
-        AABB area = player.getBoundingBox().inflate(config.radius());
-        var animals = player.level().getEntitiesOfClass(Animal.class, area);
-        for (Animal animal : animals) {
-            if (!(animal instanceof OwnableEntity ownable)) continue;
-            var owner = ownable.getOwner();
-            if (owner == null || !player.getUUID().equals(owner.getUUID())) continue;
-
+        for (LivingEntity animal : PetOwnership.petsNear(player, config.radius())) {
             AttributeInstance healthAttr = animal.getAttribute(Attributes.MAX_HEALTH);
             if (healthAttr != null && healthAttr.removeModifier(healthModId)) {
                 String key = animal.getUUID() + "|" + healthModId;

@@ -84,14 +84,15 @@ public final class ConditionParser {
         "neoorigins:near_villager", "neoorigins:nearby_entities",
         "neoorigins:night", "neoorigins:no_minions_alive", "neoorigins:not",
         "neoorigins:on_block", "neoorigins:on_fire", "neoorigins:on_ground",
-        "neoorigins:or", "neoorigins:origin", "neoorigins:out_of_combat", "neoorigins:passenger",
+        "neoorigins:or", "neoorigins:origin", "neoorigins:out_of_combat", "neoorigins:owner",
+        "neoorigins:passenger",
         "neoorigins:power", "neoorigins:power_active", "neoorigins:power_type",
         "neoorigins:predicate", "neoorigins:raycast", "neoorigins:relative_health", "neoorigins:replacable",
         "neoorigins:resource", "neoorigins:scoreboard", "neoorigins:sneaking",
         "neoorigins:sprinting", "neoorigins:statistic",
         "neoorigins:status_effect", "neoorigins:submerged_in",
         "neoorigins:submerged_in_water", "neoorigins:swimming", "neoorigins:target_condition",
-        "neoorigins:target_group", "neoorigins:target_type", "neoorigins:temperature",
+        "neoorigins:tamed", "neoorigins:target_group", "neoorigins:target_type", "neoorigins:temperature",
         "neoorigins:thundering",
         "neoorigins:ticking", "neoorigins:time_of_day",
         "neoorigins:using_effective_tool", "neoorigins:using_item",
@@ -2350,6 +2351,12 @@ public final class ConditionParser {
             if (le == null) return false;
             return p.hasLineOfSight(le);
         };
+    }
+
+    /** owner: the context target is a pet of the player (PetOwnership). */
+    static EntityCondition parseOwner() {
+        return p -> com.cyberday1.neoorigins.service.PetOwnership.isOwnedBy(
+            extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get()), p);
     }
 
     static EntityCondition parseEqual() {

@@ -2565,6 +2565,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 boolean v = json.has("value") && json.get("value").getAsBoolean();
                 yield (a, t) -> v;
             }
+            case "owner" -> (a, t) -> com.cyberday1.neoorigins.service.PetOwnership.isOwnedBy(t, a);
             default -> {
                 NeoOrigins.LOGGER.warn("[CompatB] {}: unsupported bientity_condition type '{}' — treating as always-true",
                     idStr, type);

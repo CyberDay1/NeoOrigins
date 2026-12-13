@@ -18,10 +18,8 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -762,18 +760,10 @@ public class CombatPowerEvents {
                 newAmplifier, inst.isAmbient(), inst.isVisible()));
         }
 
-        // TamedPotionDiffusalPower — share positive effects to nearby tamed animals
+        // TamedPotionDiffusalPower — share positive effects with the player's pets in range
         if (inst.getEffect().value().getCategory() == MobEffectCategory.BENEFICIAL) {
             ActiveOriginService.forEachOfType(sp, TamedPotionDiffusalPower.class, cfg -> {
-                AABB area = sp.getBoundingBox().inflate(cfg.radius());
-                // Push the owner-match filter into the query predicate so the
-                // spatial index skips non-matching entities before they reach us.
-                var animals = sp.level().getEntitiesOfClass(Animal.class, area, a -> {
-                    if (!(a instanceof OwnableEntity ownable)) return false;
-                    var owner = ownable.getOwner();
-                    return owner != null && sp.getUUID().equals(owner.getUUID());
-                });
-                for (Animal animal : animals) {
+                for (LivingEntity animal : com.cyberday1.neoorigins.service.PetOwnership.petsNear(sp, cfg.radius())) {
                     animal.addEffect(new MobEffectInstance(inst.getEffect(),
                         inst.getDuration(), inst.getAmplifier(), inst.isAmbient(), inst.isVisible()));
                 }

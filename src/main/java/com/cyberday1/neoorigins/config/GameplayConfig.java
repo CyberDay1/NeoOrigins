@@ -503,7 +503,7 @@ public final class GameplayConfig {
         ).push("friendly_fire");
 
         FF_PROTECT_OWNED_PETS = BUILDER
-            .comment("Protect TamableAnimals owned by the casting player (wolves, cats, etc.).")
+            .comment("Protect every pet the casting player owns (wolves, cats, horses, llamas, modded pets, tame_mob pets).")
             .define("protect_owned_pets", true);
 
         FF_PROTECT_MINIONS = BUILDER

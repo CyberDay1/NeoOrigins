@@ -131,6 +131,8 @@ public final class BuiltinConditions {
         define("always_active", (json, ctx) -> EntityCondition.alwaysTrue(), List.of());
         // living — player is alive.
         define("living", (json, ctx) -> p -> p.isAlive(), List.of());
+        // tamed — Apoli parity; a player is never a pet. The mob form is in TargetConditionParser.
+        define("tamed", (json, ctx) -> p -> com.cyberday1.neoorigins.service.PetOwnership.isTamed(p), List.of());
         // creative_flying — player's flying ability is active.
         define("creative_flying", (json, ctx) -> p -> p.getAbilities().flying, List.of());
         // creative_mode — player is in creative or spectator gamemode. MoR's
@@ -521,6 +523,7 @@ public final class BuiltinConditions {
                         .doc("Distance value substituted when off the reference's dimension (absent → use real distance).")));
         define("can_see", (json, ctx) -> ConditionParser.parseCanSee(), List.of());
         define("equal", (json, ctx) -> ConditionParser.parseEqual(), List.of());
+        define("owner", (json, ctx) -> ConditionParser.parseOwner(), List.of());
         define("target_type",
             (json, ctx) -> ConditionParser.parseTargetType(json),
             List.of(new FieldSpec("entity_type", FormFieldSpec.Kind.STRING, false)

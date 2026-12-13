@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.compat.condition;
 
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatPolicy;
+import com.cyberday1.neoorigins.service.PetOwnership;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,7 +33,8 @@ import net.minecraft.world.entity.LivingEntity;
  *
  * <p>Generalizable verbs: {@code entity_type} (and its {@code target_type}/
  * {@code type_id} forms, with {@code #tag} support), {@code target_group},
- * {@code living}, {@code on_fire}, {@code health}, {@code relative_health},
+ * {@code living}, {@code tamed}, {@code owner} (the target is the actor's pet),
+ * {@code on_fire}, {@code health}, {@code relative_health},
  * {@code has_effect}/{@code status_effect}, {@code nbt}, {@code in_block_anywhere},
  * {@code equipped_item} (the six vanilla slots; {@code accessory} is player-typed),
  * {@code constant}, {@code always_active}, {@code target_condition} (transparent: the
@@ -65,6 +67,9 @@ public final class TargetConditionParser {
                 yield parse(json.getAsJsonObject("condition"), contextId);
             }
             case "neoorigins:living"            -> (t, a) -> t.isAlive();
+            case "neoorigins:tamed"             -> (t, a) -> PetOwnership.isTamed(t);
+            // The target is a pet of the acting player, as the bientity form reads it.
+            case "neoorigins:owner"             -> (t, a) -> PetOwnership.isOwnedBy(t, a);
             case "neoorigins:on_fire",
                  "neoorigins:fire"              -> (t, a) -> t.isOnFire();
             case "neoorigins:entity_type",
@@ -208,7 +213,7 @@ public final class TargetConditionParser {
      * evaluate as false (= the narrowed power does not apply to them).
      *
      * <p>Pair-level verbs handled directly here: {@code constant},
-     * {@code can_see}, {@code distance}, and the combinators {@code and}/{@code all_of},
+     * {@code can_see}, {@code distance}, {@code owner}, and the combinators {@code and}/{@code all_of},
      * {@code or}/{@code any_of}, {@code not}.
      *
      * @return the compiled predicate, or {@code null} if it cannot be compiled.
@@ -259,6 +264,8 @@ public final class TargetConditionParser {
             // puts on its quake and wrath AoEs — without it the filter was
             // dropped and the shockwave went through walls.
             case "neoorigins:can_see" -> (actor, target) -> actor.hasLineOfSight(target);
+            // owner: Apoli's "the actor owns the target", for any pet PetOwnership knows.
+            case "neoorigins:owner" -> (actor, target) -> PetOwnership.isOwnedBy(target, actor);
             // distance: Apoli compares the squared feet-to-feet distance with
             // compare_to squared. Defaults follow the context verb (<=, 0).
             case "neoorigins:distance" -> {

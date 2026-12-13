@@ -148,7 +148,7 @@ that sets `ignore_friendly_fire: true` skips all five filters (see
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `protect_owned_pets` | bool | `true` | Protect TamableAnimals owned by the casting player (wolves, cats, etc.). |
+| `protect_owned_pets` | bool | `true` | Protect every pet the casting player owns: wolves, cats, parrots, horses, llamas, camels, modded pets that implement `OwnableEntity`, and `tame_mob` pets. |
 | `protect_minions` | bool | `true` | Protect mobs tracked as minions of the casting player (necromancer skeletons, beastmaster summons, etc.). |
 | `protect_animals` | bool | `false` | Protect **all** passive animals (sheep, cow, pig, horse, fox, ...). Default false: an active combat AOE should hit livestock; otherwise abilities like Hiveling Sting silently no-op against passive mobs. Turn on if your pack treats farm animals as untouchable allies. |
 | `protect_villagers` | bool | `true` | Protect villagers and wandering traders from origin AOEs. Default true: avoids accidentally aggroing or killing your trade hub. |
