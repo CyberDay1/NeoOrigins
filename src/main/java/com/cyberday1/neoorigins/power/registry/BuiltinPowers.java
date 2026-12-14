@@ -2109,8 +2109,9 @@ public final class BuiltinPowers {
                 new FieldSpec("always_render", Kind.BOOLEAN, false).boundTo("alwaysShow").def(false).doc("When true, keeps the bar on-screen even at full value (the HUD hides full bars by default)."),
                 new FieldSpec("dynamic", Kind.BOOLEAN, false).boundTo("dynamic").def(false).doc("When true, stacks this bar above the non-dynamic ones in the default HUD column."),
                 new FieldSpec("text_color", Kind.STRING, false).boundTo("textColor").pattern(HEX_COLOR_PATTERN).def("#CCCCCC").doc("Colour of the bar's label and value readout, as #RRGGBB or #AARRGGBB hex; any other value falls back to #CCCCCC (the default light grey)."),
-                new FieldSpec("text_outline", Kind.BOOLEAN, false).boundTo("textOutline").def(false).doc("When true, draws a 1px dark outline around the label and value readout so they read on any background."))
-                .doc("Nested HUD-render block; its keys map to flat label/color/hidden/animated/tint/tintEnd/alwaysShow/dynamic/textColor/textOutline components.")));
+                new FieldSpec("text_outline", Kind.BOOLEAN, false).boundTo("textOutline").def(false).doc("When true, draws a 1px dark outline around the label and value readout so they read on any background."),
+                new FieldSpec("inverted", Kind.BOOLEAN, false).boundTo("inverted").def(false).doc("When true, the fill is drawn reversed, as Apoli does: empty at max, full at min. The value, readout and hide-when-full rule still follow the real value."))
+                .doc("Nested HUD-render block; its keys map to flat label/color/hidden/animated/tint/tintEnd/alwaysShow/dynamic/textColor/textOutline/inverted components.")));
 
         // variable — a named, always-hidden, persistent integer counter. Shares
         // the ResourceState keyspace (keyed by its own power id), so it can be

@@ -19,7 +19,16 @@ public class ClientResourceState {
                                 int barIndex, int iconIndex, String spriteLocation,
                                 String animated, int tint, int tintEnd, boolean alwaysShow,
                                 boolean dynamic, int textColor, boolean textOutline,
-                                int cooldownReady) {
+                                int cooldownReady, boolean inverted) {
+        /** A fill drawn as the value reads, not inverted. */
+        public ResourceEntry(int value, int min, int max, String label, int color,
+                             int barIndex, int iconIndex, String spriteLocation,
+                             String animated, int tint, int tintEnd, boolean alwaysShow,
+                             boolean dynamic, int textColor, boolean textOutline, int cooldownReady) {
+            this(value, min, max, label, color, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady, false);
+        }
+
         /** A resource bar, not a cooldown bar. */
         public ResourceEntry(int value, int min, int max, String label, int color,
                              int barIndex, int iconIndex, String spriteLocation,
@@ -34,6 +43,11 @@ public class ClientResourceState {
             int range = max - min;
             if (range <= 0) return 1.0f;
             return Math.max(0, Math.min(1, (float)(value - min) / range));
+        }
+
+        /** The fill drawn: {@link #fraction()}, flipped for hud_render.inverted (Apoli). */
+        public float drawnFraction() {
+            return inverted ? 1.0f - fraction() : fraction();
         }
     }
 
@@ -66,7 +80,7 @@ public class ClientResourceState {
             var v = incoming.get(key);
             ResourceEntry entry = new ResourceEntry(v.value(), v.min(), v.max(), v.label(), v.color(),
                 v.barIndex(), v.iconIndex(), v.spriteLocation(), v.animated(), v.tint(), v.tintEnd(), v.alwaysShow(), v.dynamic(),
-                v.textColor(), v.textOutline(), v.cooldownReady());
+                v.textColor(), v.textOutline(), v.cooldownReady(), v.inverted());
             resources.put(key, entry);
             ResourceBarVisibility.observe(key, entry.fraction());
         }
@@ -98,7 +112,7 @@ public class ClientResourceState {
             int max = dynMax != null ? dynMax : old.max();
             ResourceEntry entry = new ResourceEntry(e.getValue(), old.min(), max, old.label(),
                 old.color(), old.barIndex(), old.iconIndex(), old.spriteLocation(), old.animated(), old.tint(), old.tintEnd(), old.alwaysShow(), old.dynamic(),
-                old.textColor(), old.textOutline(), old.cooldownReady());
+                old.textColor(), old.textOutline(), old.cooldownReady(), old.inverted());
             resources.put(e.getKey(), entry);
             ResourceBarVisibility.observe(e.getKey(), entry.fraction());
         }

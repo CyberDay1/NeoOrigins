@@ -201,6 +201,7 @@ Arming: the [`neoorigins:trigger_cooldown`](../actions/effects.md#neooriginstrig
 - `should_render` (bool): `false` hides the bar, like `hidden`.
 - `condition` (entity condition): the bar shows only while it passes.
 - `sprite_location`, `bar_index`, `icon_index`: draw Apoli's sprite bar from a sprite sheet instead of the native bar. `sprite_location` is the sheet (default: the vendored Apoli `resource_bar.png`), `bar_index` the bar style row, and `icon_index` the icon drawn left of the bar. See the [Origins `hud_render` docs](https://origins.readthedocs.io/en/1.0.3/data_types/hud_render/) and [custom sprite sheets](../animated_bar_artist_spec.md#9-apoli-compat-sprite_location-sheets-static-restyled-bars). The sprite bar ignores `color`.
+- `inverted` (bool): reverses the fill. As in Apoli, an `origins:cooldown` bar drawn from a `hud_render` block fills up while the timer runs, and drains instead when `inverted` is `true`. The native `neoorigins:cooldown` bar drains, and fills when inverted. Either way the bar still hides once the timer is ready.
 
 Which bar is drawn: with no `hud_render`, every spelling draws the native bar. With a `hud_render` block, `origins:cooldown` (and `apoli:`/`apace:`) draws Apoli's sprite bar with `bar_index` and `icon_index` defaulting to 0, as Apoli does, while `neoorigins:cooldown` keeps the native bar unless the block sets `sprite_location`, `bar_index` or `icon_index`.
 

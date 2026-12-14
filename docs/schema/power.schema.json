@@ -720,7 +720,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -973,7 +973,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -1324,7 +1324,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
         }
       },
@@ -7189,7 +7189,7 @@
           "default": ""
         },
         "hud_render": {
-          "description": "Nested HUD-render block; its keys map to flat label/color/hidden/animated/tint/tintEnd/alwaysShow/dynamic/textColor/textOutline components.",
+          "description": "Nested HUD-render block; its keys map to flat label/color/hidden/animated/tint/tintEnd/alwaysShow/dynamic/textColor/textOutline/inverted components.",
           "type": "object",
           "properties": {
             "label": {
@@ -7244,6 +7244,11 @@
             },
             "text_outline": {
               "description": "When true, draws a 1px dark outline around the label and value readout so they read on any background.",
+              "type": "boolean",
+              "default": false
+            },
+            "inverted": {
+              "description": "When true, the fill is drawn reversed, as Apoli does: empty at max, full at min. The value, readout and hide-when-full rule still follow the real value.",
               "type": "boolean",
               "default": false
             }
@@ -8961,7 +8966,7 @@
           "default": false
         },
         "hud_render": {
-          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. Omit for the native bar.",
+          "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
         }
       },
