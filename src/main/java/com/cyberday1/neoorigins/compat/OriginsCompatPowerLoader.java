@@ -1736,6 +1736,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // holds (contextual bars). null == always render. Evaluated server-side.
         EntityCondition renderCondition = null;
         boolean alwaysShow = false;
+        // Apoli hud_render.inverted: the drawn fill is 1 - fill.
+        boolean inverted = false;
         // Boolean toggles (min=0, max=1) are internal state, not player-facing bars.
         if (min == 0 && max == 1) hidden = true;
         if (json.has("hud_render") && json.get("hud_render").isJsonObject()) {
@@ -1754,6 +1756,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             // Apoli draws a rendered resource bar at any value, full included, so
             // it skips the native hide-when-full rule. always_render, if given, decides.
             alwaysShow = hud.has("always_render") ? hud.get("always_render").getAsBoolean() : shouldRender;
+            inverted = hud.has("inverted") && hud.get("inverted").getAsBoolean();
             // Condition-gated hud_render: the bar is contextual — it renders only
             // while this condition holds. We evaluate it server-side and include the
             // bar in the sync only when it passes; the onTick below drives a full
@@ -1787,7 +1790,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         if (label == null) label = prettyLabel(id);
 
         CompatAttachments.registerResourceMeta(key,
-            new CompatAttachments.ResourceMeta(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, alwaysShow, false));
+            new CompatAttachments.ResourceMeta(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, alwaysShow, false,
+                CompatAttachments.ResourceMeta.DEFAULT_TEXT_COLOR, false,
+                com.cyberday1.neoorigins.client.ResourceBarVisibility.NOT_COOLDOWN, inverted));
         // Registered here, not on grant: a reload clears it and does not re-grant online players.
         ResourceBackingRouter.setupBar(key, backing, min, max, startValue);
         if (renderCondition != null) {
@@ -1899,8 +1904,11 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         String label = null;
         int color = 0xFF55AAFF;
         EntityCondition renderCondition = null;
-        if (json.has("hud_render") && json.get("hud_render").isJsonObject()) {
+        boolean hasHud = json.has("hud_render") && json.get("hud_render").isJsonObject();
+        boolean inverted = false;
+        if (hasHud) {
             JsonObject hud = json.getAsJsonObject("hud_render");
+            inverted = hud.has("inverted") && hud.get("inverted").getAsBoolean();
             if (hud.has("label")) label = hud.get("label").getAsString();
             if (hud.has("color")) {
                 color = com.cyberday1.neoorigins.power.builtin.ResourcePower.Config.parseColor(
@@ -1929,12 +1937,15 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             }
         }
         if (label == null) label = prettyLabel(id);
+        // The value is the ticks left; Apoli's hud_render bar fills with time elapsed,
+        // so origins:/apace: draw it flipped unless inverted. neoorigins:cooldown drains.
+        boolean drawInverted = hasHud && !nativeSpelling ? !inverted : inverted;
 
         // 0 is ready, so the bar shows only while counting down (Apoli).
         CompatAttachments.registerResourceMeta(key,
             new CompatAttachments.ResourceMeta(0, cooldown, label, color, hidden, barIndex, iconIndex, spriteLocation, "", 0, 0, false, true,
                 CompatAttachments.ResourceMeta.DEFAULT_TEXT_COLOR, false,
-                com.cyberday1.neoorigins.client.ResourceBarVisibility.READY_AT_MIN));
+                com.cyberday1.neoorigins.client.ResourceBarVisibility.READY_AT_MIN, drawInverted));
         CompatAttachments.registerCooldownDuration(key, cooldown);
         if (renderCondition != null) {
             CompatAttachments.registerResourceRenderCondition(key, renderCondition);
