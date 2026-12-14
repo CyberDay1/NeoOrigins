@@ -8,7 +8,7 @@ permalink: /conditions/meta
 
 # Meta conditions
 
-Combinators, wrappers and constants: `and`, `or`, `not`, `actor_condition`, `target_condition` and `constant`.
+Combinators, wrappers and constants: `and`, `or`, `not`, `delay`, `actor_condition`, `target_condition` and `constant`.
 
 ## `neoorigins:and` (alias `neoorigins:all_of`)
 
@@ -38,6 +38,41 @@ Negates a single inner condition.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `condition` | condition object | yes | — | Condition to negate |
+
+## `neoorigins:delay`
+
+Debounces an inner condition over time. This is not the [`delay` action](../actions/meta.md#neooriginsdelay), which runs an action later.
+
+- **On-delay:** it turns true once `condition` has passed for `delay_true_ticks` ticks in a row. A failed check restarts the count.
+- **Off-delay:** once true, it stays true for `delay_false_ticks` ticks after the last tick it was true with `condition` passing. If it never turned true, there is nothing to hold.
+
+Time is world game time. It only sees the checks it gets: where a condition is checked every few ticks, "in a row" means "at every check". Several checks in one tick give the same answer. State is kept per player and per wrapper, and resets on logout, respawn and `/reload`. `inverted` flips the delayed result. With both delays at 0 it is a plain pass-through. A missing `condition` fails closed. Entity conditions only.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `condition` | condition object | yes | — | Condition to debounce |
+| `delay_true_ticks` | int | no | `0` | Ticks `condition` must keep passing before this turns true. A negative value counts as 0 |
+| `delay_false_ticks` | int | no | `0` | Ticks this stays true after `condition` stops passing. A negative value counts as 0 |
+
+**Example: show a resource bar while low on health and holding food, and keep it up for a second after health recovers**
+```json
+"hud_render": {
+  "should_render": true,
+  "condition": {
+    "type": "origins:and",
+    "conditions": [
+      {
+        "type": "neoorigins:delay",
+        "condition": { "type": "origins:relative_health", "comparison": "<", "compare_to": 0.5 },
+        "delay_false_ticks": 20
+      },
+      { "type": "origins:equipped_item", "equipment_slot": "mainhand", "item_condition": { "type": "origins:food" } }
+    ]
+  }
+}
+```
+
+`relative_health` reads health as a fraction of max health, from 0 to 1.
 
 ## `neoorigins:actor_condition`
 
