@@ -103,7 +103,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (113)
+[condition] (114)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -131,6 +131,7 @@
   neoorigins:damage_tag
   neoorigins:damage_type
   neoorigins:daytime
+  neoorigins:delay
   neoorigins:dimension
   neoorigins:distance
   neoorigins:distance_from_coordinates

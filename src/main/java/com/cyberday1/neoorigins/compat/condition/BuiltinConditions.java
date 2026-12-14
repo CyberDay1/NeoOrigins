@@ -951,6 +951,18 @@ public final class BuiltinConditions {
             List.of(new FieldSpec("condition", FormFieldSpec.Kind.REF, true)
                 .ref("#")
                 .doc("Nested condition whose result is negated.")));
+        // delay — debounce the nested `condition` on world game time (stateful per player).
+        define("delay",
+            (json, ctx) -> ConditionParser.parseDelay(json, ctx),
+            List.of(new FieldSpec("condition", FormFieldSpec.Kind.REF, true)
+                        .ref("#")
+                        .doc("Nested condition to debounce."),
+                    new FieldSpec("delay_true_ticks", FormFieldSpec.Kind.INTEGER, false)
+                        .def(0).range(0.0, null)
+                        .doc("Ticks the nested condition must pass before this turns true (default 0: at once)."),
+                    new FieldSpec("delay_false_ticks", FormFieldSpec.Kind.INTEGER, false)
+                        .def(0).range(0.0, null)
+                        .doc("Ticks this stays true after the nested condition stops passing (default 0: drops at once).")));
     }
 
     /** Descriptor for the given canonical {@code "neoorigins:<verb>"} id, or {@code null}. */

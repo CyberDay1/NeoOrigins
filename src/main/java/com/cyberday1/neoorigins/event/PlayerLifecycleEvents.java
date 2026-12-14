@@ -444,6 +444,7 @@ public class PlayerLifecycleEvents {
         com.cyberday1.neoorigins.power.builtin.PreventEntityRenderPower.clearPlayer(uuid);
         com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.clearAmplifierModifiers(uuid);
         com.cyberday1.neoorigins.service.JumpActionRegistry.clearPlayer(uuid);
+        com.cyberday1.neoorigins.compat.condition.DelayCondition.clearPlayer(uuid);
     }
 
     /**
@@ -499,6 +500,8 @@ public class PlayerLifecycleEvents {
         // death would block all skill activations until the new tickCount caught
         // up (potentially tens of minutes).
         NeoOriginsNetwork.clearDebounce(sp.getUUID());
+        // A respawned player starts with no delay-condition history.
+        com.cyberday1.neoorigins.compat.condition.DelayCondition.clearPlayer(sp.getUUID());
         if (GameplayConfig.getRandomMode() == RandomMode.EVERY_DEATH) {
             ActiveOriginService.revokeAllPowers(sp);
             PlayerOriginData data = sp.getData(OriginAttachments.originData());

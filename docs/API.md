@@ -92,7 +92,7 @@ closed. Each entry jumps to [CONDITIONS.md](CONDITIONS.md).
 Alias spellings (dispatch to the same verb, not counted above): `riding` → `passenger`, `fire` → `on_fire`, `food` → `food_level`, `name` → `damage_name`, `replaceable` → `replacable`, `resource_level` → `resource`, `covered_by_block` → `cover`, `block_in_radius` → `near_block`, `all_of` → `and`, `any_of` → `or`.
 
 ### Boolean combinators
-[`neoorigins:and`](conditions/meta.md#neooriginsand-alias-neooriginsall_of) • [`neoorigins:or`](conditions/meta.md#neooriginsor-alias-neooriginsany_of) • [`neoorigins:not`](conditions/meta.md#neooriginsnot) • [`neoorigins:constant`](conditions/meta.md#neooriginsconstant) •
+[`neoorigins:and`](conditions/meta.md#neooriginsand-alias-neooriginsall_of) • [`neoorigins:or`](conditions/meta.md#neooriginsor-alias-neooriginsany_of) • [`neoorigins:not`](conditions/meta.md#neooriginsnot) • [`neoorigins:delay`](conditions/meta.md#neooriginsdelay) • [`neoorigins:constant`](conditions/meta.md#neooriginsconstant) •
 [`neoorigins:always_active`](conditions/entity.md#neooriginsalways_active)
 
 ### Environment

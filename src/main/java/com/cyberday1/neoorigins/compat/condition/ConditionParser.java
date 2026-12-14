@@ -63,7 +63,7 @@ public final class ConditionParser {
         "neoorigins:cooldown", "neoorigins:cover", "neoorigins:creative_flying",
         "neoorigins:creative_mode", "neoorigins:damage_name",
         "neoorigins:damage_tag", "neoorigins:damage_type", "neoorigins:daytime",
-        "neoorigins:dimension", "neoorigins:distance",
+        "neoorigins:delay", "neoorigins:dimension", "neoorigins:distance",
         "neoorigins:distance_from_coordinates", "neoorigins:enchantment",
         "neoorigins:entity_type", "neoorigins:equal", "neoorigins:equipped_item",
         "neoorigins:exists", "neoorigins:exposed_to_sky", "neoorigins:exposed_to_sun",
@@ -269,6 +269,27 @@ public final class ConditionParser {
         }
         EntityCondition inner = parse(json.getAsJsonObject("condition"), ctx);
         return player -> !inner.test(player);
+    }
+
+    /** delay: debounce the nested condition; see {@link DelayCondition}. */
+    static EntityCondition parseDelay(JsonObject json, String ctx) {
+        if (!json.has("condition") || !json.get("condition").isJsonObject()) {
+            return failClosed("neoorigins:delay", ctx, "missing required field 'condition'");
+        }
+        EntityCondition inner = parse(json.getAsJsonObject("condition"), ctx);
+        int onTicks = delayTicks(json, "delay_true_ticks", ctx);
+        int offTicks = delayTicks(json, "delay_false_ticks", ctx);
+        if (onTicks == 0 && offTicks == 0) return inner; // nothing to debounce
+        return new DelayCondition(inner, onTicks, offTicks);
+    }
+
+    private static int delayTicks(JsonObject json, String field, String ctx) {
+        int v = json.has(field) ? json.get(field).getAsInt() : 0;
+        if (v < 0) {
+            NeoOrigins.LOGGER.warn("[CompatB] delay in {}: {} is {}, using 0", ctx, field, v);
+            return 0;
+        }
+        return v;
     }
 
     /**
