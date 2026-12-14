@@ -75,8 +75,20 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
         String type,
         String backing,
         int textColor,
-        boolean textOutline
+        boolean textOutline,
+        boolean inverted
     ) implements PowerConfiguration {
+
+        /** A fill drawn as the value reads, not inverted. */
+        public Config(String powerId, int min, int max, int startValue, int regenRate, int regenInterval,
+                      EntityCondition regenCondition, EntityAction minAction, EntityAction maxAction,
+                      String label, int color, boolean hidden, String animated, int tint, int tintEnd,
+                      boolean alwaysShow, boolean dynamic, String type, String backing,
+                      int textColor, boolean textOutline) {
+            this(powerId, min, max, startValue, regenRate, regenInterval, regenCondition, minAction, maxAction,
+                label, color, hidden, animated, tint, tintEnd, alwaysShow, dynamic, type, backing,
+                textColor, textOutline, false);
+        }
 
         /** Default text styling: the stock grey label and readout, no outline. */
         public Config(String powerId, int min, int max, int startValue, int regenRate, int regenInterval,
@@ -91,7 +103,7 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
         /** This config stored under {@code id}, for a power registered in code. */
         public Config withPowerId(String id) {
             return new Config(id, min, max, startValue, regenRate, regenInterval, regenCondition, minAction, maxAction,
-                label, color, hidden, animated, tint, tintEnd, alwaysShow, dynamic, type, backing, textColor, textOutline);
+                label, color, hidden, animated, tint, tintEnd, alwaysShow, dynamic, type, backing, textColor, textOutline, inverted);
         }
 
         public static final Codec<Config> CODEC = new Codec<>() {
@@ -134,6 +146,7 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
                 boolean dynamic = false;
                 int textColor = CompatAttachments.ResourceMeta.DEFAULT_TEXT_COLOR;
                 boolean textOutline = false;
+                boolean inverted = false;
                 if (obj.has("hud_render") && obj.get("hud_render").isJsonObject()) {
                     JsonObject hud = obj.getAsJsonObject("hud_render");
                     if (hud.has("label")) label = hud.get("label").getAsString();
@@ -163,12 +176,14 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
                     // sits at max is then invisible, so authors can force it visible.
                     if (hud.has("always_render")) alwaysShow = hud.get("always_render").getAsBoolean();
                     if (hud.has("dynamic")) dynamic = hud.get("dynamic").getAsBoolean();
+                    // Apoli semantics: the drawn fill is 1 - fill; the value and visibility are unchanged.
+                    if (hud.has("inverted")) inverted = hud.get("inverted").getAsBoolean();
                 }
 
                 return DataResult.success(Pair.of(new Config(
                     powerId, min, max, startValue, regenRate, regenInterval,
                     regenCond, minAction, maxAction, label, color, hidden, animated, tint, tintEnd, alwaysShow, dynamic, t, backing,
-                    textColor, textOutline
+                    textColor, textOutline, inverted
                 ), ops.empty()));
             }
 
@@ -270,7 +285,8 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
         CompatAttachments.registerResourceMeta(key,
             new CompatAttachments.ResourceMeta(config.min(), config.max(), config.label(), config.color(),
                 config.hidden(), -1, -1, null, config.animated(), config.tint(), config.tintEnd(),
-                config.alwaysShow(), config.dynamic(), config.textColor(), config.textOutline()));
+                config.alwaysShow(), config.dynamic(), config.textColor(), config.textOutline(),
+                com.cyberday1.neoorigins.client.ResourceBarVisibility.NOT_COOLDOWN, config.inverted()));
     }
 
     /**
