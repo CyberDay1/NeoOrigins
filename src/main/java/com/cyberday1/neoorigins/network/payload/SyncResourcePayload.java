@@ -21,7 +21,17 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
     public record Entry(int value, int min, int max, String label, int color,
                         int barIndex, int iconIndex, String spriteLocation,
                         String animated, int tint, int tintEnd, boolean alwaysShow,
-                        boolean dynamic, int textColor, boolean textOutline, int cooldownReady) {
+                        boolean dynamic, int textColor, boolean textOutline, int cooldownReady,
+                        boolean inverted) {
+        /** A fill drawn as the value reads, not inverted. */
+        public Entry(int value, int min, int max, String label, int color,
+                     int barIndex, int iconIndex, String spriteLocation,
+                     String animated, int tint, int tintEnd, boolean alwaysShow,
+                     boolean dynamic, int textColor, boolean textOutline, int cooldownReady) {
+            this(value, min, max, label, color, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady, false);
+        }
+
         /** A resource bar, not a cooldown bar. */
         public Entry(int value, int min, int max, String label, int color,
                      int barIndex, int iconIndex, String spriteLocation,
@@ -68,6 +78,7 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
             buf.writeInt(e.getValue().textColor());
             buf.writeBoolean(e.getValue().textOutline());
             buf.writeByte(e.getValue().cooldownReady());
+            buf.writeBoolean(e.getValue().inverted());
         }
     }
 
@@ -92,7 +103,8 @@ public record SyncResourcePayload(Map<String, Entry> resources) implements Custo
             int textColor = buf.readInt();
             boolean textOutline = buf.readBoolean();
             int cooldownReady = buf.readByte();
-            map.put(key, new Entry(value, min, max, label, color, barIndex, iconIndex, spriteLocation, animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady));
+            boolean inverted = buf.readBoolean();
+            map.put(key, new Entry(value, min, max, label, color, barIndex, iconIndex, spriteLocation, animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady, inverted));
         }
         return new SyncResourcePayload(map);
     }

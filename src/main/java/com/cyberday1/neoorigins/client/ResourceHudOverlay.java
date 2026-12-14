@@ -165,7 +165,7 @@ public class ResourceHudOverlay {
         // bars; framed ones take the width of their frame.
         int barW = barWidth(res);
 
-        float frac = res.fraction();
+        float frac = res.drawnFraction();
         int fillW = Math.round(barW * frac);
 
         if (framed) {

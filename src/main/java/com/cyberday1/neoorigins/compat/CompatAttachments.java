@@ -199,14 +199,26 @@ public class CompatAttachments {
      * sprite indices into {@code neoorigins:textures/gui/resource_bar.png}; a
      * value of {@code -1} means "unset" (the HUD then draws a {@code color}-tinted
      * fill inside the bar frame instead of an Apoli sprite row).
+     *
+     * <p>{@code inverted} draws the fill as {@code 1 - fraction} (Apoli
+     * {@code hud_render.inverted}); visibility still reads the real value.
      */
     public record ResourceMeta(int min, int max, String label, int color, boolean hidden,
                                int barIndex, int iconIndex, String spriteLocation,
                                String animated, int tint, int tintEnd, boolean alwaysShow,
                                boolean dynamic, int textColor, boolean textOutline,
-                               int cooldownReady) {
+                               int cooldownReady, boolean inverted) {
         /** The HUD's label/readout colour when hud_render.text_color is not set. */
         public static final int DEFAULT_TEXT_COLOR = 0xFFCCCCCC;
+
+        /** A fill drawn as the value reads, not inverted. */
+        public ResourceMeta(int min, int max, String label, int color, boolean hidden,
+                            int barIndex, int iconIndex, String spriteLocation,
+                            String animated, int tint, int tintEnd, boolean alwaysShow,
+                            boolean dynamic, int textColor, boolean textOutline, int cooldownReady) {
+            this(min, max, label, color, hidden, barIndex, iconIndex, spriteLocation,
+                animated, tint, tintEnd, alwaysShow, dynamic, textColor, textOutline, cooldownReady, false);
+        }
 
         /**
          * A resource bar ({@code cooldownReady} 0, see
@@ -509,7 +521,7 @@ public class CompatAttachments {
                 meta.barIndex(), meta.iconIndex(),
                 meta.spriteLocation() == null ? "" : meta.spriteLocation(),
                 meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline(), meta.cooldownReady()));
+                meta.textColor(), meta.textOutline(), meta.cooldownReady(), meta.inverted()));
         }
         // Externally-backed bars (e.g. irons_spellbooks:mana) have no entry in
         // the ResourceState store — their value lives in the backing pool. Emit
@@ -532,7 +544,7 @@ public class CompatAttachments {
                 meta.barIndex(), meta.iconIndex(),
                 meta.spriteLocation() == null ? "" : meta.spriteLocation(),
                 meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline(), meta.cooldownReady()));
+                meta.textColor(), meta.textOutline(), meta.cooldownReady(), meta.inverted()));
         }
         return entries;
     }

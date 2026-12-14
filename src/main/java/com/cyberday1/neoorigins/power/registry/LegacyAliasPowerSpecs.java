@@ -566,7 +566,9 @@ public final class LegacyAliasPowerSpecs {
                    + "gating bar visibility), and the Apoli sprite fields sprite_location, "
                    + "bar_index and icon_index. With the block present, origins:/apace: draw the "
                    + "sprite bar (indices default 0); neoorigins:cooldown keeps the native bar "
-                   + "unless a sprite field is set. Omit for the native bar.")));
+                   + "unless a sprite field is set. inverted: true reverses the fill: origins:/apace: "
+                   + "bars fill up while the timer runs, as in Apoli, and drain when inverted; the "
+                   + "neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.")));
 
         defineLegacyCompat("action_on_death", List.of(
             new FieldSpec("entity_action", Kind.REF, false).ref("action.schema.json")
