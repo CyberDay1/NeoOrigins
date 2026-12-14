@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -733,6 +733,40 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:delay",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:delay",
+            "apace:delay",
+            "origins:delay",
+            "apoli:delay",
+            "apugli:delay"
+          ]
+        },
+        "condition": {
+          "description": "Nested condition to debounce.",
+          "$ref": "#"
+        },
+        "delay_true_ticks": {
+          "description": "Ticks the nested condition must pass before this turns true (default 0: at once).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "delay_false_ticks": {
+          "description": "Ticks this stays true after the nested condition stops passing (default 0: drops at once).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "condition"
       ]
     },
     {
@@ -3277,6 +3311,7 @@
               "apace:damage_tag",
               "apace:damage_type",
               "apace:daytime",
+              "apace:delay",
               "apace:dimension",
               "apace:distance",
               "apace:distance_from_coordinates",
@@ -3400,6 +3435,7 @@
               "apoli:damage_tag",
               "apoli:damage_type",
               "apoli:daytime",
+              "apoli:delay",
               "apoli:dimension",
               "apoli:distance",
               "apoli:distance_from_coordinates",
@@ -3523,6 +3559,7 @@
               "apugli:damage_tag",
               "apugli:damage_type",
               "apugli:daytime",
+              "apugli:delay",
               "apugli:dimension",
               "apugli:distance",
               "apugli:distance_from_coordinates",
@@ -3646,6 +3683,7 @@
               "neoorigins:damage_tag",
               "neoorigins:damage_type",
               "neoorigins:daytime",
+              "neoorigins:delay",
               "neoorigins:dimension",
               "neoorigins:distance",
               "neoorigins:distance_from_coordinates",
@@ -3769,6 +3807,7 @@
               "origins:damage_tag",
               "origins:damage_type",
               "origins:daytime",
+              "origins:delay",
               "origins:dimension",
               "origins:distance",
               "origins:distance_from_coordinates",
