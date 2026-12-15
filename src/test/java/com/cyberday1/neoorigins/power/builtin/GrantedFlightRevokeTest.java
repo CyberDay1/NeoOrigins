@@ -1,7 +1,9 @@
 package com.cyberday1.neoorigins.power.builtin;
 
+import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
+import com.cyberday1.neoorigins.compat.CompatWarningCollector;
 import com.cyberday1.neoorigins.compat.action.ActionParser;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
@@ -21,6 +23,11 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +40,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -272,5 +280,45 @@ class GrantedFlightRevokeTest {
             "{\"type\":\"neoorigins:grant_power\",\"power\":\"" + POOL + "\"}").getAsJsonObject(), "test").execute(sp);
         for (int i = 0; i < 10; i++) tick(sp);
         assertTrue(PowerFlight.hasAny(sp), "the flight did not come back once a charge was paid");
+    }
+
+    /**
+     * activate_power aimed at a keyless flight has nothing to activate. A pack can
+     * fire it every tick, so the warning comes once per power per reload.
+     */
+    @Test
+    void activatingAKeylessFlightWarnsOncePerReload() throws Exception {
+        load("\"toggleable\": false,");
+        ServerPlayer sp = player();
+        tick(sp);
+        PowerDataManager.INSTANCE.getPower(KEY).onActivated(sp);
+        tick(sp);
+
+        var logger = (org.apache.logging.log4j.core.Logger) LogManager.getLogger(NeoOrigins.class);
+        List<String> warnings = new CopyOnWriteArrayList<>();
+        AbstractAppender appender = new AbstractAppender("activate-power-warnings", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                String msg = event.getMessage().getFormattedMessage();
+                if (event.getLevel() == Level.WARN && msg.contains(FLY + "' has no activation entry point")) warnings.add(msg);
+            }
+        };
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            CompatWarningCollector.beginSession();
+            CompatWarningCollector.emitSummaryAndEndSession();
+            for (int i = 0; i < 20; i++) run("activate_power", sp);
+            assertEquals(1, warnings.size(), "20 calls before a reload: " + warnings);
+
+            CompatWarningCollector.beginSession();
+            CompatWarningCollector.emitSummaryAndEndSession();
+            for (int i = 0; i < 20; i++) run("activate_power", sp);
+            assertEquals(2, warnings.size(), "a reload should let it warn once more: " + warnings);
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+        assertTrue(PowerFlight.hasAny(sp), "activate_power switched a keyless flight off");
     }
 }
