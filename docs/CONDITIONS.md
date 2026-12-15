@@ -25,7 +25,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 
 **Common comparison fields:** most numeric conditions accept `"comparison"` (one of `==`, `!=`, `<`, `<=`, `>`, `>=`) and `"compare_to"` (number). Defaults to `">="` and `0` unless stated otherwise.
 
-**Item conditions**, the separate verb set that matches against an `ItemStack` (used inside `equipped_item` / `inventory` entity conditions, event-power `item_condition` filters, and `if_else` item actions), is documented on the [Item conditions](conditions/item.md) page.
+**Item conditions**, the separate verb set that matches against an `ItemStack` (used inside `equipped_item` / `inventory` entity conditions, event-power `item_condition` filters, and `if_else` item actions), is documented on the [Item conditions](conditions/item.md) page. **Block conditions**, which match one block position (every `block_condition` field), and the **fluid conditions** a `fluid` block condition nests, are on the [Block conditions](conditions/block.md) page.
 
 ---
 
@@ -35,6 +35,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 - <a id="entity-conditions"></a><a id="more-entity-conditions"></a>[Entity conditions](conditions/entity.md): Conditions on an entity, usually the player: environment, state, equipment, resources and powers.
 - <a id="context-aware-conditions"></a><a id="bientity-conditions"></a><a id="damage-conditions"></a>[Context, bientity & damage conditions](conditions/context.md): Conditions that need a dispatch context: the event in progress, a second entity, or a damage source. Outside that context they return false.
 - <a id="item-conditions"></a>[Item conditions](conditions/item.md): Conditions on an item stack, used by item filters such as `equipped_item`.
+- <a id="block-conditions"></a><a id="fluid-conditions"></a>[Block conditions](conditions/block.md): Conditions on one block position, used by `block_condition` fields such as `in_block` and `block_collision`, and the fluid conditions nested inside them.
 
 <div id="no-anchor-stub"></div>
 
@@ -172,3 +173,17 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsdurability"></a>[`neoorigins:durability`](conditions/item.md#neooriginsdurability) | [Item conditions](conditions/item.md) |
 | <a id="neooriginsconstant-item"></a>[`neoorigins:constant` (item)](conditions/item.md#neooriginsconstant-item) | [Item conditions](conditions/item.md) |
 | <a id="neooriginsand--neooriginsor--neooriginsnot-item"></a>[`neoorigins:and` / `neoorigins:or` / `neoorigins:not` (item)](conditions/item.md#neooriginsand--neooriginsor--neooriginsnot-item) | [Item conditions](conditions/item.md) |
+| <a id="neooriginsblock-block"></a>[`neoorigins:block` (block)](conditions/block.md#neooriginsblock) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsin_tag-block"></a>[`neoorigins:in_tag` (block)](conditions/block.md#neooriginsin_tag) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsfluid-block"></a>[`neoorigins:fluid` (block)](conditions/block.md#neooriginsfluid) | [Block conditions](conditions/block.md) |
+| <a id="neooriginslight_level-block"></a>[`neoorigins:light_level` (block)](conditions/block.md#neooriginslight_level) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsexposed_to_sky-block"></a>[`neoorigins:exposed_to_sky` (block)](conditions/block.md#neooriginsexposed_to_sky) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsmovement_blocking-block"></a>[`neoorigins:movement_blocking` (block)](conditions/block.md#neooriginsmovement_blocking) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsactive_beacon-block"></a>[`neoorigins:active_beacon` (block)](conditions/block.md#neooriginsactive_beacon) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsbonemealable-block"></a>[`neoorigins:bonemealable` (block)](conditions/block.md#neooriginsbonemealable) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsand--neooriginsor-block"></a>[`neoorigins:and` / `neoorigins:or` (block)](conditions/block.md#neooriginsand--neooriginsor) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsoffset-block"></a>[`neoorigins:offset` (block)](conditions/block.md#neooriginsoffset) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsblock_state-block"></a>[`neoorigins:block_state` (block)](conditions/block.md#neooriginsblock_state) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsheight-block"></a>[`neoorigins:height` (block)](conditions/block.md#neooriginsheight) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsadjacent-block"></a>[`neoorigins:adjacent` (block)](conditions/block.md#neooriginsadjacent) | [Block conditions](conditions/block.md) |
+| <a id="fluid-condition-types"></a>[Fluid conditions](conditions/block.md#fluid-conditions) (`in_tag`, `fluid`, `empty`, `still`, `constant`, `and`/`or`) | [Block conditions](conditions/block.md) |
