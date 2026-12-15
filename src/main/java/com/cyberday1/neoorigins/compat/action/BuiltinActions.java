@@ -2675,8 +2675,7 @@ public final class BuiltinActions {
                             holder.onActivated(player);
                         } else if (!com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry
                                 .activateByPowerId(player, pid)) {
-                            NeoOrigins.LOGGER.warn(
-                                "[CompatB] activate_power: power '{}' has no activation entry point (not an active power)", pid);
+                            com.cyberday1.neoorigins.compat.CompatWarningCollector.recordActivateNoEntryPoint(pid.toString());
                         }
                     } finally {
                         inFlight.remove(pid);
