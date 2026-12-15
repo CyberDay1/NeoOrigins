@@ -357,6 +357,8 @@ public final class BuiltinPowers {
         define("creative_flight",          CreativeFlightPower.class,         List.of(
             new FieldSpec("condition", Kind.REF, false).ref("condition.schema.json")
                 .doc("Optional EntityCondition gating the flight, re-tested every tick: while it fails the ability is stripped, so a player already airborne falls. Omit for unconditional flight."),
+            new FieldSpec("toggleable", Kind.BOOLEAN, false)
+                .def(true).doc("When true the power binds a keybind that switches the flight on/off. When false it takes no keybind slot and cannot be switched off: the player can fly whenever they hold the power, e.g. for a short burst granted by another power. Upkeep still applies; a charge it can't pay grounds the player until a later one is paid (default true)."),
             ENABLED_SPEC, TOGGLE_ICON_SPEC, ALWAYS_SHOW_ICON_SPEC));
         define("ignore_water",             IgnoreWaterPower.class,            List.of());
         // ignore_fluid: generalised successor to ignore_water. Both keys take a

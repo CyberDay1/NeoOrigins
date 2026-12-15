@@ -15,8 +15,14 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
     @Override
     public final boolean isActivePower() { return true; }
 
+    /** A config with no toggle ({@link #hasToggle} false) takes no skill slot. */
+    @Override
+    public boolean isActivePower(C config) { return hasToggle(config); }
+
     @Override
     public final void onActivated(ServerPlayer player, C config) {
+        // No key to switch it back on, so activate_power must not switch it off.
+        if (!hasToggle(config)) return;
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         String key = getToggleKey(config);
         String legacy = getLegacyToggleKey(config);
@@ -67,10 +73,19 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
         if (isToggledOff(player, config)) return;
         if (chargesUpkeep(config)) {
             Identifier id = PowerHolder.currentDispatchId();
-            PowerUpkeep.Verdict verdict = PowerUpkeep.tick(player, id, PowerUpkeep.forPower(id), true);
-            if (verdict == PowerUpkeep.Verdict.SHUT_OFF) {
-                shutOffForUpkeep(player, config);
-                return;
+            PowerUpkeep.Verdict verdict = PowerUpkeep.tick(player, id, PowerUpkeep.forPower(id), hasToggle(config));
+            switch (verdict) {
+                case SHUT_OFF -> {
+                    shutOffForUpkeep(player, config);
+                    return;
+                }
+                // No toggle to switch off: the effect lapses until a charge is paid.
+                case LAPSED -> {
+                    removeEffect(player, config);
+                    return;
+                }
+                case SUSPENDED -> { return; }
+                default -> { }
             }
         }
         tickEffect(player, config);
@@ -95,6 +110,7 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
         if (!GATED.isEmpty()) GATED.remove(gateKey(player));
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         data.setPowerToggledOff(getToggleKey(config), getLegacyToggleKey(config), false);
+        PowerUpkeep.clearLapse(player, PowerHolder.currentDispatchId());
         removeEffect(player, config);
     }
 
@@ -122,6 +138,7 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
      * anything.
      */
     public boolean isToggledOff(ServerPlayer player, C config, Identifier id) {
+        if (!hasToggle(config)) return false;
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         return data.isPowerToggledOff(toggleKeyFor(id, config), getLegacyToggleKey(config));
     }
@@ -142,7 +159,7 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
      * mid-transformation. Returns true if the toggle was on and is now off.
      */
     public boolean forceOff(ServerPlayer player, C config) {
-        if (isToggledOff(player, config)) return false;
+        if (!hasToggle(config) || isToggledOff(player, config)) return false;
         setToggledOff(player, config, true);
         removeEffect(player, config);
         return true;
@@ -183,6 +200,7 @@ public abstract class AbstractTogglePower<C extends PowerConfiguration> extends 
     @Override
     public final String legacyToggleKey(C config) { return getLegacyToggleKey(config); }
 
+    /** False for a config authored with no toggle: always on, no key. */
     @Override
     public boolean hasToggle(C config) { return true; }
 }
