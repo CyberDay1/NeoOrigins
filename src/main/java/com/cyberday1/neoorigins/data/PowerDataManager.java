@@ -452,7 +452,10 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         JsonObject configJson = json.deepCopy();
         configJson.remove("name");
         configJson.remove("description");
-        configJson.remove("hidden");
+        // Keep "hidden": the PowerHolder reads it above from `json` for the
+        // origin menu, and neoorigins:resource reads it again from its config
+        // to hide the HUD bar. Stripping it here left a hidden resource bar
+        // synced and drawn. Other power codecs ignore the extra key.
         configJson.remove("power_condition");
         configJson.remove("power_condition_mode");
         if (aliasedCondition) {
