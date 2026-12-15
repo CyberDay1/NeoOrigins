@@ -184,7 +184,7 @@ Iterates every living entity within the radius and runs `entity_action` against 
 | `entity_condition` | condition | no | always-true | Target filter; entity-general conditions filter mobs + players (see above) |
 | `bientity_condition` | bientity condition | no | always-true | Apoli form: filter evaluated as (caster, affected entity) |
 | `block_action` | action | no | — | Block fan-out (see below): runs at every block position in radius, each published as the context block |
-| `block_condition` | block condition | no | matches all | Filter for the block fan-out: only positions matching it run `block_action`. Only used with `block_action` |
+| `block_condition` | [block condition](../conditions/block.md) | no | matches all | Filter for the block fan-out: only positions matching it run `block_action`. Only used with `block_action` |
 
 **Apoli `bientity_action` form.** Apoli's own `area_of_effect` names its per-target action `bientity_action` and its filter `bientity_condition`, both taking the (actor, target) pair, usually wrapped in `target_action` / `target_condition`. Both spellings are accepted. Two defaults differ between the forms: the caster is included by default with `entity_action` (long-standing behaviour) but **excluded** by default with `bientity_action`, matching Apoli. Otherwise a cone attack damages the player who cast it. A `bientity_condition` that cannot be evaluated against a non-player entity skips the entity fan-out entirely and is reported in the compat summary, since silently dropping an *exclusion* filter would hit bystanders it was written to spare.
 
