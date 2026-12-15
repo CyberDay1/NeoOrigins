@@ -1096,6 +1096,29 @@ True when the column directly above the player contains a non-air block within `
 |---|---|---|---|---|
 | `distance` | int | no | `8` | How many blocks above the player to scan (minimum 1) |
 
+For the same check looking down, see [`neoorigins:close_to_ground`](#neooriginsclose_to_ground).
+
+## `neoorigins:close_to_ground`
+
+True when the column directly below the player holds ground within `distance` blocks: a block with a collision shape, the kind you can stand on. The downward twin of [`neoorigins:cover`](#neooriginscover-alias-neooriginscovered_by_block). The block the feet are in counts too, so standing on soul sand, mud or a slab is close to ground at any distance. Grass, flowers and other blocks you walk through do not count, and neither does a fluid unless `include_fluid` is set.
+
+`distance` counts whole blocks below the feet block: `1` is "standing on something, or hovering less than a block above it". Values below 1 are read as 1. Only the player's own column is scanned, as `cover` does, so a player hanging over the edge of a ledge can read as far from the ground.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `distance` | int | no | `8` | How many blocks below the feet block to scan (minimum 1) |
+| `include_fluid` | boolean | no | `false` | When true, any fluid also counts as ground: water, lava, a modded fluid or a waterlogged block |
+
+**Example: creative flight only near the ground** (a flight ceiling 6 blocks up)
+```json
+{ "type": "neoorigins:close_to_ground", "distance": 6 }
+```
+
+**Example: slow falling once the ground or a lake is close**
+```json
+{ "type": "neoorigins:close_to_ground", "distance": 4, "include_fluid": true }
+```
+
 ## `neoorigins:near_block`
 
 **Alias:** `neoorigins:block_in_radius`

@@ -59,7 +59,8 @@ public final class ConditionParser {
         "neoorigins:biome", "neoorigins:block", "neoorigins:block_collision",
         "neoorigins:body_temperature",
         "neoorigins:brightness", "neoorigins:can_see", "neoorigins:climbing",
-        "neoorigins:climbing_gate", "neoorigins:collided_horizontally",
+        "neoorigins:climbing_gate", "neoorigins:close_to_ground",
+        "neoorigins:collided_horizontally",
         "neoorigins:command", "neoorigins:config_flag", "neoorigins:constant",
         "neoorigins:cooldown", "neoorigins:cover", "neoorigins:creative_flying",
         "neoorigins:creative_mode", "neoorigins:damage_name",
@@ -235,6 +236,32 @@ public final class ConditionParser {
             }
             return false;
         };
+    }
+
+    /**
+     * close_to_ground: the downward twin of {@link #parseCovered}. True when the
+     * column under the player holds a block with a collision shape within
+     * {@code distance} (default 8, min 1) blocks below the feet block, the feet
+     * block itself included (soul sand, slabs). {@code include_fluid} also counts
+     * any fluid. Scans the player's own column only, as cover does.
+     */
+    static EntityCondition parseCloseToGround(JsonObject json) {
+        int distance = Math.max(1, json.has("distance") ? json.get("distance").getAsInt() : 8);
+        boolean includeFluid = json.has("include_fluid") && json.get("include_fluid").getAsBoolean();
+        return p -> isCloseToGround(p.level(), p.blockPosition(), distance, includeFluid);
+    }
+
+    static boolean isCloseToGround(Level level, BlockPos feet, int distance, boolean includeFluid) {
+        int bottom = Math.max(level.getMinY(), feet.getY() - distance);
+        var cursor = new BlockPos.MutableBlockPos(feet.getX(), feet.getY(), feet.getZ());
+        for (int y = feet.getY(); y >= bottom; y--) {
+            cursor.setY(y);
+            var state = level.getBlockState(cursor);
+            if (state.isAir()) continue;
+            if (includeFluid && !state.getFluidState().isEmpty()) return true;
+            if (!state.getCollisionShape(level, cursor).isEmpty()) return true;
+        }
+        return false;
     }
 
     static EntityCondition parseAnd(JsonObject json, String ctx) {
