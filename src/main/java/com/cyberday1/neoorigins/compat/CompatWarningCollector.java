@@ -44,6 +44,9 @@ public final class CompatWarningCollector {
     // out of a session. Cleared at the start of each reload.
     private static final Set<String> ITEM_ACTION_WARNED    = ConcurrentHashMap.newKeySet();
     private static final Set<String> ITEM_CONDITION_WARNED = ConcurrentHashMap.newKeySet();
+    // activate_power targets with no activation entry point, already warned about.
+    // Fired at run time, often every tick, so one WARN per power per reload.
+    private static final Set<String> ACTIVATE_NO_ENTRY_WARNED = ConcurrentHashMap.newKeySet();
 
     // Single-counter categories
     private static final AtomicInteger ITEM_ACTION_PARSE_ERRORS    = new AtomicInteger();
@@ -63,6 +66,7 @@ public final class CompatWarningCollector {
         MODIFIER_DEFAULTED.clear();
         ITEM_ACTION_WARNED.clear();
         ITEM_CONDITION_WARNED.clear();
+        ACTIVATE_NO_ENTRY_WARNED.clear();
         ITEM_ACTION_PARSE_ERRORS.set(0);
         ITEM_CONDITION_PARSE_ERRORS.set(0);
         MODIFIER_PARSE_ERRORS.set(0);
@@ -104,6 +108,15 @@ public final class CompatWarningCollector {
             NeoOrigins.LOGGER.warn("[CompatB] item_action type '{}' is not supported; it does nothing", type);
         } else {
             NeoOrigins.LOGGER.debug("[CompatB] item_action unsupported type '{}' — no-op", type);
+        }
+    }
+
+    public static void recordActivateNoEntryPoint(String powerId) {
+        if (ACTIVATE_NO_ENTRY_WARNED.add(powerId)) {
+            NeoOrigins.LOGGER.warn(
+                "[CompatB] activate_power: power '{}' has no activation entry point (not an active power)", powerId);
+        } else {
+            NeoOrigins.LOGGER.debug("[CompatB] activate_power: '{}' has no activation entry point — no-op", powerId);
         }
     }
 
