@@ -98,11 +98,28 @@ class LoaderBlockPredicateLeavesTest {
         }
     }
 
-    /** An unreadable {@code fluid} keeps this compiler's fail-open convention, with a warning. */
+    /** An unreadable {@code fluid_condition} keeps this compiler's fail-open convention, with a warning. */
     @Test
     void anUnreadableFluidFailsOpenLikeEveryOtherUnreadableLeafHere() {
-        var pred = compile("{\"type\": \"origins:fluid\"}");
+        var pred = compile("{\"type\": \"origins:fluid\", \"fluid_condition\": {\"type\": \"origins:not_a_fluid_verb\"}}");
         assertTrue(pred.test(playerAt(OTHER), POS));
         assertTrue(pred.test(playerAt(MATCHING), POS));
+    }
+
+    /**
+     * #180: no {@code fluid_condition} (or {@code {}}) means any fluid, the same
+     * answer the in_block compiler gives. It used to match every block here, so
+     * block_collision with a bare fluid was always true.
+     */
+    @Test
+    void aFluidWithoutAFluidConditionMatchesAnyFluid() {
+        for (String json : new String[] {
+                "{\"type\": \"neoorigins:fluid\"}",
+                "{\"type\": \"neoorigins:fluid\", \"fluid_condition\": {}}"}) {
+            var pred = compile(json);
+            assertTrue(pred.test(playerAt(MATCHING), POS), json + " missed water");
+            assertTrue(pred.test(playerAt(new Spot(Fluids.LAVA, 0, false, false)), POS), json + " missed lava");
+            assertFalse(pred.test(playerAt(OTHER), POS), json + " matched a dry block");
+        }
     }
 }
