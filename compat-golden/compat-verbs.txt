@@ -103,7 +103,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (114)
+[condition] (115)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -119,6 +119,7 @@
   neoorigins:can_see
   neoorigins:climbing
   neoorigins:climbing_gate
+  neoorigins:close_to_ground
   neoorigins:collided_horizontally
   neoorigins:command
   neoorigins:config_flag
@@ -455,7 +456,7 @@ neoorigins:ultimine	fields={}
 neoorigins:ender_gaze_immunity	fields={}
 neoorigins:xeno_passive	fields={}
 neoorigins:flight	fields={always_show_icon,cooldown_icon,hunger_cost,render_elytra,resource_cost,resource_cost_amount,texture_location,toggle_messages,upkeep_condition,upkeep_interval}
-neoorigins:creative_flight	fields={always_show_icon,condition,cooldown_icon,enabled,hunger_cost,resource_cost,resource_cost_amount,toggle_messages,upkeep_condition,upkeep_interval}
+neoorigins:creative_flight	fields={always_show_icon,condition,cooldown_icon,enabled,hunger_cost,resource_cost,resource_cost_amount,toggle_messages,toggleable,upkeep_condition,upkeep_interval}
 neoorigins:ignore_water	fields={}
 neoorigins:ignore_fluid	fields={fluid,fluids,mode}
 neoorigins:natural_glide	fields={render_elytra,texture_location}

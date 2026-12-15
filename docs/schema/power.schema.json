@@ -3511,6 +3511,11 @@
             }
           ]
         },
+        "toggleable": {
+          "description": "When true the power binds a keybind that switches the flight on/off. When false it takes no keybind slot and cannot be switched off: the player can fly whenever they hold the power, e.g. for a short burst granted by another power. Upkeep still applies; a charge it can't pay grounds the player until a later one is paid (default true).",
+          "type": "boolean",
+          "default": true
+        },
         "enabled": {
           "description": "Kill switch for this power: when false the power stays attached to the origin but does nothing (no effects, no flight, no periodic action). Absent or true = active. Primarily written by the power_overrides config so a server admin can disable one power of an origin without editing the origin, but a datapack may set it directly.",
           "type": "boolean",

@@ -259,7 +259,7 @@
           ]
         },
         "fluid_condition": {
-          "description": "Condition on the fluid at the tested position. Types: `in_tag` (with `tag`), `fluid` (with `fluid`/`id`), `empty`, `still`, `constant` (with `value`), and `and`/`or` over `conditions[]`. Every node also honours `inverted`.",
+          "description": "Condition on the fluid at the tested position; absent or {} matches any fluid. Types: `in_tag` (with `tag`), `fluid` (with `fluid`/`id`), `empty`, `still`, `constant` (with `value`), and `and`/`or` (aliases `all_of`/`any_of`) over `conditions[]`. Every node also honours `inverted`.",
           "type": "object"
         },
         "inverted": {
@@ -269,8 +269,7 @@
         }
       },
       "required": [
-        "type",
-        "fluid_condition"
+        "type"
       ]
     },
     {
