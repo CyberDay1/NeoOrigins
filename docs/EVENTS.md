@@ -61,7 +61,7 @@ all pass, `item_action` runs first and `entity_action` second. The
 works for `block_break` and `block_place` (the NeoForge `BlockEvent`) and for
 `block_use` and `bonemeal` (`BlockInteractContext`). On any other event there
 is no position to read and the gate **fails closed**: the action never runs.
-The value is a block condition compiled by the same block-condition compiler
+The value is a [block condition](conditions/block.md) compiled by the same block-condition compiler
 Apoli-format packs use (`and` / `or` combinators, `offset`, `block_state`,
 `height`, `adjacent`, and a leaf matching a `block` / `id` / `tag` field),
 e.g. `{ "type": "neoorigins:block", "id": "minecraft:stone" }`. An
