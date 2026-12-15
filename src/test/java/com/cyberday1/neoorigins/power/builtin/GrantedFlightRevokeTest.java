@@ -5,6 +5,8 @@ import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.compat.action.ActionParser;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.network.payload.SyncCooldownPayload;
+import com.cyberday1.neoorigins.network.payload.SyncOriginsPayload;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.power.util.PowerFlight;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
@@ -179,6 +181,28 @@ class GrantedFlightRevokeTest {
         assertFalse(sp.mayFly(), "the player could still fly after the power was revoked");
         for (int i = 0; i < 40; i++) tick(sp);
         assertFalse(sp.mayFly(), "flight came back after the revoke");
+    }
+
+    @Test
+    void revokingAGrantedPowerResendsTheRunningCooldown() throws Exception {
+        load("");
+        ServerPlayer sp = player();
+        int start = sp.tickCount + 1;
+        flyUntilRevoked(sp);
+
+        // The revoke's full sync makes the client drop every cooldown, so a running one
+        // must be sent again after it.
+        int clear = -1;
+        for (int i = 0; i < sent.size(); i++) if (sent.get(i) instanceof SyncOriginsPayload) clear = i;
+        assertTrue(clear >= 0, "the revoke sent no full sync");
+        int slot = ActiveOriginService.activePowers(sp).stream().map(PowerHolder::id).toList().indexOf(KEY);
+        SyncCooldownPayload resent = null;
+        for (var p : sent.subList(clear, sent.size())) {
+            if (p instanceof SyncCooldownPayload c && c.slot() == slot) resent = c;
+        }
+        assertTrue(resent != null, "the key's cooldown was not resent after the revoke cleared it");
+        assertEquals(400, resent.totalTicks());
+        assertEquals(400 - (sp.tickCount - start), resent.remainingTicks(), 1);
     }
 
     private static void run(String verb, ServerPlayer sp) {

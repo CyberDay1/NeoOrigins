@@ -34,6 +34,14 @@ public final class PowerHolder<C extends PowerConfiguration> {
     /** The holder whose callback is running, or null outside one. Lets a type reach its own power_condition. */
     public static PowerHolder<?> currentDispatchHolder() { return CURRENT_DISPATCH.get(); }
 
+    /** Runs {@code body} as this power, so a type method that reads {@link #currentDispatchId()} sees this id. */
+    public <T> T asDispatch(java.util.function.Supplier<T> body) {
+        PowerHolder<?> prev = CURRENT_DISPATCH.get();
+        CURRENT_DISPATCH.set(this);
+        try { return body.get(); }
+        finally { CURRENT_DISPATCH.set(prev); }
+    }
+
     /** Condition mode for the top-level power condition gate. */
     public enum ConditionMode {
         /** Power is blocked when the condition is true (default). */
