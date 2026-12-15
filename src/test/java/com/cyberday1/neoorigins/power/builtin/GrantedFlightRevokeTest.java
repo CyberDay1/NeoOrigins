@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.power.builtin;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.compat.action.ActionParser;
+import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.network.payload.SyncCooldownPayload;
@@ -210,6 +211,10 @@ class GrantedFlightRevokeTest {
             "{\"type\":\"neoorigins:" + verb + "\",\"power\":\"" + FLY + "\"}").getAsJsonObject(), "test").execute(sp);
     }
 
+    private static boolean powerActive(ServerPlayer sp) {
+        return ConditionParser.parse(JsonParser.parseString(
+            "{\"type\":\"neoorigins:power_active\",\"power\":\"" + FLY + "\"}").getAsJsonObject(), "test").test(sp);
+    }
 
     @Test
     void aRegrantedFlightStartsSwitchedOn() throws Exception {
@@ -228,4 +233,44 @@ class GrantedFlightRevokeTest {
         assertTrue(PowerFlight.hasAny(sp), "a re-granted flight kept the off state of the one revoked");
     }
 
+    @Test
+    void aKeylessFlightTakesNoSlotAndStillRunsOutOfPool() throws Exception {
+        load("\"toggleable\": false,");
+        ServerPlayer sp = player();
+        tick(sp);
+        PowerDataManager.INSTANCE.getPower(KEY).onActivated(sp);
+        tick(sp);
+        assertTrue(PowerFlight.hasAny(sp), "a keyless flight should fly as soon as it is granted");
+        assertFalse(ActiveOriginService.activePowers(sp).stream().anyMatch(h -> h.id().equals(FLY)),
+            "a keyless flight took a skill slot");
+
+        // Pressing nothing can switch it off: activate_power and a stray keypress are ignored.
+        PowerDataManager.INSTANCE.getPower(FLY).onActivated(sp);
+        tick(sp);
+        assertTrue(PowerFlight.hasAny(sp), "activating a keyless flight switched it off");
+        assertTrue(powerActive(sp), "power_active read a held keyless flight as off");
+
+        int ticks = 0;
+        while (holds(sp, FLY) && ticks < 400) {
+            tick(sp);
+            ticks++;
+        }
+        assertFalse(holds(sp, FLY), "the keyless flight never paid its upkeep down to empty");
+        assertFalse(PowerFlight.hasAny(sp));
+    }
+
+    @Test
+    void aKeylessFlightThatCannotPayGroundsThePlayerUntilItCan() throws Exception {
+        load("\"toggleable\": false,");
+        ServerPlayer sp = player();
+        run("grant_power", sp);   // the flight alone: no pool to pay from
+        for (int i = 0; i < 10; i++) tick(sp);
+        assertFalse(PowerFlight.hasAny(sp), "a keyless flight flew without paying its upkeep");
+        assertTrue(holds(sp, FLY), "a missed charge must not take the power away");
+
+        ActionParser.parse(JsonParser.parseString(
+            "{\"type\":\"neoorigins:grant_power\",\"power\":\"" + POOL + "\"}").getAsJsonObject(), "test").execute(sp);
+        for (int i = 0; i < 10; i++) tick(sp);
+        assertTrue(PowerFlight.hasAny(sp), "the flight did not come back once a charge was paid");
+    }
 }
