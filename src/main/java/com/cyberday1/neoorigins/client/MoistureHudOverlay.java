@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 
 /**
  * Renders the Slime moisture bar on the HUD, positioned above the hotbar
@@ -33,7 +33,7 @@ public class MoistureHudOverlay {
     private static final int LABEL_COLOR = 0xFFCCCCCC;
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    public static void onRenderGui(RenderHudEvent.Post event) {
         if (!ClientMoistureState.isActive()) return;
 
         Minecraft mc = Minecraft.getInstance();

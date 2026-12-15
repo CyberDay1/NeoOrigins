@@ -60,7 +60,7 @@ class ModifyFoodNutritionResolveTest {
         TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("minecraft", "fishes"));
 
     @BeforeAll
-    static void bootstrap() {
+    static void bootstrap() throws ReflectiveOperationException {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Item tags come from a datapack, which a bootstrapped-only harness never
@@ -72,13 +72,18 @@ class ModifyFoodNutritionResolveTest {
         // is typed as the DefaultedRegistry interface, which does not declare bindTags
         // (it lives on the MappedRegistry implementation), and MappedRegistry.bindTags
         // now opens with a validateWrite() that throws once the registry is frozen,
-        // which Bootstrap.bootStrap() leaves it. So: unfreeze without clearing the
-        // tags vanilla already bound, bind ours, then freeze again. The re-freeze is
+        // which Bootstrap.bootStrap() leaves it. So: unfreeze, bind ours, then
+        // freeze again. The re-freeze is
         // load-bearing rather than tidiness, because it is freeze() that calls
         // refreshTagsInHolders() and so pushes the tag down onto the item holders that
         // ItemStack.is(TagKey) actually consults.
         MappedRegistry<Item> items = (MappedRegistry<Item>) BuiltInRegistries.ITEM;
-        items.unfreeze(false);
+        // Protected as of NeoForge 26.4.0.33, whose freeze() also skips the holder
+        // refresh while tags are still bound: clear the bound view (frozenTags, and
+        // with it vanilla's tags, survives) so freeze() rebuilds it with ours.
+        var unfreeze = MappedRegistry.class.getDeclaredMethod("unfreeze", boolean.class);
+        unfreeze.setAccessible(true);
+        unfreeze.invoke(items, true);
         items.bindTags(Map.of(FISHES, List.of(holder(Items.COD), holder(Items.SALMON))));
         items.freeze();
 

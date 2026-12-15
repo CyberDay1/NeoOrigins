@@ -29,7 +29,14 @@ public final class BlockEditLevel {
     public int writes;
 
     public BlockEditLevel() {
-        level.capturedBlockSnapshots = new ArrayList<>();
+        // Final as of NeoForge 26.4.0.9, and a mock skips field initialisers.
+        try {
+            var f = Level.class.getDeclaredField("capturedBlockSnapshots");
+            f.setAccessible(true);
+            f.set(level, new ArrayList<BlockSnapshot>());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
         Mockito.when(level.getBlockState(Mockito.any(BlockPos.class)))
             .thenAnswer(inv -> at(inv.getArgument(0)));

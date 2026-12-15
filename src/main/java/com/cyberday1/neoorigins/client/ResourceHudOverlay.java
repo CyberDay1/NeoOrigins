@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 
 /**
  * Renders resource bars on the HUD for origins that declare resources
@@ -103,7 +103,7 @@ public class ResourceHudOverlay {
     }
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    public static void onRenderGui(RenderHudEvent.Post event) {
         if (ContentTogglesConfig.isResourceBarsDisabled()) return;
         var resources = ClientResourceState.getResources();
         if (resources.isEmpty()) return;

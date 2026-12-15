@@ -233,7 +233,6 @@ public class QualityEquipmentPower extends PowerType<QualityEquipmentPower.Confi
     static EquipmentSlot armorSlot(ItemStack stack) {
         Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
         EquipmentSlot slot = equippable != null ? equippable.slot() : null;
-        if (slot == null || !isArmorSlot(slot)) slot = stack.getEquipmentSlot();
         if (slot == null || !isArmorSlot(slot)) {
             if (stack.is(ItemTags.HEAD_ARMOR)) slot = EquipmentSlot.HEAD;
             else if (stack.is(ItemTags.CHEST_ARMOR)) slot = EquipmentSlot.CHEST;

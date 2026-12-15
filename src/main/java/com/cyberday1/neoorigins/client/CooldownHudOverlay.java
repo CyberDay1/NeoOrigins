@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.util.ArrayList;
@@ -157,7 +157,7 @@ public class CooldownHudOverlay {
     }
 
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    public static void onRenderGui(RenderHudEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden) return;
         // The HUD editor draws its own live cluster while open.
@@ -212,7 +212,7 @@ public class CooldownHudOverlay {
      * Hover tooltips for the HUD cluster while any screen overlays it (e.g.
      * chat). Rendered from {@code ScreenEvent.Render.Post} — not the HUD pass —
      * for two reasons: the event hands us properly gui-scaled mouse
-     * coordinates, and anything drawn during {@code RenderGuiEvent} is painted
+     * coordinates, and anything drawn during {@code RenderHudEvent} is painted
      * over by the screen that renders after it (the tooltip used to vanish
      * under the screen layer). The HUD editor draws its own cluster + tooltip.
      */

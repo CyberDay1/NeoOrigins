@@ -12,7 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ExtractBlockScreenEffectEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -49,7 +49,7 @@ public final class VisualEffectsHandler {
     // ---- Overlay ----
 
     @SubscribeEvent
-    public static void onRenderGuiOverlay(RenderGuiEvent.Post event) {
+    public static void onRenderGuiOverlay(RenderHudEvent.Post event) {
         String data = findCapabilityData("overlay");
         if (data == null) return;
 
