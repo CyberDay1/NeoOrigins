@@ -4932,7 +4932,7 @@
 
   neoorigins:creative_flight
     Active | Shipped powers: 2 | CreativeFlightPower
-    Fields: always_show_icon, condition, cooldown_icon, enabled
+    Fields: always_show_icon, condition, cooldown_icon, enabled, toggleable
     (hand-written parser: the keys it read from an empty object and from 2
     shipped powers; a branch those never reach may read more)
 
