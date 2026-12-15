@@ -792,6 +792,14 @@ public final class BuiltinConditions {
             (json, ctx) -> ConditionParser.parseCovered(json),
             List.of(new FieldSpec("distance", FormFieldSpec.Kind.INTEGER, false).def(8)
                 .doc("How many blocks above the player to scan for a non-air block (default 8, min 1).")));
+        // close_to_ground — cover's downward twin: a collision-bearing block (or,
+        // with include_fluid, any fluid) within `distance` blocks below the player.
+        define("close_to_ground",
+            (json, ctx) -> ConditionParser.parseCloseToGround(json),
+            List.of(new FieldSpec("distance", FormFieldSpec.Kind.INTEGER, false).def(8)
+                        .doc("How many blocks below the player's feet to scan for ground (default 8, min 1). The block the feet are in also counts."),
+                    new FieldSpec("include_fluid", FormFieldSpec.Kind.BOOLEAN, false).def(false)
+                        .doc("When true, any fluid (water, lava, modded fluids, waterlogged blocks) also counts as ground.")));
         // near_block / block_in_radius — count matching blocks within radius and
         // compare against compare_to (Apoli defaults ">=" 1 = any match).
         // `block_in_radius` is a true synonym (absent from KNOWN_TYPES) → alias.
