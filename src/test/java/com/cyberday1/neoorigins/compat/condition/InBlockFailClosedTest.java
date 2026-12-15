@@ -283,6 +283,35 @@ class InBlockFailClosedTest {
         assertFalse(cond.test(standingIn(Blocks.STONE, Fluids.LAVA)));
     }
 
+    /**
+     * #180: a {@code fluid} with no {@code fluid_condition}, or an empty one,
+     * means any fluid. It used to fail closed and never match.
+     */
+    @Test
+    void fluidWithoutAFluidConditionMatchesAnyFluid() {
+        for (String fluid : new String[] {
+                "{ \"type\": \"neoorigins:fluid\" }",
+                "{ \"type\": \"neoorigins:fluid\", \"fluid_condition\": {} }"}) {
+            EntityCondition cond = ConditionParser.parse(obj(
+                "{ \"type\": \"neoorigins:in_block\", \"block_condition\": " + fluid + " }"), "any-fluid");
+            assertTrue(cond.test(standingInAWaterloggedSlab()), fluid + " missed water");
+            assertTrue(cond.test(standingIn(Blocks.LAVA, Fluids.LAVA)), fluid + " missed lava");
+            assertFalse(cond.test(standingInDryStone()), fluid + " matched a dry block");
+            assertFalse(cond.test(standingIn(Blocks.AIR, Fluids.EMPTY)), fluid + " matched air");
+        }
+    }
+
+    /** The inverted any-fluid node is "no fluid here". */
+    @Test
+    void invertedAnyFluidMatchesOnlyDryBlocks() {
+        EntityCondition cond = ConditionParser.parse(obj("""
+            { "type": "neoorigins:in_block",
+              "block_condition": { "type": "neoorigins:fluid", "inverted": true } }
+            """), "no-fluid");
+        assertFalse(cond.test(standingInAWaterloggedSlab()));
+        assertTrue(cond.test(standingInDryStone()));
+    }
+
     /** An unreadable fluid_condition fails the whole block condition closed. */
     @Test
     void anUnknownFluidConditionTypeMatchesNothing() {

@@ -103,7 +103,7 @@ The 2.0 generic event hook: fires an action and/or applies a float modifier when
 |---|---|---|
 | `block` | `block` (or legacy `id`) | The block is exactly that id. |
 | `in_tag` | `tag` | The block is in that block tag (leading `#` optional). |
-| `fluid` | `fluid_condition` | The fluid occupying the position matches `fluid_condition`, so a waterlogged slab reads as water. |
+| `fluid` | `fluid_condition` (optional) | The fluid occupying the position matches `fluid_condition`, so a waterlogged slab reads as water. Without `fluid_condition` (or with `{}`) any fluid matches: water, lava or a modded fluid. |
 | `light_level` | `comparison` (default `>=`), `compare_to` (default `0`), `light_type` (`sky` or `block`; unset reads the combined light) | The light at the position compares true. |
 | `exposed_to_sky` | none | Nothing above the position blocks the sky. |
 | `movement_blocking` | none | The block stops movement. A torch or tall grass does not. |
