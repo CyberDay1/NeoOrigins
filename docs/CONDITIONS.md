@@ -215,6 +215,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsclimbing_gate"></a>[`neoorigins:climbing_gate`](conditions/entity.md#neooriginsclimbing_gate) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsout_of_combat"></a>[`neoorigins:out_of_combat`](conditions/entity.md#neooriginsout_of_combat) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginscover-alias-neooriginscovered_by_block"></a>[`neoorigins:cover` (alias `neoorigins:covered_by_block`)](conditions/entity.md#neooriginscover-alias-neooriginscovered_by_block) | [Entity conditions](conditions/entity.md) |
+| <a id="neooriginsclose_to_ground"></a>[`neoorigins:close_to_ground`](conditions/entity.md#neooriginsclose_to_ground) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsnear_block"></a>[`neoorigins:near_block`](conditions/entity.md#neooriginsnear_block) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsblock_in_radius"></a>[`neoorigins:block_in_radius`](conditions/entity.md#neooriginsblock_in_radius) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsnear_entity"></a>[`neoorigins:near_entity`](conditions/entity.md#neooriginsnear_entity) | [Entity conditions](conditions/entity.md) |
