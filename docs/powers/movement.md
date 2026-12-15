@@ -57,6 +57,7 @@ Beyond `name` and `description`:
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `condition` | condition | no | always true | EntityCondition gating the flight, re-tested every tick |
+| `toggleable` | bool | no | `true` | `false` drops the keybind: no skill slot, never switched off, flight whenever the power is held |
 | `cooldown_icon` | string | no | `""` | HUD icon resource path (joins the ability-icon cluster) |
 | `always_show_icon` | bool | no | `false` | Keep the icon on the HUD even while toggled off |
 
@@ -76,6 +77,34 @@ Also takes the shared [toggle upkeep](../concepts/costs-and-upkeep.md#toggle-upk
 ```
 
 Pair a conditional flight with a fall-damage immunity (see `neoorigins:prevent_action`) if the drop should be survivable.
+
+**Flight with no key.** Set `"toggleable": false` and the power takes no keybind slot and can't be switched off, by a key or by `activate_power`: the player can fly for as long as they hold it. This suits short bursts granted by another power. An upkeep still drains while it is held, but with no toggle to switch off a charge it can't pay grounds the player until a later charge is paid. This ability grants six seconds of flight, then the pool's `min_action` revokes both powers:
+
+```json
+{
+  "type": "neoorigins:multiple",
+  "pool": {
+    "type": "neoorigins:resource",
+    "max": 120,
+    "min_action": {
+      "type": "neoorigins:and",
+      "actions": [
+        { "type": "neoorigins:revoke_power", "power": "mypack:burst_fly" },
+        { "type": "neoorigins:revoke_power", "power": "mypack:burst_pool" }
+      ]
+    }
+  },
+  "fly": {
+    "type": "neoorigins:creative_flight",
+    "toggleable": false,
+    "resource_cost": "mypack:burst_pool",
+    "resource_cost_amount": 10,
+    "upkeep_interval": 10
+  }
+}
+```
+
+Saved as `mypack:burst`, its parts are `mypack:burst_pool` and `mypack:burst_fly`; an active ability grants both with two `grant_power` actions.
 
 **Charging for the flight.** Like every toggle, `creative_flight` takes the [toggle upkeep](../concepts/costs-and-upkeep.md#toggle-upkeep) fields. This Sword Immortal style "Riding the Sword" flies only with a sword in hand and drains 2 qi a second, but only while the player is actually in the air; when the bar runs dry the toggle switches off and the player falls:
 

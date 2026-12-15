@@ -42,8 +42,9 @@ public final class Toggles {
             return false;
         }
         var holder = PowerDataManager.INSTANCE.getPower(id);
+        // A keyless one (hasToggle false) is never off, so it reads on too.
         if (holder != null && player instanceof net.minecraft.server.level.ServerPlayer sp
-                && isOffFlagToggle(holder)) {
+                && holder.type() instanceof com.cyberday1.neoorigins.power.builtin.base.OffFlagToggle) {
             var toggle = (com.cyberday1.neoorigins.power.builtin.base.OffFlagToggle) holder.type();
             return !toggle.isToggledOff(sp, holder.config(), holder.id());
         }
