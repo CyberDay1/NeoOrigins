@@ -1,0 +1,207 @@
+package com.cyberday1.neoorigins.power.builtin;
+
+import com.cyberday1.neoorigins.api.power.PowerHolder;
+import com.cyberday1.neoorigins.attachment.OriginAttachments;
+import com.cyberday1.neoorigins.compat.action.ActionParser;
+import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
+import com.cyberday1.neoorigins.power.util.PowerFlight;
+import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.cyberday1.neoorigins.rig.RealDatapack;
+import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.google.gson.JsonParser;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+
+/**
+ * The GitHub #176 / #177 pack: an active ability grants a timed creative_flight
+ * plus the resource pool that pays for it, and the pool's min_action revokes both.
+ */
+class GrantedFlightRevokeTest {
+
+    static final ResourceLocation KEY = ResourceLocation.parse("t_origins:ability_test_key");
+    static final ResourceLocation FLY = ResourceLocation.parse("t_origins:ability_test_granted_fly");
+    static final ResourceLocation POOL = ResourceLocation.parse("t_origins:ability_test_granted_pool");
+
+    static final String ABILITY = """
+        {
+          "type": "neoorigins:multiple",
+          "name": "TEST Brief Flight",
+          "key": {
+            "type": "neoorigins:active_ability",
+            "always_show_icon": true,
+            "cooldown_ticks": 400,
+            "cooldown_icon": "minecraft:feather",
+            "entity_action": {
+              "type": "neoorigins:and",
+              "actions": [
+                { "type": "neoorigins:grant_power", "power": "t_origins:ability_test_granted_fly" },
+                { "type": "neoorigins:grant_power", "power": "t_origins:ability_test_granted_pool" }
+              ]
+            }
+          }
+        }""";
+
+    static final String GRANTED = """
+        {
+          "type": "neoorigins:multiple",
+          "name": "TEST Granted Brief Flight",
+          "pool": {
+            "type": "neoorigins:resource",
+            "max": 120,
+            "min_action": {
+              "type": "neoorigins:and",
+              "actions": [
+                { "type": "neoorigins:revoke_power", "power": "t_origins:ability_test_granted_fly" },
+                { "type": "neoorigins:revoke_power", "power": "t_origins:ability_test_granted_pool" }
+              ]
+            },
+            "hud_render": { "label": "Test", "color": "#FFFFFF" }
+          },
+          "fly": {
+            "type": "neoorigins:creative_flight",
+            %s
+            "resource_cost": "t_origins:ability_test_granted_pool",
+            "resource_cost_amount": 10,
+            "upkeep_interval": 10
+          }
+        }""";
+
+    @TempDir Path pack;
+    private MockedStatic<PacketDistributor> packets;
+    private MockedStatic<ContentTogglesConfig> toggles;
+    private final List<CustomPacketPayload> sent = new ArrayList<>();
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        LegacyPowerTypeAliases.bootstrap();
+    }
+
+    @BeforeEach
+    void rig() {
+        packets = Mockito.mockStatic(PacketDistributor.class);
+        packets.when(() -> PacketDistributor.sendToPlayer(any(ServerPlayer.class), any(CustomPacketPayload.class), any(CustomPacketPayload[].class)))
+            .thenAnswer(inv -> { sent.add(inv.getArgument(1)); return null; });
+        toggles = Mockito.mockStatic(ContentTogglesConfig.class);
+    }
+
+    @AfterEach
+    void tearDown() {
+        toggles.close();
+        packets.close();
+        RealDatapack.restoreShipped();
+    }
+
+    private void load(String flyExtra) throws Exception {
+        Path powers = Files.createDirectories(pack.resolve("data/t_origins/origins/powers"));
+        Files.writeString(powers.resolve("ability_test.json"), ABILITY);
+        Files.writeString(powers.resolve("ability_test_granted.json"), GRANTED.formatted(flyExtra));
+        RealDatapack.loadWith(pack);
+    }
+
+    private static ServerPlayer player() {
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(KEY.toString());
+        sp.connection = Mockito.mock(ServerGamePacketListenerImpl.class);
+        sp.setId(1);
+        PowerDataManager.INSTANCE.getPower(KEY).onGranted(sp);
+        return sp;
+    }
+
+    /** The power loop of the server player tick. */
+    private static void tick(ServerPlayer sp) {
+        sp.tickCount++;
+        ActiveOriginService.forEach(sp, holder -> holder.onTick(sp));
+    }
+
+    private static boolean holds(ServerPlayer sp, ResourceLocation id) {
+        return sp.getData(OriginAttachments.originData()).hasDynamicGrant(id);
+    }
+
+    /** Presses the key, then ticks until the pool's min_action has revoked both powers. */
+    private static int flyUntilRevoked(ServerPlayer sp) {
+        tick(sp);
+        PowerDataManager.INSTANCE.getPower(KEY).onActivated(sp);
+        assertTrue(holds(sp, FLY) && holds(sp, POOL), "the key did not grant the flight");
+        int ticks = 0;
+        while (holds(sp, FLY) && ticks < 400) {
+            tick(sp);
+            ticks++;
+        }
+        assertFalse(holds(sp, FLY), "the pool never emptied");
+        assertFalse(holds(sp, POOL));
+        return ticks;
+    }
+
+    @Test
+    void thePoolIsTickedBeforeTheFlightItRevokes() throws Exception {
+        // The order the bug needs: a holder revoked mid-pass that the pass has not reached yet.
+        load("");
+        ServerPlayer sp = player();
+        tick(sp);
+        PowerDataManager.INSTANCE.getPower(KEY).onActivated(sp);
+        List<ResourceLocation> order = ActiveOriginService.allPowers(sp).stream().map(PowerHolder::id).toList();
+        assertTrue(order.indexOf(POOL) < order.indexOf(FLY), "tick order: " + order);
+    }
+
+    @Test
+    void revokedFlightDoesNotComeBack() throws Exception {
+        load("");
+        ServerPlayer sp = player();
+        int ticks = flyUntilRevoked(sp);
+        assertEquals(120, ticks, 10, "about six seconds of flight");
+
+        assertFalse(PowerFlight.hasAny(sp), "the revoked creative_flight left its flight modifier on");
+        assertFalse(sp.mayFly(), "the player could still fly after the power was revoked");
+        for (int i = 0; i < 40; i++) tick(sp);
+        assertFalse(sp.mayFly(), "flight came back after the revoke");
+    }
+
+    private static void run(String verb, ServerPlayer sp) {
+        ActionParser.parse(JsonParser.parseString(
+            "{\"type\":\"neoorigins:" + verb + "\",\"power\":\"" + FLY + "\"}").getAsJsonObject(), "test").execute(sp);
+    }
+
+
+    @Test
+    void aRegrantedFlightStartsSwitchedOn() throws Exception {
+        load("");
+        ServerPlayer sp = player();
+        run("grant_power", sp);
+        tick(sp);
+        PowerHolder<?> fly = PowerDataManager.INSTANCE.getPower(FLY);
+        fly.onActivated(sp);
+        tick(sp);
+        assertFalse(PowerFlight.hasAny(sp), "the key did not switch the flight off");
+
+        run("revoke_power", sp);
+        run("grant_power", sp);
+        tick(sp);
+        assertTrue(PowerFlight.hasAny(sp), "a re-granted flight kept the off state of the one revoked");
+    }
+
+}

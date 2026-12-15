@@ -234,12 +234,25 @@ public final class ActiveOriginService {
         // Roots a power dispatch: block changes check this player's rights (BlockPlacementGuard).
         ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
         try {
-            for (PowerHolder<?> holder : getOrBuild(player).allPowers) {
+            CacheEntry pass = getOrBuild(player);
+            for (PowerHolder<?> holder : pass.allPowers) {
+                // An earlier holder's action can revoke a later one (a resource's
+                // min_action running revoke_power). Ticking it anyway re-applies what
+                // onRevoked just took off, with nothing left to take it off again (#176).
+                CacheEntry now = getOrBuild(player);
+                if (now != pass && !holdsId(now.allPowers, holder.id())) continue;
                 action.accept(holder);
             }
         } finally {
             BlockPlacementGuard.restoreHolder(priorHolder);
         }
+    }
+
+    private static boolean holdsId(List<PowerHolder<?>> holders, ResourceLocation id) {
+        for (PowerHolder<?> h : holders) {
+            if (h.id().equals(id)) return true;
+        }
+        return false;
     }
 
     /** Iterates powers of a specific type, passing the typed config to the action. */
