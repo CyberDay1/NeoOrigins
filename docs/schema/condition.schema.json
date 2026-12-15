@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Condition verb. The namespace is optional and any namespace is accepted (`origins:`, `apoli:`, `apugli:`, `apace:`, a bare leaf, or an addon prefix): the parser canonicalises the prefix away and dispatches on the leaf, so it is the leaf that must be a known verb.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -463,6 +463,33 @@
           "description": "Whether an active climb gets the 5-tick grace after `condition` fails (default true). The climb continues for up to 5 ticks (a quarter second), which smooths conditions that flicker such as collided_horizontally; Apoli stops at once.",
           "type": "boolean",
           "default": true
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:close_to_ground",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:close_to_ground",
+            "apace:close_to_ground",
+            "origins:close_to_ground",
+            "apoli:close_to_ground",
+            "apugli:close_to_ground"
+          ]
+        },
+        "distance": {
+          "description": "How many blocks below the player's feet to scan for ground (default 8, min 1). The block the feet are in also counts.",
+          "type": "integer",
+          "default": 8
+        },
+        "include_fluid": {
+          "description": "When true, any fluid (water, lava, modded fluids, waterlogged blocks) also counts as ground.",
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -3298,6 +3325,7 @@
               "apace:can_see",
               "apace:climbing",
               "apace:climbing_gate",
+              "apace:close_to_ground",
               "apace:collided_horizontally",
               "apace:command",
               "apace:config_flag",
@@ -3422,6 +3450,7 @@
               "apoli:can_see",
               "apoli:climbing",
               "apoli:climbing_gate",
+              "apoli:close_to_ground",
               "apoli:collided_horizontally",
               "apoli:command",
               "apoli:config_flag",
@@ -3546,6 +3575,7 @@
               "apugli:can_see",
               "apugli:climbing",
               "apugli:climbing_gate",
+              "apugli:close_to_ground",
               "apugli:collided_horizontally",
               "apugli:command",
               "apugli:config_flag",
@@ -3670,6 +3700,7 @@
               "neoorigins:can_see",
               "neoorigins:climbing",
               "neoorigins:climbing_gate",
+              "neoorigins:close_to_ground",
               "neoorigins:collided_horizontally",
               "neoorigins:command",
               "neoorigins:config_flag",
@@ -3794,6 +3825,7 @@
               "origins:can_see",
               "origins:climbing",
               "origins:climbing_gate",
+              "origins:close_to_ground",
               "origins:collided_horizontally",
               "origins:command",
               "origins:config_flag",
