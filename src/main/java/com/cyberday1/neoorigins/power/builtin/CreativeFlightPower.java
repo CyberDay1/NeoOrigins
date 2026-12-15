@@ -33,6 +33,9 @@ import net.minecraft.server.level.ServerPlayer;
  * so a requirement like "sword in the main hand" holds the player in the air only
  * while it is met — sheathing the blade strips the ability mid-flight and drops
  * them. Absent, the flight is unconditional.
+ *
+ * <p>{@code "toggleable": false} drops the key: no skill slot, never switched
+ * off, flying whenever the power is held (for short grants from another power).
  */
 public class CreativeFlightPower extends AbstractTogglePower<CreativeFlightPower.Config> {
 
@@ -41,7 +44,8 @@ public class CreativeFlightPower extends AbstractTogglePower<CreativeFlightPower
         EntityCondition condition,
         String type,
         String cooldownIcon,
-        boolean alwaysShowIcon
+        boolean alwaysShowIcon,
+        boolean toggleable
     ) implements PowerConfiguration, HudIconConfig {
         // Hand-rolled rather than a RecordCodecBuilder group because `condition`
         // compiles through ConditionParser, which reads raw JSON.
@@ -72,12 +76,14 @@ public class CreativeFlightPower extends AbstractTogglePower<CreativeFlightPower
                     String cooldownIcon = obj.has("cooldown_icon") && obj.get("cooldown_icon").isJsonPrimitive()
                         ? obj.get("cooldown_icon").getAsString() : "";
                     boolean alwaysShowIcon = obj.has("always_show_icon") && obj.get("always_show_icon").getAsBoolean();
+                    // false: no key, flies whenever held (#178).
+                    boolean toggleable = !obj.has("toggleable") || obj.get("toggleable").getAsBoolean();
 
                     // Absent condition parses to alwaysTrue(), i.e. unconditional flight.
                     EntityCondition cond = ConditionParser.parseField(obj, "condition", t);
 
                     return DataResult.success(Pair.of(
-                        new Config(enabled, cond, t, cooldownIcon, alwaysShowIcon), ops.empty()));
+                        new Config(enabled, cond, t, cooldownIcon, alwaysShowIcon, toggleable), ops.empty()));
                 } catch (RuntimeException e) {
                     return DataResult.error(() -> "creative_flight: malformed field: " + e.getMessage());
                 }
@@ -92,6 +98,9 @@ public class CreativeFlightPower extends AbstractTogglePower<CreativeFlightPower
 
     @Override
     public Codec<Config> codec() { return Config.CODEC; }
+
+    @Override
+    public boolean hasToggle(Config config) { return config.toggleable(); }
 
     /** Players whose toggle-on found the condition false; they take off once when it first holds. */
     private static final java.util.Set<String> PENDING_TAKEOFF = java.util.concurrent.ConcurrentHashMap.newKeySet();
