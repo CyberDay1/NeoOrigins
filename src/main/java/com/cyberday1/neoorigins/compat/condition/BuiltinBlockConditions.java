@@ -34,7 +34,7 @@ import java.util.Map;
  *   <li>{@code block} — exact block id via {@code block} (or legacy {@code id}).</li>
  *   <li>{@code in_tag} — block-tag membership via {@code tag}.</li>
  *   <li>{@code fluid} — the fluid at the position rather than the block, via a nested
- *       {@code fluid_condition}. Not the same test as {@code block}: a waterlogged slab
+ *       {@code fluid_condition} (absent: any fluid). Not the same test as {@code block}: a waterlogged slab
  *       reads as {@code minecraft:oak_slab} as a block and {@code minecraft:water} as a
  *       fluid, and a "am I wet" power means the latter.</li>
  *   <li>{@code light_level} — the light reaching the tested position, compared
@@ -113,10 +113,11 @@ public final class BuiltinBlockConditions {
                 .doc("Block tag the block must be in (e.g. minecraft:ice).")));
         // fluid — the fluid occupying the position, not the block sitting in it.
         define("fluid", List.of(
-            new FieldSpec("fluid_condition", FormFieldSpec.Kind.OBJECT, true)
-                .doc("Condition on the fluid at the tested position. Types: `in_tag` (with `tag`), "
-                   + "`fluid` (with `fluid`/`id`), `empty`, `still`, `constant` (with `value`), "
-                   + "and `and`/`or` over `conditions[]`. Every node also honours `inverted`.")));
+            new FieldSpec("fluid_condition", FormFieldSpec.Kind.OBJECT, false)
+                .doc("Condition on the fluid at the tested position; absent or {} matches any fluid. "
+                   + "Types: `in_tag` (with `tag`), `fluid` (with `fluid`/`id`), `empty`, `still`, "
+                   + "`constant` (with `value`), and `and`/`or` (aliases `all_of`/`any_of`) over "
+                   + "`conditions[]`. Every node also honours `inverted`.")));
         // light_level — the light reaching the tested position.
         define("light_level", List.of(
             new FieldSpec("comparison", FormFieldSpec.Kind.ENUM, false)

@@ -4181,7 +4181,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 .compileBlockLeaf(condJson, contextId);
             if (leaf == null) {
                 CompatWarningCollector.recordUnsupportedCondition(
-                    type, contextId, "fluid has no readable `fluid_condition` — matches ALL blocks");
+                    type, contextId, "block condition could not be read — matches ALL blocks");
                 return (player, pos) -> true;
             }
             return (player, pos) -> leaf.test(player.level(), pos);

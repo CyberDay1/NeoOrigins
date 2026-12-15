@@ -1515,11 +1515,16 @@ public final class ConditionParser {
         // Waterlogged blocks are the reason this is not the same as a `block`
         // match: a waterlogged slab is `minecraft:oak_slab` as a block and
         // `minecraft:water` as a fluid, and a "am I wet" power means the latter.
+        // No fluid_condition (or an empty one) means any fluid at all (#180).
         if (bare.equals("fluid")) {
-            JsonObject fc = bc.has("fluid_condition") && bc.get("fluid_condition").isJsonObject()
-                ? bc.getAsJsonObject("fluid_condition") : null;
-            if (fc == null) return null;
-            java.util.function.Predicate<FluidState> fluidPred = compileFluidPredicate(fc, contextId);
+            JsonElement raw = bc.get("fluid_condition");
+            if (raw == null || raw.isJsonNull()
+                    || (raw.isJsonObject() && raw.getAsJsonObject().size() == 0)) {
+                return (level, pos) -> !level.getFluidState(pos).isEmpty();
+            }
+            if (!raw.isJsonObject()) return null;
+            java.util.function.Predicate<FluidState> fluidPred =
+                compileFluidPredicate(raw.getAsJsonObject(), contextId);
             if (fluidPred == null) return null;
             return (level, pos) -> fluidPred.test(level.getFluidState(pos));
         }
