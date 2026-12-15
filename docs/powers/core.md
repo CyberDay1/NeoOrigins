@@ -85,7 +85,7 @@ The 2.0 generic event hook: fires an action and/or applies a float modifier when
 | `entity_action` | EntityAction | no | noop | Side-effect run when the event fires |
 | `item_action` | [ItemAction](../actions/item.md) | no | — | Item action run on the stack the event carries, just before `entity_action`, with the player as holder (so `holder_action` works). Same item-carrying events and stack as `item_condition`; skipped when the event carries no item. Origins' `action_on_item_use` translates its `item_action` here. On `item_use_finish` the stack is a copy taken before the use, so an item action that changes it (`consume`, `set_count`) has no effect. |
 | `modifier` | FloatModifier or list | no | identity | Float modifier applied to the event's numeric payload (for modifier-style events). Each entry is `{ "operation": ..., "value": ... }`; a list applies in order. `value` defaults to `0` (`amount` is not read). Operations (case-sensitive): `addition`, `add_base`, `add_base_early`, `add_total`, `add_total_early` add `value`; `multiplication`, `multiply_base_multiplicative`, `multiply_total_multiplicative` multiply by `value`; `multiply_base_additive`, `multiply_total_additive` multiply by `1 + value`; `set` / `set_total` replace with `value`; `min_total` caps at `value`; `max_total` floors at `value`. Any other operation, including `multiply_base` and `multiply_total`, is logged as `defaulted to identity` and leaves the payload unchanged. |
-| `block_condition` | BlockCondition | no | — | Block-position gate for block events (`block_break`, `block_place`, `block_use`, `bonemeal`). Supports `block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `and`/`or` (aliases `all_of`/`any_of`), `block_state`, `height`, `adjacent`, and the positional `offset` wrapper (see below). On any other event a set `block_condition` never matches, so `entity_action` does not run there. The `modifier` path does not check it. |
+| `block_condition` | [BlockCondition](../conditions/block.md) | no | — | Block-position gate for block events (`block_break`, `block_place`, `block_use`, `bonemeal`). Supports `block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `and`/`or` (aliases `all_of`/`any_of`), `block_state`, `height`, `adjacent`, and the positional `offset` wrapper (see [Block conditions](../conditions/block.md)). On any other event a set `block_condition` never matches, so `entity_action` does not run there. The `modifier` path does not check it. |
 | `hands` | string or list | no | — | Hand gate for interaction events (`block_use`, `entity_use`, `villager_interact`) and `totem_use`: only fire for the listed hands, `"main_hand"` and/or `"off_hand"`. Use `["main_hand"]` to stop a power double-firing (vanilla dispatches the right-click once per hand). Fails closed when the event carries no hand info; ignored on other events. |
 | `hand` | string or list | no | — | Singular alias for `hands`, read only when `hands` is absent (Apoli's `action_on_block_use` spelling). |
 | `item_condition` | ItemCondition | no | — | Item gate for item-carrying events (`item_use`, `item_use_finish`, `food_eaten`, `food_finished`, `item_pickup`, `totem_use`, `block_use`, `entity_use`, `villager_interact`): only fire when the stack the event carries matches. That is the used, eaten, picked-up or about-to-be-used totem stack for the first six and the stack in the interacting hand for the rest, which is what Apoli's `item_condition` on `action_on_block_use` / `action_on_entity_use` translates to. Takes the same Apoli item-condition shapes as `equipped_item` (`id`/`tag`/`nbt`/`enchantment`, with `and`/`or`/`not`). Fails closed when set but the event carries no item, including on events that never carry one; the `modifier` path does not check it. |
@@ -95,38 +95,7 @@ The 2.0 generic event hook: fires an action and/or applies a float modifier when
 | `power` | id or list | no | — | `power_activated` only: pre-dispatch filter on the activated power's id (single id or array). Omit to fire on any activation. |
 | `cooldown_ticks` | int ≥ 0 | no | 0 | After `entity_action` fires, suppress further firings of this power for this many ticks (20 = 1s). Tracked per player per power instance and persisted across respawn/relog. Only gates the action path: `modifier` chains are unaffected. The timer only counts down while the `power_condition` gate is open. A [`trigger_cooldown`](../actions/effects.md#neooriginstrigger_cooldown) on this power also stops `entity_action` firing until that cooldown ends; that one counts down whatever the gate does and is not kept across relog. |
 
-**The `offset` block-condition wrapper.** Inside `block_condition`, `{ "type": "neoorigins:offset", "x": 0, "y": -2, "z": 0, "condition": { ... } }` evaluates its nested block condition at the event's block position shifted by the given block offsets, the Apoli structural wrapper for checks like "a basin two blocks below the block I clicked". Without a nested `condition` it matches all blocks (warned at load). The same wrapper works in `block_collision` and the `area_of_effect` block fan-out.
-
-**Block-condition types.** Every field documented as a *BlockCondition* (`block_condition` here, in `block_collision`, `in_block`, `in_block_anywhere`, `near_block`, `on_block`, `prevent_sleep` and the `area_of_effect` block fan-out) accepts the same set of nested types:
-
-| Type | Fields | Matches when |
-|---|---|---|
-| `block` | `block` (or legacy `id`) | The block is exactly that id. |
-| `in_tag` | `tag` | The block is in that block tag (leading `#` optional). |
-| `fluid` | `fluid_condition` (optional) | The fluid occupying the position matches `fluid_condition`, so a waterlogged slab reads as water. Without `fluid_condition` (or with `{}`) any fluid matches: water, lava or a modded fluid. |
-| `light_level` | `comparison` (default `>=`), `compare_to` (default `0`), `light_type` (`sky` or `block`; unset reads the combined light) | The light at the position compares true. |
-| `exposed_to_sky` | none | Nothing above the position blocks the sky. |
-| `movement_blocking` | none | The block stops movement. A torch or tall grass does not. |
-| `active_beacon` | none | The block is a lit beacon: a pyramid under it and a clear beam. |
-| `bonemealable` | none | Bone meal would be accepted here right now, the same check `grow` makes before it rolls. |
-| `and` / `all_of` / `or` / `any_of` | `conditions` | All / at least one nested condition matches. |
-| `offset` | `x`, `y`, `z`, `condition` | The nested condition matches at the shifted position. |
-| `block_state` | `property`, plus `value`/`enum` or `comparison`+`compare_to` | The block carries that blockstate property and its value matches. A block without the property never matches. |
-| `height` | `comparison` (default `>=`), `compare_to` | The *block's* own Y level compares true; `{ "comparison": "<=", "compare_to": 63 }` is "at or below sea level". |
-| `adjacent` | `adjacent_condition`, `comparison` (default `>=`), `compare_to` (default 1) | The number of the six face-neighbours satisfying `adjacent_condition` compares true. |
-
-Any node also honours `"inverted": true`, which negates just that node.
-
-```json
-{ "type": "neoorigins:adjacent",
-  "adjacent_condition": { "type": "neoorigins:in_tag", "tag": "minecraft:ice" },
-  "comparison": "<=",
-  "compare_to": 2 }
-```
-
-```json
-{ "type": "neoorigins:block_state", "property": "waterlogged", "value": true }
-```
+<a id="block-condition-types"></a>**Block conditions.** `block_condition` takes the same block-condition grammar as every other block-testing field (`block_collision`, `in_block`, `on_block`, `near_block`, the `area_of_effect` block fan-out and the rest): `block`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon`, `bonemealable`, `and`/`or`, the positional `offset` wrapper, `block_state`, `height` and `adjacent`. Each type's fields and examples are on the [Block conditions](../conditions/block.md) page, followed by the [fluid conditions](../conditions/block.md#fluid-conditions) a `fluid` node takes.
 
 **Event categories (see [EVENTS.md](../EVENTS.md) for the full list):**
 

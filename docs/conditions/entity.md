@@ -166,7 +166,7 @@ True when the entity's bounding box, shifted by `offset_x`/`offset_y`/`offset_z`
 | `offset_x` | float | no | `0.0` | Box X shift as a multiple of the entity's width |
 | `offset_y` | float | no | `0.0` | Box Y shift as a multiple of the entity's height |
 | `offset_z` | float | no | `0.0` | Box Z shift as a multiple of the entity's width |
-| `block_condition` | block condition | no | any collidable block | Block filter; supports `block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `and`/`or` (aliases `all_of`/`any_of`), `block_state`, `height`, `adjacent`, and the `offset` wrapper. `inverted` is honoured on every node |
+| `block_condition` | [block condition](block.md) | no | any collidable block | Block filter; supports `block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `and`/`or` (aliases `all_of`/`any_of`), `block_state`, `height`, `adjacent`, and the `offset` wrapper. `inverted` is honoured on every node |
 
 Unlike the other block-testing conditions, a `block_collision` block condition fails **open**: a node it cannot read (an unknown type, `offset` without `condition`, `adjacent` without `adjacent_condition`, `block_state` without `property`) matches every block, and is reported in the `[CompatB] Compatibility summary`. A node of any other type (or none) that carries `block`/`id` or `tag` is read as a block or tag test, and `tag` here takes no leading `#`.
 
@@ -540,7 +540,7 @@ True when the entity is on ground and the block directly below matches the neste
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `block_condition` | object | no | — | Nested block condition (`block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, or an `and`/`or` combinator (aliases `all_of`/`any_of`)); absent → on any ground |
+| `block_condition` | [block condition](block.md) | no | — | Nested block condition (`block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, or an `and`/`or` combinator (aliases `all_of`/`any_of`)); absent → on any ground |
 | `block_condition.id` | resource location | no | — | Block ID to match (also accepts `block`) |
 
 Every node of `block_condition` honours its own `inverted` flag, at the root and inside `and`/`or`. Inverting `block_condition` negates only the block test: the entity must still be on the ground. An `inverted` on the `on_block` condition itself negates the whole result, ground check included.
@@ -551,7 +551,7 @@ Block check at the entity's current position: accepts either a nested `block_con
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `block_condition` | object | no | — | Optional wrapper; the full block-condition grammar (`block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, `and`/`or` (aliases `all_of`/`any_of`)). When present, the top-level `block`/`id`/`tag` are ignored |
+| `block_condition` | [block condition](block.md) | no | — | Optional wrapper; the full block-condition grammar (`block`/`id`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, `and`/`or` (aliases `all_of`/`any_of`)). When present, the top-level `block`/`id`/`tag` are ignored |
 | `block` / `id` | resource location | no | — | Exact block ID; `block` wins over `id` |
 | `tag` | resource location | no | — | Block tag (leading `#` optional); read only when neither `block` nor `id` is set |
 
@@ -567,7 +567,7 @@ The block occupying the entity's own position must match the nested block condit
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `block_condition` | object | no | — | Nested block condition; absent → any block |
+| `block_condition` | [block condition](block.md) | no | — | Nested block condition; absent → any block |
 
 ## `neoorigins:in_block_anywhere`
 
@@ -575,7 +575,7 @@ Counts every block position the entity's bounding box overlaps whose block match
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `block_condition` | object | no | — | Nested block condition; absent → always true (no count is taken) |
+| `block_condition` | [block condition](block.md) | no | — | Nested block condition; absent → always true (no count is taken) |
 | `comparison` | string | no | `">="` | Comparison operator against the count |
 | `compare_to` | int | no | `1` | Count to compare against |
 
@@ -584,6 +584,8 @@ Counts every block position the entity's bounding box overlaps whose block match
 This applies to `on_block`, `block`, `in_block` and `in_block_anywhere`, and to `near_block` (where an unreadable `block_condition` matches no block, so only `block`/`blocks`/`tag`/`tags` beside it can still count). If a `block_condition` names a verb this version does not implement, the whole condition matches **nothing** — the power never fires, and its `inverted` twin does not fire either. The same holds when any child of an `and`/`or` cannot be read. It is deliberately not the other way round: a check that silently passes is a check nobody notices is broken. The unreadable verb is named in the `[CompatB] Compatibility summary` block written at pack reload.
 
 `block_collision` is the exception: its `block_condition` goes through a different compiler, where an unreadable node matches **every** block (also reported in the summary).
+
+Every block condition type, and the fluid conditions a `fluid` node takes, is on the [Block conditions](block.md) page.
 
 ## `neoorigins:hardness`
 
@@ -610,7 +612,7 @@ Only block hits are read. A condition with `"block": false`, `"entity": true` or
 | `distance` | double | no | `10.0` | How far to trace, in blocks |
 | `shape_type` | enum | no | `visual` | Block shape for the trace: `visual`, `outline` or `collider`. `visual` and `collider` pass through crops, saplings, short grass and flowers, and `visual` also through glass, glass panes and iron bars; use `outline` to hit them |
 | `fluid_handling` | enum | no | `none` | How fluids are treated: `none` / `source_only` / `any` |
-| `block_condition` | object | no | any block | Condition on the block the ray hits. Nothing hit within `distance` always fails |
+| `block_condition` | [block condition](block.md) | no | any block | Condition on the block the ray hits. Nothing hit within `distance` always fails |
 
 **Example: bonemeal only something that can grow, and charge only then**
 ```json
@@ -1133,7 +1135,7 @@ Intended for ambient proximity buffs (campfire warmth, lava-side speed, water-ne
 | `blocks` | list of resource location | no | `[]` | Additional block IDs to match |
 | `tag` | block tag | no | — | Single block tag (with or without leading `#`) |
 | `tags` | list of block tag | no | `[]` | Additional block tags |
-| `block_condition` | object | no | — | Origins-format nested block condition (`block`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, `and`/`or` (aliases `all_of`/`any_of`)) |
+| `block_condition` | [block condition](block.md) | no | — | Origins-format nested block condition (`block`, `in_tag`, `fluid`, `light_level`, `exposed_to_sky`, `movement_blocking`, `active_beacon` (a lit beacon), `bonemealable`, `block_state`, `height`, `adjacent`, `offset`, `and`/`or` (aliases `all_of`/`any_of`)) |
 | `radius` | int (1–16) | no | `4` | Radius to scan around the player; values outside the range are clamped |
 | `shape` | string | no | `"cube"` | Scan volume: `cube` (Chebyshev), `star` (Manhattan), `sphere` (Euclidean); an unknown value falls back to `cube` |
 | `comparison` | string | no | `">="` | Comparison operator against the count of matching blocks |
