@@ -655,9 +655,12 @@ public class NeoOriginsNetwork {
     }
 
     private static void handleSyncAbilitySlots(SyncAbilitySlotsPayload payload, IPayloadContext ctx) {
-        ctx.enqueueWork(() ->
-            com.cyberday1.neoorigins.client.ClientAbilitySlots.set(payload.slots())
-        );
+        ctx.enqueueWork(() -> {
+            com.cyberday1.neoorigins.client.ClientAbilitySlots.set(payload.slots());
+            // Cooldowns are keyed by slot, and the server re-sends the running ones
+            // right after this roster (syncAbilitySlotsToPlayer).
+            com.cyberday1.neoorigins.client.ClientCooldownState.clear();
+        });
     }
 
     private static void handleSyncFoodNutrition(SyncFoodNutritionPayload payload, IPayloadContext ctx) {
@@ -1337,14 +1340,10 @@ public class NeoOriginsNetwork {
             AbstractActivePower.Config cfg = (AbstractActivePower.Config) holder.config();
             icon = cfg.cooldownIcon();
             countdown = cfg.cooldownCountdown();
-            // getCooldownKey's default impl reads PowerHolder.currentDispatchId(), which
-            // is only set inside the onActivated dispatch wrapper and has been cleared by
-            // now.  Resolve the key the same way onActivated did: use holder.id() for the
-            // default impl, but honour subclass overrides that don't rely on dispatch ID.
-            String candidateKey = ap.getCooldownKey(cfg);
-            key = candidateKey.equals(ap.getClass().getName())
-                    ? holder.id().toString()   // default impl fell back — use real ID
-                    : candidateKey;            // subclass override (e.g. SummonMinionPower)
+            // getCooldownKey's default reads currentDispatchId(). Out here that is
+            // null, or another power's id when a revoke or trigger_cooldown runs
+            // inside that power's dispatch (#177), so resolve it as this holder.
+            key = holder.asDispatch(() -> ap.getCooldownKey(cfg));
             // Resolve dynamic cooldown (cooldown_resource) so the ring total
             // matches the live counter value, not just the fixed cooldownTicks().
             totalTicks = ap.resolveCooldown(sp, cfg);
@@ -1523,6 +1522,14 @@ public class NeoOriginsNetwork {
             entries.add(abilitySlotEntry(-1, classActives.get(0)));
         }
         PacketDistributor.sendToPlayer(player, new SyncAbilitySlotsPayload(entries));
+        // A full sync clears the client's cooldowns (handleSyncOrigins) and a roster
+        // change can move a power to another slot; re-send the running ones (#177).
+        for (int i = 0; i < Math.min(actives.size(), 6); i++) {
+            syncCooldownIfStarted(player, actives.get(i), i);
+        }
+        if (!classActives.isEmpty()) {
+            syncCooldownIfStarted(player, classActives.get(0), -1);
+        }
     }
 
     /**
