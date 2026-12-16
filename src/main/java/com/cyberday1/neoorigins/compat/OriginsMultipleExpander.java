@@ -11,14 +11,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
  * Expands origins:multiple power JSONs into synthetic per-sub-power entries.
  *
  * For a multiple power with id "fairy:origins/flight", sub-keys like "wings" and "speed"
- * become synthetic powers "fairy:origins/flight/wings" and "fairy:origins/flight/speed".
+ * become synthetic powers "fairy:origins/flight_wings" and "fairy:origins/flight_speed".
  *
  * The expansion map is populated during PowerDataManager.apply() and consumed by
  * OriginsOriginTranslator during OriginDataManager.apply() to rewrite origin power lists.
@@ -37,7 +36,6 @@ public final class OriginsMultipleExpander {
      */
     public static final Map<Identifier, JsonObject> MULTIPLE_DISPLAY_MAP = new HashMap<>();
 
-    /** Keys in an origins:multiple JSON that are metadata, not sub-power entries. */
     /** Keys in an origins:multiple JSON that are metadata, not sub-power entries. Exposed for Route B loader. */
     public static final Set<String> META_KEYS = Set.of(
         "type", "name", "description", "hidden", "loading_priority", "badges",
@@ -74,7 +72,7 @@ public final class OriginsMultipleExpander {
      * {@code origins:}/{@code apace:} forms remain for imported packs.
      */
     public static boolean isMultipleType(String type) {
-        return MULTIPLE_TYPES.contains(type);
+        return type.endsWith(":multiple") && MULTIPLE_TYPES.contains(OriginsFormatDetector.canonicalPowerType(type));
     }
 
     /** True if {@code json} carries a boolean {@code "hidden": true}. */
@@ -91,132 +89,78 @@ public final class OriginsMultipleExpander {
     }
 
     /**
-     * Expands an origins:multiple JSON into a map of synthetic-id → translated-json.
-     * Also records the expansion in MULTIPLE_EXPANSION_MAP for later origin rewriting.
-     *
-     * Sub-powers that fail translation are omitted from the result (already logged).
-     *
-     * @param id  The Identifier of the multiple power (e.g. fairy:origins/flight)
-     * @param src The full JSON of the origins:multiple power
-     * @return Map of synthetic Identifier → translated NeoOrigins power JSON
+     * Historical entry point for callers that expect translated native bodies.
+     * The reload listeners need the original types until they dispatch each leaf.
      */
     public static Map<Identifier, JsonObject> expand(Identifier id, JsonObject src) {
-        // Top-level multiples: the id IS the original pack id (slash path from
-        // the powers/ directory), which is what Apoli auto lang keys use.
-        return expand(id, id.getPath(), src);
+        Map<Identifier, JsonObject> translated = new HashMap<>();
+        expandForLoading(id, src).forEach((childId, body) -> {
+            OriginsFormatDetector.canonicalizePowerType(body);
+            if (OriginsFormatDetector.isOriginsFormat(body)) {
+                OriginsPowerTranslator.translate(childId, body).ifPresent(out -> translated.put(childId, out));
+            } else {
+                translated.put(childId, body);
+            }
+        });
+        return translated;
     }
 
-    /**
-     * @param legacyPath the parent's ORIGINAL Apoli-visible path — the pack-file
-     *        slash path for top-level multiples, chained with "/" for nested
-     *        ones (pre-2.2.8 NeoOrigins convention). Used to build the Apoli
-     *        auto translation keys ({@code power.<ns>.<path>.name}) that packs
-     *        like Origins++ rely on for unnamed multiples, and never derived by
-     *        splitting the underscore synthetic id (sub-keys may themselves
-     *        contain underscores).
-     */
-    private static Map<Identifier, JsonObject> expand(Identifier id, String legacyPath, JsonObject src) {
-        Map<Identifier, JsonObject> result = new HashMap<>();
-        List<Identifier> syntheticIds = new ArrayList<>();
+    /** Flatten without translating. Standalone and nested powers then use the same alias and override order. */
+    public static Map<Identifier, JsonObject> expandForLoading(Identifier id, JsonObject src) {
+        Map<Identifier, JsonObject> leaves = new HashMap<>();
+        flatten(id, id.getPath(), src, leaves, null);
+        return leaves;
+    }
 
-        // A hidden parent multiple suppresses the whole entry in Origins; since we
-        // flatten it into per-sub-power synthetic IDs (which the origin lists
-        // individually), the flag must ride down onto every sub-power or they
-        // surface one-by-one in the info panel.
-        boolean parentHidden = readHiddenFlag(src);
+    /** Route B reads its own JSON and records parentage without rebuilding Route A's display maps. */
+    static void expandForCompat(Identifier id, JsonObject src, Map<Identifier, JsonObject> leaves,
+                                Map<Identifier, Identifier> parents) {
+        flatten(id, id.getPath(), src, leaves, parents);
+    }
 
-        // Store display metadata from the parent multiple so the screen can
-        // collapse sub-powers. Always recorded: even without inline name /
-        // description, the auto_* keys let the screen resolve the Apoli auto
-        // lang-file entries for the ORIGINAL parent id (issue #110 fix 1).
-        MULTIPLE_DISPLAY_MAP.put(id, buildDisplay(id, legacyPath, src));
+    private static List<Identifier> flatten(Identifier id, String legacyPath, JsonObject src,
+            Map<Identifier, JsonObject> leaves, Map<Identifier, Identifier> parents) {
+        boolean routeB = parents != null;
+        boolean hidden = readHiddenFlag(src);
+        List<Identifier> ids = routeB ? List.of() : new ArrayList<>();
+        if (!routeB) MULTIPLE_DISPLAY_MAP.put(id, buildDisplay(id, legacyPath, src));
 
-        for (Map.Entry<String, JsonElement> entry : src.entrySet()) {
+        for (var entry : src.entrySet()) {
             String key = entry.getKey();
-            if (META_KEYS.contains(key)) continue;
-            if (!entry.getValue().isJsonObject()) continue;
-
-            JsonObject subPowerJson = entry.getValue().getAsJsonObject();
-
-            // Synthetic ID: namespace:parentPath_subkey — the Apoli convention.
-            // A multiple's sub-powers are addressed as parentPath + "_" + subkey
-            // (e.g. "..._resource"), which is exactly how datapacks reference them
-            // in change_resource / has_power / *:*_subkey. Joining with "/" here
-            // (the old behaviour) desynced authored underscore references from the
-            // registered power id.
-            Identifier syntheticId = Identifier.fromNamespaceAndPath(
-                id.getNamespace(),
-                id.getPath() + "_" + key
-            );
-
-            // Resolve *:* self-references: in Origins/Apoli, "*:*_subkey" within
-            // a multiple refers to the sibling sub-power "parentId/subkey".
-            subPowerJson = resolveSelfReferences(subPowerJson, id);
-
-            // Canonicalize apoli:/apugli: sub-power types to origins: BEFORE the
-            // format check — top-level powers are canonicalized by the loaders,
-            // but nested sub-powers only pass through here. Without this, an
-            // apoli:-typed sub-power is misclassified as "native format" below
-            // and a nested apoli:multiple is never recursed into.
-            OriginsFormatDetector.canonicalizePowerType(subPowerJson);
-
-            // Check for nested multiple (any namespace) — recurse. This MUST run
-            // before the native-format passthrough below, because a native
-            // neoorigins:multiple sub-power is "not Origins format" and would
-            // otherwise be stored as a single opaque power instead of flattened.
-            String subType = OriginsFormatDetector.getType(subPowerJson);
-            if (parentHidden && !readHiddenFlag(subPowerJson)) subPowerJson.addProperty("hidden", true);
-            if (isMultipleType(subType)) {
+            if (META_KEYS.contains(key) || !entry.getValue().isJsonObject()) continue;
+            JsonObject child = entry.getValue().getAsJsonObject();
+            Identifier childId = Identifier.tryParse(id + "_" + key);
+            if (childId == null) {
+                CompatTranslationLog.fail(id, "invalid multiple child key: " + key);
+                continue;
+            }
+            // Never split on underscores. Both parent paths and child keys can contain them.
+            String childPath = legacyPath + "/" + key;
+            if (routeB) {
+                parents.put(childId, id);
+                CompatAttachments.registerLegacySyntheticId(id.getNamespace() + ":" + childPath, childId.toString());
+            }
+            boolean nested = isMultipleType(OriginsFormatDetector.getType(child));
+            // Preserve the two historical scopes for *:* references. Route A resolves
+            // a subtree at its outer container, Route B resolves at the immediate parent.
+            if (!routeB || !nested) child = resolveSelfReferences(child, id);
+            if (hidden && !readHiddenFlag(child)) child.addProperty("hidden", true);
+            if (nested) {
                 try {
-                    Map<Identifier, JsonObject> nested =
-                        expand(syntheticId, legacyPath + "/" + key, subPowerJson);
-                    result.putAll(nested);
-                    // Add all nested synthetic IDs to this level's list
-                    if (MULTIPLE_EXPANSION_MAP.containsKey(syntheticId)) {
-                        syntheticIds.addAll(MULTIPLE_EXPANSION_MAP.get(syntheticId));
-                    } else {
-                        syntheticIds.addAll(nested.keySet());
-                    }
+                    var descendants = flatten(childId, childPath, child, leaves, parents);
+                    if (!routeB) ids.addAll(descendants);
                 } catch (Exception e) {
                     String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                    NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand nested multiple {}: {}", syntheticId, reason);
-                    CompatTranslationLog.fail(syntheticId, "nested origins:multiple expansion error: " + reason);
+                    NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand nested multiple {}: {}", childId, reason);
+                    CompatTranslationLog.fail(childId, "nested origins:multiple expansion error: " + reason);
                 }
-                continue;
+            } else {
+                leaves.put(childId, child);
+                if (!routeB) ids.add(childId);
             }
-
-            if (!OriginsFormatDetector.isOriginsFormat(subPowerJson)) {
-                // Sub-power is already NeoOrigins format — pass through as-is so it
-                // re-enters native power loading. This is the normal case for a
-                // native neoorigins:multiple container's sub-powers.
-                NeoOrigins.LOGGER.debug("OriginsCompat: multiple sub-power {} is not Origins format, using as-is", syntheticId);
-                result.put(syntheticId, subPowerJson);
-                syntheticIds.add(syntheticId);
-                CompatTranslationLog.pass(syntheticId, "multiple sub-power (native format)");
-                continue;
-            }
-
-            // Always track this synthetic ID so OriginDataManager includes it in power lists.
-            // Route B may load the power even if Route A skips it.
-            syntheticIds.add(syntheticId);
-
-            // Translate the sub-power via Route A
-            Optional<JsonObject> translated = OriginsPowerTranslator.translate(syntheticId, subPowerJson);
-            if (translated.isPresent()) {
-                JsonObject out = translated.get();
-                // Ensure the parent's hidden flag survives translation (the
-                // translator may not copy it through verbatim).
-                if (parentHidden && !readHiddenFlag(out)) out.addProperty("hidden", true);
-                result.put(syntheticId, out);
-            }
-            // If empty, Route B loader will handle it if the type is supported.
         }
-
-        if (!syntheticIds.isEmpty()) {
-            MULTIPLE_EXPANSION_MAP.put(id, Collections.unmodifiableList(syntheticIds));
-        }
-
-        return result;
+        if (!routeB && !ids.isEmpty()) MULTIPLE_EXPANSION_MAP.put(id, Collections.unmodifiableList(ids));
+        return ids;
     }
 
     /**
@@ -269,10 +213,7 @@ public final class OriginsMultipleExpander {
             }
 
             syntheticIds.add(syntheticId);
-            Optional<JsonObject> translated = OriginsPowerTranslator.translate(syntheticId, sub);
-            if (translated.isPresent()) {
-                result.put(syntheticId, translated.get());
-            }
+            OriginsPowerTranslator.translate(syntheticId, sub).ifPresent(out -> result.put(syntheticId, out));
         }
 
         if (!syntheticIds.isEmpty()) {
@@ -303,10 +244,26 @@ public final class OriginsMultipleExpander {
      * convention — matches how the synthetic sub-power id is built above).
      */
     static JsonObject resolveSelfReferences(JsonObject json, Identifier parentId) {
+        if (!containsSelfReference(json)) return json;
         String raw = json.toString();
-        if (!raw.contains("*:*")) return json;
         String resolved = raw.replace("*:*_", parentId.getNamespace() + ":" + parentId.getPath() + "_");
         resolved = resolved.replace("*:*", parentId.toString());
         return JsonParser.parseString(resolved).getAsJsonObject();
+    }
+
+    /** Most children have no placeholder. Avoid serializing each whole subtree just to check. */
+    private static boolean containsSelfReference(JsonElement element) {
+        if (element.isJsonObject()) {
+            for (var entry : element.getAsJsonObject().entrySet()) {
+                if (entry.getKey().contains("*:*") || containsSelfReference(entry.getValue())) return true;
+            }
+        } else if (element.isJsonArray()) {
+            for (var child : element.getAsJsonArray()) {
+                if (containsSelfReference(child)) return true;
+            }
+        } else if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+            return element.getAsString().contains("*:*");
+        }
+        return false;
     }
 }
