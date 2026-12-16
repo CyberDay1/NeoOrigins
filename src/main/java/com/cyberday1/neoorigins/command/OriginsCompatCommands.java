@@ -1,15 +1,18 @@
 package com.cyberday1.neoorigins.command;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.compat.CompatAttachments;
 import com.cyberday1.neoorigins.compat.LegacyCommandRewriter;
-import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
+import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
+import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.service.PowerGrantService;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.ContextChain;
-import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -25,11 +28,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.CommandEvent;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 
 /**
@@ -116,18 +116,18 @@ public class OriginsCompatCommands {
                 .then(Commands.argument("targets", EntityArgument.entities())
                     .then(Commands.argument("power", ResourceLocationArgument.id())
                         .suggests(SUGGEST_POWERS)
-                        .executes(OriginsCompatCommands::executePowerGrant)
+                        .executes(ctx -> executePowerChange(ctx, true))
                         .then(Commands.argument("source", ResourceLocationArgument.id())
                             .suggests(SUGGEST_POWERS)
-                            .executes(OriginsCompatCommands::executePowerGrant)))))
+                            .executes(ctx -> executePowerChange(ctx, true))))))
             .then(Commands.literal("revoke")
                 .then(Commands.argument("targets", EntityArgument.entities())
                     .then(Commands.argument("power", ResourceLocationArgument.id())
                         .suggests(SUGGEST_POWERS)
-                        .executes(OriginsCompatCommands::executePowerRevoke)
+                        .executes(ctx -> executePowerChange(ctx, false))
                         .then(Commands.argument("source", ResourceLocationArgument.id())
                             .suggests(SUGGEST_POWERS)
-                            .executes(OriginsCompatCommands::executePowerRevoke)))))
+                            .executes(ctx -> executePowerChange(ctx, false))))))
             // `remove` alias for `revoke`. Some community packs (e.g. "wou") call
             // `/power remove`, which was never a real Apoli/Origins subcommand —
             // the real verb is `revoke`. Without this literal Brigadier fails to
@@ -138,10 +138,10 @@ public class OriginsCompatCommands {
                 .then(Commands.argument("targets", EntityArgument.entities())
                     .then(Commands.argument("power", ResourceLocationArgument.id())
                         .suggests(SUGGEST_POWERS)
-                        .executes(OriginsCompatCommands::executePowerRevoke)
+                        .executes(ctx -> executePowerChange(ctx, false))
                         .then(Commands.argument("source", ResourceLocationArgument.id())
                             .suggests(SUGGEST_POWERS)
-                            .executes(OriginsCompatCommands::executePowerRevoke)))))
+                            .executes(ctx -> executePowerChange(ctx, false))))))
             // `has` — Apoli's conditional. Single target and no <source>, which
             // is Apoli's own shape. Origins++ calls it from
             // origins-plus-plus:witch-of-ink/brush/{red,green}; those two
@@ -447,76 +447,23 @@ public class OriginsCompatCommands {
     // for mob powers). On NeoOrigins only players have origin data, so we
     // silently skip non-player targets rather than erroring.
 
-    private static int executePowerGrant(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int executePowerChange(CommandContext<CommandSourceStack> ctx, boolean grant)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var entities = EntityArgument.getEntities(ctx, "targets");
-        ResourceLocation power = ResourceLocationArgument.getId(ctx, "power");
-        List<ResourceLocation> targets = resolvePowerTargets(power);
+        var targets = PowerGrantService.expand(ResourceLocationArgument.getId(ctx, "power"));
 
         int count = 0;
         for (var entity : entities) {
-            if (entity instanceof ServerPlayer player) {
-                var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                boolean changed = false;
-                for (ResourceLocation id : targets) {
-                    if (data.hasDynamicGrant(id)) continue;
-                    var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(id);
-                    if (holder == null) continue;
-                    // Origin-inherent powers: record the dynamic flag but don't
-                    // re-fire onGranted (the origin already applied it).
-                    if (isFromOrigin(data, id)) {
-                        if (data.addDynamicGrant(id)) changed = true;
-                        continue;
-                    }
-                    if (data.addDynamicGrant(id)) {
-                        holder.onGranted(player);
-                        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                            new com.cyberday1.neoorigins.api.event.PowerGrantedEvent(player, holder));
-                        changed = true;
-                    }
-                }
-                if (changed) {
-                    com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncToPlayer(player);
-                }
-                count++;
+            if (!(entity instanceof ServerPlayer player)) continue;
+            var data = player.getData(OriginAttachments.originData());
+            boolean changed = false;
+            for (ResourceLocation id : targets) {
+                // Process every leaf even after the first change. Sync once per player.
+                changed |= grant ? PowerGrantService.grantDynamic(player, data, id).added()
+                                 : PowerGrantService.revokeDynamic(player, data, id);
             }
-            // Non-player entities: Origins-mod applies powers to mobs via
-            // Apoli's entity power system. NeoOrigins doesn't have a mob
-            // power system, so these are silently ignored. The commands
-            // still succeed (return count > 0) for mcfunction flow.
-        }
-        return Math.max(count, 1);
-    }
-
-    private static int executePowerRevoke(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        var entities = EntityArgument.getEntities(ctx, "targets");
-        ResourceLocation power = ResourceLocationArgument.getId(ctx, "power");
-        List<ResourceLocation> targets = resolvePowerTargets(power);
-
-        int count = 0;
-        for (var entity : entities) {
-            if (entity instanceof ServerPlayer player) {
-                var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                boolean changed = false;
-                for (ResourceLocation id : targets) {
-                    if (!data.hasDynamicGrant(id)) continue;
-                    var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(id);
-                    if (data.removeDynamicGrant(id) && holder != null) {
-                        // Only tear the power down if it isn't still provided by
-                        // the player's origin — otherwise revoking the dynamic
-                        // grant would strip an origin-inherent power's effects.
-                        if (!isFromOrigin(data, id)) {
-                            holder.onRevoked(player);
-                            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                                new com.cyberday1.neoorigins.api.event.PowerRevokedEvent(player, holder));
-                        }
-                        changed = true;
-                    }
-                }
-                if (changed) {
-                    com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncToPlayer(player);
-                }
-                count++;
-            }
+            if (changed) NeoOriginsNetwork.syncToPlayer(player);
+            count++;
         }
         return Math.max(count, 1);
     }
@@ -528,7 +475,7 @@ public class OriginsCompatCommands {
      * {@code execute store result} read it the way Apoli's does — Origins++
      * uses the {@code store result} form. The check covers every way NeoOrigins
      * can hold a power (origin-inherent, dynamic grant, global power set) and
-     * expands a {@code multiple} parent through {@link #resolvePowerTargets}
+     * expands a {@code multiple} parent through {@link PowerGrantService#expand}
      * exactly as grant/revoke do, so asking about the parent id answers about
      * its synthetic sub-powers too.
      *
@@ -542,12 +489,12 @@ public class OriginsCompatCommands {
 
         boolean has = false;
         if (entity instanceof ServerPlayer player) {
-            var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+            var data = player.getData(OriginAttachments.originData());
             List<ResourceLocation> candidates = new ArrayList<>();
             candidates.add(power);                       // the id as written
-            candidates.addAll(resolvePowerTargets(power)); // and its leaves, if `multiple`
+            candidates.addAll(PowerGrantService.expand(power)); // and its leaves, if `multiple`
             for (ResourceLocation id : candidates) {
-                if (data.hasDynamicGrant(id) || data.hasGlobalGrant(id) || isFromOrigin(data, id)) {
+                if (data.hasDynamicGrant(id) || data.hasGlobalGrant(id) || ActiveOriginService.originGrants(data, id)) {
                     has = true;
                     break;
                 }
@@ -562,51 +509,6 @@ public class OriginsCompatCommands {
         ctx.getSource().sendFailure(net.minecraft.network.chat.Component.translatable(
             "commands.execute.conditional.fail"));
         return 0;
-    }
-
-    /**
-     * Whether {@code id} is granted by one of the player's current origins
-     * (as opposed to a purely dynamic grant). Mirrors the origin-source check
-     * used by the {@code grant_power}/{@code revoke_power} actions so command
-     * and action paths agree on origin-inherent vs dynamic-grant semantics.
-     */
-    private static boolean isFromOrigin(
-            com.cyberday1.neoorigins.attachment.PlayerOriginData data, ResourceLocation id) {
-        return com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, id);
-    }
-
-    /**
-     * Resolves a {@code /power grant|revoke} target id to the concrete
-     * registered power holders it should act on.
-     *
-     * <p>A {@code multiple} power is never itself a registered holder —
-     * {@link OriginsMultipleExpander} records it only in
-     * {@link OriginsMultipleExpander#MULTIPLE_EXPANSION_MAP} and registers its
-     * synthetic sub-powers as the real holders. So {@code getPower(parent)}
-     * returns {@code null} and granting/revoking the parent id silently
-     * no-ops. Expand it to its sub-power ids — recursively, since a
-     * {@code multiple} may nest other {@code multiple}s — down to the leaf
-     * holders. A non-{@code multiple} id resolves to itself (unchanged
-     * single-power behavior).
-     */
-    private static List<ResourceLocation> resolvePowerTargets(ResourceLocation power) {
-        var map = OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP;
-        if (!map.containsKey(power)) return List.of(power);
-
-        List<ResourceLocation> leaves = new ArrayList<>();
-        Set<ResourceLocation> visited = new HashSet<>();
-        ArrayDeque<ResourceLocation> pending = new ArrayDeque<>(map.get(power));
-        while (!pending.isEmpty()) {
-            ResourceLocation id = pending.pop();
-            if (!visited.add(id)) continue;          // cycle / diamond guard
-            List<ResourceLocation> children = map.get(id);
-            if (children != null) {
-                pending.addAll(children);            // nested multiple — expand further
-            } else {
-                leaves.add(id);                       // real registered holder
-            }
-        }
-        return leaves;
     }
 
     // ── CommandEvent listener — legacy command rewriting ───────────────────

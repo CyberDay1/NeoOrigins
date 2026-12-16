@@ -1,8 +1,6 @@
 package com.cyberday1.neoorigins.service;
 
 import com.cyberday1.neoorigins.NeoOrigins;
-import com.cyberday1.neoorigins.api.event.PowerGrantedEvent;
-import com.cyberday1.neoorigins.api.event.PowerRevokedEvent;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
@@ -12,9 +10,9 @@ import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -40,52 +38,32 @@ public final class GlobalPowerService {
      * Bring the player's global-power grants in line with the loaded global power
      * sets. Newly-matching powers are granted (and fire {@code onGranted}); powers
      * no longer offered by any matching set are revoked (and fire {@code onRevoked},
-     * unless still provided by one of the player's origins).
+     * unless still provided by an origin or API grant).
      */
     public static void reconcilePlayer(ServerPlayer player) {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
 
         List<ResourceLocation> desired = GlobalPowerSetDataManager.INSTANCE.playerPowersOrdered();
+        if (desired.isEmpty() && data.getGlobalGrantedPowers().isEmpty()) return;
+        var desiredIds = new HashSet<>(desired);
         boolean changed = false;
 
         // Revoke powers the ledger owns but that are no longer desired.
         for (ResourceLocation powerId : new ArrayList<>(data.getGlobalGrantedPowers())) {
-            if (desired.contains(powerId)) continue;
+            if (desiredIds.contains(powerId)) continue;
             data.removeGlobalGrant(powerId);
-            // Only drop the active dynamic grant / fire onRevoked if no origin
-            // still supplies this power (mirrors revoke_power semantics).
-            if (!isProvidedByOrigin(player, data, powerId)) {
-                PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-                if (data.removeDynamicGrant(powerId) && holder != null) {
-                    holder.onRevoked(player);
-                    NeoForge.EVENT_BUS.post(new PowerRevokedEvent(player, holder));
-                }
-            } else {
-                // Power survives via an origin — just relinquish the dynamic flag.
-                data.removeDynamicGrant(powerId);
-            }
+            PowerGrantService.revokeDynamic(player, data, powerId);
             changed = true;
         }
 
         // Grant newly-desired powers (in order).
         for (ResourceLocation powerId : desired) {
             data.addGlobalGrant(powerId);
-            PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-            if (holder == null) {
+            var result = PowerGrantService.grantDynamic(player, data, powerId);
+            if (result == PowerGrantService.DynamicGrantResult.UNKNOWN) {
                 NeoOrigins.LOGGER.warn("[global-power] player set references unknown power '{}'", powerId);
-                continue;
             }
-            // Already provided by an origin? Record the dynamic flag without
-            // re-firing onGranted (matches grant_power's fromOrigin path).
-            if (isProvidedByOrigin(player, data, powerId)) {
-                if (data.addDynamicGrant(powerId)) changed = true;
-                continue;
-            }
-            if (data.addDynamicGrant(powerId)) {
-                holder.onGranted(player);
-                NeoForge.EVENT_BUS.post(new PowerGrantedEvent(player, holder));
-                changed = true;
-            }
+            changed |= result.added();
         }
 
         if (changed) {
@@ -94,10 +72,6 @@ public final class GlobalPowerService {
             }
             NeoOriginsNetwork.syncToPlayer(player);
         }
-    }
-
-    private static boolean isProvidedByOrigin(ServerPlayer player, PlayerOriginData data, ResourceLocation powerId) {
-        return ActiveOriginService.originGrants(data, powerId);
     }
 
     /**

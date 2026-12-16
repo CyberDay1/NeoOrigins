@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Powers granted to a player through the Java API, kept per source so two addons never
+ * Java API grants are kept per source so two addons never
  * clobber each other. A power is granted ({@code onGranted}) when the first holder of any kind
  * appears and revoked when the last one goes; origins, dynamic grants and every API source count.
  */
@@ -35,7 +35,8 @@ public final class PowerGrantService {
 
     public static GrantPowerResult grant(ServerPlayer player, ResourceLocation power, ResourceLocation source,
                                          @Nullable ResourceLocation layer) {
-        if (expand(power).stream().noneMatch(id -> PowerDataManager.INSTANCE.getPower(id) != null)) {
+        List<ResourceLocation> leaves = expand(power);
+        if (leaves.stream().noneMatch(id -> PowerDataManager.INSTANCE.getPower(id) != null)) {
             return GrantPowerResult.UNKNOWN_POWER;
         }
         PlayerOriginData data = player.getData(OriginAttachments.originData());
@@ -46,7 +47,7 @@ public final class PowerGrantService {
         Set<ResourceLocation> before = ActiveOriginService.activePowerIds(player);
         data.addPowerGrant(new PowerGrant(power, source, layer));
         float maxHealthBefore = player.getMaxHealth();
-        for (ResourceLocation id : expand(power)) {
+        for (ResourceLocation id : leaves) {
             if (!before.contains(id)) fireGranted(player, id);
         }
         finish(player, maxHealthBefore);
@@ -128,32 +129,82 @@ public final class PowerGrantService {
 
     /** True when an API grant holds {@code powerId} (a leaf id). */
     public static boolean isGranted(PlayerOriginData data, ResourceLocation powerId) {
-        return grantedLeafIds(data).contains(powerId);
+        for (var grant : data.getPowerGrants()) {
+            if (expand(grant.power()).contains(powerId)) return true;
+        }
+        return false;
+    }
+
+    // Actions, /power and global sets share one dynamic flag per id. These paths
+    // post the NeoForge event only. Each caller keeps its own sync policy.
+    public enum DynamicGrantResult {
+        UNKNOWN, UNCHANGED, SHARED, APPLIED;
+
+        public boolean added() {
+            return this == SHARED || this == APPLIED;
+        }
+    }
+
+    public static DynamicGrantResult grantDynamic(ServerPlayer player, PlayerOriginData data, ResourceLocation id) {
+        PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(id);
+        if (holder == null) return DynamicGrantResult.UNKNOWN;
+        if (!data.addDynamicGrant(id)) return DynamicGrantResult.UNCHANGED;
+        if (ActiveOriginService.originGrants(data, id)) return DynamicGrantResult.SHARED;
+        notifyGranted(player, holder);
+        return DynamicGrantResult.APPLIED;
+    }
+
+    /** Clear even a stale flag. Only a removed grant with a definition needs a client sync. */
+    public static boolean revokeDynamic(ServerPlayer player, PlayerOriginData data, ResourceLocation id) {
+        if (!data.removeDynamicGrant(id)) return false;
+        PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(id);
+        if (holder == null) return false;
+        if (!ActiveOriginService.originGrants(data, id)) notifyRevoked(player, holder);
+        return true;
+    }
+
+    private static void notifyGranted(ServerPlayer player, PowerHolder<?> holder) {
+        holder.onGranted(player);
+        NeoForge.EVENT_BUS.post(new PowerGrantedEvent(player, holder));
     }
 
     static void fireGranted(ServerPlayer player, ResourceLocation id) {
         PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(id);
         if (holder == null) return;
-        holder.onGranted(player);
-        NeoForge.EVENT_BUS.post(new PowerGrantedEvent(player, holder));
+        notifyGranted(player, holder);
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.GAINED, id);
         com.cyberday1.neoorigins.compat.kubejs.KubeJSEventBridge.firePowerGranted(player, id);
+    }
+
+    private static void notifyRevoked(ServerPlayer player, PowerHolder<?> holder) {
+        holder.onRevoked(player);
+        NeoForge.EVENT_BUS.post(new PowerRevokedEvent(player, holder));
     }
 
     static void fireRevoked(ServerPlayer player, ResourceLocation id) {
         PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(id);
         if (holder == null) return;
-        holder.onRevoked(player);
-        NeoForge.EVENT_BUS.post(new PowerRevokedEvent(player, holder));
+        fireRevoked(player, id, holder);
+    }
+
+    static void fireRevoked(ServerPlayer player, ResourceLocation id, PowerHolder<?> holder) {
+        notifyRevoked(player, holder);
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.LOST, id);
         com.cyberday1.neoorigins.compat.kubejs.KubeJSEventBridge.firePowerRevoked(player, id);
     }
 
-    /** Fills gained hearts, clamps lost ones, and syncs. */
-    private static void finish(ServerPlayer player, float maxHealthBefore) {
+    /** Fill only newly gained hearts so a lateral change cannot heal existing damage. */
+    static void reconcileHealth(ServerPlayer player, float maxHealthBefore) {
         float after = player.getMaxHealth();
-        if (after > maxHealthBefore) player.setHealth(Math.min(player.getHealth() + (after - maxHealthBefore), after));
-        else if (player.getHealth() > after) player.setHealth(after);
+        if (after > maxHealthBefore) {
+            player.setHealth(Math.min(player.getHealth() + (after - maxHealthBefore), after));
+        } else if (player.getHealth() > after) {
+            player.setHealth(after);
+        }
+    }
+
+    private static void finish(ServerPlayer player, float maxHealthBefore) {
+        reconcileHealth(player, maxHealthBefore);
         NeoOriginsNetwork.syncToPlayer(player);
     }
 }

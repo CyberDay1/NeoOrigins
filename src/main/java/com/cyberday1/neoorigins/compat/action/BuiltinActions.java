@@ -1,11 +1,14 @@
 package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.cyberday1.neoorigins.compat.registry.ActionType;
 import com.cyberday1.neoorigins.compat.registry.FieldSpec;
+import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import com.cyberday1.neoorigins.power.schemaform.FormFieldSpec;
+import com.cyberday1.neoorigins.service.PowerGrantService;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -884,10 +887,7 @@ public final class BuiltinActions {
                 new FieldSpec("levels", FormFieldSpec.Kind.INTEGER, false).def(0)
                     .doc("Experience levels to grant (default 0).")));
 
-        // grant_power — dynamically grant a power to the player. Lift-and-shift of
-        // parseGrantPower. The power id (from `power` or the `power_id` alias) is
-        // the hard requirement (parser no-ops without it). Already-granted powers
-        // (via an origin) only record the dynamic flag without re-firing onGranted.
+        // grant_power accepts both legacy id fields and shares the /power flag.
         define("grant_power",
             (json, ctx) -> {
                 String powerId = json.has("power") ? json.get("power").getAsString()
@@ -898,22 +898,12 @@ public final class BuiltinActions {
                 }
                 final ResourceLocation pid = net.minecraft.resources.ResourceLocation.parse(powerId);
                 return player -> {
-                    var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                    if (data.hasDynamicGrant(pid)) return;
-                    var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(pid);
-                    if (holder == null) {
+                    var data = player.getData(OriginAttachments.originData());
+                    var result = PowerGrantService.grantDynamic(player, data, pid);
+                    if (result == PowerGrantService.DynamicGrantResult.UNKNOWN && !data.hasDynamicGrant(pid)) {
                         NeoOrigins.LOGGER.warn("[CompatB] grant_power: unknown power '{}'", pid);
-                        return;
-                    }
-                    if (com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, pid)) {
-                        data.addDynamicGrant(pid);
-                        return;
-                    }
-                    if (data.addDynamicGrant(pid)) {
-                        holder.onGranted(player);
-                        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                            new com.cyberday1.neoorigins.api.event.PowerGrantedEvent(player, holder));
-                        com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncToPlayer(player);
+                    } else if (result == PowerGrantService.DynamicGrantResult.APPLIED) {
+                        NeoOriginsNetwork.syncToPlayer(player);
                     }
                 };
             },
@@ -925,10 +915,7 @@ public final class BuiltinActions {
                 new FieldSpec("source", FormFieldSpec.Kind.STRING, false)
                     .doc("Apoli-style 'source' label; accepted but ignored by this implementation.")));
 
-        // revoke_power — remove a dynamically-granted power from the player.
-        // Lift-and-shift of parseRevokePower. The power id (from `power` or the
-        // `power_id` alias) is the hard requirement. onRevoked only fires when the
-        // power isn't still granted by an origin.
+        // revoke_power accepts both legacy id fields and shares the /power flag.
         define("revoke_power",
             (json, ctx) -> {
                 String powerId = json.has("power") ? json.get("power").getAsString()
@@ -939,16 +926,9 @@ public final class BuiltinActions {
                 }
                 final ResourceLocation pid = net.minecraft.resources.ResourceLocation.parse(powerId);
                 return player -> {
-                    var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-                    if (!data.hasDynamicGrant(pid)) return;
-                    var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(pid);
-                    if (data.removeDynamicGrant(pid) && holder != null) {
-                        if (!com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, pid)) {
-                            holder.onRevoked(player);
-                            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                                new com.cyberday1.neoorigins.api.event.PowerRevokedEvent(player, holder));
-                        }
-                        com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncToPlayer(player);
+                    var data = player.getData(OriginAttachments.originData());
+                    if (PowerGrantService.revokeDynamic(player, data, pid)) {
+                        NeoOriginsNetwork.syncToPlayer(player);
                     }
                 };
             },

@@ -80,7 +80,6 @@ public final class PowerReloadReconciler {
      */
     public static int reconcile(ServerPlayer player, Definitions before, Definitions after,
                                 Set<ResourceLocation> heldBefore, Set<ResourceLocation> heldNow) {
-        float maxHealthBefore = player.getMaxHealth();
         Set<ResourceLocation> changedIds = new java.util.LinkedHashSet<>();
         for (ResourceLocation id : heldBefore) {
             PowerHolder<?> old = before.holder(id);
@@ -99,6 +98,9 @@ public final class PowerReloadReconciler {
             if (Objects.equals(before.fingerprint(id), after.fingerprint(id))) continue;
             changedIds.add(id);
         }
+        if (changedIds.isEmpty()) return 0;
+
+        float maxHealthBefore = player.getMaxHealth();
         Set<ResourceLocation> actualBefore = Set.copyOf(ActiveOriginService.activePowerIds(player));
         LifecyclePass previous = PASS.get();
         PASS.set(new LifecyclePass(new java.util.HashSet<>(), new java.util.HashSet<>()));
@@ -122,17 +124,8 @@ public final class PowerReloadReconciler {
         } finally {
             if (previous == null) PASS.remove(); else PASS.set(previous);
         }
-        int changed = changedIds.size();
-        if (changed > 0) {
-            ActiveOriginService.invalidate(player.getUUID());
-            // Same health reconcile as an origin change: fill gained hearts, clamp lost ones.
-            float maxHealthAfter = player.getMaxHealth();
-            if (maxHealthAfter > maxHealthBefore) {
-                player.setHealth(Math.min(player.getHealth() + (maxHealthAfter - maxHealthBefore), maxHealthAfter));
-            } else if (player.getHealth() > maxHealthAfter) {
-                player.setHealth(maxHealthAfter);
-            }
-        }
-        return changed;
+        ActiveOriginService.invalidate(player.getUUID());
+        PowerGrantService.reconcileHealth(player, maxHealthBefore);
+        return changedIds.size();
     }
 }
