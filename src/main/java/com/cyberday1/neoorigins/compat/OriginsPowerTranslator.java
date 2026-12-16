@@ -256,6 +256,9 @@ public final class OriginsPowerTranslator {
      * condition field, or bail out entirely when one is present).
      */
     private static void passThroughUnhandledKeys(JsonObject src, JsonObject out) {
+        if (src.has("name") && !out.has("name")) out.add("name", src.get("name"));
+        if (src.has("description") && !out.has("description")) out.add("description", src.get("description"));
+        if (src.has("hidden") && !out.has("hidden")) out.add("hidden", src.get("hidden"));
         for (String key : PASSTHROUGH_KEYS) {
             if (src.has(key) && !out.has(key)) {
                 out.add(key, src.get(key));
@@ -280,36 +283,22 @@ public final class OriginsPowerTranslator {
     public static Optional<JsonObject> translate(ResourceLocation id, JsonObject json) {
         String type = OriginsFormatDetector.getType(json);
 
-        // Check for origins:simple powers with known ID overrides (Origins Classes etc.)
-        String idStr = id.toString();
-        var override = SIMPLE_POWER_OVERRIDES.get(idStr);
-        if (override != null) {
-            JsonObject out = override.get();
-            if (json.has("name") && !out.has("name"))               out.add("name", json.get("name"));
-            if (json.has("description") && !out.has("description")) out.add("description", json.get("description"));
-            if (json.has("hidden") && !out.has("hidden"))           out.add("hidden", json.get("hidden"));
-            passThroughUnhandledKeys(json, out);
-            String mappedType = out.has("type") ? out.get("type").getAsString() : "?";
-            CompatTranslationLog.pass(id, type + " -> " + mappedType + " (simple override)");
-            return Optional.of(out);
-        }
-
-        if (SKIP_TYPES.contains(type)) {
+        // Known Origins Classes overrides take precedence, even over a skipped type.
+        var override = SIMPLE_POWER_OVERRIDES.get(id.toString());
+        if (override == null && SKIP_TYPES.contains(type)) {
             CompatTranslationLog.skip(id, type, "no equivalent in Route A, requires Route B");
             return Optional.empty();
         }
 
         try {
-            Optional<JsonObject> result = doTranslate(id, type, json);
+            Optional<JsonObject> result = override == null
+                ? doTranslate(id, type, json) : Optional.of(override.get());
             if (result.isPresent()) {
                 JsonObject out = result.get();
-                // Preserve display name, description and the hidden flag from the original Origins JSON.
-                if (json.has("name") && !out.has("name"))               out.add("name", json.get("name"));
-                if (json.has("description") && !out.has("description")) out.add("description", json.get("description"));
-                if (json.has("hidden") && !out.has("hidden"))           out.add("hidden", json.get("hidden"));
                 passThroughUnhandledKeys(json, out);
                 String mappedType = out.has("type") ? out.get("type").getAsString() : "?";
-                CompatTranslationLog.pass(id, type + " -> " + mappedType);
+                CompatTranslationLog.pass(id, type + " -> " + mappedType
+                    + (override == null ? "" : " (simple override)"));
             }
             return result;
         } catch (Exception e) {

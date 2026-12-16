@@ -1,6 +1,8 @@
 package com.cyberday1.neoorigins.dev;
 
+import com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader;
 import com.cyberday1.neoorigins.compat.OriginsFormatDetector;
+import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
 import com.cyberday1.neoorigins.compat.OriginsPowerTranslator;
 import com.cyberday1.neoorigins.compat.condition.ItemConditionParser;
@@ -40,7 +42,7 @@ public final class CompatTestHarness {
      * were being sent down the Route A path and reported as skips.
      */
     private static final Set<String> ROUTE_B_TYPES =
-        com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.ROUTE_B_TYPES;
+        OriginsCompatPowerLoader.ROUTE_B_TYPES;
 
     // Display-only types that produce no gameplay effect
     private static final Set<String> DISPLAY_ONLY = Set.of(
@@ -93,6 +95,7 @@ public final class CompatTestHarness {
             return;
         }
 
+        LegacyPowerTypeAliases.bootstrap();
         List<Finding> findings = new ArrayList<>();
         int totalScanned = 0;
 
@@ -191,10 +194,7 @@ public final class CompatTestHarness {
     }
 
     private static void processJson(ResourceLocation id, JsonObject json, String path, List<Finding> findings) {
-        // Canonicalize apoli:/apugli: power types to origins: first, mirroring
-        // the runtime loaders (PowerDataManager and OriginsCompatPowerLoader
-        // both canonicalize before dispatch). Without this, apoli:-prefixed
-        // packs FAIL validation here even though the runtime handles them.
+        ResourceLocation authored = ResourceLocation.tryParse(OriginsFormatDetector.getType(json));
         String type = OriginsFormatDetector.canonicalizePowerType(json);
         if (type == null || type.isBlank()) {
             // No type field — might be a layer or origin file that snuck in
@@ -212,7 +212,7 @@ public final class CompatTestHarness {
         // and is handed to validateNativeStructure, which doesn't know it.
         if (OriginsMultipleExpander.isMultipleType(type)) {
             try {
-                Map<ResourceLocation, JsonObject> expanded = OriginsMultipleExpander.expand(id, json);
+                Map<ResourceLocation, JsonObject> expanded = OriginsMultipleExpander.expandForLoading(id, json);
                 for (var entry : expanded.entrySet()) {
                     String subPath = path + "#" + entry.getKey().getPath();
                     processJson(entry.getKey(), entry.getValue(), subPath, findings);
@@ -286,10 +286,13 @@ public final class CompatTestHarness {
                     findings.add(new Finding(Result.PASS, path, type, ""));
                 }
             } else {
-                // Check if this is a Route B fallback (conditioned modify_damage with condition field)
-                boolean routeBFallback = (type.contains("modify_damage_taken") || type.contains("modify_damage_dealt"))
-                    && json.has("condition");
-                if (routeBFallback) {
+                if (OriginsFormatDetector.aliasCanStillClaim(authored, type)) {
+                    json.addProperty("type", authored.toString());
+                    String target = LegacyPowerTypeAliases.simulateApply(authored, json, id).toString();
+                    String issue = validateNativeStructure(target, json);
+                    findings.add(new Finding(issue == null ? Result.PASS : Result.WARN, path,
+                        authored.toString(), issue == null ? "alias -> " + target : issue));
+                } else if (OriginsCompatPowerLoader.isConditionedRouteBType(type, json)) {
                     // Same parser-canonical structural check as the explicit Route B
                     // path. parseConditionedModifyDamage* accepts singular `modifier`
                     // or plural `modifiers`; missing both is a no-op power → WARN.

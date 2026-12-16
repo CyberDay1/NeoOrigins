@@ -12,8 +12,7 @@ public final class OriginsFormatDetector {
      * Used for power JSONs.
      */
     public static boolean isOriginsFormat(JsonObject json) {
-        if (!json.has("type")) return false;
-        String type = json.get("type").getAsString();
+        String type = getType(json);
         return type.startsWith("origins:") || type.startsWith("apace:");
     }
 
@@ -63,7 +62,13 @@ public final class OriginsFormatDetector {
 
     /** Returns the type string, or empty string if not present. */
     public static String getType(JsonObject json) {
-        return json.has("type") ? json.get("type").getAsString() : "";
+        var type = json.get("type");
+        // Gson also accepts a single-element array here. Keep that legacy spelling,
+        // but never let an object, null or ambiguous array abort the whole reload.
+        while (type != null && type.isJsonArray() && type.getAsJsonArray().size() == 1) {
+            type = type.getAsJsonArray().get(0);
+        }
+        return type != null && type.isJsonPrimitive() ? type.getAsString() : "";
     }
 
     /**
@@ -97,15 +102,33 @@ public final class OriginsFormatDetector {
      * registry.
      */
     public static String canonicalizePowerType(JsonObject json) {
-        if (!json.has("type")) return "";
-        String type = json.get("type").getAsString();
+        String type = getType(json);
+        String canonical = canonicalPowerType(type);
+        if (!canonical.equals(type)) json.addProperty("type", canonical);
+        return canonical;
+    }
+
+    /** Inspect a container without overwriting the authored id needed by legacy aliases. */
+    public static String canonicalPowerType(String type) {
         int colon = type.indexOf(':');
-        if (colon > 0 && APOLI_FAMILY_NS.contains(type.substring(0, colon))) {
-            String canonical = "origins:" + type.substring(colon + 1);
-            json.addProperty("type", canonical);
-            return canonical;
-        }
-        return type;
+        return colon > 0 && isApoliFamily(type.substring(0, colon))
+            ? "origins:" + type.substring(colon + 1) : type;
+    }
+
+    /** Runtime dispatch only. The standalone pack checker has no game registry. */
+    public static String normalizePowerType(JsonObject json) {
+        String canonical = canonicalizePowerType(json);
+        return canonical.startsWith("neoorigins:") ? salvageLegacyPowerSpelling(json) : canonical;
+    }
+
+    /**
+     * Consult the authored alias only after native translation declines. A later
+     * compatibility handler still gets first claim, including conditioned damage.
+     */
+    public static boolean aliasCanStillClaim(net.minecraft.resources.ResourceLocation authored, String canonical) {
+        return com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases.hasAlias(authored)
+            && !OriginsCompatPowerLoader.isRouteBType(canonical)
+            && !OriginsCompatPowerLoader.CONDITIONED_ROUTE_B_TYPES.contains(canonical);
     }
 
     /** Set on a salvaged power's JSON to the {@code neoorigins:} type it was written as. */
@@ -157,8 +180,7 @@ public final class OriginsFormatDetector {
      */
     // hub: neoorigins/salvage-vs-alias.md
     public static String salvageLegacyPowerSpelling(JsonObject json) {
-        if (!json.has("type")) return "";
-        String type = json.get("type").getAsString();
+        String type = getType(json);
         if (!type.startsWith("neoorigins:")) return type;
         String name = type.substring("neoorigins:".length());
         String legacy = "origins:" + name;
