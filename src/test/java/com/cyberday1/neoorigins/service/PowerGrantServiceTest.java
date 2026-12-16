@@ -5,22 +5,32 @@ import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.api.power.GrantPowerResult;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
+import com.cyberday1.neoorigins.command.CommandScore;
+import com.cyberday1.neoorigins.command.OriginsCompatCommands;
+import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginClaimsData;
 import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.cyberday1.neoorigins.rig.RealCommands;
 import com.cyberday1.neoorigins.rig.RealDatapack;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.level.storage.SavedDataStorage;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,6 +98,53 @@ class PowerGrantServiceTest {
         Mockito.when(overworld.getDataStorage()).thenReturn(storage);
         Mockito.doReturn(new OriginClaimsData()).when(storage).computeIfAbsent(Mockito.any());
         Mockito.when(server.getPlayerList().getPlayers()).thenReturn(List.of());
+    }
+
+    @Test
+    void nestedMultiplesKeepLeafOrderAndVisitSharedLeavesOnlyOnce() {
+        var map = OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP;
+        var root = id("test_multiple_root");
+        var child = id("test_multiple_child");
+        map.put(root, List.of(child, PLUS_SIX));
+        map.put(child, List.of(OTHER_SIX, root, PLUS_SIX));
+        try {
+            assertEquals(List.of(PLUS_SIX, OTHER_SIX), PowerGrantService.expand(root));
+            ServerPlayer sp = join();
+            NeoOriginsAPI.grantPower(sp, root, MOD_A);
+            NeoOriginsAPI.grantPower(sp, PLUS_SIX, MOD_B);
+            assertEquals(32.0, sp.getMaxHealth(), 1e-6);
+            NeoOriginsAPI.revokePower(sp, root, MOD_A);
+            assertEquals(26.0, sp.getMaxHealth(), 1e-6);
+        } finally {
+            map.remove(root);
+            map.remove(child);
+        }
+    }
+
+    @Test
+    void legacyPowerCommandsExpandAllLeavesAndPreserveAddonGrants() throws Exception {
+        ServerPlayer sp = join();
+        // 26.4 snapshots the parse tree when Commands is constructed.
+        var commandServer = RealCommands.server(RealCommands.fresh(OriginsCompatCommands::register));
+        var source = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, RealCommands.level(commandServer),
+            LevelBasedPermissionSet.GAMEMASTER, Component.literal("rig"), commandServer).withEntity(sp);
+        var parent = id("test_command_multiple");
+        var map = OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP;
+        map.put(parent, List.of(PLUS_SIX, OTHER_SIX));
+        try {
+            NeoOriginsAPI.grantPower(sp, PLUS_SIX, MOD_A);
+            assertEquals(1, CommandScore.run(source, "power grant @s " + parent + " pack:old"));
+            assertEquals(32.0, sp.getMaxHealth(), 1e-6);
+            assertEquals(1, CommandScore.run(source, "power remove @s " + parent + " pack:other"));
+            assertEquals(26.0, sp.getMaxHealth(), 1e-6);
+            assertEquals(1, CommandScore.run(source, "power has @s " + parent));
+            NeoOriginsAPI.revokePower(sp, PLUS_SIX, MOD_A);
+            assertEquals(0, CommandScore.run(source, "power has @s " + parent));
+            assertEquals(1, CommandScore.run(source, "power revoke @s " + parent));
+            assertEquals(20.0, sp.getMaxHealth(), 1e-6);
+        } finally {
+            map.remove(parent);
+        }
     }
 
     @Test
