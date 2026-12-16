@@ -214,6 +214,12 @@ id in your mod's namespace. Each mod's grants are kept apart, so a power that
 two sources grant stays until both revoke it, and no other mod, `/power revoke`
 or `revoke_power` action can remove yours.
 
+[Power commands](COMMANDS.md#power-commands-for-datapacks), actions and global
+sets share a single dynamic grant per power. For example, if your addon grants
+a power and a datapack then grants it too, the effect applies once. Revoking
+your addon's grant leaves the effect in place. The datapack can then remove
+its grant to end the effect, provided no origin or other addon still holds it.
+
 | Result | Meaning |
 |---|---|
 | `GRANTED` | The source now grants the power. |
@@ -548,13 +554,18 @@ at that checkout's compiled classes. The server still uses this checkout's mod.
 Use `apiSmokeClasses` in place of `runApiSmoke` for a compile-only check.
 
 The task starts a dedicated server on localhost with a temporary port and its
-own world under `runs/api-smoke`. A NeoForge fake player exercises real addon
-registration, datapack decoding, action dispatch, child grants and a resource
-reload that changes the child's attribute modifier. Since the fake player has
-no online connection, the fixture explicitly reconciles its old/new definitions
-after the real reload. It checks cleanup, writes `result.txt`, and stops the
-server; a missing or failed result fails the Gradle task. This supplements the
-JUnit suite; it does not exercise the client UI or network connection lifecycle.
+own world under `runs/api-smoke`. A NeoForge fake player exercises addon
+registration, datapack decoding and action dispatch. A resource reload
+changes the attribute modifier on a child power. Since the fake player has
+no online connection, the test explicitly reconciles the old and new
+definitions after the reload.
+
+The addon and a legacy `origins:grant_power` action then grant the same parent
+power. The test removes the grants in both orders and checks that the child
+modifier stays applied exactly once until the last grant ends.
+
+The server writes `result.txt` and stops. A missing or failed result fails
+the Gradle task. Test the client UI and network connection separately.
 
 ## Resource values
 
@@ -687,6 +698,12 @@ All four are posted on `NeoForge.EVENT_BUS`.
 runs a power's `onGranted` / `onRevoked`: an evolution-tier change and a
 full tear-down (origin reset, profile re-apply, random-origin-on-death) call
 the hooks without posting the events.
+
+Only the grant or revoke that applies or removes the effect posts the event.
+The Java grant API and origin changes also dispatch `GAINED` or `LOST`.
+Dynamic grants from commands, actions and global sets skip those extra callbacks.
+A reload that changes only the definition of a held power calls the old
+definition's revoke hook and the new definition's grant hook directly.
 
 To read your own power's config from either event, check the type first,
 then cast:
