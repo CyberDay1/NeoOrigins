@@ -28,6 +28,12 @@ Both the caster and the target are available at the same time. To route an effec
 
 **The namespace matters in a bientity slot.** The pair forms below (`actor_action`, `target_action`, `and`, `chance`, `invert`, `if_else`, `damage`, `mount`) are selected only by an `origins:`, `apoli:` or `apace:` prefix (`nothing` by `origins:` / `apoli:`). Any other type there, including a `neoorigins:` one or a bare name, is parsed as an ordinary entity action and run on the **actor**, with the target published to the dispatch context. Context-reading verbs still reach the target that way (`neoorigins:target_action`, `neoorigins:actor_action`, the set verbs, `shear`, …), but `neoorigins:damage` hurts the actor rather than the target, `neoorigins:invert` does nothing, and `neoorigins:if_else` tests its condition against the actor. The inner `action` of `actor_action` / `target_action` is an ordinary entity action from this reference.
 
+In a pair slot, use `apoli:and` to pass the pair to each child.
+Legacy `apoli:all_of` keeps the entity-action behavior and runs its children
+on the actor. The `action` field in `actor_action`, `target_action`, `invert`
+and `chance` accepts one object or an ordered array. The same applies to
+`chance.fail_action` and both branches of a pair `if_else`.
+
 ## `actor_action`
 
 Runs the inner entity-action against the **caster** (the power holder). While it runs, the target is published to the dispatch context, so context-reading verbs (e.g. set verbs, `damage_target`-style sub-actions) can resolve the hit entity.
@@ -52,7 +58,11 @@ This verb also works directly as a `neoorigins:`-namespaced entity-action (e.g. 
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `action` | entity action | yes | noop | Action run against the target entity. Object only |
+| `action` | entity action | yes | noop | One action or an ordered array for the target |
+
+If any child of this sequence requires a player, a mob skips the **whole
+sequence**. To keep a mob effect independent, put it in a separate
+`target_action` under the outer `apoli:and`.
 
 **Example: set the entity you hit on fire and poison it (works on mobs and players alike)**
 ```json
@@ -76,7 +86,7 @@ Branches on a **bientity condition** and runs one of two bientity actions agains
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | bientity condition | no | false | Gate evaluated as (actor, target) |
+| `condition` | bientity condition | no | false | One condition or a nonempty array whose conditions must all pass for the same pair |
 | `if_action` | bientity action | no | noop | Run when the condition is true |
 | `else_action` | bientity action | no | noop | Run when it is false |
 

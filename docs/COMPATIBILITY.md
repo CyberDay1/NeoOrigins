@@ -137,6 +137,19 @@ For compiled addons, check the [dependency version range](JAVA_API.md#moving-a-2
 before changing the pack. Follow the [import checks](guides/testing.md#checking-an-imported-pack)
 to distinguish a missing power from an inactive one.
 
+### Legacy action and condition names
+
+In a player action or condition, NeoOrigins checks the full registered ID first.
+If an addon registers `example:heal`, its handler runs even inside an imported
+branch. Without an exact match, the loader looks up the built-in by path.
+For example, `heal`, `origins:heal` and `apoli:heal` can all reach `neoorigins:heal`.
+This lookup cannot supply custom behavior from a missing addon.
+
+Keep the original prefix in a [bientity action](actions/bientity.md).
+It can determine **which entity** receives the effect. See the
+[branch rules](actions/meta.md#neooriginsif_else) and
+[condition groups](conditions/meta.md) for single objects and arrays.
+
 ### Addons made for Origins-NeoForge
 
 IAFEnvoy's Origins-NeoForge port uses a different pack layout, and NeoOrigins does not
