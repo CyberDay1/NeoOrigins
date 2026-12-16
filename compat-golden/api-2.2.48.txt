@@ -1,0 +1,577 @@
+NeoOriginsAPI public final class java/lang/Object
+NeoOriginsAPI public static method actionCodec()Lcom/mojang/serialization/Codec;
+NeoOriginsAPI public static method changeResource(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;I)V
+NeoOriginsAPI public static method clearOrigin(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Z
+NeoOriginsAPI public static method conditionCodec()Lcom/mojang/serialization/Codec;
+NeoOriginsAPI public static method forEachOfType(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/Class;Ljava/util/function/Consumer;)V
+NeoOriginsAPI public static method getOrigin(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;
+NeoOriginsAPI public static method getOrigins(Lnet/minecraft/server/level/ServerPlayer;)Ljava/util/Map;
+NeoOriginsAPI public static method getResource(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Ljava/util/OptionalInt;
+NeoOriginsAPI public static method grantPower(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+NeoOriginsAPI public static method grantPower(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+NeoOriginsAPI public static method grantedPowers(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Ljava/util/Set;
+NeoOriginsAPI public static method has(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/Class;Ljava/util/function/Predicate;)Z
+NeoOriginsAPI public static method hasCapability(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/String;)Z
+NeoOriginsAPI public static method hasPower(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Z
+NeoOriginsAPI public static method hasResource(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)Z
+NeoOriginsAPI public static method isAnyMinion(Lnet/minecraft/world/entity/Entity;)Z
+NeoOriginsAPI public static method isMinionOf(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/server/level/ServerPlayer;)Z
+NeoOriginsAPI public static method parseAction(Lcom/google/gson/JsonObject;Ljava/lang/String;)Ljava/util/function/Consumer;
+NeoOriginsAPI public static method parseCondition(Lcom/google/gson/JsonObject;Ljava/lang/String;)Ljava/util/function/Predicate;
+NeoOriginsAPI public static method powerCodec(Ljava/lang/String;)Lcom/mojang/serialization/Codec;
+NeoOriginsAPI public static method powers(Lnet/minecraft/server/level/ServerPlayer;)Ljava/util/List;
+NeoOriginsAPI public static method registerEntityAction(Lnet/minecraft/resources/Identifier;Lcom/mojang/serialization/Codec;Ljava/util/function/BiConsumer;)V
+NeoOriginsAPI public static method registerEntityCondition(Lnet/minecraft/resources/Identifier;Lcom/mojang/serialization/Codec;Ljava/util/function/BiPredicate;)V
+NeoOriginsAPI public static method registerPower(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lcom/cyberday1/neoorigins/api/power/PowerDisplay;)V
+NeoOriginsAPI public static method registerPower(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lcom/cyberday1/neoorigins/api/power/PowerDisplay;Lcom/cyberday1/neoorigins/api/power/CodePowerOptions;)V
+NeoOriginsAPI public static method registerPowerFromJson(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/google/gson/JsonObject;Lcom/cyberday1/neoorigins/api/power/PowerDisplay;)V
+NeoOriginsAPI public static method registerPowerFromJson(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/google/gson/JsonObject;Lcom/cyberday1/neoorigins/api/power/PowerDisplay;Lcom/cyberday1/neoorigins/api/power/CodePowerOptions;)V
+NeoOriginsAPI public static method registerResourceBacking(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/resource/ResourceBacking;)V
+NeoOriginsAPI public static method registerResourceBacking(Lnet/minecraft/resources/Identifier;Ljava/util/function/Function;)V
+NeoOriginsAPI public static method revokePower(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)Z
+NeoOriginsAPI public static method revokePowers(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;)I
+NeoOriginsAPI public static method revokePowers(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Ljava/util/function/Predicate;)I
+NeoOriginsAPI public static method setOrigin(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+NeoOriginsAPI public static method setResource(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;I)V
+NeoOriginsAPI public static method spendResource(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;I)Z
+NeoOriginsAPI public static method summonerOf(Lnet/minecraft/world/entity/LivingEntity;)Ljava/util/Optional;
+PowerLayers public final class java/lang/Object
+PowerLayers public static final field CLASS_LAYER Lnet/minecraft/resources/Identifier;
+condition/LocationCondition public final class java/lang/Record
+condition/LocationCondition public final method equals(Ljava/lang/Object;)Z
+condition/LocationCondition public final method hashCode()I
+condition/LocationCondition public final method toString()Ljava/lang/String;
+condition/LocationCondition public method <init>(Ljava/util/Optional;Ljava/util/Optional;Ljava/util/Optional;Ljava/util/List;Ljava/util/Optional;Ljava/util/Optional;ZZLjava/util/Optional;Ljava/util/Optional;Ljava/util/Optional;)V
+condition/LocationCondition public method allowOceanFloor()Z
+condition/LocationCondition public method allowWaterSurface()Z
+condition/LocationCondition public method biome()Ljava/util/Optional;
+condition/LocationCondition public method biomeMatcher()Ljava/util/function/Predicate;
+condition/LocationCondition public method biomeTag()Ljava/util/Optional;
+condition/LocationCondition public method biomes()Ljava/util/List;
+condition/LocationCondition public method canSeeSky()Ljava/util/Optional;
+condition/LocationCondition public method dimension()Ljava/util/Optional;
+condition/LocationCondition public method formatSummary()Ljava/lang/String;
+condition/LocationCondition public method isEmpty()Z
+condition/LocationCondition public method locateSpawn(Lnet/minecraft/server/level/ServerPlayer;)Ljava/util/Optional;
+condition/LocationCondition public method locateStructureCenter(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional;
+condition/LocationCondition public method maxY()Ljava/util/Optional;
+condition/LocationCondition public method minY()Ljava/util/Optional;
+condition/LocationCondition public method refineSpawn(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional;
+condition/LocationCondition public method refineSpawnPreloaded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional;
+condition/LocationCondition public method resolveTargetLevel(Lnet/minecraft/server/level/ServerPlayer;)Ljava/util/Optional;
+condition/LocationCondition public method structure()Ljava/util/Optional;
+condition/LocationCondition public method structureTag()Ljava/util/Optional;
+condition/LocationCondition public method test(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z
+condition/LocationCondition public method test(Lnet/minecraft/server/level/ServerPlayer;)Z
+condition/LocationCondition public method usesBiomeSearch()Z
+condition/LocationCondition public method usesStructureSearch()Z
+condition/LocationCondition public static final field CODEC Lcom/mojang/serialization/Codec;
+condition/LocationCondition public static final field SEARCH_RADIUS I
+condition/LocationCondition public static method spawnSearchOrigin(Lnet/minecraft/server/level/ServerLevel;)Lnet/minecraft/core/BlockPos;
+condition/LocationCondition$SpawnTarget public final class java/lang/Record
+condition/LocationCondition$SpawnTarget public final method equals(Ljava/lang/Object;)Z
+condition/LocationCondition$SpawnTarget public final method hashCode()I
+condition/LocationCondition$SpawnTarget public final method toString()Ljava/lang/String;
+condition/LocationCondition$SpawnTarget public method <init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)V
+condition/LocationCondition$SpawnTarget public method level()Lnet/minecraft/server/level/ServerLevel;
+condition/LocationCondition$SpawnTarget public method pos()Lnet/minecraft/world/phys/Vec3;
+content/projectile/AbstractNeoProjectile protected abstract method getVisualItem()Lnet/minecraft/world/item/Item;
+content/projectile/AbstractNeoProjectile protected abstract method onImpact(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/HitResult;)V
+content/projectile/AbstractNeoProjectile protected final method onHit(Lnet/minecraft/world/phys/HitResult;)V
+content/projectile/AbstractNeoProjectile protected method <init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V
+content/projectile/AbstractNeoProjectile public abstract class net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile
+content/projectile/AbstractNeoProjectile public final method getDefaultItem()Lnet/minecraft/world/item/Item;
+content/vfx/AbstractVfxEntity protected field casterUuid Ljava/util/UUID;
+content/vfx/AbstractVfxEntity protected field lifetime I
+content/vfx/AbstractVfxEntity protected method <init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V
+content/vfx/AbstractVfxEntity protected method addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;)V
+content/vfx/AbstractVfxEntity protected method defineSynchedData(Lnet/minecraft/network/syncher/SynchedEntityData$Builder;)V
+content/vfx/AbstractVfxEntity protected method emitParticles(Lnet/minecraft/core/particles/ParticleOptions;IDDD)V
+content/vfx/AbstractVfxEntity protected method onExpire(Lnet/minecraft/server/level/ServerLevel;)V
+content/vfx/AbstractVfxEntity protected method onVfxTick(Lnet/minecraft/server/level/ServerLevel;)V
+content/vfx/AbstractVfxEntity protected method readAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueInput;)V
+content/vfx/AbstractVfxEntity protected static final field DATA_EFFECT_TYPE Lnet/minecraft/network/syncher/EntityDataAccessor;
+content/vfx/AbstractVfxEntity protected static final field DATA_MAX_LIFETIME Lnet/minecraft/network/syncher/EntityDataAccessor;
+content/vfx/AbstractVfxEntity protected static final field DATA_RANGE Lnet/minecraft/network/syncher/EntityDataAccessor;
+content/vfx/AbstractVfxEntity public abstract class net/minecraft/world/entity/Entity
+content/vfx/AbstractVfxEntity public method getCasterUuid()Ljava/util/UUID;
+content/vfx/AbstractVfxEntity public method getEffectType()Ljava/lang/String;
+content/vfx/AbstractVfxEntity public method getLifetime()I
+content/vfx/AbstractVfxEntity public method getLifetimeProgress()F
+content/vfx/AbstractVfxEntity public method getMaxLifetime()I
+content/vfx/AbstractVfxEntity public method getRange()F
+content/vfx/AbstractVfxEntity public method hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z
+content/vfx/AbstractVfxEntity public method resolveCaster()Lnet/minecraft/server/level/ServerPlayer;
+content/vfx/AbstractVfxEntity public method setCaster(Ljava/util/UUID;)V
+content/vfx/AbstractVfxEntity public method setEffectType(Ljava/lang/String;)V
+content/vfx/AbstractVfxEntity public method setMaxLifetime(I)V
+content/vfx/AbstractVfxEntity public method setRange(F)V
+content/vfx/AbstractVfxEntity public method tick()V
+content/vfx/AbstractVfxRenderState public class net/minecraft/client/renderer/entity/state/EntityRenderState
+content/vfx/AbstractVfxRenderState public field coreColor [I
+content/vfx/AbstractVfxRenderState public field effectType Ljava/lang/String;
+content/vfx/AbstractVfxRenderState public field glowAlpha I
+content/vfx/AbstractVfxRenderState public field glowColor [I
+content/vfx/AbstractVfxRenderState public field glowSize F
+content/vfx/AbstractVfxRenderState public field lifetime I
+content/vfx/AbstractVfxRenderState public field lifetimeProgress F
+content/vfx/AbstractVfxRenderState public field range F
+content/vfx/AbstractVfxRenderState public field shape Ljava/lang/String;
+content/vfx/AbstractVfxRenderState public field size F
+content/vfx/AbstractVfxRenderState public method <init>()V
+content/vfx/AbstractVfxRenderState public static method extract(Lcom/cyberday1/neoorigins/api/content/vfx/AbstractVfxEntity;Lcom/cyberday1/neoorigins/api/content/vfx/AbstractVfxRenderState;)V
+content/vfx/BakedMeshModel public final class java/lang/Object
+content/vfx/BakedMeshModel public method getQuadCount()I
+content/vfx/BakedMeshModel public method getRadius()F
+content/vfx/BakedMeshModel public method render(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V
+content/vfx/BakedMeshModel public method render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V
+content/vfx/BakedMeshModel public method renderTinted(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIIIII)V
+content/vfx/BakedMeshModel public method renderTinted(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIIIII)V
+content/vfx/BakedMeshModel public static final field FLOATS_PER_VERTEX I
+content/vfx/BakedMeshModel public static final field VERTICES_PER_QUAD I
+content/vfx/BakedMeshModel public static method load(Ljava/lang/String;F)Lcom/cyberday1/neoorigins/api/content/vfx/BakedMeshModel;
+content/vfx/GeoJsonModel public final class java/lang/Object
+content/vfx/GeoJsonModel public method getQuadCount()I
+content/vfx/GeoJsonModel public method getRadius()F
+content/vfx/GeoJsonModel public method render(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V
+content/vfx/GeoJsonModel public method render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V
+content/vfx/GeoJsonModel public method renderTinted(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIIIII)V
+content/vfx/GeoJsonModel public static final field FLOATS_PER_VERTEX I
+content/vfx/GeoJsonModel public static final field VERTICES_PER_QUAD I
+content/vfx/GeoJsonModel public static method load(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/content/vfx/GeoJsonModel;
+content/vfx/ProceduralQuadRenderer protected abstract method renderType()Lnet/minecraft/client/renderer/rendertype/RenderType;
+content/vfx/ProceduralQuadRenderer protected method <init>(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;)V
+content/vfx/ProceduralQuadRenderer protected method corePitchPerTick()F
+content/vfx/ProceduralQuadRenderer protected method coreScale()F
+content/vfx/ProceduralQuadRenderer protected method coreTintTowardWhite()F
+content/vfx/ProceduralQuadRenderer protected method coreYawPerTick()F
+content/vfx/ProceduralQuadRenderer protected method glowAlpha()I
+content/vfx/ProceduralQuadRenderer protected method glowBaseScale()F
+content/vfx/ProceduralQuadRenderer protected method glowPitchPerTick()F
+content/vfx/ProceduralQuadRenderer protected method glowPulseAmplitude()F
+content/vfx/ProceduralQuadRenderer protected method glowPulseFrequency()F
+content/vfx/ProceduralQuadRenderer protected method glowYawPerTick()F
+content/vfx/ProceduralQuadRenderer protected method resolveColor(Lcom/cyberday1/neoorigins/api/content/vfx/AbstractVfxRenderState;)[I
+content/vfx/ProceduralQuadRenderer protected method submitQuads(Lcom/cyberday1/neoorigins/api/content/vfx/AbstractVfxRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;)V
+content/vfx/ProceduralQuadRenderer protected static method drawCross(Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;IIII)V
+content/vfx/ProceduralQuadRenderer protected static method drawCube(Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;IIII)V
+content/vfx/ProceduralQuadRenderer protected static method drawRing(Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;IIII)V
+content/vfx/ProceduralQuadRenderer protected static method drawShape(Ljava/lang/String;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;IIII)V
+content/vfx/ProceduralQuadRenderer protected static method drawSphere(Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;IIII)V
+content/vfx/ProceduralQuadRenderer protected static method renderQuad(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;IIII)V
+content/vfx/ProceduralQuadRenderer public abstract class net/minecraft/client/renderer/entity/EntityRenderer
+content/vfx/ProceduralQuadRenderer public method submit(Lcom/cyberday1/neoorigins/api/content/vfx/AbstractVfxRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V
+content/vfx/ProceduralQuadRenderer public method submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V
+content/vfx/VfxEffectTypes public final class java/lang/Object
+content/vfx/VfxEffectTypes public static final field DEFAULT [I
+content/vfx/VfxEffectTypes public static final field DEFAULT_SHAPE Lcom/cyberday1/neoorigins/api/content/vfx/VfxEffectTypes$Defaults;
+content/vfx/VfxEffectTypes public static method defaults(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/content/vfx/VfxEffectTypes$Defaults;
+content/vfx/VfxEffectTypes public static method get(Ljava/lang/String;)[I
+content/vfx/VfxEffectTypes public static method isRegistered(Ljava/lang/String;)Z
+content/vfx/VfxEffectTypes public static method register(Ljava/lang/String;III)V
+content/vfx/VfxEffectTypes public static method registerDefaults(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+content/vfx/VfxEffectTypes$Defaults public final class java/lang/Record
+content/vfx/VfxEffectTypes$Defaults public final method equals(Ljava/lang/Object;)Z
+content/vfx/VfxEffectTypes$Defaults public final method hashCode()I
+content/vfx/VfxEffectTypes$Defaults public final method toString()Ljava/lang/String;
+content/vfx/VfxEffectTypes$Defaults public method <init>(Ljava/lang/String;Ljava/lang/String;)V
+content/vfx/VfxEffectTypes$Defaults public method shape()Ljava/lang/String;
+content/vfx/VfxEffectTypes$Defaults public method trailParticle()Ljava/lang/String;
+event/OriginChangedEvent implements net/neoforged/bus/api/ICancellableEvent
+event/OriginChangedEvent public class net/neoforged/neoforge/event/entity/player/PlayerEvent
+event/OriginChangedEvent public method <init>(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)V
+event/OriginChangedEvent public method getEntity()Lnet/minecraft/server/level/ServerPlayer;
+event/OriginChangedEvent public method getEntity()Lnet/minecraft/world/entity/Entity;
+event/OriginChangedEvent public method getEntity()Lnet/minecraft/world/entity/LivingEntity;
+event/OriginChangedEvent public method getEntity()Lnet/minecraft/world/entity/player/Player;
+event/OriginChangedEvent public method getLayer()Lnet/minecraft/resources/Identifier;
+event/OriginChangedEvent public method getNewOrigin()Lnet/minecraft/resources/Identifier;
+event/OriginChangedEvent public method getOldOrigin()Lnet/minecraft/resources/Identifier;
+event/OriginChangedEvent public method setNewOrigin(Lnet/minecraft/resources/Identifier;)V
+event/OriginsLoadedEvent public class net/neoforged/bus/api/Event
+event/OriginsLoadedEvent public method <init>()V
+event/PowerGrantedEvent public class net/neoforged/neoforge/event/entity/player/PlayerEvent
+event/PowerGrantedEvent public method <init>(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerHolder;)V
+event/PowerGrantedEvent public method getConfig()Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;
+event/PowerGrantedEvent public method getEntity()Lnet/minecraft/server/level/ServerPlayer;
+event/PowerGrantedEvent public method getEntity()Lnet/minecraft/world/entity/Entity;
+event/PowerGrantedEvent public method getEntity()Lnet/minecraft/world/entity/LivingEntity;
+event/PowerGrantedEvent public method getEntity()Lnet/minecraft/world/entity/player/Player;
+event/PowerGrantedEvent public method getPower()Lcom/cyberday1/neoorigins/api/power/PowerHolder;
+event/PowerGrantedEvent public method getPowerId()Lnet/minecraft/resources/Identifier;
+event/PowerGrantedEvent public method getPowerType()Lcom/cyberday1/neoorigins/api/power/PowerType;
+event/PowerGrantedEvent public method getPowerTypeId()Lnet/minecraft/resources/Identifier;
+event/PowerRevokedEvent public class net/neoforged/neoforge/event/entity/player/PlayerEvent
+event/PowerRevokedEvent public method <init>(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerHolder;)V
+event/PowerRevokedEvent public method getConfig()Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;
+event/PowerRevokedEvent public method getEntity()Lnet/minecraft/server/level/ServerPlayer;
+event/PowerRevokedEvent public method getEntity()Lnet/minecraft/world/entity/Entity;
+event/PowerRevokedEvent public method getEntity()Lnet/minecraft/world/entity/LivingEntity;
+event/PowerRevokedEvent public method getEntity()Lnet/minecraft/world/entity/player/Player;
+event/PowerRevokedEvent public method getPower()Lcom/cyberday1/neoorigins/api/power/PowerHolder;
+event/PowerRevokedEvent public method getPowerId()Lnet/minecraft/resources/Identifier;
+event/PowerRevokedEvent public method getPowerType()Lcom/cyberday1/neoorigins/api/power/PowerType;
+event/PowerRevokedEvent public method getPowerTypeId()Lnet/minecraft/resources/Identifier;
+global_power/GlobalPowerSet public final class java/lang/Record
+global_power/GlobalPowerSet public final method equals(Ljava/lang/Object;)Z
+global_power/GlobalPowerSet public final method hashCode()I
+global_power/GlobalPowerSet public final method toString()Ljava/lang/String;
+global_power/GlobalPowerSet public method <init>(Lnet/minecraft/resources/Identifier;Ljava/util/List;Ljava/util/List;I)V
+global_power/GlobalPowerSet public method appliesToAll()Z
+global_power/GlobalPowerSet public method entityTypes()Ljava/util/List;
+global_power/GlobalPowerSet public method id()Lnet/minecraft/resources/Identifier;
+global_power/GlobalPowerSet public method matchesEntityType(Lnet/minecraft/world/entity/EntityType;)Z
+global_power/GlobalPowerSet public method matchesPlayer()Z
+global_power/GlobalPowerSet public method order()I
+global_power/GlobalPowerSet public method powers()Ljava/util/List;
+global_power/GlobalPowerSet public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/DropEntry public final class java/lang/Record
+mob_origin/DropEntry public final method equals(Ljava/lang/Object;)Z
+mob_origin/DropEntry public final method hashCode()I
+mob_origin/DropEntry public final method toString()Ljava/lang/String;
+mob_origin/DropEntry public method <init>(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/mob_origin/IntRange;DII)V
+mob_origin/DropEntry public method chance()D
+mob_origin/DropEntry public method count()Lcom/cyberday1/neoorigins/api/mob_origin/IntRange;
+mob_origin/DropEntry public method item()Lnet/minecraft/resources/Identifier;
+mob_origin/DropEntry public method rolls()I
+mob_origin/DropEntry public method weight()I
+mob_origin/DropEntry public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/DropRules public final class java/lang/Record
+mob_origin/DropRules public final method equals(Ljava/lang/Object;)Z
+mob_origin/DropRules public final method hashCode()I
+mob_origin/DropRules public final method toString()Ljava/lang/String;
+mob_origin/DropRules public method <init>(Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;ILjava/util/List;)V
+mob_origin/DropRules public method entries()Ljava/util/List;
+mob_origin/DropRules public method isEmpty()Z
+mob_origin/DropRules public method mode()Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;
+mob_origin/DropRules public method poolRolls()I
+mob_origin/DropRules public method strategy()Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;
+mob_origin/DropRules public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/DropRules public static final field NONE Lcom/cyberday1/neoorigins/api/mob_origin/DropRules;
+mob_origin/DropRules$DropMode implements net/minecraft/util/StringRepresentable
+mob_origin/DropRules$DropMode public final class java/lang/Enum
+mob_origin/DropRules$DropMode public method getSerializedName()Ljava/lang/String;
+mob_origin/DropRules$DropMode public static final field ADDITIVE Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;
+mob_origin/DropRules$DropMode public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/DropRules$DropMode public static final field REPLACE Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;
+mob_origin/DropRules$DropMode public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;
+mob_origin/DropRules$DropMode public static method values()[Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$DropMode;
+mob_origin/DropRules$Strategy implements net/minecraft/util/StringRepresentable
+mob_origin/DropRules$Strategy public final class java/lang/Enum
+mob_origin/DropRules$Strategy public method getSerializedName()Ljava/lang/String;
+mob_origin/DropRules$Strategy public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/DropRules$Strategy public static final field INDEPENDENT_CHANCE Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;
+mob_origin/DropRules$Strategy public static final field WEIGHTED_POOL Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;
+mob_origin/DropRules$Strategy public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;
+mob_origin/DropRules$Strategy public static method values()[Lcom/cyberday1/neoorigins/api/mob_origin/DropRules$Strategy;
+mob_origin/EntityTargetSpec public final class java/lang/Record
+mob_origin/EntityTargetSpec public final method equals(Ljava/lang/Object;)Z
+mob_origin/EntityTargetSpec public final method hashCode()I
+mob_origin/EntityTargetSpec public final method toString()Ljava/lang/String;
+mob_origin/EntityTargetSpec public method <init>(Ljava/util/Optional;Ljava/util/Optional;Ljava/util/List;)V
+mob_origin/EntityTargetSpec public method entityTag()Ljava/util/Optional;
+mob_origin/EntityTargetSpec public method entityType()Ljava/util/Optional;
+mob_origin/EntityTargetSpec public method entityTypes()Ljava/util/List;
+mob_origin/EntityTargetSpec public method isValid()Z
+mob_origin/EntityTargetSpec public method matches(Lnet/minecraft/world/entity/EntityType;)Z
+mob_origin/EntityTargetSpec public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/IntRange public final class java/lang/Record
+mob_origin/IntRange public final method equals(Ljava/lang/Object;)Z
+mob_origin/IntRange public final method hashCode()I
+mob_origin/IntRange public final method toString()Ljava/lang/String;
+mob_origin/IntRange public method <init>(II)V
+mob_origin/IntRange public method contains(I)Z
+mob_origin/IntRange public method max()I
+mob_origin/IntRange public method min()I
+mob_origin/IntRange public method sample(Ljava/util/Random;)I
+mob_origin/IntRange public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/MobOrigin public final class java/lang/Record
+mob_origin/MobOrigin public final method equals(Ljava/lang/Object;)Z
+mob_origin/MobOrigin public final method hashCode()I
+mob_origin/MobOrigin public final method toString()Ljava/lang/String;
+mob_origin/MobOrigin public method <init>(Lnet/minecraft/resources/Identifier;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Lnet/minecraft/world/item/ItemStack;Lcom/cyberday1/neoorigins/api/mob_origin/EntityTargetSpec;Ljava/util/List;Lcom/cyberday1/neoorigins/api/mob_origin/SpawnRules;Lcom/cyberday1/neoorigins/api/mob_origin/DropRules;Z)V
+mob_origin/MobOrigin public method description()Lnet/minecraft/network/chat/Component;
+mob_origin/MobOrigin public method dropRules()Lcom/cyberday1/neoorigins/api/mob_origin/DropRules;
+mob_origin/MobOrigin public method hidden()Z
+mob_origin/MobOrigin public method icon()Lnet/minecraft/world/item/ItemStack;
+mob_origin/MobOrigin public method id()Lnet/minecraft/resources/Identifier;
+mob_origin/MobOrigin public method name()Lnet/minecraft/network/chat/Component;
+mob_origin/MobOrigin public method powers()Ljava/util/List;
+mob_origin/MobOrigin public method spawnRules()Lcom/cyberday1/neoorigins/api/mob_origin/SpawnRules;
+mob_origin/MobOrigin public method target()Lcom/cyberday1/neoorigins/api/mob_origin/EntityTargetSpec;
+mob_origin/MobOrigin public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/SpawnRules public final class java/lang/Record
+mob_origin/SpawnRules public final method equals(Ljava/lang/Object;)Z
+mob_origin/SpawnRules public final method hashCode()I
+mob_origin/SpawnRules public final method toString()Ljava/lang/String;
+mob_origin/SpawnRules public method <init>(DLjava/util/Optional;Ljava/util/Optional;Ljava/util/Optional;Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;Ljava/util/Set;Ljava/util/Optional;Z)V
+mob_origin/SpawnRules public method allowsReason(Lnet/minecraft/world/entity/EntitySpawnReason;)Z
+mob_origin/SpawnRules public method lightRange()Ljava/util/Optional;
+mob_origin/SpawnRules public method location()Ljava/util/Optional;
+mob_origin/SpawnRules public method mutexGroup()Ljava/util/Optional;
+mob_origin/SpawnRules public method replace()Z
+mob_origin/SpawnRules public method spawnReasons()Ljava/util/Set;
+mob_origin/SpawnRules public method timeOfDay()Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+mob_origin/SpawnRules public method weight()D
+mob_origin/SpawnRules public method yRange()Ljava/util/Optional;
+mob_origin/SpawnRules public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/SpawnRules public static final field NEVER Lcom/cyberday1/neoorigins/api/mob_origin/SpawnRules;
+mob_origin/TimeOfDay implements net/minecraft/util/StringRepresentable
+mob_origin/TimeOfDay public final class java/lang/Enum
+mob_origin/TimeOfDay public method getSerializedName()Ljava/lang/String;
+mob_origin/TimeOfDay public method matches(Lnet/minecraft/world/level/Level;)Z
+mob_origin/TimeOfDay public static final field ANY Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+mob_origin/TimeOfDay public static final field CODEC Lcom/mojang/serialization/Codec;
+mob_origin/TimeOfDay public static final field DAY Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+mob_origin/TimeOfDay public static final field NIGHT Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+mob_origin/TimeOfDay public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+mob_origin/TimeOfDay public static method values()[Lcom/cyberday1/neoorigins/api/mob_origin/TimeOfDay;
+origin/ComponentCodecHelper public final class java/lang/Object
+origin/ComponentCodecHelper public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/ConditionedOrigin public final class java/lang/Record
+origin/ConditionedOrigin public final method equals(Ljava/lang/Object;)Z
+origin/ConditionedOrigin public final method hashCode()I
+origin/ConditionedOrigin public final method toString()Ljava/lang/String;
+origin/ConditionedOrigin public method <init>(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V
+origin/ConditionedOrigin public method condition()Ljava/util/Optional;
+origin/ConditionedOrigin public method isAvailable(Ljava/util/Map;)Z
+origin/ConditionedOrigin public method origin()Lnet/minecraft/resources/Identifier;
+origin/ConditionedOrigin public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/FiguraModelMap public final class java/lang/Record
+origin/FiguraModelMap public final method equals(Ljava/lang/Object;)Z
+origin/FiguraModelMap public final method hashCode()I
+origin/FiguraModelMap public final method toString()Ljava/lang/String;
+origin/FiguraModelMap public method <init>(Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
+origin/FiguraModelMap public method capabilities()Ljava/util/Map;
+origin/FiguraModelMap public method powers()Ljava/util/Map;
+origin/FiguraModelMap public method tiers()Ljava/util/Map;
+origin/FiguraModelMap public method vocab()Ljava/util/Map;
+origin/FiguraModelMap public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/IconCodec public final class java/lang/Object
+origin/IconCodec public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/Impact public final class java/lang/Enum
+origin/Impact public method getDotCount()I
+origin/Impact public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/Impact public static final field HIGH Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Impact public static final field LOW Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Impact public static final field MEDIUM Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Impact public static final field NONE Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Impact public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Impact public static method values()[Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Origin public final class java/lang/Record
+origin/Origin public final method equals(Ljava/lang/Object;)Z
+origin/Origin public final method hashCode()I
+origin/Origin public final method toString()Ljava/lang/String;
+origin/Origin public method <init>(Lnet/minecraft/resources/Identifier;Ljava/util/List;Lnet/minecraft/world/item/ItemStack;Lcom/cyberday1/neoorigins/api/origin/Impact;IZZLnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Ljava/util/List;Ljava/util/Optional;Ljava/util/List;Ljava/util/Optional;Ljava/util/Optional;)V
+origin/Origin public method description()Lnet/minecraft/network/chat/Component;
+origin/Origin public method figuraModel()Ljava/util/Optional;
+origin/Origin public method figuraModels()Ljava/util/Optional;
+origin/Origin public method icon()Lnet/minecraft/world/item/ItemStack;
+origin/Origin public method id()Lnet/minecraft/resources/Identifier;
+origin/Origin public method impact()Lcom/cyberday1/neoorigins/api/origin/Impact;
+origin/Origin public method name()Lnet/minecraft/network/chat/Component;
+origin/Origin public method order()I
+origin/Origin public method powers()Ljava/util/List;
+origin/Origin public method powersForTier(I)Ljava/util/List;
+origin/Origin public method spawnLocation()Ljava/util/Optional;
+origin/Origin public method special()Z
+origin/Origin public method tierPowers()Ljava/util/List;
+origin/Origin public method unchoosable()Z
+origin/Origin public method upgrades()Ljava/util/List;
+origin/Origin public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/OriginCondition public abstract interface java/lang/Object
+origin/OriginCondition public abstract method test(Ljava/util/Map;)Z
+origin/OriginCondition public abstract method toJson()Lcom/google/gson/JsonObject;
+origin/OriginCondition public static method parse(Lcom/google/gson/JsonObject;)Lcom/cyberday1/neoorigins/api/origin/OriginCondition;
+origin/OriginCondition$And implements com/cyberday1/neoorigins/api/origin/OriginCondition
+origin/OriginCondition$And public final class java/lang/Record
+origin/OriginCondition$And public final method equals(Ljava/lang/Object;)Z
+origin/OriginCondition$And public final method hashCode()I
+origin/OriginCondition$And public final method toString()Ljava/lang/String;
+origin/OriginCondition$And public method <init>(Ljava/util/List;)V
+origin/OriginCondition$And public method conditions()Ljava/util/List;
+origin/OriginCondition$And public method test(Ljava/util/Map;)Z
+origin/OriginCondition$And public method toJson()Lcom/google/gson/JsonObject;
+origin/OriginCondition$Or implements com/cyberday1/neoorigins/api/origin/OriginCondition
+origin/OriginCondition$Or public final class java/lang/Record
+origin/OriginCondition$Or public final method equals(Ljava/lang/Object;)Z
+origin/OriginCondition$Or public final method hashCode()I
+origin/OriginCondition$Or public final method toString()Ljava/lang/String;
+origin/OriginCondition$Or public method <init>(Ljava/util/List;)V
+origin/OriginCondition$Or public method conditions()Ljava/util/List;
+origin/OriginCondition$Or public method test(Ljava/util/Map;)Z
+origin/OriginCondition$Or public method toJson()Lcom/google/gson/JsonObject;
+origin/OriginCondition$OriginCheck implements com/cyberday1/neoorigins/api/origin/OriginCondition
+origin/OriginCondition$OriginCheck public final class java/lang/Record
+origin/OriginCondition$OriginCheck public final method equals(Ljava/lang/Object;)Z
+origin/OriginCondition$OriginCheck public final method hashCode()I
+origin/OriginCondition$OriginCheck public final method toString()Ljava/lang/String;
+origin/OriginCondition$OriginCheck public method <init>(Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Z)V
+origin/OriginCondition$OriginCheck public method inverted()Z
+origin/OriginCondition$OriginCheck public method layer()Lnet/minecraft/resources/Identifier;
+origin/OriginCondition$OriginCheck public method origin()Lnet/minecraft/resources/Identifier;
+origin/OriginCondition$OriginCheck public method test(Ljava/util/Map;)Z
+origin/OriginCondition$OriginCheck public method toJson()Lcom/google/gson/JsonObject;
+origin/OriginLayer public final class java/lang/Record
+origin/OriginLayer public final method equals(Ljava/lang/Object;)Z
+origin/OriginLayer public final method hashCode()I
+origin/OriginLayer public final method toString()Ljava/lang/String;
+origin/OriginLayer public method <init>(Lnet/minecraft/resources/Identifier;ILjava/util/List;ZLnet/minecraft/network/chat/Component;ZLjava/util/Optional;ZZLjava/util/List;)V
+origin/OriginLayer public method allowRandom()Z
+origin/OriginLayer public method autoChoose()Z
+origin/OriginLayer public method defaultOrigin()Ljava/util/Optional;
+origin/OriginLayer public method enabled()Z
+origin/OriginLayer public method excludeRandom()Ljava/util/List;
+origin/OriginLayer public method getAvailableOriginIds()Ljava/util/List;
+origin/OriginLayer public method getAvailableOriginIds(Ljava/util/Map;)Ljava/util/List;
+origin/OriginLayer public method hidden()Z
+origin/OriginLayer public method id()Lnet/minecraft/resources/Identifier;
+origin/OriginLayer public method isRandomCandidate(Lnet/minecraft/resources/Identifier;)Z
+origin/OriginLayer public method name()Lnet/minecraft/network/chat/Component;
+origin/OriginLayer public method order()I
+origin/OriginLayer public method origins()Ljava/util/List;
+origin/OriginLayer public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/OriginTierOverlay public final class java/lang/Record
+origin/OriginTierOverlay public final method equals(Ljava/lang/Object;)Z
+origin/OriginTierOverlay public final method hashCode()I
+origin/OriginTierOverlay public final method toString()Ljava/lang/String;
+origin/OriginTierOverlay public method <init>(ILjava/util/List;Ljava/util/List;)V
+origin/OriginTierOverlay public method add()Ljava/util/List;
+origin/OriginTierOverlay public method remove()Ljava/util/List;
+origin/OriginTierOverlay public method tier()I
+origin/OriginTierOverlay public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/OriginUpgrade public final class java/lang/Record
+origin/OriginUpgrade public final method equals(Ljava/lang/Object;)Z
+origin/OriginUpgrade public final method hashCode()I
+origin/OriginUpgrade public final method toString()Ljava/lang/String;
+origin/OriginUpgrade public method <init>(Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Ljava/lang/String;)V
+origin/OriginUpgrade public method advancement()Lnet/minecraft/resources/Identifier;
+origin/OriginUpgrade public method announcement()Ljava/lang/String;
+origin/OriginUpgrade public method origin()Lnet/minecraft/resources/Identifier;
+origin/OriginUpgrade public static final field CODEC Lcom/mojang/serialization/Codec;
+origin/OriginUpgrade public static final field NEVER_ADVANCEMENT Lnet/minecraft/resources/Identifier;
+origin/SetOriginResult public final class java/lang/Enum
+origin/SetOriginResult public static final field CANCELLED Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static final field CLAIMED Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static final field SUCCESS Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static final field UNCHANGED Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static final field UNKNOWN_LAYER Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static final field UNKNOWN_ORIGIN Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+origin/SetOriginResult public static method values()[Lcom/cyberday1/neoorigins/api/origin/SetOriginResult;
+power/CodePowerOptions public final class java/lang/Object
+power/CodePowerOptions public method condition()Ljava/util/Optional;
+power/CodePowerOptions public method conditionMode()Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/CodePowerOptions public method hasUpkeep()Z
+power/CodePowerOptions public method hungerCost()I
+power/CodePowerOptions public method resourceCost()Ljava/util/Optional;
+power/CodePowerOptions public method resourceCostAmount()I
+power/CodePowerOptions public method toggleMessages()Ljava/util/Optional;
+power/CodePowerOptions public method upkeepCondition()Ljava/util/Optional;
+power/CodePowerOptions public method upkeepInterval()I
+power/CodePowerOptions public static final field NONE Lcom/cyberday1/neoorigins/api/power/CodePowerOptions;
+power/CodePowerOptions public static method builder()Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public final class java/lang/Object
+power/CodePowerOptions$Builder public method build()Lcom/cyberday1/neoorigins/api/power/CodePowerOptions;
+power/CodePowerOptions$Builder public method condition(Ljava/util/function/Predicate;)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method condition(Ljava/util/function/Predicate;Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method hungerCost(I)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method resourceCost(Lnet/minecraft/resources/Identifier;I)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method toggleMessages(Z)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method upkeepCondition(Ljava/util/function/Predicate;)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/CodePowerOptions$Builder public method upkeepInterval(I)Lcom/cyberday1/neoorigins/api/power/CodePowerOptions$Builder;
+power/EmbeddedPower public final class java/lang/Object
+power/EmbeddedPower public method <init>(Lnet/minecraft/resources/Identifier;Lcom/google/gson/JsonElement;)V
+power/EmbeddedPower public method definition()Lcom/google/gson/JsonElement;
+power/EmbeddedPower public method holder()Lcom/cyberday1/neoorigins/api/power/PowerHolder;
+power/EmbeddedPower public method id()Lnet/minecraft/resources/Identifier;
+power/GrantPowerResult public final class java/lang/Enum
+power/GrantPowerResult public method held()Z
+power/GrantPowerResult public static final field ALREADY_GRANTED Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/GrantPowerResult public static final field GRANTED Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/GrantPowerResult public static final field UNKNOWN_POWER Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/GrantPowerResult public static final field UPDATED Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/GrantPowerResult public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/GrantPowerResult public static method values()[Lcom/cyberday1/neoorigins/api/power/GrantPowerResult;
+power/PowerConfiguration public abstract interface java/lang/Object
+power/PowerDisplay public final class java/lang/Record
+power/PowerDisplay public final method equals(Ljava/lang/Object;)Z
+power/PowerDisplay public final method hashCode()I
+power/PowerDisplay public final method toString()Ljava/lang/String;
+power/PowerDisplay public method <init>(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Z)V
+power/PowerDisplay public method description()Lnet/minecraft/network/chat/Component;
+power/PowerDisplay public method hidden()Z
+power/PowerDisplay public method name()Lnet/minecraft/network/chat/Component;
+power/PowerDisplay public static method of(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)Lcom/cyberday1/neoorigins/api/power/PowerDisplay;
+power/PowerHolder public final class java/lang/Object
+power/PowerHolder public method <init>(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V
+power/PowerHolder public method <init>(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Z)V
+power/PowerHolder public method <init>(Lnet/minecraft/resources/Identifier;Lcom/cyberday1/neoorigins/api/power/PowerType;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;ZLcom/cyberday1/neoorigins/compat/condition/EntityCondition;Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;)V
+power/PowerHolder public method appliesToMobs()Z
+power/PowerHolder public method applyToMob(Lnet/minecraft/world/entity/LivingEntity;)V
+power/PowerHolder public method asDispatch(Ljava/util/function/Supplier;)Ljava/lang/Object;
+power/PowerHolder public method capabilities(Lnet/minecraft/server/level/ServerPlayer;)Ljava/util/Set;
+power/PowerHolder public method condition()Lcom/cyberday1/neoorigins/compat/condition/EntityCondition;
+power/PowerHolder public method conditionMode()Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/PowerHolder public method config()Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;
+power/PowerHolder public method description()Lnet/minecraft/network/chat/Component;
+power/PowerHolder public method hidden()Z
+power/PowerHolder public method id()Lnet/minecraft/resources/Identifier;
+power/PowerHolder public method isActive()Z
+power/PowerHolder public method isConditionSatisfied(Lnet/minecraft/server/level/ServerPlayer;)Z
+power/PowerHolder public method name()Lnet/minecraft/network/chat/Component;
+power/PowerHolder public method occupiesHotkeySlot()Z
+power/PowerHolder public method onActivated(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onActivatedByKeypress(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onGranted(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onHit(Lnet/minecraft/server/level/ServerPlayer;F)V
+power/PowerHolder public method onKill(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/LivingEntity;)V
+power/PowerHolder public method onLogin(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onRespawn(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onRevoked(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method onTick(Lnet/minecraft/server/level/ServerPlayer;)V
+power/PowerHolder public method removeFromMob(Lnet/minecraft/world/entity/LivingEntity;)V
+power/PowerHolder public method type()Lcom/cyberday1/neoorigins/api/power/PowerType;
+power/PowerHolder public static method currentDispatchHolder()Lcom/cyberday1/neoorigins/api/power/PowerHolder;
+power/PowerHolder public static method currentDispatchId()Lnet/minecraft/resources/Identifier;
+power/PowerHolder$ConditionMode public final class java/lang/Enum
+power/PowerHolder$ConditionMode public static final field ALLOW Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/PowerHolder$ConditionMode public static final field DENY Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/PowerHolder$ConditionMode public static method valueOf(Ljava/lang/String;)Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/PowerHolder$ConditionMode public static method values()[Lcom/cyberday1/neoorigins/api/power/PowerHolder$ConditionMode;
+power/PowerType public abstract class java/lang/Object
+power/PowerType public abstract method codec()Lcom/mojang/serialization/Codec;
+power/PowerType public method <init>()V
+power/PowerType public method appliesToMobs(Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)Z
+power/PowerType public method applyToMob(Lnet/minecraft/world/entity/LivingEntity;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method capabilities(Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)Ljava/util/Set;
+power/PowerType public method capabilities(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)Ljava/util/Set;
+power/PowerType public method isActivePower()Z
+power/PowerType public method isActivePower(Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)Z
+power/PowerType public method occupiesHotkeySlot(Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)Z
+power/PowerType public method onActivated(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onGranted(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onHit(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;F)V
+power/PowerType public method onKill(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;Lnet/minecraft/world/entity/LivingEntity;)V
+power/PowerType public method onLogin(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onRespawn(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onRevoked(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onTick(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method onTickBlocked(Lnet/minecraft/server/level/ServerPlayer;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+power/PowerType public method removeFromMob(Lnet/minecraft/world/entity/LivingEntity;Lcom/cyberday1/neoorigins/api/power/PowerConfiguration;)V
+resource/ResourceBacking public abstract interface java/lang/Object
+resource/ResourceBacking public abstract method add(Lnet/minecraft/server/level/ServerPlayer;I)V
+resource/ResourceBacking public abstract method read(Lnet/minecraft/server/level/ServerPlayer;)I
+resource/ResourceBacking public method available()Z
+resource/ResourceBacking public method max(Lnet/minecraft/server/level/ServerPlayer;)I
+resource/ResourceBacking public method onGranted(Lnet/minecraft/server/level/ServerPlayer;)V
+resource/ResourceBacking public method set(Lnet/minecraft/server/level/ServerPlayer;I)Z
+resource/ResourceBar public final class java/lang/Record
+resource/ResourceBar public final method equals(Ljava/lang/Object;)Z
+resource/ResourceBar public final method hashCode()I
+resource/ResourceBar public final method toString()Ljava/lang/String;
+resource/ResourceBar public method <init>(Lnet/minecraft/resources/Identifier;III)V
+resource/ResourceBar public method max()I
+resource/ResourceBar public method min()I
+resource/ResourceBar public method resource()Lnet/minecraft/resources/Identifier;
+resource/ResourceBar public method startValue()I
