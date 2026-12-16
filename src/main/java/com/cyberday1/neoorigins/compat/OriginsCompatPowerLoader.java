@@ -9,14 +9,13 @@ import com.cyberday1.neoorigins.compat.action.EntityAction;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.data.PowerFileReader;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +36,6 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.Reader;
 import java.util.*;
 
 /**
@@ -154,8 +152,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         "origins:prevent_block_selection", "apace:prevent_block_selection"
     );
 
-    private static final Set<String> MULTIPLE_META_KEYS = OriginsMultipleExpander.META_KEYS;
-
     /** Check if a raw type string (before canonicalization) is handled by Route B. */
     public static boolean isRouteBType(String rawType) {
         return ROUTE_B_TYPES.contains(rawType);
@@ -177,32 +173,11 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         return INSTANCE.parseRouteB(id, type, json);
     }
 
-    private static final FileToIdConverter FILE_CONVERTER  = FileToIdConverter.json("origins/powers");
-    private static final FileToIdConverter COMPAT_CONVERTER = FileToIdConverter.json("powers");
-
     // ---- SimplePreparableReloadListener ----
 
     @Override
     protected Map<Identifier, JsonElement> prepare(ResourceManager rm, ProfilerFiller profiler) {
-        Map<Identifier, JsonElement> map = new HashMap<>();
-        scanConverter(FILE_CONVERTER,  rm, map);
-        scanConverter(COMPAT_CONVERTER, rm, map);
-        return map;
-    }
-
-    private void scanConverter(FileToIdConverter converter, ResourceManager rm,
-                                Map<Identifier, JsonElement> map) {
-        for (var entry : converter.listMatchingResources(rm).entrySet()) {
-            Identifier fileId = entry.getKey();
-            Identifier id     = converter.fileToId(fileId);
-            if (map.containsKey(id)) continue;
-            if (converter == COMPAT_CONVERTER && NeoOrigins.MOD_ID.equals(id.getNamespace())) continue;
-            try (Reader reader = entry.getValue().openAsReader()) {
-                map.put(id, JsonParser.parseReader(reader));
-            } catch (Exception e) {
-                NeoOrigins.LOGGER.error("[CompatB] Error reading {}", fileId, e);
-            }
-        }
+        return PowerFileReader.COMPAT.read(rm);
     }
 
     @Override
@@ -226,21 +201,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         ResourceBackingRouter.clearBars();
         com.cyberday1.neoorigins.service.InlineRecipeRegistry.resetPending();
 
-        // Rewrite apoli:/apugli: power types to the canonical origins: namespace
-        // before expansion + dispatch, so packs that use the Apoli namespace are
-        // recognized by ROUTE_B_TYPES (and apoli:multiple is expanded).
-        for (JsonElement el : data.values()) {
-            if (el.isJsonObject()) {
-                OriginsFormatDetector.canonicalizePowerType(el.getAsJsonObject());
-                // Route B's half of the neoorigins:-spelled-legacy-type salvage.
-                // This loader re-reads the resources itself, so PowerDataManager's
-                // call cannot fix these up for us.
-                OriginsFormatDetector.salvageLegacyPowerSpelling(el.getAsJsonObject());
-            }
-        }
-
         // Inline-expand any origins:multiple entries so sub-power JSONs are accessible.
-        Map<Identifier, JsonObject> expanded = inlineExpand(data);
+        Map<Identifier, Identifier> syntheticParentage = new HashMap<>();
+        Map<Identifier, JsonObject> expanded = inlineExpand(data, syntheticParentage);
 
         Map<Identifier, PowerHolder<?>> injected = new HashMap<>();
         // Each power's JSON as read, so a reload can tell an edited definition from an unchanged one.
@@ -251,17 +214,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         for (var entry : expanded.entrySet()) {
             Identifier id   = entry.getKey();
             JsonObject json = entry.getValue();
-            // Cover sub-powers emitted by multiple-expansion, which may still
-            // carry apoli:/apugli: types.
-            String type = OriginsFormatDetector.canonicalizePowerType(json);
-            type = OriginsFormatDetector.salvageLegacyPowerSpelling(json);
-
-            // modify_damage_taken/dealt are Route A types normally, but when a
-            // condition is present we fall through to Route B so the condition
-            // can gate the damage modifier — native ModifyDamagePower has no
-            // condition support.
-            boolean conditionedModifyDamage = isModifyDamageTakenType(type) && json.has("condition");
-            if (!ROUTE_B_TYPES.contains(type) && !conditionedModifyDamage) continue;
+            String type = OriginsFormatDetector.normalizePowerType(json);
+            if (!isRouteBType(type) && !isConditionedRouteBType(type, json)) continue;
             // Route A already loaded this ID — skip
             if (PowerDataManager.INSTANCE.hasPower(id)) continue;
 
@@ -273,7 +227,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 }
                 Component powerName = extractComponent(json, "name");
                 Component powerDesc = extractComponent(json, "description");
-                boolean powerHidden = readHiddenFlag(json);
+                boolean powerHidden = OriginsMultipleExpander.readHiddenFlag(json);
                 injected.put(id, new PowerHolder<>(id, CompatPower.INSTANCE, config, powerName, powerDesc, powerHidden));
                 fingerprints.put(id, json.toString());
                 CompatTranslationLog.pass(id, type + " -> Route B compiled");
@@ -802,95 +756,20 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         return o;
     }
 
-    /**
-     * Inline-expand origins:multiple entries in the raw data map.
-     * Returns a flat map of id → JsonObject covering both direct powers and sub-powers.
-     * Does NOT call OriginsMultipleExpander (avoids touching its state twice).
-     */
-    /**
-     * Child synthetic id -> immediate parent id, recorded during {@link #inlineExpand}
-     * so synthetic sub-powers can be tied back to their parent without parsing the id
-     * string. The synthetic id now joins parent + "_" + subkey (Apoli convention), so
-     * the separator is ambiguous and the parent can no longer be recovered by splitting.
-     */
-    private final Map<Identifier, Identifier> syntheticParentage = new HashMap<>();
-
-    /**
-     * Canonical synthetic id -> its pre-2.2.8 slash-form id, recorded during
-     * {@link #expandMultiple} so a nested sub-power can chain its parent's legacy
-     * form. Feeds {@link CompatAttachments#registerLegacySyntheticId} so datapacks
-     * that still reference bars/toggles by the old "parent/subkey" id keep working.
-     */
-    private final Map<Identifier, String> syntheticLegacyIds = new HashMap<>();
-
-    private Map<Identifier, JsonObject> inlineExpand(Map<Identifier, JsonElement> data) {
-        syntheticParentage.clear();
-        syntheticLegacyIds.clear();
+    private static Map<Identifier, JsonObject> inlineExpand(Map<Identifier, JsonElement> data,
+            Map<Identifier, Identifier> parents) {
         CompatAttachments.clearLegacySyntheticIds();
         Map<Identifier, JsonObject> result = new HashMap<>();
         for (var entry : data.entrySet()) {
             if (!entry.getValue().isJsonObject()) continue;
             JsonObject json = entry.getValue().getAsJsonObject();
-            String type = OriginsFormatDetector.getType(json);
-            if (OriginsMultipleExpander.isMultipleType(type)) {
-                expandMultiple(entry.getKey(), json, result);
+            if (OriginsMultipleExpander.isMultipleType(OriginsFormatDetector.getType(json))) {
+                OriginsMultipleExpander.expandForCompat(entry.getKey(), json, result, parents);
             } else {
                 result.put(entry.getKey(), json);
             }
         }
         return result;
-    }
-
-    private void expandMultiple(Identifier parentId, JsonObject json, Map<Identifier, JsonObject> out) {
-        expandMultiple(parentId, json, out, readHiddenFlag(json));
-    }
-
-    private void expandMultiple(Identifier parentId, JsonObject json,
-                                Map<Identifier, JsonObject> out, boolean parentHidden) {
-        for (var subEntry : json.entrySet()) {
-            if (MULTIPLE_META_KEYS.contains(subEntry.getKey())) continue;
-            if (!subEntry.getValue().isJsonObject()) continue;
-            JsonObject subJson = subEntry.getValue().getAsJsonObject();
-            Identifier syntheticId = Identifier.fromNamespaceAndPath(
-                parentId.getNamespace(), parentId.getPath() + "_" + subEntry.getKey()
-            );
-            syntheticParentage.put(syntheticId, parentId);
-            // Record the pre-2.2.8 slash-form id (chaining the parent's own legacy
-            // form for nested multiples) so datapacks that still reference this
-            // sub-power by "parent/subkey" resolve to the canonical underscore id.
-            String legacyParent = syntheticLegacyIds.getOrDefault(parentId, parentId.toString());
-            String legacyId = legacyParent + "/" + subEntry.getKey();
-            syntheticLegacyIds.put(syntheticId, legacyId);
-            CompatAttachments.registerLegacySyntheticId(legacyId, syntheticId.toString());
-            String subType = OriginsFormatDetector.getType(subJson);
-            if (OriginsMultipleExpander.isMultipleType(subType)) {
-                // A hidden parent hides the whole subtree — carry the flag down.
-                expandMultiple(syntheticId, subJson, out, parentHidden || readHiddenFlag(subJson));
-            } else {
-                // Resolve *:* self-references before storing. In Origins/Apoli,
-                // "*:*_subkey" within a multiple means the sibling sub-power
-                // whose synthetic ID is "parentId/subkey".
-                subJson = resolveSelfReferences(subJson, parentId);
-                // Origins lists a hidden origins:multiple as one suppressed entry;
-                // we list its synthetic sub-powers instead, so the parent's
-                // "hidden" must ride down onto each sub-power or the intent is
-                // lost and they surface individually in the info panel (#Deano).
-                if (parentHidden && !readHiddenFlag(subJson)) subJson.addProperty("hidden", true);
-                out.put(syntheticId, subJson);
-            }
-        }
-    }
-
-    /** True if {@code json} carries a boolean {@code "hidden": true}. */
-    private static boolean readHiddenFlag(JsonObject json) {
-        return json.has("hidden") && json.get("hidden").isJsonPrimitive()
-            && json.get("hidden").getAsJsonPrimitive().isBoolean()
-            && json.get("hidden").getAsBoolean();
-    }
-
-    /** Delegates to shared self-reference resolver in OriginsMultipleExpander. */
-    private static JsonObject resolveSelfReferences(JsonObject json, Identifier parentId) {
-        return OriginsMultipleExpander.resolveSelfReferences(json, parentId);
     }
 
     private static Component extractComponent(JsonObject json, String field) {
@@ -996,8 +875,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         "origins:modify_damage_dealt", "apace:modify_damage_dealt"
     );
 
-    private static boolean isModifyDamageTakenType(String type) {
-        return CONDITIONED_ROUTE_B_TYPES.contains(type);
+    /** Only conditioned damage modifiers need the compatibility handler. */
+    public static boolean isConditionedRouteBType(String type, JsonObject json) {
+        return CONDITIONED_ROUTE_B_TYPES.contains(type) && json.has("condition");
     }
 
     private CompatPower.Config parseConditionedModifyDamageTaken(Identifier id, JsonObject json) {
