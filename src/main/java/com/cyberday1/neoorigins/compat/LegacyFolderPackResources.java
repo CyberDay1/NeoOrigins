@@ -98,6 +98,7 @@ public final class LegacyFolderPackResources implements PackResources {
         "loot_table/", "loot_tables/", "item_modifier/", "item_modifiers/");
 
     private final PackResources delegate;
+    private final ZipPackDirectories directories;
     /** Served from NeoOrigins' originpacks/ folder: gates the JSON shape rewrites. */
     private final boolean originpack;
     /** One INFO line per pack, emitted the first time a legacy remap actually serves content. */
@@ -117,6 +118,7 @@ public final class LegacyFolderPackResources implements PackResources {
 
     public LegacyFolderPackResources(PackResources delegate, boolean originpack) {
         this.delegate = delegate;
+        this.directories = ZipPackDirectories.forPack(delegate);
         this.originpack = originpack;
     }
 
@@ -331,10 +333,11 @@ public final class LegacyFolderPackResources implements PackResources {
             delegate.listResources(type, namespace, path, output);
             return;
         }
+        // Check each spelling independently. A missing modern folder can still have legacy content.
         // Forward the modern listing, remembering what it emitted so legacy
         // duplicates lose ("new folder wins").
         Set<Identifier> emitted = new HashSet<>();
-        delegate.listResources(type, namespace, path, (loc, io) -> {
+        listData(namespace, path, (loc, io) -> {
             emitted.add(loc);
             output.accept(loc, rewriteIfLegacy(type, loc, io));
         });
@@ -357,7 +360,7 @@ public final class LegacyFolderPackResources implements PackResources {
             } else {
                 continue;
             }
-            delegate.listResources(type, namespace, legacyListPath, (loc, io) -> {
+            listData(namespace, legacyListPath, (loc, io) -> {
                 String p = loc.getPath();
                 if (!p.startsWith(legacyDir)) return; // defensive: unexpected shape
                 Identifier modernLoc = loc.withPath(modernDir + p.substring(legacyDir.length()));
@@ -366,6 +369,12 @@ public final class LegacyFolderPackResources implements PackResources {
                     output.accept(modernLoc, rewriteIfLegacy(type, modernLoc, io));
                 }
             });
+        }
+    }
+
+    private void listData(String namespace, String path, ResourceOutput output) {
+        if (directories == null || directories.mayContain(namespace, path)) {
+            delegate.listResources(PackType.SERVER_DATA, namespace, path, output);
         }
     }
 

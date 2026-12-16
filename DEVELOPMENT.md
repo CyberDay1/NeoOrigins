@@ -87,8 +87,17 @@ both to capture translation, alias fallback and registration. A reduction in
 worker allocations does not imply the same reduction in heap size or reload time.
 
 - A native and a compatibility reader can share a scan only while both are
-  preparing the same resource manager. Each needs its own mutable JSON tree.
+  preparing the same resource manager. The two workers can read separate halves
+  of `origins/powers`. The first worker completes any unclaimed work inline,
+  including on a single-thread executor. Both halves finish before `powers`
+  fallback. Each listener receives a separate mutable JSON tree.
   Serial calls, retries and later reloads read the files again.
+- For an ordinary vanilla ZIP, the legacy folder wrapper records which top-level
+  data folders exist on the open ZIP handle. Each spelling is checked separately,
+  so a missing `recipe` folder still allows `recipes`. Entries need no explicit
+  directory records. The wrapper delegates all matching listings and file reads.
+  Directory packs, composite packs and custom pack implementations keep their
+  normal listing behavior. Test with `./gradlew test --tests '*ZipPackDirectoriesTest'`.
 - A readable `origins/powers` file takes precedence over `powers` at the same ID.
   The short path in the `neoorigins` namespace is native only. Test both paths
   and malformed files with `./gradlew test --tests '*PowerFileReaderTest'`.
