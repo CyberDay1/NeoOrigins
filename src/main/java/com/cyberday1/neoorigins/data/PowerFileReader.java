@@ -14,10 +14,15 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 /** Read the two power folders once when the native and compatibility listeners overlap. */
 public enum PowerFileReader {
@@ -30,7 +35,24 @@ public enum PowerFileReader {
     // Only a running scan can be joined. No completed data survives for another reload,
     // even on a failed reload or when the same ResourceManager instance is reused.
     private static final Map<ResourceManager, Pending> RUNNING = new IdentityHashMap<>();
-    private record Pending(PowerFileReader owner, Thread thread, CompletableFuture<Batch> peer) {}
+    private record Pending(PowerFileReader owner, Thread thread, Read peer) {}
+
+    // Only the peer waits for a work offer. A null offer means the scan stays serial.
+    record Read(CompletableFuture<Runnable> work, CompletableFuture<Batch> result) {
+        Read() {
+            this(new CompletableFuture<>(), new CompletableFuture<>());
+        }
+
+        Batch join() {
+            Runnable task = work.join();
+            if (task != null) task.run();
+            return result.join();
+        }
+
+        static Read done(Batch files) {
+            return new Read(CompletableFuture.completedFuture(null), CompletableFuture.completedFuture(files));
+        }
+    }
 
     public Map<Identifier, JsonElement> read(ResourceManager resources) {
         Batch files = prepare(resources).join();
@@ -43,8 +65,8 @@ public enum PowerFileReader {
     }
 
     // The first worker scans inline. A single-threaded executor never waits for unstarted work.
-    CompletableFuture<Batch> prepare(ResourceManager resources) {
-        Pending mine = new Pending(this, Thread.currentThread(), new CompletableFuture<>());
+    Read prepare(ResourceManager resources) {
+        Pending mine = new Pending(this, Thread.currentThread(), new Read());
         Pending first;
         synchronized (RUNNING) {
             first = RUNNING.putIfAbsent(resources, mine);
@@ -54,29 +76,38 @@ public enum PowerFileReader {
             }
         }
         // Same listener or a reentrant resource provider: perform an independent read.
-        if (first != null) return CompletableFuture.completedFuture(scan(resources));
+        if (first != null) return Read.done(scan(resources, null));
 
         try {
-            Batch files = scan(resources);
+            Batch files = scan(resources, mine.peer);
             boolean joined;
             synchronized (RUNNING) {
                 joined = !RUNNING.remove(resources, mine);
             }
             // Both listeners mutate nested objects. Finish the copy before either can start.
-            if (joined) mine.peer.complete(files.copy());
-            return CompletableFuture.completedFuture(files);
+            if (joined) mine.peer.result.complete(files.copy());
+            return Read.done(files);
         } catch (Throwable failure) {
             synchronized (RUNNING) {
                 RUNNING.remove(resources, mine);
             }
-            mine.peer.completeExceptionally(failure);
+            mine.peer.work.complete(null);
+            mine.peer.result.completeExceptionally(failure);
             throw failure;
         }
     }
 
     static final class Batch {
-        final Map<Identifier, JsonElement> powers = new HashMap<>();
+        final Map<Identifier, JsonElement> powers;
         final Map<Identifier, Resource> nativeOnly = new HashMap<>();
+
+        Batch() {
+            this(new HashMap<>());
+        }
+
+        Batch(Map<Identifier, JsonElement> powers) {
+            this.powers = powers;
+        }
 
         Batch copy() {
             Batch other = new Batch();
@@ -86,16 +117,47 @@ public enum PowerFileReader {
         }
     }
 
-    private Batch scan(ResourceManager resources) {
+    private Batch scan(ResourceManager resources, Read peer) {
         Batch result = new Batch();
-        scan(resources, CURRENT, result);
-        scan(resources, LEGACY, result);
+        var current = CURRENT.listMatchingResources(resources).entrySet();
+        if (peer != null && current.size() > 1) {
+            // Both listeners need the long path. FutureTask.run claims the tail only once,
+            // so the owner can finish it inline if the other listener never starts.
+            // Preserve encounter order when merging and resolve duplicates only afterwards.
+            var entries = new ArrayList<>(current);
+            int mid = entries.size() / 2;
+            Batch tail = new Batch(new LinkedHashMap<>());
+            var task = new FutureTask<Void>(() -> scan(entries.subList(mid, entries.size()), CURRENT, tail), null);
+            peer.work.complete(task);
+            try {
+                scan(entries.subList(0, mid), CURRENT, result);
+            } finally {
+                finish(task);
+            }
+            result.powers.putAll(tail.powers);
+        } else {
+            if (peer != null) peer.work.complete(null);
+            scan(current, CURRENT, result);
+        }
+        scan(LEGACY.listMatchingResources(resources).entrySet(), LEGACY, result);
         return result;
     }
 
-    private void scan(ResourceManager resources, FileToIdConverter files, Batch result) {
+    private static void finish(FutureTask<Void> task) {
+        task.run();
+        try {
+            task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException(e);
+        } catch (ExecutionException e) {
+            throw new CompletionException(e.getCause());
+        }
+    }
+
+    private void scan(Iterable<Map.Entry<Identifier, Resource>> entries, FileToIdConverter files, Batch result) {
         byte[] buffer = new byte[PREFIX_BYTES];
-        for (var entry : files.listMatchingResources(resources).entrySet()) {
+        for (var entry : entries) {
             var file = entry.getKey();
             var id = files.fileToId(file);
             if (result.powers.containsKey(id)) continue;
