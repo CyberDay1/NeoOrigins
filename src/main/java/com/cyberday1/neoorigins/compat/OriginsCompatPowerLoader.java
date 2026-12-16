@@ -1566,23 +1566,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
      */
     private static com.cyberday1.neoorigins.compat.action.BiEntityAction parseBiEntityActionField(
             JsonObject parent, String field, String idStr) {
-        if (!parent.has(field)) return com.cyberday1.neoorigins.compat.action.BiEntityAction.noop();
-        JsonElement el = parent.get(field);
-        if (el.isJsonObject()) {
-            return com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(el.getAsJsonObject(), idStr);
-        }
-        if (el.isJsonArray()) {
-            java.util.List<com.cyberday1.neoorigins.compat.action.BiEntityAction> list = new java.util.ArrayList<>();
-            for (JsonElement item : el.getAsJsonArray()) {
-                if (item.isJsonObject()) {
-                    list.add(com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(item.getAsJsonObject(), idStr));
-                }
-            }
-            return (actor, target) -> {
-                for (var a : list) a.execute(actor, target);
-            };
-        }
-        return com.cyberday1.neoorigins.compat.action.BiEntityAction.noop();
+        return com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parseField(parent, field, idStr);
     }
 
     private CompatPower.Config parseResource(Identifier id, JsonObject json) {
