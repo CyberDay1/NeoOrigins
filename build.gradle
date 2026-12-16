@@ -369,6 +369,9 @@ tasks.named('test', Test) {
     systemProperty 'neoorigins.projectDir', projectDir.absolutePath
     systemProperty 'neoorigins.writePowerReference', project.hasProperty('writePowerReference')
     inputs.file('POWER_REFERENCE.txt')
+    inputs.file('compat-golden/api-2.2.48.txt')
+    inputs.file('docs/guides/getting-started.md')
+    systemProperty 'neoorigins.mainClasses', tasks.named('compileJava').get().destinationDirectory.get().asFile.absolutePath
 }
 
 // ── Compat-verb golden master (registry-refactor Layer-1 regression net) ─────

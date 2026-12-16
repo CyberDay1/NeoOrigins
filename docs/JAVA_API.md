@@ -41,8 +41,8 @@ repositories {
 }
 
 dependencies {
-    // Compile against a stable minor release; runtime will use whatever
-    // version of NeoOrigins the user has installed ≥ the declared version.
+    // Compile against the oldest NeoOrigins release your addon supports
+    // for this Minecraft version. The loader checks the range in your TOML.
     // Replace <VERSION> with the latest release tag (e.g. v2.2.27).
     // For 26.1.x:
     compileOnly "maven.modrinth:neo-origins:<VERSION>+26.1"
@@ -68,14 +68,36 @@ dependencies {
 [[dependencies.your_mod]]
     modId = "neoorigins"
     type = "optional"   # or "required"
-    versionRange = "[2.0.0,3.0.0)"
+    versionRange = "[2.2.48,3.1.0)"  # Example for an addon tested on 2.2.48 and 3.0.x
     ordering = "AFTER"
     side = "BOTH"
 ```
 
-Use `optional` unless your mod is useless without NeoOrigins: gives
-players the choice. Check with `ModList.get().isLoaded("neoorigins")`
-before calling into the API.
+Choose the minimum version that supplies every API your addon uses. Keep an
+older lower bound if you still support those releases. Use `required` if the
+addon depends on NeoOrigins. For an optional integration, check
+`ModList.get().isLoaded("neoorigins")` before calling its API.
+
+### Moving a 2.x addon to 3.0
+
+The old example range `[2.0.0,3.0.0)` excludes **every 3.0 release**, including
+3.0.1. NeoForge checks this before your integration runs. An unchanged Java
+API cannot override that limit.
+
+1. Check the NeoOrigins dependency in the **built addon's** `META-INF/neoforge.mods.toml`.
+   If its range already includes the target version, leave it alone.
+2. Test against the same Minecraft and NeoForge line you ship. If the range
+   blocks testing, widen it in a test build while keeping the same compiled
+   addon classes. Only publish a wider range after verifying both versions.
+3. Load an existing world **from a copy**. Exercise your registrations, grant
+   and revoke a power, run `/reload`, then reconnect and check the saved state.
+   Include a dedicated server when your addon supports multiplayer.
+
+The project's `AddonApiCompatibilityTest` checks compiled classes, fields and
+method descriptors in `com.cyberday1.neoorigins.api` against this lane's 2.2.48
+baseline. It also flags new abstract methods on existing types. It cannot
+check an addon's dependency declaration, mixin targets or runtime behavior.
+For a worked integration see [the addon example](#running-the-addon-integration-example).
 
 ---
 
@@ -513,6 +535,17 @@ Minecraft's server EULA in `runs/api-smoke/eula.txt`, then run:
 ```sh
 ./gradlew -PapiSmoke runApiSmoke
 ```
+
+To exercise binary compatibility, compile the same addon against the old
+release and run it with this checkout. Build 2.2.48 with `./gradlew classes`
+in a separate checkout of the same Minecraft line. Point the optional argument
+at that checkout's compiled classes. The server still uses this checkout's mod.
+
+```sh
+./gradlew -PapiSmoke "-PapiSmokeBaseline=/path/to/old/build/classes/java/main" runApiSmoke
+```
+
+Use `apiSmokeClasses` in place of `runApiSmoke` for a compile-only check.
 
 The task starts a dedicated server on localhost with a temporary port and its
 own world under `runs/api-smoke`. A NeoForge fake player exercises real addon

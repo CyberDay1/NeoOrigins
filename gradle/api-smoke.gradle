@@ -1,9 +1,27 @@
 // Run with: ./gradlew -PapiSmoke runApiSmoke
+// Optional: compile the addon against an older build of this Minecraft line.
+// Never add the baseline to the server's runtime classpath.
+def baseline = providers.gradleProperty('apiSmokeBaseline').orNull
+def compileApi = sourceSets.main.output
+if (baseline != null) {
+    def dir = file(baseline)
+    if (!new File(dir, 'com/cyberday1/neoorigins/api/NeoOriginsAPI.class').isFile()) {
+        throw new GradleException("apiSmokeBaseline must point to an earlier build's compiled main classes: $dir")
+    }
+    compileApi = files(dir)
+}
+
 sourceSets {
     apiSmoke {
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        compileClasspath += compileApi + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
+}
+
+tasks.named('compileApiSmokeJava') {
+    // Identical ABIs can otherwise let Gradle reuse the current build's fixture.
+    inputs.property('apiSmokeBaseline', baseline ?: 'current')
+    if (baseline != null) options.incremental = false
 }
 
 neoForge {
