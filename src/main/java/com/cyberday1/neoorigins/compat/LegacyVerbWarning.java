@@ -21,6 +21,13 @@ public final class LegacyVerbWarning {
 
     private LegacyVerbWarning() {}
 
+    /** Only primary player parsers warn. Probing mob or item support must stay quiet. */
+    public static String canonicalize(String type) {
+        String canonical = com.cyberday1.neoorigins.compat.util.JsonHelpers.canonicalVerb(type);
+        if (type.indexOf(':') >= 0 && !type.equals(canonical)) warn(type, canonical);
+        return canonical;
+    }
+
     /**
      * Warn once per distinct legacy verb type. Called from ConditionParser
      * and ActionParser before rewriting the type to the canonical form.

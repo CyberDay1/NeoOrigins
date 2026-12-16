@@ -1,7 +1,6 @@
 package com.cyberday1.neoorigins.compat.condition;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -28,10 +27,8 @@ public final class ApiConditions {
 
     /** An object, or an array of objects that must all pass. Unknown or malformed conditions fail closed, logged. */
     public static Predicate<ServerPlayer> parse(JsonElement json, String contextId) {
-        JsonObject holder = new JsonObject();
-        holder.add("c", json);
         EntityCondition parsed = json != null && json.isJsonArray()
-            ? ConditionParser.parseField(holder, "c", contextId)
+            ? ConditionParser.parseValue(json, contextId)
             : ConditionParser.parse(json != null && json.isJsonObject() ? json.getAsJsonObject() : null, contextId);
         return new JsonCondition(json == null ? null : json.deepCopy(), parsed);
     }
