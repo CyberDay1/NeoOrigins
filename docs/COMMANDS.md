@@ -22,7 +22,7 @@ and leave off `[optional]` arguments you don't need.
 ## Operators
 
 The remaining commands require game master permissions (normally level 2).
-Prefix the subcommands in the tables with `/neoorigins`.
+Tables headed **Command after `/neoorigins`** give only the subcommand.
 Use a test world for changes. In the examples, `@s` is the player running
 the command in chat.
 
@@ -83,3 +83,34 @@ Use `eval condition` to test a condition against your player.
 Run **`/reload`** after editing a datapack. The command
 `/neoorigins reload` only prints a reminder to use it.
 See [Test and debug a pack](guides/testing.md) for log messages and common problems.
+
+## Power commands for datapacks
+
+Use `/power` directly with game master permissions. These commands work on
+players and accept the optional source label used by older mcfunctions.
+
+| Command | Effect |
+|---|---|
+| `/power grant <targets> <power> [source]` | Set the dynamic grant for each player. |
+| `/power revoke <targets> <power> [source]` | Clear the dynamic grant. An origin or Java addon can still hold the power. |
+| `/power remove <targets> <power> [source]` | Alias for `/power revoke`. |
+| `/power has <target> <power>` | Return 1 if held and 0 otherwise. Checks origins at the current tier, Java grants, dynamic grants and global sets. |
+
+For a `multiple` power, grant and revoke visit each leaf once. Checking the
+parent succeeds if **any** leaf is held. The check tests ownership even when
+a condition keeps the power inactive. Grant and revoke can return success
+when nothing changed, so use `has` to check the result.
+
+Try this in a test world on a player who has no other grant of the power.
+The first check returns 1 and the second returns 0.
+
+```text
+/power grant @s neoorigins:avian_no_fall_damage example:reward
+/power has @s neoorigins:avian_no_fall_damage
+/power remove @s neoorigins:avian_no_fall_damage
+/power has @s neoorigins:avian_no_fall_damage
+```
+
+The source label is ignored. Commands, [actions](actions/effects.md#neooriginsgrant_power)
+and [global sets](GLOBAL_POWERS.md) share one dynamic grant per power.
+Use [Java API grants](JAVA_API.md#granting-powers-at-runtime) for independent sources.
