@@ -12,6 +12,71 @@ Technical reference for working with the NeoOrigins codebase.
 
 Build requires Java 21 on the `1.21.1` branch and Java 25 on `master`, `26.2`, `26.3` and `26.4`. Output JAR goes to `build/libs/`. Deploy to the test instance at `C:\Users\conno\curseforge\minecraft\Instances\26.1 Test Build\mods\`.
 
+## Gameplay benchmarks against 2.2.48
+
+Run `python gradle/benchmark.py --offline` from a checkout with cached dependencies.
+Omit `--offline` for the first build. The driver uses Python 3.10+ and the lane's
+usual JDK. Keep the pinned commit from `gradle/gameplay.gradle` available locally
+(a shallow clone may lack it). The dedicated server uses the existing
+`runs/api-smoke/eula.txt` and a new, fixed-seed flat world for each process.
+The benchmark leaves its worlds under `runs/api-smoke/benchmark-*`. Do not run
+the smoke test or another benchmark concurrently in the same checkout.
+
+By default these are addon grants. Use `--ownership origin` for a separate
+comparison where players select generated datapack origins with the same power
+sets. The single-arm Gradle equivalent is `-PbenchOwnership=origin`. Keep
+ownership modes in different result folders.
+
+The driver runs the old build, the checkout, the checkout again and the old build
+again. Each server writes a raw JSON file. The driver saves the logs, checkout ID,
+working tree status and `comparison.csv` under `build/gameplay/<timestamp>/`.
+For longer comparisons use `--pairs 4 --ticks 600` on an otherwise idle host.
+Compare one Minecraft lane at a time. Rebuild the CSV with
+`python gradle/benchmark.py --summarize build/gameplay/<timestamp>`.
+
+To debug a single arm, run `./gradlew -Pgameplay=baseline runApiSmoke` or
+`./gradlew -Pgameplay=candidate runApiSmoke`. These overwrite the corresponding
+`build/gameplay/<arm>.json`. Use `-PbenchTicks=20` for a quick wiring check.
+Run the normal `-PapiSmoke runApiSmoke` separately for compatibility assertions
+including powers that 2.2.48 skipped.
+
+### What the numbers mean
+
+- Both servers load the same test addon compiled against the lane's 2.2.48 sources.
+  Gradle extracts the pinned tree into a separate build directory. A byte check
+  on the loaded player lifecycle class guards against testing the same build twice.
+  The mod's production sources, entry points and packaged dependencies stay unchanged.
+- The server loads generated ZIP packs of 100, 1,000 and 5,000 legacy power files.
+  Each pack contains 32 Apugli landing powers and Origins and Apoli resources.
+  The first load at each size warms up. Three further reloads include Minecraft,
+  NeoForge and all registered listeners. Heap samples follow a GC request outside
+  the timer. They include the server, so a difference alone cannot establish a leak.
+- The lifecycle samples time a managed parent and child grant and revoke, selecting
+  Human, the respawn hook on the same player and clearing that origin. There are
+  10 warmups and 50 measured iterations. This excludes death, reconnect and vanilla
+  player replacement.
+- One cohort is idle. Others use 1, 10, 25 or 50 NeoForge fake players with eight
+  active powers each. Two more use 50 players with one or 32 powers each. The
+  benchmark advances the player tick counter, changes ground state, and calls
+  NeoOrigins' real pre/post player tick hooks on the server thread. Every player
+  lands once per ten ticks. Every landing must run five nested checks and one
+  addon action per power. Wrong counts, missing powers and failed reloads fail the run.
+- Each cohort discards 40 ticks and samples 200 by default. `hook` measures the
+  whole cohort inside the benchmark loop. `serverWindow` measures elapsed time
+  from the benchmark's server pre-tick callback to its post-tick callback, including
+  the workload. This is a tick window, not a complete MSPT or TPS measurement.
+  The fake players have no live connections, chunk streaming, movement physics or
+  client rendering. `modelPayloadBytes` encodes one representative tracking update
+  with the real codec. It excludes framing, recipients and actual traffic.
+- Allocation counts cover only the calling thread during the hook loop. CPU counters
+  may be too coarse for short samples, especially on Windows. The CSV omits
+  CPU comparisons when any run has a zero median CPU sample. Wall time per
+  player divides the loop time by the cohort size and includes scheduling delays.
+  Percentiles use nearest rank within each run. The CSV compares the median of
+  each arm's per-run statistics. Negative percentages mean a lower measured value.
+  Check raw samples and both run orders before claiming a speedup. P99 at 200 ticks
+  depends on only a few slow ticks.
+
 ## Key Technical Facts
 
 - **Stack:** five branches built side by side: `1.21.1` (MC 1.21.1, Java 21), `master` (MC 26.1, Java 25), `26.2` (MC 26.2, Java 25), `26.3` (MC 26.3, Java 25) and `26.4` (MC 26.4, Java 25). Each pins its own NeoForge build as `deps.neoforge` in `gradle.properties`. The API notes below are for the 26.x branches.
