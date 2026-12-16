@@ -437,23 +437,12 @@ public class PlayerLifecycleEvents {
         com.cyberday1.neoorigins.compat.condition.DelayCondition.clearPlayer(uuid);
     }
 
-    /**
-     * When an observer starts tracking another player, push that player's
-     * current morph state (entity_model power) so a late-joining viewer sees
-     * an already-active morph instead of the vanilla body. {@code getEntity()}
-     * is the observer; {@code getTarget()} is the entity now being tracked.
-     */
+    /** Send the current appearance and Figura state as soon as another player becomes visible. */
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer observer)) return;
         if (!(event.getTarget() instanceof ServerPlayer tracked)) return;
-        NeoOriginsNetwork.sendMorphStateTo(observer, tracked);
-        NeoOriginsNetwork.sendInvisibilityArmorStateTo(observer, tracked);
-        NeoOriginsNetwork.sendElytraFlightStateTo(observer, tracked);
-        // Per-player state for the Figura soft-dep API — always sent (not gated on
-        // a specific power being active) so an observer's Figura script can read
-        // the origin/powers of any newly-visible player.
-        NeoOriginsNetwork.sendPlayerPowersStateTo(observer, tracked);
+        NeoOriginsNetwork.sendTrackingStateTo(observer, tracked);
     }
 
     /**

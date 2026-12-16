@@ -6,6 +6,8 @@ import com.cyberday1.neoorigins.api.power.PowerDisplay;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.event.PlayerLifecycleEvents;
+import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower;
 import com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower;
 import com.cyberday1.neoorigins.power.builtin.WalkOnFluidPower;
@@ -16,12 +18,14 @@ import com.cyberday1.neoorigins.util.WallGrip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.cyberday1.neoorigins.network.ActivePowerSyncCapture.join;
 import static com.cyberday1.neoorigins.network.ActivePowerSyncCapture.lastCaps;
@@ -44,6 +48,7 @@ class GatedClientTagResyncTest {
     private static final Identifier CLIMB_NO_HOLD = Identifier.fromNamespaceAndPath("testmod", "climb_no_hold");
     private static final Identifier HOLD = Identifier.fromNamespaceAndPath("testmod", "gated_hold");
     private static final Identifier SOURCE = Identifier.fromNamespaceAndPath("testmod", "test");
+    private static final AtomicInteger WATER_CHECKS = new AtomicInteger();
     private static final AtomicBoolean WATER_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean EYES_OPEN = new AtomicBoolean(true);
     private static final AtomicBoolean CLIMB_OPEN = new AtomicBoolean(true);
@@ -60,7 +65,10 @@ class GatedClientTagResyncTest {
         loadedToggles = InMemoryConfig.loadIfAbsent(ContentTogglesConfig.SPEC);
         NeoOriginsAPI.registerPower(WATER_WALK, new WalkOnFluidPower(), new WalkOnFluidPower.Config("water", ""),
             PowerDisplay.of(Component.literal("Water walk"), Component.literal("test")),
-            CodePowerOptions.builder().condition(p -> WATER_OPEN.get()).build());
+            CodePowerOptions.builder().condition(p -> {
+                WATER_CHECKS.incrementAndGet();
+                return WATER_OPEN.get();
+            }).build());
         NeoOriginsAPI.registerPower(NIGHT_EYES, new EnhancedVisionPower(), new EnhancedVisionPower.Config(0.7F, ""),
             PowerDisplay.of(Component.literal("Night eyes"), Component.literal("test")),
             CodePowerOptions.builder().condition(p -> EYES_OPEN.get()).build());
@@ -96,6 +104,45 @@ class GatedClientTagResyncTest {
         CLIMB_OPEN.set(true);
         WEB_OPEN.set(true);
         HOLD_OPEN.set(true);
+    }
+
+    @Test
+    void trackingUsesOneLiveEvaluationOfAnAddonPower() {
+        ServerPlayer tracked = join();
+        ServerPlayer observer = join();
+        NeoOriginsAPI.grantPower(tracked, WATER_WALK, SOURCE);
+        WATER_CHECKS.set(0);
+        PlayerLifecycleEvents.onStartTracking(new PlayerEvent.StartTracking(observer, tracked));
+        assertEquals(1, WATER_CHECKS.get(), "all viewer packets share one evaluation");
+        var packets = ActivePowerSyncCapture.sent(observer, SyncPlayerPowersPayload.class);
+        assertEquals(1, packets.size());
+        assertEquals(tracked.getUUID(), packets.getFirst().playerId());
+        assertEquals(Boolean.TRUE, packets.getFirst().powers().get(WATER_WALK));
+        assertTrue(packets.getFirst().capabilities().contains("walk_on_water"));
+
+        // A later observer must see today's gate, even though membership hasn't changed.
+        WATER_OPEN.set(false);
+        ServerPlayer later = join();
+        PlayerLifecycleEvents.onStartTracking(new PlayerEvent.StartTracking(later, tracked));
+        var closed = ActivePowerSyncCapture.sent(later, SyncPlayerPowersPayload.class).getFirst();
+        assertEquals(Boolean.TRUE, closed.powers().get(WATER_WALK));
+        assertFalse(closed.capabilities().contains("walk_on_water"));
+        assertEquals(2, WATER_CHECKS.get());
+    }
+
+    @Test
+    void changedGateIsNotEvaluatedAgainWhenSendingTheUpdate() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+        WATER_OPEN.set(false);
+        WATER_CHECKS.set(0);
+        int before = syncCount(sp);
+        sp.tickCount = 100;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(before + 1, syncCount(sp));
+        assertFalse(lastCaps(sp).contains("walk_on_water"));
+        assertEquals(1, WATER_CHECKS.get());
     }
 
     @Test
