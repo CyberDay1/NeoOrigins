@@ -5,7 +5,28 @@
     "type": "apugli:multiple",
     "reward": {
       "type": "apugli:action_on_target_death",
-      "entity_action": { "type": "api_smoke:heal", "amount": 3 }
+      "entity_action": {
+        "type": "apoli:if_else_list",
+        "actions": [
+          {
+            "condition": [
+              { "type": "origins:constant", "value": false, "inverted": true },
+              { "type": "api_smoke:fall_at_least", "distance": 2 }
+            ],
+            "action": {
+              "type": "origins:actor_action",
+              "action": [
+                { "type": "api_smoke:heal", "amount": 1 },
+                { "type": "api_smoke:heal", "amount": 2 }
+              ]
+            }
+          },
+          {
+            "condition": { "type": "constant", "value": true },
+            "action": { "type": "api_smoke:heal", "amount": 7 }
+          }
+        ]
+      }
     },
     "charge": { "type": "apoli:resource", "min": 0, "max": 10, "start_value": 4 }
   }
