@@ -45,6 +45,8 @@
     "AbstractFurnaceMenuQuickMoveMixin",
     "ServerAbilitiesPacketDebugMixin",
     "FolderPackDetectorMixin",
+    "FilePackResourcesAccessor",
+    "SharedZipFileAccessAccessor",
     "EntityForcedSwimmingMixin",
     "EntityPreventSwimMixin",
     "LivingEntityPreventSwimMixin",

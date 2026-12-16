@@ -73,10 +73,10 @@ class PowerFileReaderTest {
                 try {
                     assertTrue(started.await(10, TimeUnit.SECONDS));
                     var peer = second.prepare(resources);
-                    assertFalse(peer.isDone());
+                    assertFalse(peer.result().isDone());
                     release.countDown();
                     var left = worker.get(10, TimeUnit.SECONDS).get(id).getAsJsonObject();
-                    var right = peer.get(10, TimeUnit.SECONDS).powers.get(id).getAsJsonObject();
+                    var right = peer.result().get(10, TimeUnit.SECONDS).powers.get(id).getAsJsonObject();
                     assertEquals(1, opens.get());
                     left.getAsJsonObject("nested").getAsJsonArray("values").add(2);
                     assertEquals(1, right.getAsJsonObject("nested").getAsJsonArray("values").size());
@@ -91,6 +91,41 @@ class PowerFileReaderTest {
             var edited = second.read(resources).get(id).getAsJsonObject();
             assertEquals("origins:resource", edited.get("type").getAsString());
             assertEquals(2, opens.get());
+        }
+    }
+
+    @Test
+    void bothWorkersReadDifferentLongFilesOnceBeforeShortPathFallback() throws Exception {
+        var resources = mock(ResourceManager.class);
+        var first = ResourceLocation.parse("pack:origins/powers/a.json");
+        var second = ResourceLocation.parse("pack:origins/powers/b.json");
+        var started = new CountDownLatch(2);
+        var opens = new AtomicInteger();
+        var provider = mock(PackResources.class);
+        var resource = new Resource(provider, () -> {
+            opens.incrementAndGet();
+            started.countDown();
+            awaitRelease(started);
+            return new ByteArrayInputStream("{\"type\":\"apoli:resource\"}".getBytes(StandardCharsets.UTF_8));
+        });
+        var duplicate = new Resource(provider, () -> { throw new AssertionError("short duplicate opened"); });
+        when(resources.listResources(eq("origins/powers"), any())).thenReturn(Map.of(first, resource, second, resource));
+        when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:powers/b.json"), duplicate,
+            ResourceLocation.parse("neoorigins:powers/own.json"), file("neoorigins:nothing")));
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var nativeRead = pool.submit(() -> PowerFileReader.NATIVE.read(resources));
+            var compatRead = pool.submit(() -> PowerFileReader.COMPAT.read(resources));
+            var left = nativeRead.get(15, TimeUnit.SECONDS);
+            var right = compatRead.get(15, TimeUnit.SECONDS);
+            assertEquals(2, opens.get());
+            for (var id : java.util.List.of(ResourceLocation.parse("pack:a"), ResourceLocation.parse("pack:b"))) {
+                assertEquals("apoli:resource", right.get(id).getAsJsonObject().get("type").getAsString());
+                assertNotSame(left.get(id), right.get(id));
+            }
+            assertEquals(3, left.size());
+            assertEquals(2, right.size());
         }
     }
 
@@ -111,7 +146,7 @@ class PowerFileReaderTest {
                 var peer = PowerFileReader.NATIVE.prepare(resources);
                 release.countDown();
                 var ownerError = assertThrows(ExecutionException.class, () -> worker.get(10, TimeUnit.SECONDS));
-                var peerError = assertThrows(ExecutionException.class, () -> peer.get(10, TimeUnit.SECONDS));
+                var peerError = assertThrows(ExecutionException.class, () -> peer.result().get(10, TimeUnit.SECONDS));
                 assertSame(ownerError.getCause(), peerError.getCause());
             } finally {
                 release.countDown();
