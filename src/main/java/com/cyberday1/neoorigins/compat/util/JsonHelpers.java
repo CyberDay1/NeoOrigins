@@ -9,18 +9,33 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-/**
- * Small shared helpers for the compat JSON parsers.
- *
- * <p>Scoped deliberately: this captures only the most-duplicated getter idioms
- * ({@link #getOrNull} and {@link #parseArrayOrSingle}) and is applied to the
- * clearest named clusters in {@code ActionParser} / {@code ConditionParser}. A
- * broader project-wide sweep of the 130+ raw call-sites can follow later — it is
- * intentionally out of scope for this refactor.
- */
+/** Shared field shapes for legacy and native action and condition parsers. */
 public final class JsonHelpers {
 
     private JsonHelpers() {}
+
+    /** Use only after exact addon lookup. Bare names and third-party prefixes share the same built-in fallback. */
+    public static String canonicalVerb(String type) {
+        if (type.isEmpty() || type.startsWith("neoorigins:")) return type;
+        return "neoorigins:" + type.substring(type.indexOf(':') + 1);
+    }
+
+    /**
+     * A branch accepts a condition object or a nonempty list of conditions (implicit AND).
+     * Leave missing, empty and malformed values to the caller's original default.
+     * In particular an absent entity branch must not match like an empty AND.
+     */
+    public static JsonObject branchCondition(JsonObject parent) {
+        JsonElement value = parent.get("condition");
+        if (value == null || !value.isJsonArray()) return getOrNull(parent, "condition");
+        JsonArray conditions = value.getAsJsonArray();
+        if (conditions.isEmpty()) return null;
+        for (var child : conditions) if (!child.isJsonObject()) return null;
+        JsonObject all = new JsonObject();
+        all.addProperty("type", "neoorigins:and");
+        all.add("conditions", conditions);
+        return all;
+    }
 
     /**
      * Returns the child object at {@code key} when present and an object,
@@ -81,7 +96,7 @@ public final class JsonHelpers {
      * @param absentDefault value returned when the field is absent / not an object or array
      * @param parse         parses a single JSON object (plus context id) into {@code R}
      * @param combine       folds the parsed list into one {@code R}; receives the
-     *                      element list (never empty when invoked)
+     *                      element list (possibly empty after filtering)
      */
     public static <R> R parseArrayOrSingle(
             JsonObject parent,
@@ -90,16 +105,25 @@ public final class JsonHelpers {
             R absentDefault,
             BiFunction<JsonObject, String, R> parse,
             Function<List<R>, R> combine) {
-        if (parent == null || !parent.has(field)) return absentDefault;
-        JsonElement el = parent.get(field);
+        return parseArrayOrSingle(parent == null ? null : parent.get(field), contextId, absentDefault, parse, combine);
+    }
+
+    /** Accept a raw API value or a nested field, forwarding the caller's parsing context unchanged. */
+    public static <C, R> R parseArrayOrSingle(
+            JsonElement el,
+            C context,
+            R absentDefault,
+            BiFunction<JsonObject, C, R> parse,
+            Function<List<R>, R> combine) {
+        if (el == null) return absentDefault;
         if (el.isJsonObject()) {
-            return parse.apply(el.getAsJsonObject(), contextId);
+            return parse.apply(el.getAsJsonObject(), context);
         }
         if (el.isJsonArray()) {
-            List<R> list = new ArrayList<>();
             JsonArray arr = el.getAsJsonArray();
+            List<R> list = new ArrayList<>(arr.size());
             for (JsonElement item : arr) {
-                if (item.isJsonObject()) list.add(parse.apply(item.getAsJsonObject(), contextId));
+                if (item.isJsonObject()) list.add(parse.apply(item.getAsJsonObject(), context));
             }
             return combine.apply(list);
         }
