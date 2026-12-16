@@ -9,11 +9,20 @@ has_children: true
 
 Conditions evaluate to true/false against an entity (usually the power's owning player). They gate power activation, `action_on_event` triggers, `conditional` wrappers, bientity interactions, and (as of v2.0.20) **any power type** via the universal condition gate.
 
-**Canonical namespace:** `neoorigins:*` is the preferred form for new packs. Any other namespace (`origins:`, `apace:`, `apoli:`, `medievalorigins:`, …) is rewritten to `neoorigins:` plus the same name, and logs a one-shot `[2.0-legacy]` deprecation warning per distinct type. Bare type names (e.g. `"type": "and"`) are auto-prefixed with `neoorigins:`. Section headers and JSON examples below use the canonical `neoorigins:*` form.
+**Choosing a type ID.** Use `neoorigins:*` for built-ins in new packs. The player
+condition parser checks an exact registered ID before applying
+[legacy aliases](COMPATIBILITY.md#legacy-action-and-condition-names). Without
+an exact match, `and` and `apoli:and` both resolve to `neoorigins:and`.
+The parser logs `[2.0-legacy]` once per rewritten namespaced ID.
 
 **Fail-closed semantics:** a malformed or unsupported condition logs a warning and returns `false` rather than throwing. Bientity / damage / food conditions that require a dispatch context also return `false` when evaluated outside that context.
 
 **Object or array.** A power's own condition field (`condition`, `regen_condition`, …) accepts either a single condition object **or** an array. An array is combined as logical AND (an implicit `neoorigins:and`): every element must pass. An empty array is treated as always-true. *(Previously a bare array in these fields silently no-opped.)* Inside a condition, a single-condition field (`not`'s `condition`, `actor_condition`'s `condition`, …) must be an object; the `conditions` list of `and`/`or` accepts an array or a single object.
+
+**Branch conditions.** A missing or empty condition array skips an
+[entity action branch](actions/meta.md#neooriginsif_else). An omitted
+[item branch condition](actions/item.md) passes. Use an explicit
+`constant` for a fallback that should match in either context.
 
 **Universal `inverted` field:** every condition supports a top-level `"inverted": true` flag that flips its result. Compatible with the Apoli/Origins convention used by upstream packs.
 
