@@ -187,6 +187,65 @@ class OriginChangeTierPowersTest {
     }
 
     @Test
+    void anAddonGrantSurvivesDuplicateLegacyActionsAndTheirRevocation() {
+        ServerPlayer sp = join();
+        float base = sp.getMaxHealth();
+        var source = id("test_addon");
+        NeoOriginsAPI.grantPower(sp, AVIAN_EVOLVED_HP, source);
+        grantPower(sp, AVIAN_EVOLVED_HP);
+        grantPower(sp, AVIAN_EVOLVED_HP);
+        assertEquals(List.of(AVIAN_EVOLVED_HP), granted);
+
+        revokeByAlias(sp, AVIAN_EVOLVED_HP);
+        revokeByAlias(sp, AVIAN_EVOLVED_HP);
+        assertFalse(data(sp).hasDynamicGrant(AVIAN_EVOLVED_HP));
+        assertEquals(List.of(), revoked);
+        assertEquals(base + 2f, sp.getMaxHealth(), 1e-4f);
+
+        NeoOriginsAPI.revokePower(sp, AVIAN_EVOLVED_HP, source);
+        assertEquals(List.of(AVIAN_EVOLVED_HP), revoked);
+        assertEquals(base, sp.getMaxHealth(), 1e-4f);
+    }
+
+    @Test
+    void aDatapackGrantSurvivesAnAddonRevokeUntilTheActionReleasesIt() {
+        ServerPlayer sp = join();
+        float base = sp.getMaxHealth();
+        var source = id("test_addon");
+        grantPower(sp, AVIAN_EVOLVED_HP);
+        NeoOriginsAPI.grantPower(sp, AVIAN_EVOLVED_HP, source);
+        NeoOriginsAPI.revokePower(sp, AVIAN_EVOLVED_HP, source);
+        assertEquals(List.of(AVIAN_EVOLVED_HP), granted);
+        assertEquals(List.of(), revoked);
+        assertEquals(base + 2f, sp.getMaxHealth(), 1e-4f);
+
+        revokeByAlias(sp, AVIAN_EVOLVED_HP);
+        assertEquals(List.of(AVIAN_EVOLVED_HP), revoked);
+        assertEquals(base, sp.getMaxHealth(), 1e-4f);
+    }
+
+    @Test
+    void removingAGlobalSetReleasesItsFlagButKeepsAnAddonGrant() {
+        ServerPlayer sp = join();
+        float base = sp.getMaxHealth();
+        NeoOriginsAPI.grantPower(sp, AVIAN_EVOLVED_HP, id("test_addon"));
+        data(sp).addGlobalGrant(AVIAN_EVOLVED_HP);
+        data(sp).addDynamicGrant(AVIAN_EVOLVED_HP);
+        GlobalPowerService.reconcilePlayer(sp);
+        GlobalPowerService.reconcilePlayer(sp);
+        assertFalse(data(sp).hasGlobalGrant(AVIAN_EVOLVED_HP));
+        assertFalse(data(sp).hasDynamicGrant(AVIAN_EVOLVED_HP));
+        assertEquals(List.of(), revoked);
+        assertEquals(base + 2f, sp.getMaxHealth(), 1e-4f);
+    }
+
+    private static void revokeByAlias(ServerPlayer sp, Identifier power) {
+        NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:revoke_power","power_id":"%s","source":"test:legacy"}
+            """.formatted(power)).getAsJsonObject(), "test").accept(sp);
+    }
+
+    @Test
     void aTierChangeKeepsAPowerAGrantPowerHolds() {
         ServerPlayer sp = join();
         NeoOriginsAPI.setOrigin(sp, ORIGIN, AVIAN);
