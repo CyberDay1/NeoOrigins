@@ -46,6 +46,8 @@
     "ServerAbilitiesPacketDebugMixin",
     "CraftingMenuCraftAmountMixin",
     "FolderPackDetectorMixin",
+    "FilePackResourcesAccessor",
+    "SharedZipFileAccessAccessor",
     "EntityForcedSwimmingMixin",
     "EntityPreventSwimMixin",
     "LivingEntityPreventSwimMixin",
