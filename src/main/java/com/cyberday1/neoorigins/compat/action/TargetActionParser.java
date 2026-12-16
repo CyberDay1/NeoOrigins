@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.compat.action;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.condition.TargetCondition;
 import com.cyberday1.neoorigins.compat.condition.TargetConditionParser;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,19 +45,14 @@ public final class TargetActionParser {
     public static TargetAction parse(JsonObject json, String contextId) {
         if (json == null) return null;
         String type = json.has("type") ? json.get("type").getAsString() : "";
-        // Same canonicalization as ActionParser: bare -> neoorigins:, any other
-        // namespace -> neoorigins:<leaf>, but an addon's own id keeps its handler
-        // (player-only). No legacy warning here: ActionParser already warns on the
-        // player path, so we avoid double-warning.
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            type = "neoorigins:" + type;
-        } else if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
+        // A registered addon action is player-only even if its name matches a mob verb.
+        if (type.indexOf(':') >= 0 && !type.startsWith("neoorigins:")) {
             Identifier exactId = Identifier.tryParse(type);
             if (exactId != null && com.cyberday1.neoorigins.compat.registry.CompatRegistries.action(exactId) != null) {
                 return null;
             }
-            type = "neoorigins:" + type.substring(type.indexOf(':') + 1);
         }
+        type = JsonHelpers.canonicalVerb(type);
 
         return switch (type) {
             case "neoorigins:nothing"     -> (t, a) -> {};
@@ -215,8 +211,10 @@ public final class TargetActionParser {
      * (the caller then runs the full list on players and skips mobs, as before).
      */
     private static TargetAction parseAnd(JsonObject json, String contextId) {
-        if (!json.has("actions")) return null;
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions");
+        return sequence(JsonHelpers.asArray(json, "actions"), contextId);
+    }
+
+    private static TargetAction sequence(JsonArray arr, String contextId) {
         java.util.List<TargetAction> children = new java.util.ArrayList<>(arr.size());
         for (var el : arr) {
             if (!el.isJsonObject()) return null;
@@ -234,24 +232,21 @@ public final class TargetActionParser {
     private static final TargetAction NOOP = (t, a) -> {};
 
     /** A branch field, object or array as in ActionParser.parseField: absent is a no-op, null if not generalizable. */
-    private static TargetAction branch(JsonObject parent, String field, String contextId) {
+    static TargetAction branch(JsonObject parent, String field, String contextId) {
         if (!parent.has(field)) return NOOP;
         var el = parent.get(field);
         if (el.isJsonObject()) return parse(el.getAsJsonObject(), contextId);
         if (el.isJsonArray()) {
             if (el.getAsJsonArray().isEmpty()) return NOOP;
-            JsonObject and = new JsonObject();
-            and.addProperty("type", "neoorigins:and");
-            and.add("actions", el);
-            return parseAnd(and, contextId);
+            return sequence(el.getAsJsonArray(), contextId);
         }
         return NOOP;
     }
 
     /** The branch condition: absent is false, as on the entity side; null if not generalizable. */
     private static TargetCondition condition(JsonObject parent, String contextId) {
-        if (!parent.has("condition") || !parent.get("condition").isJsonObject()) return (t, a) -> false;
-        return TargetConditionParser.parse(parent.getAsJsonObject("condition"), contextId);
+        JsonObject condition = JsonHelpers.branchCondition(parent);
+        return condition == null ? (t, a) -> false : TargetConditionParser.parse(condition, contextId);
     }
 
     private static TargetAction parseIfElse(JsonObject json, String contextId) {
@@ -266,7 +261,7 @@ public final class TargetActionParser {
     }
 
     private static TargetAction parseIfElseList(JsonObject json, String contextId) {
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions");
+        JsonArray arr = JsonHelpers.asArray(json, "actions");
         java.util.List<TargetCondition> conds = new java.util.ArrayList<>();
         java.util.List<TargetAction> actions = new java.util.ArrayList<>();
         for (var el : arr) {

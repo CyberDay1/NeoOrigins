@@ -1,6 +1,8 @@
 package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.compat.condition.ItemConditionParser;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
@@ -70,15 +72,10 @@ public final class ItemActionParser {
     public static ItemAction parse(JsonObject json, JsonObject enclosing) {
         if (json == null) return ItemAction.noop();
         String type = json.has("type") ? json.get("type").getAsString() : "";
-        // Canonicalize prefixes — same convention as ActionParser/ConditionParser.
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            type = "neoorigins:" + type;
-        } else if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
-            type = "neoorigins:" + type.substring(type.indexOf(':') + 1);
-        }
+        type = JsonHelpers.canonicalVerb(type);
         try {
             return switch (type) {
-                case "neoorigins:and"        -> parseAnd(json, enclosing);
+                case "neoorigins:and"        -> parseField(json, "actions", enclosing);
                 case "neoorigins:if_else"    -> parseIfElse(json, enclosing);
                 case "neoorigins:if_else_list" -> parseIfElseList(json, enclosing);
                 case "neoorigins:holder_action" -> parseHolderAction(json);
@@ -103,22 +100,18 @@ public final class ItemActionParser {
     // The combinators forward `enclosing` so a remove_enchantment nested one
     // level down (inside an `and`, or an if_else branch) still sees the
     // reset_repair_cost the pack put on the equipped_item_action above it.
-    private static ItemAction parseAnd(JsonObject json, JsonObject enclosing) {
-        List<ItemAction> list = new ArrayList<>();
-        for (JsonElement el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions")) {
-            if (el.isJsonObject()) list.add(parse(el.getAsJsonObject(), enclosing));
-        }
-        return (s, h) -> { for (ItemAction a : list) a.execute(s, h); };
+    private static ItemAction parseField(JsonObject parent, String field, JsonObject enclosing) {
+        return JsonHelpers.parseArrayOrSingle(parent.get(field), enclosing, ItemAction.noop(),
+            ItemActionParser::parse,
+            actions -> (stack, holder) -> {
+                for (var action : actions) action.execute(stack, holder);
+            });
     }
 
     private static ItemAction parseIfElse(JsonObject json, JsonObject enclosing) {
-        var cond = json.has("condition") && json.get("condition").isJsonObject()
-            ? com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(json.getAsJsonObject("condition"))
-            : com.cyberday1.neoorigins.compat.condition.ItemCondition.alwaysTrue();
-        ItemAction ifAction = json.has("if_action") && json.get("if_action").isJsonObject()
-            ? parse(json.getAsJsonObject("if_action"), enclosing) : ItemAction.noop();
-        ItemAction elseAction = json.has("else_action") && json.get("else_action").isJsonObject()
-            ? parse(json.getAsJsonObject("else_action"), enclosing) : ItemAction.noop();
+        var cond = ItemConditionParser.parse(JsonHelpers.branchCondition(json));
+        ItemAction ifAction = parseField(json, "if_action", enclosing);
+        ItemAction elseAction = parseField(json, "else_action", enclosing);
         return (s, h) -> {
             if (cond.test(s)) ifAction.execute(s, h);
             else elseAction.execute(s, h);
@@ -137,14 +130,11 @@ public final class ItemActionParser {
      */
     private static ItemAction parseIfElseList(JsonObject json, JsonObject enclosing) {
         List<ConditionedAction> entries = new ArrayList<>();
-        for (JsonElement el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions")) {
+        for (JsonElement el : JsonHelpers.asArray(json, "actions")) {
             if (!el.isJsonObject()) continue;
             JsonObject entry = el.getAsJsonObject();
-            var cond = entry.has("condition") && entry.get("condition").isJsonObject()
-                ? com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(entry.getAsJsonObject("condition"))
-                : com.cyberday1.neoorigins.compat.condition.ItemCondition.alwaysTrue();
-            ItemAction action = entry.has("action") && entry.get("action").isJsonObject()
-                ? parse(entry.getAsJsonObject("action"), enclosing) : ItemAction.noop();
+            var cond = ItemConditionParser.parse(JsonHelpers.branchCondition(entry));
+            ItemAction action = parseField(entry, "action", enclosing);
             entries.add(new ConditionedAction(cond, action));
         }
         List<ConditionedAction> frozen = List.copyOf(entries);
@@ -165,8 +155,7 @@ public final class ItemActionParser {
      * when the caller passes no holder.
      */
     private static ItemAction parseHolderAction(JsonObject json) {
-        if (!json.has("action") || !json.get("action").isJsonObject()) return ItemAction.noop();
-        EntityAction action = ActionParser.parse(json.getAsJsonObject("action"), "item_action/holder_action");
+        EntityAction action = ActionParser.parseField(json, "action", "item_action/holder_action");
         return (s, h) -> { if (h != null) action.execute(h); };
     }
 

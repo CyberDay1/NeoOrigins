@@ -4,6 +4,7 @@ import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatAttachments;
 import com.cyberday1.neoorigins.compat.CompatPolicy;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -160,8 +161,12 @@ public final class ConditionParser {
      * condition shape compat-translated powers already do.
      */
     public static EntityCondition parseField(JsonObject parent, String field, String contextId) {
-        return com.cyberday1.neoorigins.compat.util.JsonHelpers.parseArrayOrSingle(
-            parent, field, contextId,
+        return parseValue(parent == null ? null : parent.get(field), contextId);
+    }
+
+    static EntityCondition parseValue(JsonElement value, String contextId) {
+        return JsonHelpers.parseArrayOrSingle(
+            value, contextId,
             EntityCondition.alwaysTrue(),
             ConditionParser::parse,
             list -> player -> {
@@ -174,39 +179,13 @@ public final class ConditionParser {
         String type = json.has("type") ? json.get("type").getAsString() : "";
         // Exact addon ids precede the namespace rewrite, including ids whose path matches a built-in.
         Identifier exactId = Identifier.tryParse(type);
-        com.cyberday1.neoorigins.compat.registry.ConditionType addon = exactId == null ? null
+        var descriptor = exactId == null ? null
             : com.cyberday1.neoorigins.compat.registry.CompatRegistries.addonCondition(exactId);
-        if (addon != null) {
-            try { return addon.factory().create(json, contextId); }
-            catch (Exception e) { return failClosed(type, contextId, "parse error: " + e.getMessage()); }
-        }
-        // Canonicalize: bare names default to neoorigins:; legacy origins:/apace:/apoli:
-        // prefixes (the Origins/Apoli ecosystem aliases — these verbs share schemas)
-        // get a one-shot [2.0-legacy] warning then are rewritten to neoorigins: for
-        // dispatch. The canonical switch arms below only need to list neoorigins:*
-        // forms. Without apoli: here, apoli:and / apoli:resource / apoli:sneaking
-        // nested in deanos powers fell through to fail-closed despite a matching handler.
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            type = "neoorigins:" + type;
-        } else if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
-            // Generic namespace fallback for any non-canonical prefix
-            // (origins:, apace:, apoli:, apugli:, medievalorigins:,
-            // origins-classes:, ...) — rewrite to neoorigins:<leaf> and
-            // dispatch. Earlier versions whitelisted origins/apace/apoli only,
-            // silently fail-closing conditions from other Apoli-derivative
-            // namespaces (e.g. MoR's medievalorigins:creative_mode).
-            String canonical = "neoorigins:" + type.substring(type.indexOf(':') + 1);
-            com.cyberday1.neoorigins.compat.LegacyVerbWarning.warn(type, canonical);
-            type = canonical;
-        }
         try {
-            // Registry-refactor migration (D1): every condition verb now lives in
-            // BuiltinConditions and dispatches through the registered descriptor;
-            // the switch has fully retired, mirroring the action side. Addon-
-            // contributed verbs resolve through the same BuiltinConditions.get
-            // path. An unresolved type is an unknown verb — fail closed.
-            com.cyberday1.neoorigins.compat.registry.ConditionType descriptor =
-                BuiltinConditions.get(type);
+            if (descriptor == null) {
+                type = com.cyberday1.neoorigins.compat.LegacyVerbWarning.canonicalize(type);
+                descriptor = BuiltinConditions.get(type);
+            }
             if (descriptor != null) {
                 return descriptor.factory().create(json, contextId);
             }
@@ -263,27 +242,22 @@ public final class ConditionParser {
     }
 
     static EntityCondition parseAnd(JsonObject json, String ctx) {
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
-        List<EntityCondition> list = new ArrayList<>();
-        for (JsonElement el : arr) {
-            if (el.isJsonObject()) list.add(parse(el.getAsJsonObject(), ctx));
-        }
-        return player -> {
-            for (EntityCondition c : list) if (!c.test(player)) return false;
-            return true;
-        };
+        return parseField(json, "conditions", ctx);
     }
 
     static EntityCondition parseOr(JsonObject json, String ctx) {
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
-        List<EntityCondition> list = new ArrayList<>();
-        for (JsonElement el : arr) {
-            if (el.isJsonObject()) list.add(parse(el.getAsJsonObject(), ctx));
-        }
-        return player -> {
-            for (EntityCondition c : list) if (c.test(player)) return true;
-            return false;
-        };
+        return JsonHelpers.parseArrayOrSingle(json, "conditions", ctx, EntityCondition.alwaysFalse(),
+            ConditionParser::parse, list -> player -> {
+                for (var condition : list) if (condition.test(player)) return true;
+                return false;
+            });
+    }
+
+    /** A missing branch condition takes the else path. Optional power gates default to true. */
+    public static EntityCondition parseBranch(JsonObject parent, String contextId) {
+        JsonObject condition = JsonHelpers.branchCondition(parent);
+        return condition == null ? com.cyberday1.neoorigins.compat.CompatPolicy.FALSE_CONDITION
+            : parse(condition, contextId);
     }
 
     static EntityCondition parseNot(JsonObject json, String ctx) {
@@ -776,7 +750,7 @@ public final class ConditionParser {
     private static List<EntityCondition> parseBiomeSubList(JsonObject sub) {
         // asArray, not getAsJsonArray: a single-child combinator is routinely
         // authored as a bare object in legacy packs.
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(sub, "conditions");
+        JsonArray arr = JsonHelpers.asArray(sub, "conditions");
         List<EntityCondition> parts = new ArrayList<>();
         for (JsonElement el : arr) if (el.isJsonObject()) parts.add(parseBiomeSubCondition(el.getAsJsonObject()));
         return parts;
@@ -1628,7 +1602,7 @@ public final class ConditionParser {
         }
         if (bare.equals("and") || bare.equals("all_of") || bare.equals("or") || bare.equals("any_of")) {
             boolean isAnd = bare.equals("and") || bare.equals("all_of");
-            JsonArray conditions = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(bc, "conditions");
+            JsonArray conditions = JsonHelpers.asArray(bc, "conditions");
             List<BlockPosCondition> subs = new ArrayList<>();
             for (JsonElement el : conditions) {
                 if (!el.isJsonObject()) continue;
@@ -1757,7 +1731,7 @@ public final class ConditionParser {
         }
         if (bare.equals("and") || bare.equals("all_of") || bare.equals("or") || bare.equals("any_of")) {
             boolean isAnd = bare.equals("and") || bare.equals("all_of");
-            JsonArray conditions = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(fc, "conditions");
+            JsonArray conditions = JsonHelpers.asArray(fc, "conditions");
             List<java.util.function.Predicate<FluidState>> subs = new ArrayList<>();
             for (JsonElement el : conditions) {
                 if (!el.isJsonObject()) continue;
@@ -2873,7 +2847,7 @@ public final class ConditionParser {
         if (json.has("entity_type") && json.get("entity_type").isJsonPrimitive()) {
             rawTypes.add(json.get("entity_type").getAsString());
         }
-        for (JsonElement el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "entity_types")) {
+        for (JsonElement el : JsonHelpers.asArray(json, "entity_types")) {
             if (el.isJsonPrimitive()) rawTypes.add(el.getAsString());
         }
         for (String raw : rawTypes) {

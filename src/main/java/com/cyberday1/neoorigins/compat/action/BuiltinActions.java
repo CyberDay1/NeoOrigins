@@ -1517,13 +1517,9 @@ public final class BuiltinActions {
         // bare object, which used to throw and no-op the whole enclosing action.
         define("and", List.of("all_of"),
             (json, ctx) -> {
-                com.google.gson.JsonArray arr =
-                    com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions");
-                List<EntityAction> actions = new java.util.ArrayList<>();
-                for (com.google.gson.JsonElement el : arr) {
-                    if (el.isJsonObject()) actions.add(ActionParser.parse(el.getAsJsonObject(), ctx));
-                }
-                return player -> { for (EntityAction a : actions) a.execute(player); };
+                EntityAction sequence = ActionParser.parseField(json, "actions", ctx);
+                // An explicit empty group must not trigger a fallback to a legacy field alias.
+                return sequence == EntityAction.noop() ? player -> {} : sequence;
             },
             List.of(new FieldSpec("actions", FormFieldSpec.Kind.ARRAY, false)
                 .itemsRef("#")
@@ -1534,9 +1530,7 @@ public final class BuiltinActions {
         // (CompatPolicy.FALSE_CONDITION); missing branches default to no-op.
         define("if_else",
             (json, ctx) -> {
-                EntityCondition cond = json.has("condition") && json.get("condition").isJsonObject()
-                    ? ConditionParser.parse(json.getAsJsonObject("condition"), ctx)
-                    : com.cyberday1.neoorigins.compat.CompatPolicy.FALSE_CONDITION;
+                EntityCondition cond = ConditionParser.parseBranch(json, ctx);
                 // Branches may each be a single object or an array (run sequentially).
                 EntityAction ifAction = ActionParser.parseField(json, "if_action", ctx);
                 EntityAction elseAction = ActionParser.parseField(json, "else_action", ctx);
@@ -1568,9 +1562,7 @@ public final class BuiltinActions {
                 for (com.google.gson.JsonElement el : arr) {
                     if (!el.isJsonObject()) continue;
                     com.google.gson.JsonObject obj = el.getAsJsonObject();
-                    EntityCondition cond = obj.has("condition") && obj.get("condition").isJsonObject()
-                        ? ConditionParser.parse(obj.getAsJsonObject("condition"), ctx)
-                        : com.cyberday1.neoorigins.compat.CompatPolicy.FALSE_CONDITION;
+                    EntityCondition cond = ConditionParser.parseBranch(obj, ctx);
                     EntityAction act = ActionParser.parseField(obj, "action", ctx);
                     branches.add(new Branch(cond, act));
                 }
@@ -1698,40 +1690,18 @@ public final class BuiltinActions {
         // arg. This is the dual-actor seam: actor_action stays a holder pass-through.
         define("target_action",
             (json, ctx) -> {
-                if (!json.has("action") || !json.get("action").isJsonObject()) {
-                    return EntityAction.noop();
-                }
-                com.google.gson.JsonObject inner = json.getAsJsonObject("action");
-                EntityAction playerAction = ActionParser.parse(inner, ctx);
-                TargetAction mobAction = TargetActionParser.parse(inner, ctx);
+                EntityAction playerAction = ActionParser.parseField(json, "action", ctx);
+                TargetAction mobAction = TargetActionParser.branch(json, "action", ctx);
+                BiEntityAction targeted = BiEntityActionParser.onTarget(playerAction, mobAction);
                 return actor -> {
-                    Object holderCtx = com.cyberday1.neoorigins.service.ActionContextHolder.get();
-                    net.minecraft.world.entity.LivingEntity target =
-                        ActionParser.extractBientityTarget(holderCtx);
-                    if (target == null) {
-                        // A selector_action over non-living entities (e.g. area_effect_cloud)
-                        // publishes a SourceEntityContext rather than a LivingEntity target.
-                        // There's nothing to "retarget" onto a non-living entity, but the
-                        // inner action still needs to run so a nested fire_projectile reads
-                        // that context and fires FROM the selected entity. Pass through.
-                        if (holderCtx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.SourceEntityContext) {
-                            playerAction.execute(actor);
-                        }
-                        return; // otherwise no resolvable target — no-op
+                    Object context = com.cyberday1.neoorigins.service.ActionContextHolder.get();
+                    var target = ActionParser.extractBientityTarget(context);
+                    if (target != null) {
+                        targeted.execute(actor, target);
+                    } else if (context instanceof com.cyberday1.neoorigins.service.EventPowerIndex.SourceEntityContext) {
+                        // Non-living selector sources still supply a projectile's origin.
+                        playerAction.execute(actor);
                     }
-                    if (target instanceof net.minecraft.server.level.ServerPlayer tp) {
-                        // Player target: run the full EntityAction on it, with the actor
-                        // published so any nested actor-facing sub-action resolves.
-                        Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                            new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(actor));
-                        // Block changes still check the caster's build rights, not the target's.
-                        try { com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(actor, () -> playerAction.execute(tp)); }
-                        finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
-                    } else if (mobAction != null) {
-                        // Non-player mob target: run the entity-general TargetAction subset.
-                        mobAction.execute(target, actor);
-                    }
-                    // Non-player target + non-generalizable verb — skip.
                 };
             },
             List.of(new FieldSpec("action", FormFieldSpec.Kind.REF, false)

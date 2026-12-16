@@ -9,7 +9,7 @@ import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.cyberday1.neoorigins.compat.condition.TargetCondition;
 import com.cyberday1.neoorigins.compat.condition.TargetConditionParser;
-import com.cyberday1.neoorigins.compat.registry.ActionType;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -88,34 +88,13 @@ public final class ActionParser {
         String type = json.has("type") ? json.get("type").getAsString() : "";
         // Exact addon ids precede legacy fallback, including ids whose path matches a built-in.
         Identifier exactId = Identifier.tryParse(type);
-        ActionType exact = exactId == null ? null
+        var descriptor = exactId == null ? null
             : com.cyberday1.neoorigins.compat.registry.CompatRegistries.action(exactId);
-        if (exact != null) {
-            try { return exact.factory().create(json, contextId); }
-            catch (Exception e) { return failNoop(type, contextId, "parse error: " + e.getMessage()); }
-        }
-        // Canonicalize: bare names default to neoorigins:; legacy origins:/apace:/apoli:
-        // prefixes (the Origins/Apoli ecosystem aliases — these verbs share schemas)
-        // get a one-shot [2.0-legacy] warning then are rewritten to neoorigins: for
-        // dispatch. Canonical switch arms below are neoorigins:*. Without apoli: here,
-        // packs that nest apoli:-namespaced verbs inside origins: powers (e.g. deanos
-        // apoli:and / apoli:raycast / apoli:change_resource) fell through to no-op
-        // even though the identical neoorigins: handler exists.
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            type = "neoorigins:" + type;
-        } else if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
-            // Generic namespace fallback for any non-canonical prefix
-            // (origins:, apace:, apoli:, apugli:, medievalorigins:, ...) —
-            // rewrite to neoorigins:<leaf> and dispatch. Earlier versions
-            // whitelisted origins/apace/apoli only, silently no-opping actions
-            // from other Apoli-derivative namespaces.
-            String canonical = "neoorigins:" + type.substring(type.indexOf(':') + 1);
-            com.cyberday1.neoorigins.compat.LegacyVerbWarning.warn(type, canonical);
-            type = canonical;
-        }
         try {
-            // Static descriptors also work before the NeoForge registries are available.
-            ActionType descriptor = BuiltinActions.get(type);
+            if (descriptor == null) {
+                type = com.cyberday1.neoorigins.compat.LegacyVerbWarning.canonicalize(type);
+                descriptor = BuiltinActions.get(type);
+            }
             if (descriptor != null) {
                 return descriptor.factory().create(json, contextId);
             }
@@ -145,8 +124,12 @@ public final class ActionParser {
      * Without it, a bare JSON array in an action field silently no-ops.
      */
     public static EntityAction parseField(JsonObject parent, String field, String contextId) {
-        return com.cyberday1.neoorigins.compat.util.JsonHelpers.parseArrayOrSingle(
-            parent, field, contextId,
+        return parseValue(parent == null ? null : parent.get(field), contextId);
+    }
+
+    static EntityAction parseValue(JsonElement value, String contextId) {
+        return JsonHelpers.parseArrayOrSingle(
+            value, contextId,
             EntityAction.noop(),
             ActionParser::parse,
             list -> {
@@ -229,11 +212,11 @@ public final class ActionParser {
      * items inventory-wide.
      */
     static EntityAction parseModifyInventory(JsonObject json) {
-        JsonObject itemCondJson = com.cyberday1.neoorigins.compat.util.JsonHelpers.getOrNull(json, "item_condition");
+        JsonObject itemCondJson = JsonHelpers.getOrNull(json, "item_condition");
         var itemCond = itemCondJson != null
             ? com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(itemCondJson)
             : com.cyberday1.neoorigins.compat.condition.ItemCondition.alwaysTrue();
-        JsonObject itemActionJson = com.cyberday1.neoorigins.compat.util.JsonHelpers.getOrNull(json, "item_action");
+        JsonObject itemActionJson = JsonHelpers.getOrNull(json, "item_action");
         ItemAction itemAction = itemActionJson != null
             ? ItemActionParser.parse(itemActionJson, json) : ItemAction.noop();
         String processMode = json.has("process_mode") ? json.get("process_mode").getAsString() : "items";
@@ -664,7 +647,7 @@ public final class ActionParser {
         // an aura can finally restrict who it affects ("players only", a #tag group,
         // a specific mob). When it doesn't (player-only condition verb), the legacy
         // behaviour stands: players are gated, mobs bypass the condition as before.
-        JsonObject condJson = com.cyberday1.neoorigins.compat.util.JsonHelpers.getOrNull(json, "entity_condition");
+        JsonObject condJson = JsonHelpers.getOrNull(json, "entity_condition");
         EntityCondition targetCondition = condJson != null
             ? ConditionParser.parse(condJson, contextId)
             : EntityCondition.alwaysTrue();
