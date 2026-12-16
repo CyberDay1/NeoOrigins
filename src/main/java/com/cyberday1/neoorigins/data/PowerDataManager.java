@@ -30,25 +30,18 @@ import com.cyberday1.neoorigins.power.util.PowerUpkeep;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
-import java.io.Reader;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public class PowerDataManager extends SimplePreparableReloadListener<Map<Identifier, JsonElement>> {
 
     public static final PowerDataManager INSTANCE = new PowerDataManager();
-    // NeoOrigins format: data/<ns>/origins/powers/<name>.json
-    private static final FileToIdConverter FILE_CONVERTER = FileToIdConverter.json("origins/powers");
-    // Origins mod format: data/<ns>/powers/<name>.json
-    private static final FileToIdConverter COMPAT_CONVERTER = FileToIdConverter.json("powers");
 
     private Map<Identifier, PowerHolder<?>> powers = new HashMap<>();
     /** Post-translation raw JSON kept for the creator's template loader so a
@@ -126,23 +119,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
 
     @Override
     protected Map<Identifier, JsonElement> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-        Map<Identifier, JsonElement> map = new HashMap<>();
-        scanConverter(FILE_CONVERTER, resourceManager, map);
-        scanConverter(COMPAT_CONVERTER, resourceManager, map);
-        return map;
-    }
-
-    private void scanConverter(FileToIdConverter converter, ResourceManager resourceManager, Map<Identifier, JsonElement> map) {
-        for (var entry : converter.listMatchingResources(resourceManager).entrySet()) {
-            Identifier fileId = entry.getKey();
-            Identifier id = converter.fileToId(fileId);
-            if (map.containsKey(id)) continue; // native format wins
-            try (Reader reader = entry.getValue().openAsReader()) {
-                map.put(id, JsonParser.parseReader(reader));
-            } catch (Exception e) {
-                NeoOrigins.LOGGER.error("Error reading power file {}", fileId, e);
-            }
-        }
+        return PowerFileReader.NATIVE.read(resourceManager);
     }
 
     @Override
@@ -161,15 +138,24 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             Identifier id = entry.getKey();
             if (!entry.getValue().isJsonObject()) continue;
             JsonObject json = entry.getValue().getAsJsonObject();
-            // Rewrite apoli:/apugli: power types to the canonical origins: namespace
-            // in place, so the dispatch below (and the main loop's format check +
-            // translator) recognize packs that use the Apoli namespace.
-            String typeStr = OriginsFormatDetector.canonicalizePowerType(json);
+            // Inspect containers without erasing the authored alias before resolvePowerType.
+            String typeStr = OriginsFormatDetector.canonicalPowerType(OriginsFormatDetector.getType(json));
             if (OriginsMultipleExpander.isMultipleType(typeStr)) {
                 working.remove(id);
                 try {
-                    Map<Identifier, JsonObject> synthetics = OriginsMultipleExpander.expand(id, json);
-                    working.putAll(synthetics);
+                    OriginsMultipleExpander.expandForLoading(id, json).forEach((childId, body) -> {
+                        // Previously only translated or native children entered this map.
+                        // A Route B or unsupported leaf must not obscure a standalone file.
+                        if (working.containsKey(childId)) {
+                            OriginsFormatDetector.canonicalizePowerType(body);
+                            if (OriginsFormatDetector.isOriginsFormat(body)) {
+                                OriginsPowerTranslator.translate(childId, body)
+                                    .ifPresent(out -> working.put(childId, out));
+                                return;
+                            }
+                        }
+                        working.put(childId, body);
+                    });
                 } catch (Exception e) {
                     String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                     NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand origins:multiple {}: {}", id, reason);
@@ -209,8 +195,8 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                 }
                 if (!entry.getValue().isJsonObject()) continue;
                 JsonObject json = entry.getValue().getAsJsonObject();
-                if (!json.has("type")) {
-                    NeoOrigins.LOGGER.warn("Power {} missing 'type' field", id);
+                if (OriginsFormatDetector.getType(json).isBlank()) {
+                    NeoOrigins.LOGGER.warn("Power {} missing or invalid 'type' field", id);
                     continue;
                 }
 
@@ -323,20 +309,14 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         // fallback below.
         Identifier authoredTypeId = Identifier.tryParse(json.get("type").getAsString());
 
-        // Canonicalize apoli:/apugli: -> origins: here too, to cover the
-        // synthetic sub-powers emitted by multiple-expansion (which never
-        // pass through the first loop).
-        String canonicalType = OriginsFormatDetector.canonicalizePowerType(json);
-        // ...and the reverse mistake: a legacy type spelled with OUR namespace,
-        // which resolves to nothing and would drop the power outright.
-        canonicalType = OriginsFormatDetector.salvageLegacyPowerSpelling(json);
+        String canonicalType = OriginsFormatDetector.normalizePowerType(json);
 
-        // Translate Origins-format power to NeoOrigins format before parsing
+        boolean aliasFallback = false;
         if (OriginsFormatDetector.isOriginsFormat(json)) {
             Optional<JsonObject> translated = OriginsPowerTranslator.translate(id, json);
             if (translated.isPresent()) {
                 json = translated.get();
-            } else if (aliasCanStillClaim(authoredTypeId, canonicalType)) {
+            } else if (OriginsFormatDetector.aliasCanStillClaim(authoredTypeId, canonicalType)) {
                 // Route A has no case for the canonical id and would drop the
                 // power right here — but the alias table knows this type under
                 // the id the pack actually authored (apugli:action_on_jump,
@@ -345,6 +325,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                 // the power was lost outright. Put the authored id back and let
                 // the alias pass have it.
                 json.addProperty("type", authoredTypeId.toString());
+                aliasFallback = true;
             } else {
                 return null; // dropped; logged by the translator
             }
@@ -355,27 +336,10 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         applyConfigOverrides(id, json);
         // 2.0 legacy alias remap — transparently rewrites old type IDs.
         typeId = LegacyPowerTypeAliases.apply(typeId, json, id);
+        if (aliasFallback && !typeId.equals(authoredTypeId)) {
+            CompatTranslationLog.pass(id, authoredTypeId + " -> " + typeId + " (legacy alias)");
+        }
         return new Resolved(typeId, json);
-    }
-
-    /**
-     * True when a power Route A just refused is one the legacy alias table can
-     * still handle under its authored id.
-     *
-     * <p>Only ever consulted on the drop path, so it cannot re-route anything
-     * that already loads: {@code apoli:}/{@code apugli:edible_item} keep going
-     * through Route A, because {@code origins:edible_item} has a translation
-     * case and so never reaches here.
-     *
-     * <p>Route B is checked because it runs after us and legitimately claims the
-     * types Route A skips; an alias must not steal one out from under it.
-     */
-    private static boolean aliasCanStillClaim(Identifier authoredTypeId, String canonicalType) {
-        if (authoredTypeId == null) return false;
-        if (!LegacyPowerTypeAliases.hasAlias(authoredTypeId)) return false;
-        if (com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.isRouteBType(canonicalType)) return false;
-        return !com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader
-            .CONDITIONED_ROUTE_B_TYPES.contains(canonicalType);
     }
 
     /**
