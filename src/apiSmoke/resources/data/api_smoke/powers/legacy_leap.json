@@ -1,0 +1,4 @@
+{
+  "type": "apugli:action_on_jump",
+  "entity_action": { "type": "api_smoke:heal", "amount": 2 }
+}

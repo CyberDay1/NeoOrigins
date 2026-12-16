@@ -4,6 +4,7 @@ import com.cyberday1.neoorigins.api.NeoOriginsAPI;
 import com.cyberday1.neoorigins.api.power.*;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.cyberday1.neoorigins.service.PowerReloadReconciler;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
@@ -109,6 +110,9 @@ public final class ApiSmokeMod {
                 ServerPlayer player = FakePlayerFactory.get(server.overworld(),
                     new GameProfile(UUID.fromString("76398b67-548c-4a44-9166-dcf922450476"), "api_smoke"));
                 float initialHealth = player.getMaxHealth();
+                holder("legacy_leap");
+                holder("legacy_bundle_inner_group_reward");
+                holder("legacy_bundle_inner_group_charge");
                 holder("inline").onActivated(player);
                 holder("named").onActivated(player);
                 require(actionTotal == 6, "nested and referenced custom actions must execute exactly once");
@@ -151,11 +155,30 @@ public final class ApiSmokeMod {
                         require(!ActiveOriginService.activePowerIds(player).contains(id("managed/_embedded/child")),
                             "parent revoke must remove its owned child grant");
                         checkLegacyActions(player, initialHealth);
+                        checkImportedPowers(player);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
             } catch (Throwable failure) { finish(server, failure); }
         });
+    }
+
+    /** Old short-folder powers must still dispatch addon actions after a real server reload. */
+    private static void checkImportedPowers(ServerPlayer player) {
+        int before = actionTotal;
+        NeoOriginsAPI.grantPower(player, id("legacy_leap"), SOURCE);
+        NeoOriginsAPI.grantPower(player, id("legacy_bundle"), SOURCE);
+        require(ActiveOriginService.activePowerIds(player).contains(id("legacy_bundle_inner_group_charge")),
+            "nested compatibility resource must be granted with its parent");
+        EventPowerIndex.dispatch(player, EventPowerIndex.Event.JUMP);
+        require(actionTotal == before + 2, "standalone Apugli jump must run the addon action once");
+        EventPowerIndex.dispatch(player, EventPowerIndex.Event.KILL);
+        require(actionTotal == before + 5, "nested Apugli kill must run the addon action once");
+        NeoOriginsAPI.revokePower(player, id("legacy_leap"), SOURCE);
+        NeoOriginsAPI.revokePower(player, id("legacy_bundle"), SOURCE);
+        EventPowerIndex.dispatch(player, EventPowerIndex.Event.JUMP);
+        EventPowerIndex.dispatch(player, EventPowerIndex.Event.KILL);
+        require(actionTotal == before + 5, "revoked legacy handlers must stop firing");
     }
 
     /** A legacy pack and a binary addon hold the same reloaded parent. */
