@@ -104,13 +104,17 @@ Runs multiple item actions in sequence.
 
 ## `neoorigins:if_else` (item)
 
-Conditional item action dispatch.
+Use an item condition or a nonempty array of item conditions that must all pass.
+An omitted item condition still passes, including in `if_else_list`. Put an
+unconditional fallback last. Each branch accepts one action or an ordered
+array. Actions receive the same stack and holder, so a nested `holder_action`
+can run a sequence of entity actions on the original player.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `condition` | item condition | no | always true | Guard; an absent condition passes |
-| `if_action` | item action | no | noop | Runs when condition passes. Object only |
-| `else_action` | item action | no | noop | Runs when condition fails. Object only |
+| `if_action` | item action | no | noop | Runs when condition passes |
+| `else_action` | item action | no | noop | Runs when condition fails |
 
 ## `neoorigins:if_else_list` (item)
 
