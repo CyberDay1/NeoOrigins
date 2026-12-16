@@ -2,7 +2,11 @@
 // Optional: compile the addon against an older build of this Minecraft line.
 // Never add the baseline to the server's runtime classpath.
 def baseline = providers.gradleProperty('apiSmokeBaseline').orNull
-def compileApi = sourceSets.main.output
+def gameplay = providers.gradleProperty('gameplay').orNull
+def ownership = providers.gradleProperty('benchOwnership').getOrElse('grant')
+if (gameplay && !(ownership in ['grant', 'origin'])) throw new GradleException('Expected grant or origin')
+if (gameplay && baseline != null) throw new GradleException('Gameplay already pins the addon API')
+def compileApi = gameplay ? project.sourceSets.gameplayBase.output : sourceSets.main.output
 if (baseline != null) {
     def dir = file(baseline)
     if (!new File(dir, 'com/cyberday1/neoorigins/api/NeoOriginsAPI.class').isFile()) {
@@ -14,14 +18,15 @@ if (baseline != null) {
 sourceSets {
     apiSmoke {
         compileClasspath += compileApi + sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+        runtimeClasspath += gameplay ? project.gameplayMod.runtimeClasspath :
+            sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
 
 tasks.named('compileApiSmokeJava') {
     // Identical ABIs can otherwise let Gradle reuse the current build's fixture.
-    inputs.property('apiSmokeBaseline', baseline ?: 'current')
-    if (baseline != null) options.incremental = false
+    inputs.property('apiSmokeBaseline', gameplay ? project.gameplayCommit : (baseline ?: 'current'))
+    if (gameplay || baseline != null) options.incremental = false
 }
 
 neoForge {
@@ -46,6 +51,18 @@ neoForge {
             server()
             sourceSet = sourceSets.apiSmoke
             gameDirectory = file('runs/api-smoke')
+            if (gameplay) {
+                systemProperty 'neoorigins.bench', gameplay
+                systemProperty 'neoorigins.bench.origin', (ownership == 'origin').toString()
+                systemProperty 'neoorigins.bench.world', project.gameplayWorld
+                systemProperty 'neoorigins.bench.root', project.projectDir.absolutePath
+                systemProperty 'neoorigins.bench.classes', project.gameplayMod.output.classesDirs.singleFile.absolutePath
+                systemProperty 'neoorigins.bench.baseline', project.gameplayCommit
+                systemProperty 'neoorigins.bench.samples', providers.gradleProperty('benchTicks').getOrElse('200')
+                jvmArgument '-Xms2G'
+                jvmArgument '-Xmx2G'
+                jvmArgument '-XX:ActiveProcessorCount=4'
+            }
             programArgument '--nogui'
             systemProperty 'forge.logging.console.level', 'info'
         }
@@ -69,6 +86,12 @@ view-distance=2
 simulation-distance=2
 max-tick-time=120000
 '''
+        if (gameplay) {
+            def props = new File(runDir, 'server.properties')
+            props.text = props.text.replace('level-name=world', "level-name=${project.gameplayWorld}") +
+                'level-seed=301\npause-when-empty-seconds=-1\nspawn-monsters=false\n'
+            return
+        }
         // Reset only our fixture definition so repeated runs start from the same state.
         def pack = new File(runDir, 'world/datapacks/api_smoke_override')
         copy {

@@ -1,0 +1,27 @@
+// Opt-in. Compile the same test addon against the frozen sources in BOTH arms.
+// Never replace main's inputs or outputs, even if a release task runs in the same build.
+def mode = providers.gradleProperty('gameplay').get()
+if (!(mode in ['baseline', 'candidate'])) throw new GradleException('Use -Pgameplay=baseline or candidate')
+def commit = '49062ace337ec373a08f95936da98ed5dcde000d'
+def archive = layout.buildDirectory.file("gameplay/${commit}.zip")
+def snapshot = tasks.register('archiveGameplayBaseline', Exec) {
+    inputs.property('commit', commit)
+    outputs.file(archive)
+    commandLine 'git', 'archive', '--format=zip', "--output=${archive.get().asFile}", commit, 'src/main'
+}
+def unpack = tasks.register('unpackGameplayBaseline', Sync) {
+    dependsOn snapshot
+    from zipTree(archive)
+    into layout.buildDirectory.dir('gameplay/baseline')
+}
+sourceSets {
+    gameplayBase {
+        java.srcDir(unpack.map { it.destinationDir.toPath().resolve("src/main/java").toFile() })
+        resources.srcDir(unpack.map { it.destinationDir.toPath().resolve("src/main/resources").toFile() })
+        compileClasspath = files({ sourceSets.main.compileClasspath })
+        runtimeClasspath = output + configurations.runtimeClasspath
+    }
+}
+ext.gameplayMod = mode == 'baseline' ? sourceSets.gameplayBase : sourceSets.main
+ext.gameplayCommit = commit
+ext.gameplayWorld = "benchmark-${UUID.randomUUID()}"

@@ -13,7 +13,9 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Opt-in dedicated-server integration fixture; never included in release jars.
-if (providers.gradleProperty('apiSmoke').isPresent()) {
+def gameplay = providers.gradleProperty('gameplay').isPresent()
+if (gameplay) apply from: 'gradle/gameplay.gradle'
+if (gameplay || providers.gradleProperty('apiSmoke').isPresent()) {
     apply from: 'gradle/api-smoke.gradle'
 }
 
@@ -48,7 +50,7 @@ neoForge {
 
     mods {
         "${mod_id}" {
-            sourceSet sourceSets.main
+            sourceSet(gameplay ? project.gameplayMod : sourceSets.main)
         }
     }
 
@@ -236,7 +238,7 @@ tasks.withType(ProcessResources).configureEach {
             mod_id                 : project.property('mod_id'),
             mod_name               : project.property('mod_name'),
             mod_license            : project.property('mod_license'),
-            mod_version            : project.property('mod_version'),
+            mod_version            : it.name == 'processGameplayBaseResources' ? '2.2.48' : project.property('mod_version'),
             mod_authors            : project.property('mod_authors'),
             mod_description        : project.property('mod_description')
     ]
