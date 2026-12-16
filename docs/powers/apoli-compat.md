@@ -140,7 +140,10 @@ Fires when the holder dies. Apoli compat (Route B), riding the native `death` ev
 
 ## `apugli:action_on_jump`
 
-Fires when the holder jumps. Apugli compat: the loader remaps it onto `neoorigins:action_on_event` with `event` pinned to `jump`, so the whole `jump` seam and every action in [ACTIONS.md](../ACTIONS.md) is available. Apugli was abandoned at 2.11.0+1.20.4, so this id only appears in packs shipped against it — new packs should write `action_on_event` directly.
+The loader maps this ID to `neoorigins:action_on_event` with `event` set to
+`jump`. The action runs on the holder. The same mapping works inside
+[nested powers](../COMPATIBILITY.md#imported-power-ids). Existing packs can
+keep the Apugli ID. New packs can use the native type directly.
 
 Because `event` is pinned, the filter fields that only mean something for other events (`block_condition`, `hands`/`hand`, `item_condition`, `effect`, `effect_tag`, `power`, `immunity_ticks`) are not offered here, and neither is `modifier`: the jump seam dispatches the action path only, so a modifier chain would never be consulted.
 
@@ -162,7 +165,8 @@ Because `event` is pinned, the filter fields that only mean something for other 
 
 ## `apugli:action_on_target_death`
 
-Fires when the holder lands the killing blow on another entity. Apugli compat: remapped onto `neoorigins:action_on_event` with `event` pinned to `kill`. Same deprecation note as `action_on_jump`.
+The loader maps this ID to `neoorigins:action_on_event` with `event` set to
+`kill`. It fires when the holder lands the killing blow on another entity.
 
 The action runs on the **killer**, never the victim. Apugli's bi-entity spelling has no counterpart here for that reason: the `kill` hook carries only the holder, so a `bientity_action` would be read by nothing and is deliberately not offered. Field set is identical to `action_on_jump`, and for the same reason.
 
