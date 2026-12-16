@@ -5,18 +5,18 @@ nav_order: 1
 ---
 
 
-# NeoOrigins 2.0 API Reference
+# NeoOrigins API Reference
 
-Single landing page for the NeoOrigins datapack API. Every power type,
-condition verb, action verb, and event key is listed below with a jump-link
-to the per-topic detail doc.
+Use this index to find [power types](POWER_TYPES.md), condition and action
+verbs, and event keys. For the Java integration surface see the
+[Java API](JAVA_API.md).
 
 - [Layer model](#layer-model)
 - [Documents in this API](#documents-in-this-api)
-- [Power types](#power-types): 120 registered types plus the `multiple` container, and 29 retired ids
-- [Condition verbs](#condition-verbs): 111 conditions
-- [Action verbs](#action-verbs): 95 actions
-- [Event keys](#event-keys): 51 events
+- [Power types](#power-types)
+- [Condition verbs](#condition-verbs)
+- [Action verbs](#action-verbs)
+- [Event keys](#event-keys)
 - [Named keybinds](concepts/keybinds.md)
 - [Active theme datapack file](#active-theme-datapack-file)
 - [Namespaces & prefixes](#namespaces--prefixes)
@@ -94,9 +94,9 @@ The type index, grouped by category with a one-line summary per type, is on [Pow
 Used in `condition` fields. A bare verb name defaults to `neoorigins:`; any other
 namespace (`origins:`, `apace:`, `apoli:`, `apugli:`, ...) is rewritten to
 `neoorigins:` with a one-time `[2.0-legacy]` warning. An unknown verb fails
-closed. Each entry jumps to [CONDITIONS.md](CONDITIONS.md).
+closed. See the [condition index](CONDITIONS.md) for all contexts.
 
-Alias spellings (dispatch to the same verb, not counted above): `riding` → `passenger`, `fire` → `on_fire`, `food` → `food_level`, `name` → `damage_name`, `replaceable` → `replacable`, `resource_level` → `resource`, `covered_by_block` → `cover`, `block_in_radius` → `near_block`, `all_of` → `and`, `any_of` → `or`.
+Equivalent spellings include `riding` → `passenger`, `fire` → `on_fire`, `food` → `food_level`, `name` → `damage_name`, `replaceable` → `replacable`, `resource_level` → `resource`, `covered_by_block` → `cover`, `block_in_radius` → `near_block`, `all_of` → `and`, `any_of` → `or`.
 
 ### Boolean combinators
 [`neoorigins:and`](conditions/meta.md#neooriginsand-alias-neooriginsall_of) • [`neoorigins:or`](conditions/meta.md#neooriginsor-alias-neooriginsany_of) • [`neoorigins:not`](conditions/meta.md#neooriginsnot) • [`neoorigins:delay`](conditions/meta.md#neooriginsdelay) • [`neoorigins:constant`](conditions/meta.md#neooriginsconstant) •
@@ -164,7 +164,7 @@ Alias spellings (dispatch to the same verb, not counted above): `riding` → `pa
 
 Used in `entity_action` fields. Namespace handling is the same as for
 conditions (bare name → `neoorigins:`; other namespaces rewritten with a
-one-time warning). Each entry jumps to [ACTIONS.md](ACTIONS.md).
+one-time warning). See the [action index](ACTIONS.md) for all contexts.
 
 Two caveats. In a **bientity** action slot, pair behaviour (actor/target
 wrappers, `and`, `chance`, `invert`, `damage`, `mount`, `if_else`) only exists
@@ -174,7 +174,7 @@ the **actor**, with the target published as context. And the entity-action
 `neoorigins:invert` is registered but is a **no-op** (it parses to
 `EntityAction.noop()`); only the bientity `origins:invert` swaps actor and target.
 
-Alias spellings (dispatch to the same verb, not counted above): `all_of` → `and`, `bonemeal` → `grow`, `modify_resource` → `change_resource`, `fire_projectile` → `spawn_projectile`, `command` → `execute_command`, `spawn_sword_rain` → `spawn_projectile_rain`.
+Equivalent spellings include `all_of` → `and`, `bonemeal` → `grow`, `modify_resource` → `change_resource`, `fire_projectile` → `spawn_projectile`, `command` → `execute_command`, `spawn_sword_rain` → `spawn_projectile_rain`.
 
 ### Combinators & control
 [`neoorigins:and`](actions/meta.md#neooriginsand-alias-neooriginsall_of) • [`neoorigins:chance`](actions/meta.md#neooriginschance) • [`neoorigins:delay`](actions/meta.md#neooriginsdelay) • [`neoorigins:if_else`](actions/meta.md#neooriginsif_else) •
@@ -322,8 +322,13 @@ the remap nor the new type reads has no effect.
 
 ## JSON schemas
 
-Machine-readable schemas live under [schema/](schema/). Point your IDE /
-datapack validator at:
+Use the schema directory for your target build on GitHub. Choose
+[1.21.1](https://github.com/CyberDay1/NeoOrigins/tree/1.21.1/docs/schema),
+[26.1](https://github.com/CyberDay1/NeoOrigins/tree/master/docs/schema),
+[26.2](https://github.com/CyberDay1/NeoOrigins/tree/26.2/docs/schema),
+[26.3](https://github.com/CyberDay1/NeoOrigins/tree/26.3/docs/schema) or
+[26.4](https://github.com/CyberDay1/NeoOrigins/tree/26.4/docs/schema).
+Keep the files together so nested references resolve.
 
 - `schema/power.schema.json`: for files under `data/*/origins/powers/`
 - `schema/origin.schema.json`: for files under `data/*/origins/origins/`
@@ -334,9 +339,8 @@ datapack validator at:
   `schema/block_condition.schema.json`, `schema/item_condition.schema.json`,
   `schema/item_action.schema.json`: the nested condition / action objects
 
-Schemas are derived from the Java Config records and are authoritative
-against what the loader accepts. If the schema disagrees with a prose
-doc, the schema wins.
+Schemas help editors suggest fields. The loader decides which files work.
+[Test the pack](guides/testing.md) on the Minecraft version you plan to support.
 
 ---
 

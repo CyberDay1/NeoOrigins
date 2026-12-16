@@ -105,7 +105,7 @@ Conventions used by the built-ins:
   active power, which takes the Class Skill key (see above).
 - `upgrades`: optional advancement-driven promotion to another class; see
   the working `examples/class_tier_up/` datapack and the Upgrades section of
-  [the examples README](../examples/README.md).
+  [the examples README](https://github.com/CyberDay1/NeoOrigins/blob/26.3/examples/README.md).
 
 Naming convention: prefix the origin id and its powers with `class_`
 (`class_alchemist`, `class_alchemist_resilience`). Not required by the code,
@@ -219,7 +219,7 @@ G D G      N = minecraft:netherite_ingot
 - [`neoorigins:open_layer_picker`](actions/effects.md#neooriginsopen_layer_picker): reopen the
   picker for the class layer (or any other layer subset) from a power, the mechanism the
   Orb of Class is a preset of
-- [`examples/class_tier_up/`](../examples/class_tier_up/): class promotion via advancement upgrades
-- [`examples/custom_class/`](../examples/custom_class/): a complete copy-paste custom class
+- [`examples/class_tier_up/`](https://github.com/CyberDay1/NeoOrigins/tree/26.3/examples/class_tier_up/): class promotion via advancement upgrades
+- [`examples/custom_class/`](https://github.com/CyberDay1/NeoOrigins/tree/26.3/examples/custom_class/): a complete copy-paste custom class
 - [SUB_ORIGINS.md](SUB_ORIGINS.md): conditioned layer entries (also work in the class layer)
 - [EVOLUTION.md](EVOLUTION.md): how essence evolution interacts with the class layer
