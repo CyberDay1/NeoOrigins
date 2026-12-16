@@ -1,5 +1,47 @@
 # NeoOrigins 2.2 — Patch Notes
 
+## v2.2.48
+
+> The 26.4 jar works with current NeoForge 26.4 betas, where it could not start a game. A flight granted by another power now ends when that power is revoked instead of coming straight back, and an ability that is still cooling down keeps its countdown on the HUD when a power is granted or revoked. Resource and cooldown bars read `hud_render`'s `inverted`, so an Origins pack's cooldown bar now fills as it cools down, as in Origins, and on 26.x a hidden resource keeps its bar off the HUD. Pack authors get a `delay` condition that waits before turning true or stays true a little longer, a `close_to_ground` condition, a `creative_flight` with no key, and a `fluid` block condition that matches any fluid, and block and fluid conditions have their own docs page.
+>
+> **Supports:** Minecraft 26.1.x (Java 25) · Minecraft 26.2 (Java 25) · Minecraft 26.3 (Java 25) · Minecraft 26.4 (Java 25, beta) · Minecraft 1.21.1 (Java 21)
+
+### Changes
+
+- **Origins-format cooldown bars fill while cooling down.** An `origins:cooldown` power with a `hud_render` block drew its bar draining as the timer ran down, the opposite of Origins, where the bar fills up until the power is ready. It now fills, as in Origins, under the `apoli:` and `apace:` spellings as well. A pack that wants the old draining look can set `"inverted": true` in `hud_render`. The native `neoorigins:cooldown` bar still drains, and fills when inverted. An `origins:cooldown` with no `hud_render` block draws the native bar and is unchanged, and every cooldown bar still shows only while cooling down. See [`origins:cooldown`](docs/powers/apoli-compat.md#originscooldown).
+
+### Bug Fixes
+
+- **The 26.4 jar starts on current NeoForge.** NeoForge 26.4.0.6-beta removed the event NeoOrigins drew its HUD with, and an item method `quality_equipment` used to find an armor piece's slot. The 26.4 jars of 2.2.46 and 2.2.47 were built before that change, so on 26.4.0.6-beta or newer, which includes the 26.4.0.9-beta CurseForge installs, a game client with NeoOrigins could not start, and `quality_equipment` could fail on some armor. The 26.4 jar is now built against NeoForge 26.4.0.9-beta and needs 26.4.0.6-beta or newer. It stays marked beta while NeoForge's 26.4 line is in beta, and the other Minecraft versions were not affected.
+
+- **A revoked power stops at once (#176).** When one power revoked another, such as a resource's `min_action` running `revoke_power`, the revoked power still ran once more in that tick if it came later in the player's list. A `creative_flight` revoked this way put its flight straight back with nothing left to take it away, so the player dropped and could then fly again. A power revoked partway through a tick now sits out the rest of it, whatever its type.
+
+- **Ability cooldowns stay on the HUD after a power is granted or revoked (#177).** `grant_power` and `revoke_power` resend the player's powers to the client, which cleared every cooldown the HUD was showing, so an ability still cooling down looked ready until its key was pressed again. The cooldown itself kept running. The remaining time is now sent again with the ability slots, also when the grant or revoke runs inside another power's action, and a power that moves to another slot no longer leaves its cooldown ring on the old one.
+
+- **Hidden resource bars stay hidden on 26.x.** On Minecraft 26.1 to 26.4, `"hidden": true` on a `neoorigins:resource` hid its row on the origin screen but not its HUD bar, because the setting never reached the resource itself. The bar is now hidden too, as it already was on 1.21.1, and `"should_render": true` in `hud_render` still shows the bar of a hidden resource. See [`neoorigins:resource`](docs/powers/state.md#neooriginsresource).
+
+- **`activate_power` warns once about a power it can't activate.** Aimed at a power with nothing to activate, such as a passive or a `creative_flight` with no key, it logged a warning on every call, so a pack running it every tick filled the log. It now warns once per power until the next `/reload`, as unsupported item actions do. See [`activate_power`](docs/actions/effects.md#neooriginsactivate_power).
+
+### Pack Author Features
+
+- **A `delay` condition.** [`delay`](docs/conditions/meta.md#neooriginsdelay) smooths out the entity condition in its `condition`: it turns true only once that condition has passed for `delay_true_ticks` ticks in a row, and once true it stays true for `delay_false_ticks` ticks after the condition stops passing. Both default to `0`, where it passes the inner result straight through, and `inverted` flips the delayed result. It counts world time across the checks it gets, so where a condition is checked only every few ticks, "in a row" means at every check. It works in a `hud_render` `condition`, so a bar can stay up a moment after its condition ends. It tests players, keeps its state per player, and starts over on logout, respawn and `/reload`. It is not the [`delay` action](docs/actions/meta.md#neooriginsdelay), which runs an action later.
+
+- **A `close_to_ground` condition (#181).** The downward twin of `cover`: [`close_to_ground`](docs/conditions/entity.md#neooriginsclose_to_ground) passes when there is ground within `distance` blocks below the player's feet, `8` by default and at least `1`. Ground is a block with a collision shape, so grass and flowers don't count, and the block the feet are in counts too, so a player standing on soul sand or a slab is close at any distance. With `"include_fluid": true` any fluid counts as well: water, lava, a modded fluid or a waterlogged block. Only the player's own column is scanned, as `cover` does, so a player hanging over the edge of a ledge can read as far from the ground. It suits a flight ceiling, slow falling near the ground or elytra speed.
+
+- **`creative_flight` can do without its key (#178).** Every `creative_flight` took a keybind slot and could be switched off, which got in the way of a flight granted in short bursts by another power. With `"toggleable": false` it takes no keybind slot and can't be switched off, by a key or by `activate_power`: the player can fly for as long as they hold the power. An upkeep is still charged while it is held, and with no toggle to switch off, a charge the player can't pay grounds them until a later charge is paid, the way a keyless `pose` or `persistent_effect` lapses. Left out, `toggleable` is `true` and nothing changes. The docs show a six-second burst granted by an active ability. See [`creative_flight`](docs/powers/movement.md#neooriginscreative_flight) and [Toggle upkeep](docs/concepts/costs-and-upkeep.md#toggle-upkeep).
+
+- **A `fluid` block condition can match any fluid (#180).** Without a `fluid_condition`, a `fluid` block condition matched nothing in `on_block`, `block`, `in_block` and the other entity conditions that test blocks, and matched every block in `block_collision`, `action_on_event`, the `area_of_effect` block fan-out and imported `prevent_sleep` and `prevent_block_use` powers. With no `fluid_condition`, or with `{}`, it now matches any fluid everywhere: water, lava, a modded fluid or a waterlogged block. A `fluid_condition` that can't be read fails as before, matching nothing or every block depending on where it is used. See [`fluid`](docs/conditions/block.md#neooriginsfluid).
+
+### Compatibility (Apoli / Origins)
+
+- **`hud_render` reads `inverted`.** Apoli's `inverted` reverses the way a bar fills, and NeoOrigins never read it, so an inverted bar from an Origins pack drew the wrong way round. It is now read on `origins:resource`, `neoorigins:resource`, `origins:cooldown` and `neoorigins:cooldown` bars, and it flips only the fill, as in Apoli: the frame, the icon, the `value/max` readout and when the bar shows or hides still follow the real value. It works on every bar style, sprite, tinted and animated bars included, and in the HUD editor. The default fill of an `origins:cooldown` bar has changed too, as described under Changes. See [`neoorigins:resource`](docs/powers/state.md#neooriginsresource) and [Resource Bar HUD](docs/PACK_FORMAT.md#resource-bar-hud).
+
+### Documentation
+
+- **Block and fluid conditions have their own page (#179).** Block conditions were documented only as a table inside `action_on_event`, with no heading to link to, and the conditions a `fluid` block condition nests had no docs at all. The new [Block conditions](docs/conditions/block.md) page covers every block condition type, the [fluid conditions](docs/conditions/block.md#fluid-conditions), and what happens when either can't be read, and the conditions index lists them all. Every `block_condition` field in the docs now links to it, and the `action_on_event` page points there. See [Block conditions](docs/CONDITIONS.md#block-conditions).
+
+---
+
 ## v2.2.47
 
 > Worlds played before an update no longer show a second, frozen copy of an Apoli-format resource bar, or a bar for an origin the player has left. The HUD editor can show or hide each bar's name and count on its own. Quality tools mine faster as their bonus promised, and pack authors can limit `quality_equipment` to some items. Pets of every kind are now treated alike: your own area attacks spare your horses, llamas, camels and modded pets, the pet powers reach them, and the new `owner` and `tamed` conditions let a pack pick out your pets, with Origins packs' `origins:owner` and `origins:tamed` working as written.
