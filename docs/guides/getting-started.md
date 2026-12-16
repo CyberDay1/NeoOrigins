@@ -7,70 +7,67 @@ permalink: /guides/getting-started
 
 # Getting started
 
-Build a working origin from an empty folder, then learn the parts of a power file. When this page names a power type, its fields are on [Power Types](../POWER_TYPES.md); the fields every power shares are on [Power basics](../concepts/power-basics.md).
+Make a **Stone Walker** origin that shrinks the player to 90% of normal height
+without changing their reach. You'll add it to the regular origin picker.
 
 ## Zero to origin in five minutes
 
-The smallest viable origin needs three files:
+Create a folder called `stone-walker` in your Minecraft instance's
+`config/originpacks/` directory. This installation method works across the
+supported Minecraft versions and needs only the three files below.
 
-```
-data/
-  mypack/
-    origins/
-      origin_layers/
-        origin.json                 # which origins show in the picker
-      origins/
-        my_origin.json              # the origin itself
-      powers/
-        my_origin_scale.json        # one or more powers granted by the origin
+```text
+config/originpacks/stone-walker/
+  data/mypack/origins/
+    origin_layers/origin.json
+    origins/my_origin.json
+    powers/my_origin_scale.json
 ```
 
-**`origin_layers/origin.json`**: add your origin to the built-in picker layer.
-Overriding `neoorigins:origin` (the main picker layer) merges your origins
-into the vanilla tab instead of giving them their own. Only list the IDs you
-are adding: layer JSONs merge **additively** by default, so your `origins`
-array is appended to the shipped one (deduplicated by ID) and the built-in
-origins stay listed by the core mod's own `origin_layers/origin.json`. You
-never have to re-list a built-in.
+For a single world, put `stone-walker` in `<world>/datapacks/` instead.
+**Add a fourth file**, `stone-walker/pack.mcmeta`, using the
+[metadata for your Minecraft version](../PACK_FORMAT.md#packmcmeta).
+Minecraft skips a world datapack without readable metadata. Install one copy.
 
-Position in the array is not display order. The picker sorts by each origin's
-own `order` field (ascending, alphabetical tie-break) by default, under the
-`MANUAL` sort, so set `order` in `origins/my_origin.json` to place
-your entry. If you want to remove or curate the built-ins rather than add to
-them, set `"replace": true` on your layer file: every field you supply then
-overwrites the built-in's, `origins` included. See
-[PACK_FORMAT](../PACK_FORMAT.md#adding-origins-to-the-built-in-layer) for the
-full merge rules.
+### 1. Add a picker entry
+
+The filename `origin.json` makes this layer merge into the built-in origin
+picker. List only the new ID. The game keeps the built-in entries.
+
+**`data/mypack/origins/origin_layers/origin.json`**
 
 ```json
 {
-  "origins": [
-    "mypack:my_origin"
-  ]
+  "origins": ["mypack:my_origin"]
 }
 ```
 
-**`origins/my_origin.json`**: the origin definition the picker renders.
+### 2. Define Stone Walker
+
+The namespace `mypack` and filename `my_origin.json` give this origin its ID,
+`mypack:my_origin`. The `order` field sets its position when the picker uses
+manual sorting. See [layer merging](../PACK_FORMAT.md#adding-origins-to-the-built-in-layer)
+for the rules about replacing built-in entries.
+
+**`data/mypack/origins/origins/my_origin.json`**
 
 ```json
 {
   "name": "Stone Walker",
-  "description": "Hardened from birth. Cannot drown but takes extra fire damage.",
-  "impact": 1,
+  "description": "You are 10% shorter and keep your normal reach.",
+  "impact": "low",
   "order": 50,
-  "powers": [
-    "mypack:my_origin_scale",
-    "mypack:stone_walker_water_breath",
-    "mypack:stone_walker_fire_weak"
-  ],
-  "icon": {
-    "item": "minecraft:stone"
-  }
+  "powers": ["mypack:my_origin_scale"],
+  "icon": "minecraft:stone"
 }
 ```
 
-**`powers/my_origin_scale.json`**: a size-scaling power. Keeps the origin
-visually distinct.
+### 3. Define the power
+
+The filename must match the ID in the origin's `powers` list. The `type`
+selects the [size scaling](../powers/movement.md#neooriginssize_scaling) behavior.
+
+**`data/mypack/origins/powers/my_origin_scale.json`**
 
 ```json
 {
@@ -82,17 +79,24 @@ visually distinct.
 }
 ```
 
-Drop the datapack into `world/datapacks/` (or ship it as a mod resource),
-`/reload`, open the origin picker, pick your origin. Done.
+### 4. Check your work
 
-From here, everything is just adding more power JSONs and referencing them
-in the origin's `powers` array.
+Open a test world and choose **Stone Walker**. Switch to third person to see
+the change. If you already chose an origin, an operator can run
+`/neoorigins gui @s neoorigins:origin` to reopen the picker.
+After editing an installed power, run `/reload` to apply the changes.
+
+If the entry is missing, check the folder layout and look for
+`[Compat] Hiding origin` in the server log. By default, NeoOrigins hides an
+addon origin when fewer than half its listed powers load. Check every ID
+against its filename before changing the [filter](../ADMIN_CONFIG.md#compat_filtering-hide-broken-addon-origins).
 
 ## Anatomy of a power file
 
-Every power file follows the same shape:
+The [common fields](../concepts/power-basics.md) have the following shape.
+Remove the comments before copying this template into a JSON file.
 
-```json
+```jsonc
 {
   "type": "<the power type>",
   "name": "...",                    // shown in the origin picker
@@ -102,9 +106,8 @@ Every power file follows the same shape:
 }
 ```
 
-The `type` field is the only mandatory part of the skeleton. The rest of
-the JSON is whatever fields that power type accepts. See
-[POWER_TYPES.md](../POWER_TYPES.md) for the full per-type field catalogue.
+Every power needs a `type`. See [Power types](../POWER_TYPES.md) for the
+additional fields each type requires.
 
 **Three shapes of power**, in rough order of what you'll reach for:
 
@@ -115,8 +118,6 @@ the JSON is whatever fields that power type accepts. See
    player does. `action_on_event`, `action_on_hit`.
 3. **Active ability**: things the player fires with a keybind.
    `active_ability` + `entity_action`.
-
-Most recipes below are one of these three shapes.
 
 ## Next steps
 

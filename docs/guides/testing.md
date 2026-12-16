@@ -32,17 +32,20 @@ Grep your logs for `[2.0-legacy]` to get your migration punch list. See
 
 ## Forcing an origin for testing
 
-Origin-picker state lives in the player data attachment. The fastest
-iteration loop:
+In a test world, an operator can use the [command reference](../COMMANDS.md)
+to list loaded origins, select one and inspect its powers. For the
+[starter pack](getting-started.md), run
+`/neoorigins set @s neoorigins:origin mypack:my_origin`.
 
-1. Give yourself a stack of `neoorigins:orb_of_origin`.
-2. Use the orb to reroll. Each use opens the picker; the XP cost applies
-   only when you commit a choice.
-3. Pick, test, reroll, repeat.
+To test the picker instead, use `/neoorigins gui @s neoorigins:origin` as an
+operator or use an Orb of Origin in game. To isolate an action or a condition,
+[inspect its JSON](../COMMANDS.md#check-a-condition-or-action) with `debug dump-parse`.
 
 ## `/function` from an event
 
-Chain any shell command out of a power using `execute_command`:
+Use [execute_command](../actions/effects.md#neooriginsexecute_command) to run a
+Minecraft server command from a power. The example calls a datapack function
+when the player kills a living entity.
 
 ```json
 {
