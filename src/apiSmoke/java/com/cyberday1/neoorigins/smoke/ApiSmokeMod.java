@@ -52,6 +52,10 @@ public final class ApiSmokeMod {
             });
         NeoOriginsAPI.registerEntityCondition(id("fall_at_least"), Codec.FLOAT.fieldOf("distance").codec(),
             (player, distance) -> player.fallDistance >= distance);
+        if (System.getProperty("neoorigins.bench") != null) {
+            new GameplayBenchmark().register();
+            return;
+        }
         NeoForge.EVENT_BUS.addListener(this::started);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, this::login);
         NeoForge.EVENT_BUS.addListener(this::commands);
@@ -222,7 +226,7 @@ public final class ApiSmokeMod {
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
-    private static void finish(MinecraftServer server, Throwable failure) {
+    static void finish(MinecraftServer server, Throwable failure) {
         try {
             Files.writeString(Path.of("result.txt"), failure == null ? "PASS\n" : "FAIL: " + failure + "\n");
             if (failure != null) failure.printStackTrace();
