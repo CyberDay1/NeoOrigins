@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.compat.condition;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -93,13 +94,7 @@ public final class ItemConditionParser {
 
     private static ItemCondition parseInner(JsonObject json) {
         String type = json.has("type") ? json.get("type").getAsString() : "";
-        // Canonicalize prefixes so the dispatcher only needs neoorigins:* arms.
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            type = "neoorigins:" + type;
-        } else if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
-            type = "neoorigins:" + type.substring(type.indexOf(':') + 1);
-        }
-
+        type = JsonHelpers.canonicalVerb(type);
         try {
             return switch (type) {
                 // all_of/any_of are the Apoli 2.9+ renames of and/or — same shapes
@@ -153,14 +148,14 @@ public final class ItemConditionParser {
     private static ItemCondition parseAnd(JsonObject json) {
         // asArray, not getAsJsonArray: a single-child combinator is routinely
         // authored as a bare object in legacy packs and used to throw here.
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
+        JsonArray arr = JsonHelpers.asArray(json, "conditions");
         List<ItemCondition> list = new ArrayList<>();
         for (JsonElement el : arr) if (el.isJsonObject()) list.add(parse(el.getAsJsonObject()));
         return s -> { for (ItemCondition c : list) if (!c.test(s)) return false; return true; };
     }
 
     private static ItemCondition parseOr(JsonObject json) {
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
+        JsonArray arr = JsonHelpers.asArray(json, "conditions");
         List<ItemCondition> list = new ArrayList<>();
         for (JsonElement el : arr) if (el.isJsonObject()) list.add(parse(el.getAsJsonObject()));
         return s -> { for (ItemCondition c : list) if (c.test(s)) return true; return false; };

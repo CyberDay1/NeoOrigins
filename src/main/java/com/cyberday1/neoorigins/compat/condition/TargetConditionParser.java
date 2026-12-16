@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.compat.condition;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatPolicy;
 import com.cyberday1.neoorigins.service.PetOwnership;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -147,13 +148,11 @@ public final class TargetConditionParser {
             // The typeless id/tag shorthand Origins also accepts.
             return json.has("item") || json.has("id") || json.has("tag");
         }
-        String canonical = type.indexOf(':') < 0
-            ? "neoorigins:" + type
-            : "neoorigins:" + type.substring(type.indexOf(':') + 1);
+        String canonical = JsonHelpers.canonicalVerb(type);
         if (!ItemConditionParser.KNOWN_TYPES.contains(canonical)) return false;
         switch (canonical) {
             case "neoorigins:and", "neoorigins:all_of", "neoorigins:or", "neoorigins:any_of" -> {
-                for (var el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions")) {
+                for (var el : JsonHelpers.asArray(json, "conditions")) {
                     if (!el.isJsonObject() || !itemConditionIsSupported(el.getAsJsonObject())) return false;
                 }
                 return true;
@@ -175,18 +174,13 @@ public final class TargetConditionParser {
      */
     private static String canonicalType(JsonObject json) {
         String type = json.has("type") ? json.get("type").getAsString() : "";
-        if (!type.isEmpty() && type.indexOf(':') < 0) {
-            return "neoorigins:" + type;
-        }
-        if (!type.isEmpty() && !type.startsWith("neoorigins:")) {
+        if (type.indexOf(':') >= 0 && !type.startsWith("neoorigins:")) {
             ResourceLocation exactId = ResourceLocation.tryParse(type);
-            if (exactId != null
-                    && com.cyberday1.neoorigins.compat.registry.CompatRegistries.addonCondition(exactId) != null) {
+            if (exactId != null && com.cyberday1.neoorigins.compat.registry.CompatRegistries.addonCondition(exactId) != null) {
                 return type;
             }
-            return "neoorigins:" + type.substring(type.indexOf(':') + 1);
         }
-        return type;
+        return JsonHelpers.canonicalVerb(type);
     }
 
     /**
@@ -325,8 +319,7 @@ public final class TargetConditionParser {
                     && selectsOnlyActorsPets(json.getAsJsonObject("condition"));
             }
             case "neoorigins:and", "neoorigins:all_of" -> {
-                if (!json.has("conditions") || !json.get("conditions").isJsonArray()) return false;
-                for (var el : json.getAsJsonArray("conditions")) {
+                for (var el : JsonHelpers.asArray(json, "conditions")) {
                     if (el.isJsonObject() && selectsOnlyActorsPets(el.getAsJsonObject())) return true;
                 }
                 return false;
@@ -338,12 +331,7 @@ public final class TargetConditionParser {
     /** and/all_of or or/any_of over bientity children; null unless EVERY child compiles. */
     private static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntityAndOr(
             JsonObject json, String contextId, boolean matchAll, boolean actorPerTick) {
-        if (!json.has("conditions") || !json.get("conditions").isJsonArray()) {
-            // Apoli: empty/absent → AND is true, OR is false.
-            final boolean v = matchAll;
-            return (actor, target) -> v;
-        }
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
+        JsonArray arr = JsonHelpers.asArray(json, "conditions");
         java.util.List<java.util.function.BiPredicate<ServerPlayer, Entity>> children =
             new java.util.ArrayList<>(arr.size());
         for (var el : arr) {
@@ -460,12 +448,7 @@ public final class TargetConditionParser {
 
     /** and/all_of (matchAll=true) or or/any_of: generalizable only when EVERY child is. */
     private static TargetCondition parseAndOr(JsonObject json, String contextId, boolean matchAll) {
-        if (!json.has("conditions") || !json.get("conditions").isJsonArray()) {
-            // Apoli: empty/absent → AND is true, OR is false.
-            final boolean v = matchAll;
-            return (t, a) -> v;
-        }
-        JsonArray arr = com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "conditions");
+        JsonArray arr = JsonHelpers.asArray(json, "conditions");
         java.util.List<TargetCondition> children = new java.util.ArrayList<>(arr.size());
         for (var el : arr) {
             if (!el.isJsonObject()) return null;

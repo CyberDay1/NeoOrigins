@@ -5,6 +5,7 @@ import com.cyberday1.neoorigins.compat.CompatWarningCollector;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
 import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
+import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +37,18 @@ public final class BiEntityActionParser {
 
     private BiEntityActionParser() {}
 
+    /** Nested pair actions and top-level power fields have the same object-or-array syntax. */
+    public static BiEntityAction parseField(JsonObject parent, String field, String contextId) {
+        return JsonHelpers.parseArrayOrSingle(parent, field, contextId, BiEntityAction.noop(),
+            BiEntityActionParser::parse, actions -> {
+                if (actions.isEmpty()) return BiEntityAction.noop();
+                if (actions.size() == 1) return actions.get(0);
+                return (actor, target) -> {
+                    for (var action : actions) action.execute(actor, target);
+                };
+            });
+    }
+
     public static BiEntityAction parse(JsonObject json, String contextId) {
         if (json == null) return BiEntityAction.noop();
         String type = json.has("type") ? json.get("type").getAsString() : "";
@@ -43,7 +56,8 @@ public final class BiEntityActionParser {
             return switch (type) {
                 case "origins:actor_action",   "apoli:actor_action",   "apace:actor_action"   -> parseActorAction(json, contextId);
                 case "origins:target_action",  "apoli:target_action",  "apace:target_action"  -> parseTargetAction(json, contextId);
-                case "origins:and",            "apoli:and",            "apace:and"            -> parseAnd(json, contextId);
+                // all_of historically takes the loose entity-action path below (actor as subject).
+                case "origins:and", "apoli:and", "apace:and" -> parseField(json, "actions", contextId);
                 case "origins:chance",         "apoli:chance",         "apace:chance"         -> parseChance(json, contextId);
                 case "origins:invert",         "apoli:invert",         "apace:invert"         -> parseInvert(json, contextId);
                 case "origins:damage",         "apoli:damage",         "apace:damage"         -> parseDamage(json);
@@ -66,13 +80,7 @@ public final class BiEntityActionParser {
                     // prefix (origins:/apoli: -> neoorigins:) and itself records any
                     // genuinely-unknown verb (e.g. sync:execute_command, which needs the
                     // Sync mod) as unsupported — so this neither hides nor double-warns.
-                    EntityAction actorAction = ActionParser.parse(json, contextId);
-                    yield (actor, target) -> {
-                        Object prev = ActionContextHolder.set(
-                            new EventPowerIndex.EntityInteractContext(target));
-                        try { actorAction.execute(actor); }
-                        finally { ActionContextHolder.restore(prev); }
-                    };
+                    yield onActor(ActionParser.parse(json, contextId));
                 }
             };
         } catch (Exception e) {
@@ -96,8 +104,7 @@ public final class BiEntityActionParser {
      * <em>uncompilable</em> one falls back to the old behaviour.
      */
     private static BiEntityAction parseIfElse(JsonObject json, String contextId) {
-        JsonObject condJson = json.has("condition") && json.get("condition").isJsonObject()
-            ? json.getAsJsonObject("condition") : null;
+        JsonObject condJson = JsonHelpers.branchCondition(json);
         var cond = condJson == null ? null
             : com.cyberday1.neoorigins.compat.condition.TargetConditionParser
                 .parseBiEntity(condJson, contextId);
@@ -107,10 +114,8 @@ public final class BiEntityActionParser {
                     + " — the else branch always runs");
             cond = (actor, target) -> false;
         }
-        BiEntityAction ifAction = json.has("if_action") && json.get("if_action").isJsonObject()
-            ? parse(json.getAsJsonObject("if_action"), contextId) : BiEntityAction.noop();
-        BiEntityAction elseAction = json.has("else_action") && json.get("else_action").isJsonObject()
-            ? parse(json.getAsJsonObject("else_action"), contextId) : BiEntityAction.noop();
+        BiEntityAction ifAction = parseField(json, "if_action", contextId);
+        BiEntityAction elseAction = parseField(json, "else_action", contextId);
         final var fCond = cond;
         return (actor, target) -> {
             if (fCond.test(actor, target)) ifAction.execute(actor, target);
@@ -125,10 +130,11 @@ public final class BiEntityActionParser {
      * targeting the hit entity can resolve it.
      */
     private static BiEntityAction parseActorAction(JsonObject json, String contextId) {
-        JsonObject inner = json.has("action") && json.get("action").isJsonObject()
-            ? json.getAsJsonObject("action") : null;
-        if (inner == null) return BiEntityAction.noop();
-        EntityAction action = ActionParser.parse(inner, contextId);
+        return onActor(ActionParser.parseField(json, "action", contextId));
+    }
+
+    private static BiEntityAction onActor(EntityAction action) {
+        if (action == EntityAction.noop()) return BiEntityAction.noop();
         return (actor, target) -> {
             Object prev = ActionContextHolder.set(new EventPowerIndex.EntityInteractContext(target));
             try { action.execute(actor); }
@@ -150,11 +156,12 @@ public final class BiEntityActionParser {
      * silently no-op — the long-standing behaviour for that case.
      */
     private static BiEntityAction parseTargetAction(JsonObject json, String contextId) {
-        JsonObject inner = json.has("action") && json.get("action").isJsonObject()
-            ? json.getAsJsonObject("action") : null;
-        if (inner == null) return BiEntityAction.noop();
-        EntityAction playerAction = ActionParser.parse(inner, contextId);
-        TargetAction mobAction = TargetActionParser.parse(inner, contextId);
+        return onTarget(ActionParser.parseField(json, "action", contextId),
+            TargetActionParser.branch(json, "action", contextId));
+    }
+
+    /** Both target_action entry points must restore the actor context and build rights. */
+    static BiEntityAction onTarget(EntityAction playerAction, TargetAction mobAction) {
         return (actor, target) -> {
             if (target instanceof ServerPlayer sp) {
                 Object prev = ActionContextHolder.set(new EventPowerIndex.EntityInteractContext(actor));
@@ -169,25 +176,10 @@ public final class BiEntityActionParser {
         };
     }
 
-    private static BiEntityAction parseAnd(JsonObject json, String contextId) {
-        java.util.List<BiEntityAction> parts = new java.util.ArrayList<>();
-        for (var el : com.cyberday1.neoorigins.compat.util.JsonHelpers.asArray(json, "actions")) {
-            if (el.isJsonObject()) parts.add(parse(el.getAsJsonObject(), contextId));
-        }
-        if (parts.isEmpty()) return BiEntityAction.noop();
-        if (parts.size() == 1) return parts.get(0);
-        var arr = parts.toArray(new BiEntityAction[0]);
-        return (actor, target) -> { for (BiEntityAction a : arr) a.execute(actor, target); };
-    }
-
     private static BiEntityAction parseChance(JsonObject json, String contextId) {
         float chance = json.has("chance") ? json.get("chance").getAsFloat() : 0.5f;
-        BiEntityAction action = json.has("action") && json.get("action").isJsonObject()
-            ? parse(json.getAsJsonObject("action"), contextId)
-            : BiEntityAction.noop();
-        BiEntityAction fail = json.has("fail_action") && json.get("fail_action").isJsonObject()
-            ? parse(json.getAsJsonObject("fail_action"), contextId)
-            : BiEntityAction.noop();
+        BiEntityAction action = parseField(json, "action", contextId);
+        BiEntityAction fail = parseField(json, "fail_action", contextId);
         return (actor, target) -> {
             if (actor.getRandom().nextFloat() < chance) action.execute(actor, target);
             else fail.execute(actor, target);
@@ -195,9 +187,7 @@ public final class BiEntityActionParser {
     }
 
     private static BiEntityAction parseInvert(JsonObject json, String contextId) {
-        BiEntityAction action = json.has("action") && json.get("action").isJsonObject()
-            ? parse(json.getAsJsonObject("action"), contextId)
-            : BiEntityAction.noop();
+        BiEntityAction action = parseField(json, "action", contextId);
         // Apoli's invert swaps actor and target before executing the inner action.
         return (actor, target) -> {
             if (target instanceof ServerPlayer tsp) {

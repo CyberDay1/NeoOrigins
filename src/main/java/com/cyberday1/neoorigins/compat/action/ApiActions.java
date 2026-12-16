@@ -2,7 +2,6 @@ package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.compat.condition.ApiConditions;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -24,10 +23,8 @@ public final class ApiActions {
 
     /** An object, or an array of objects run in order. Unknown or malformed actions are logged and do nothing. */
     public static Consumer<ServerPlayer> parse(JsonElement json, String contextId) {
-        JsonObject holder = new JsonObject();
-        holder.add("a", json);
         EntityAction parsed = json != null && json.isJsonArray()
-            ? ActionParser.parseField(holder, "a", contextId)
+            ? ActionParser.parseValue(json, contextId)
             : ActionParser.parse(json != null && json.isJsonObject() ? json.getAsJsonObject() : null, contextId);
         return new JsonAction(json == null ? null : json.deepCopy(), parsed);
     }
