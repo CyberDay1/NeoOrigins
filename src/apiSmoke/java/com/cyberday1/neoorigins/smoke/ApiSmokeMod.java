@@ -172,13 +172,17 @@ public final class ApiSmokeMod {
             "nested compatibility resource must be granted with its parent");
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.JUMP);
         require(actionTotal == before + 2, "standalone Apugli jump must run the addon action once");
+        player.fallDistance = 3;
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.KILL);
-        require(actionTotal == before + 5, "nested Apugli kill must run the addon action once");
+        require(actionTotal == before + 5, "nested kill must run both addon actions and stop at the first match");
+        player.fallDistance = 0;
+        EventPowerIndex.dispatch(player, EventPowerIndex.Event.KILL);
+        require(actionTotal == before + 12, "the next kill must recheck the addon condition and use the fallback");
         NeoOriginsAPI.revokePower(player, id("legacy_leap"), SOURCE);
         NeoOriginsAPI.revokePower(player, id("legacy_bundle"), SOURCE);
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.JUMP);
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.KILL);
-        require(actionTotal == before + 5, "revoked legacy handlers must stop firing");
+        require(actionTotal == before + 12, "revoked legacy handlers must stop firing");
     }
 
     /** A legacy pack and a binary addon hold the same reloaded parent. */
