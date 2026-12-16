@@ -126,9 +126,20 @@ public final class OriginsFormatDetector {
      * compatibility handler still gets first claim, including conditioned damage.
      */
     public static boolean aliasCanStillClaim(net.minecraft.resources.Identifier authored, String canonical) {
-        return com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases.hasAlias(authored)
-            && !OriginsCompatPowerLoader.isRouteBType(canonical)
-            && !OriginsCompatPowerLoader.CONDITIONED_ROUTE_B_TYPES.contains(canonical);
+        return !claimedByCompat(canonical)
+            && com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases.hasAlias(authored);
+    }
+
+    /** A Route B power never needs a second identifier or an alias-table lookup. */
+    public static net.minecraft.resources.Identifier unclaimedAlias(String authored, String canonical) {
+        if (claimedByCompat(canonical)) return null;
+        var id = net.minecraft.resources.Identifier.tryParse(authored);
+        return com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases.hasAlias(id) ? id : null;
+    }
+
+    private static boolean claimedByCompat(String canonical) {
+        return OriginsCompatPowerLoader.isRouteBType(canonical)
+            || OriginsCompatPowerLoader.CONDITIONED_ROUTE_B_TYPES.contains(canonical);
     }
 
     /** Set on a salvaged power's JSON to the {@code neoorigins:} type it was written as. */
