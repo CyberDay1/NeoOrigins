@@ -27,6 +27,7 @@ public final class CompatTranslationLog {
     private CompatTranslationLog() {}
 
     public static void open() {
+        if (writer != null) close(); // A previous reload may have stopped before origins applied.
         passed = 0;
         failed = 0;
         skipped = 0;
@@ -53,6 +54,7 @@ public final class CompatTranslationLog {
     public static void fail(Identifier id, String reason) {
         failed++;
         writeLine("[FAIL] " + id + "  (" + reason + ")");
+        if (writer != null) writer.flush();
     }
 
     public static void skip(Identifier id, String originType, String reason) {
@@ -72,7 +74,9 @@ public final class CompatTranslationLog {
     private static void writeLine(String line) {
         if (writer != null) {
             writer.println(line);
-            writer.flush();
+            // Keep failures visible immediately. Batch routine entries until the next
+            // checkpoint or close instead of issuing a filesystem write per power.
+            if ((passed + failed + skipped) % 256 == 0) writer.flush();
         }
     }
 }
