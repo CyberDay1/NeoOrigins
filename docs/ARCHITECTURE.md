@@ -47,45 +47,42 @@ Native-format files win on ID collision.
 
 ## Compat Translation Layer
 
-When a power JSON has an `origins:` or `apace:` type namespace it is processed before codec
-parsing (`apoli:` and `apugli:` types are first rewritten to `origins:` by
-`OriginsFormatDetector.canonicalizePowerType`). There are two translation routes:
+Both reload listeners use `PowerFileReader`. Each reads its own mutable JSON
+tree. For the same ID, `origins/powers/` takes precedence over `powers/`.
+The compatibility listener skips the short path in the `neoorigins` namespace.
+
+`OriginsMultipleExpander` recognizes native, Origins, Apace, Apoli and Apugli
+containers before dispatch. It joins child keys with underscores and keeps
+the original slash path for display keys and older resource lookups.
+The loaders preserve their historical `*:*` reference scopes. Route A resolves
+the subtree against its outer parent. Route B resolves a leaf against its
+immediate parent.
 
 ### Route A: Static JSON Rewrite (`OriginsPowerTranslator`)
 
-```
-JSON file  →  OriginsMultipleExpander  →  OriginsFormatDetector  →  OriginsPowerTranslator
-               (expand multiple)          (canonicalize + detect)     (rewrite type + fields)
-           →  LegacyPowerTypeAliases  →  power_overrides config  →  codec parse  →  PowerHolder
-```
-
-`OriginsPowerTranslator` maps 55 `origins:` power types (most also under `apace:`) to NeoOrigins equivalents. Translations
-that lose information are marked with `// [LOSSY]` so they are grep-able.
+1. `PowerDataManager` expands containers and multi-modifier attributes.
+   It keeps the authored type of each leaf until `resolvePowerType`.
+2. `OriginsFormatDetector` maps the Apoli family to `origins:` for lookup.
+   A supported translation wins, including the translation for edible items.
+3. If translation declines and Route B has no handler, the alias table can
+   still match the original ID. This preserves both Apugli event aliases.
+4. Apply server configuration overrides **before** running the alias remapper.
+   Value-dependent remaps must see the configured values.
+5. Decode the resulting native type and configuration into a `PowerHolder`.
 
 ### Route B: Dynamic Lambda Compilation (`OriginsCompatPowerLoader`)
 
-Power types listed in `OriginsCompatPowerLoader.ROUTE_B_TYPES` are compiled into `CompatPower` lambdas by
-`OriginsCompatPowerLoader`, using `ActionParser` and `ConditionParser`. The resulting
-`PowerHolder<CompatPower.Config>` is injected into `PowerDataManager` via
-`injectExternalPowers()`.
-
-```
-origins_compat_b reload  →  OriginsCompatPowerLoader.load()
-  for each unhandled power JSON:
-    ActionParser  →  EntityAction lambdas  (fail-open: unknown action → NOOP)
-    ConditionParser → EntityCondition lambdas (fail-closed: unknown condition → FALSE)
-    → CompatPower.Config(onTick, onActivated, condition, ...)
-    → PowerDataManager.injectExternalPowers(id, holder)
-```
-
-**Fail policies** (see `CompatPolicy`):
-- `NOOP_ACTION`: unknown Route B action type is silently skipped (safe)
-- `FALSE_CONDITION`: unknown Route B condition type suppresses the ability (safe)
+The second listener expands its own copy and records parentage and legacy
+IDs. It skips powers already loaded by Route A. It compiles supported
+actions and conditions, including conditioned damage modifiers, and injects
+the resulting holders into `PowerDataManager`. Unknown actions do nothing.
+Unknown conditions evaluate to false.
 
 ### Compat Translation Log
 
-`CompatTranslationLog` writes `logs/neoorigins-compat.log` with `[PASS]`/`[FAIL]`/`[SKIP]`
-per power. The log is opened in `PowerDataManager.apply()` and closed in
+`CompatTranslationLog` writes `[PASS]`, `[FAIL]` and `[SKIP]` to
+`logs/neoorigins-compat.log` per translation attempt. One power can have a
+skip followed by a successful alias or Route B translation. The log is opened in `PowerDataManager.apply()` and closed in
 `OriginDataManager.apply()`.
 
 ---
