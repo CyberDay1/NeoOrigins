@@ -1,0 +1,155 @@
+"""Run AB/BA server pairs or summarize previously saved raw samples. Python 3.10+, stdlib."""
+import argparse
+import csv
+import json
+import math
+import os
+import subprocess
+import time
+from pathlib import Path
+from statistics import mean, median
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "build" / "gameplay"
+ARMS = ("baseline", "candidate")
+
+
+def percentile(xs, p):
+    return sorted(xs)[math.ceil(p * len(xs)) - 1]
+
+
+def metrics(data):
+    results = {}
+    for load in data["ticks"]:
+        players, powers = load["players"], load["powers"]
+        samples = load["samples"]
+        span = load["preToPostNs"]
+        label = f"{players}p-{powers}powers"
+        if len(span) != len(samples) or not samples:
+            raise ValueError(f"incomplete samples for {label}")
+        for name, values in (("hook", [s["hookNs"] for s in samples]), ("serverWindow", span)):
+            results[label, name + "MeanMs"] = mean(values) / 1e6
+            for p in (50, 95, 99):
+                results[label, f"{name}P{p}Ms"] = percentile(values, p / 100) / 1e6
+        results[label, "allocatedBytesPerTick"] = mean(s["bytes"] for s in samples)
+        results[label, "ticksOver50ms"] = sum(t > 50_000_000 for t in span)
+        if players:
+            results[label, "wallUsPerPlayerTick"] = mean(s["hookNs"] for s in samples) / players / 1000
+            # Windows may quantize hundreds of short CPU samples to zero. Do not report false wins.
+            cpu = [s["cpuNs"] for s in samples]
+            results[label, "cpuUsPerPlayerTick"] = mean(cpu) / players / 1000 if median(cpu) > 0 else None
+            results[label, "modelPayloadBytes"] = load["payloadBytes"]
+            results[label, "checksPerTick"] = mean(s["conditions"] for s in samples)
+    for size in (100, 1000, 5000):
+        series = [r for r in data["reloads"] if r["files"] == size and r["iteration"] > 0]
+        if len(series) != 3:
+            raise ValueError(f"incomplete reloads at {size}")
+        results[str(size), "reloadMedianMs"] = median(r["ns"] for r in series) / 1e6
+        results[str(size), "heapAfterGcMiB"] = median(r["heapBytes"] for r in series) / 2**20
+    for name, times in data["lifecycle"].items():
+        results[name, "medianUs"] = median(times) / 1e3
+        results[name, "p95Us"] = percentile(times, .95) / 1e3
+    return results
+
+
+def validate(data):
+    # Reject truncated outputs and check equivalent work independently of the Java assertions.
+    expected = [(0, 0), (1, 8), (10, 8), (25, 8), (50, 8), (50, 1), (50, 32)]
+    if [(x["players"], x["powers"]) for x in data["ticks"]] != expected:
+        raise ValueError("missing or unexpected load scenarios")
+    length = len(data["ticks"][0]["samples"])
+    for load in data["ticks"]:
+        if length < 20 or len(load["samples"]) != length:
+            raise ValueError("incomplete tick series")
+        for tick, sample in enumerate(load["samples"]):
+            count = ((load["players"] + 9 - tick % 10) // 10) * load["powers"]
+            if sample["actions"] != count or sample["conditions"] != 5 * count:
+                raise ValueError("unequal work in tick sample")
+    if [(x["files"], x["iteration"]) for x in data["reloads"]] != [
+            (size, i) for size in (100, 1000, 5000) for i in range(4)]:
+        raise ValueError("incomplete reload series")
+    for operation in ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook"):
+        if len(data["lifecycle"][operation]) != 50:
+            raise ValueError(f"incomplete {operation} samples")
+    return length
+
+
+def compare(directory):
+    pairs = []
+    if len(list(directory.glob("candidate-*.json"))) != len(list(directory.glob("baseline-*.json"))):
+        raise ValueError("unpaired results")
+    for path in sorted(directory.glob("baseline-*.json")):
+        candidate = directory / path.name.replace("baseline-", "candidate-")
+        a, b = (json.loads(f.read_text(encoding="utf8")) for f in (path, candidate))
+        if (a["mode"], b["mode"]) != ARMS:
+            raise ValueError("wrong comparison arms")
+        for key in ("baseline", "java", "warmup"):
+            if a[key] != b[key]:
+                raise ValueError(f"mismatched {key}")
+        if a.get("ownership", "grant") != b.get("ownership", "grant"):
+            raise ValueError("cannot compare different sources of powers")
+        length = validate(a)
+        if validate(b) != length:
+            raise ValueError("sample count changed between arms")
+        current = a["baseline"], a["java"], a["warmup"], length, a.get("ownership", "grant")
+        if pairs and current != identity:
+            raise ValueError("different baseline, JVM or tick count between pairs")
+        identity = current
+        pairs.append((metrics(a), metrics(b)))
+    if not pairs:
+        raise ValueError("no complete pairs")
+    with (directory / "comparison.csv").open("w", newline="", encoding="utf8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["scenario", "metric", "baseline", "candidate", "delta_percent",
+                         "pairs_candidate_lower", "pairs"])
+        for key in pairs[0][0]:
+            if any(arm[key] is None for pair in pairs for arm in pair):
+                continue
+            old, new = (median(pair[i][key] for pair in pairs) for i in (0, 1))
+            delta = round((new / old - 1) * 100, 2) if old else ""
+            writer.writerow([*key, round(old, 6), round(new, 6), delta,
+                             sum(b[key] < a[key] for a, b in pairs), len(pairs)])
+            if key[1] in ("hookP50Ms", "hookP95Ms", "allocatedBytesPerTick", "reloadMedianMs"):
+                print(f"{key[0]:>14} {key[1]:>22} {old:10.4f} -> {new:10.4f}  {delta}")
+    print(directory / "comparison.csv")
+
+
+def run(args):
+    output = OUT / time.strftime("%Y%m%d-%H%M%S")
+    output.mkdir(parents=True)
+    def git(*options):
+        return subprocess.check_output(["git", *options], cwd=ROOT, text=True).strip()
+    metadata = {"commit": git("rev-parse", "HEAD"), "status": git("status", "--porcelain"),
+                "pairs": args.pairs, "ticks": args.ticks, "ownership": args.ownership}
+    (output / "checkout.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
+    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    for i in range(args.pairs):
+        for mode in (ARMS if i % 2 == 0 else reversed(ARMS)):
+            raw = OUT / (mode + ".json")
+            filename = f"{mode}-{i+1:02}"
+            raw.unlink(missing_ok=True)
+            print(f"Running {filename} in {output}", flush=True)
+            cmd = [str(wrapper), "--console=plain", f"-Pgameplay={mode}", f"-PbenchTicks={args.ticks}",
+                   f"-PbenchOwnership={args.ownership}", "runApiSmoke"]
+            if args.offline:
+                cmd.append("--offline")
+            with (output / (filename + ".log")).open("wb") as log:
+                subprocess.run(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
+            raw.replace(output / (filename + ".json"))
+    compare(output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ownership", choices=("grant", "origin"), default="grant")
+    parser.add_argument("--pairs", type=int, default=2)
+    parser.add_argument("--ticks", type=int, default=200)
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--summarize", type=Path)
+    opts = parser.parse_args()
+    if opts.summarize:
+        compare(opts.summarize)
+    elif opts.pairs < 1 or not 20 <= opts.ticks <= 10000:
+        parser.error("use at least one pair and 20..10000 ticks")
+    else:
+        run(opts)
