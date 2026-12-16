@@ -10,13 +10,22 @@ permalink: /conditions/meta
 
 Combinators, wrappers and constants: `and`, `or`, `not`, `delay`, `actor_condition`, `target_condition` and `constant`.
 
+For player, target and bientity tests, `and` and `or` also accept a single
+object in `conditions`. The aliases `all_of` and `any_of` follow the same
+rules. For example, the following group fails because it tests one false
+condition. An empty `and` would pass.
+
+```json
+{ "type": "apoli:all_of", "conditions": { "type": "origins:constant", "value": false } }
+```
+
 ## `neoorigins:and` (alias `neoorigins:all_of`)
 
 Logical AND of nested conditions. `all_of` is Apoli 2.9+'s rename of `and`: imported packs using `origins:all_of` / `apoli:all_of` dispatch here unchanged.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `conditions` | array of condition objects | no | `[]` | Inner conditions; all must pass. Absent or empty → true |
+| `conditions` | condition object or array | no | `[]` | Inner conditions; all must pass. Absent or empty → true |
 
 **Example:**
 ```json
@@ -29,7 +38,7 @@ Logical OR of nested conditions. `any_of` is Apoli 2.9+'s rename of `or`: import
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `conditions` | array of condition objects | no | `[]` | Inner conditions; at least one must pass. Absent or empty → false |
+| `conditions` | condition object or array | no | `[]` | Inner conditions; at least one must pass. Absent or empty → false |
 
 ## `neoorigins:not`
 

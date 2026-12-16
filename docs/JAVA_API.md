@@ -564,6 +564,12 @@ The addon and a legacy `origins:grant_power` action then grant the same parent
 power. The test removes the grants in both orders and checks that the child
 modifier stays applied exactly once until the last grant ends.
 
+After reload, the addon also grants two old-format powers from the short
+`powers/` folder. The nested kill handler checks an addon condition alongside
+an inverted Origins condition. One kill runs two addon actions in order.
+A second kill with a different fall distance selects the fallback. Revoking
+the powers must stop both the jump and kill handlers.
+
 The server writes `result.txt` and stops. A missing or failed result fails
 the Gradle task. Test the client UI and network connection separately.
 

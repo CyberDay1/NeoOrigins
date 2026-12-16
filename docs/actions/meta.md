@@ -41,7 +41,13 @@ Runs a sequence of actions in order against the same target. `all_of` is Apoli 2
 
 ## `neoorigins:if_else`
 
-Conditional dispatch. If `condition` is absent or not an object, it's treated as always-false (`CompatPolicy.FALSE_CONDITION`), so the `else_action` runs.
+Use one condition object or a nonempty array of condition objects. Every
+condition must pass. A missing condition, an empty array or an array containing
+a non-object selects `else_action`. Both branches accept a single action or
+an array of actions to run in order. An omitted branch does nothing.
+
+For an explicit group such as `{"type":"and","conditions":[]}`, the
+[condition group's own empty-list rule](../conditions/meta.md) applies.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -65,7 +71,7 @@ First-match-wins chain of `(condition, action)` pairs. Stops after the first mat
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `actions` | array | no | `[]` | Each entry has `condition` + `action`. An entry whose `condition` is absent or not an object never matches. A lone entry object is accepted as a one-entry list |
+| `actions` | array | no | `[]` | Each entry has `condition` + `action`. Each entry follows the condition and action rules of `if_else`. A missing condition skips the entry. A lone entry object is accepted as a one-entry list |
 
 **Example:**
 ```json
