@@ -39,7 +39,7 @@ Add an `upgrades` list to any origin JSON at
 |----------------|----------|-------------------------------------------------------------------------------------------------|
 | `advancement`  | yes      | Namespaced advancement id. Any advancement (vanilla, modded, or datapack-defined) is allowed. |
 | `origin`       | yes      | Target origin id. Must resolve to a loaded origin, otherwise the upgrade is skipped + logged.   |
-| `announcement` | no       | Translation key sent to the player as a system message on upgrade. Omit for silent upgrades.    |
+| `announcement` | no       | Translation key shown server-wide by default. [Gameplay config](../docs/GAMEPLAY_CONFIG.md#upgrade_announcements-origin-upgrade-announcements) controls the audience. Omit for silent upgrades.    |
 
 ### Behaviour
 

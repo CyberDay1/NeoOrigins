@@ -5,7 +5,7 @@ event fires, the power's `entity_action` (for action-style events) or
 `modifier` (for `MOD_*` events) runs with the event's context in scope.
 
 Source of truth for the key list:
-[`EventPowerIndex.Event`](../src/main/java/com/cyberday1/neoorigins/service/EventPowerIndex.java).
+[`EventPowerIndex.Event`](https://github.com/CyberDay1/NeoOrigins/blob/1.21.1/src/main/java/com/cyberday1/neoorigins/service/EventPowerIndex.java).
 Every key in the enum has a live `EventPowerIndex.dispatch(...)` call site and
 a section below.
 
@@ -1212,12 +1212,12 @@ These spellings are published in the editor schema alongside the canonical
 names, so the editors never reject a pack the game loads happily.
 
 Declared in
-[`CompatEventAliases.java`](../src/main/java/com/cyberday1/neoorigins/compat/CompatEventAliases.java).
+[`CompatEventAliases.java`](https://github.com/CyberDay1/NeoOrigins/blob/1.21.1/src/main/java/com/cyberday1/neoorigins/compat/CompatEventAliases.java).
 
 ---
 
 ## Cross-reference
 
-- [`EventPowerIndex.java`](../src/main/java/com/cyberday1/neoorigins/service/EventPowerIndex.java): enum declaration and context records.
-- [`ActionOnEventPower.java`](../src/main/java/com/cyberday1/neoorigins/power/builtin/ActionOnEventPower.java): the power type that consumes these events.
+- [`EventPowerIndex.java`](https://github.com/CyberDay1/NeoOrigins/blob/1.21.1/src/main/java/com/cyberday1/neoorigins/service/EventPowerIndex.java): enum declaration and context records.
+- [`ActionOnEventPower.java`](https://github.com/CyberDay1/NeoOrigins/blob/1.21.1/src/main/java/com/cyberday1/neoorigins/power/builtin/ActionOnEventPower.java): the power type that consumes these events.
 - [`POWER_TYPES.md`](POWER_TYPES.md): full power-type catalogue including `action_on_event`.
