@@ -1,8 +1,6 @@
 package com.cyberday1.neoorigins.service;
 
 import com.cyberday1.neoorigins.config.AdminConfig;
-import com.cyberday1.neoorigins.api.event.PowerGrantedEvent;
-import com.cyberday1.neoorigins.api.event.PowerRevokedEvent;
 import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.power.PowerConfiguration;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
@@ -15,7 +13,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -575,10 +572,7 @@ public final class ActiveOriginService {
                     PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                     if (holder != null) {
                         revokedHere.add(powerId);
-                        holder.onRevoked(player);
-                        NeoForge.EVENT_BUS.post(new PowerRevokedEvent(player, holder));
-                        com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
-                            player, com.cyberday1.neoorigins.service.EventPowerIndex.Event.LOST, powerId);
+                        PowerGrantService.fireRevoked(player, powerId, holder);
                     }
                 }
             }
@@ -608,27 +602,10 @@ public final class ActiveOriginService {
             for (Identifier powerId : new java.util.LinkedHashSet<>(layerPowers(layerId, newOrigin, tier))) {
                 // Already held through another source: no second onGranted.
                 if (heldElsewhere.contains(powerId)) continue;
-                PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-                if (holder != null) {
-                    holder.onGranted(player);
-                    NeoForge.EVENT_BUS.post(new PowerGrantedEvent(player, holder));
-                    com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
-                        player, com.cyberday1.neoorigins.service.EventPowerIndex.Event.GAINED, powerId);
-                }
+                PowerGrantService.fireGranted(player, powerId);
             }
         }
-        // Reconcile current health with the (possibly changed) max_health.
-        // If max went UP (e.g. picking a +HP origin), raise current health by the
-        // gained delta so the new hearts come in full instead of empty — matching
-        // what respawn already does. We add only the delta rather than healing to
-        // full, so a lateral/downgrade swap can't be abused as a free full-heal.
-        // If max went DOWN (swapping away from +HP), clamp current health to it.
-        float maxHealthAfter = player.getMaxHealth();
-        if (maxHealthAfter > maxHealthBefore) {
-            player.setHealth(Math.min(player.getHealth() + (maxHealthAfter - maxHealthBefore), maxHealthAfter));
-        } else if (player.getHealth() > maxHealthAfter) {
-            player.setHealth(maxHealthAfter);
-        }
+        PowerGrantService.reconcileHealth(player, maxHealthBefore);
     }
 
     /**
@@ -676,30 +653,14 @@ public final class ActiveOriginService {
         grant.removeAll(held);
         if (revoke.isEmpty() && grant.isEmpty()) return;
         for (Identifier powerId : revoke) {
-            PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-            if (holder == null) continue;
-            holder.onRevoked(player);
-            NeoForge.EVENT_BUS.post(new PowerRevokedEvent(player, holder));
-            com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
-                player, com.cyberday1.neoorigins.service.EventPowerIndex.Event.LOST, powerId);
+            PowerGrantService.fireRevoked(player, powerId);
         }
         com.cyberday1.neoorigins.power.builtin.AttributeModifierPower.purgeOriginModifiersExcept(player, active);
         invalidate(player.getUUID());
         for (Identifier powerId : grant) {
-            PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
-            if (holder == null) continue;
-            holder.onGranted(player);
-            NeoForge.EVENT_BUS.post(new PowerGrantedEvent(player, holder));
-            com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
-                player, com.cyberday1.neoorigins.service.EventPowerIndex.Event.GAINED, powerId);
+            PowerGrantService.fireGranted(player, powerId);
         }
-        // Same health reconcile as applyOriginPowers: fill gained hearts, clamp lost ones.
-        float maxHealthAfter = player.getMaxHealth();
-        if (maxHealthAfter > maxHealthBefore) {
-            player.setHealth(Math.min(player.getHealth() + (maxHealthAfter - maxHealthBefore), maxHealthAfter));
-        } else if (player.getHealth() > maxHealthAfter) {
-            player.setHealth(maxHealthAfter);
-        }
+        PowerGrantService.reconcileHealth(player, maxHealthBefore);
     }
 
     /**
