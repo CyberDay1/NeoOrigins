@@ -10,8 +10,8 @@ playable origins.
 
 ## Installation
 
-Drop this folder (or zip it first) into the `originpacks/` directory in
-your Minecraft game folder.
+Place this folder in `config/originpacks/` under your Minecraft instance.
+If you use a ZIP, put `data/` and `assets/` at the root of the archive.
 
 ## Origins included
 
@@ -103,10 +103,9 @@ example-pack/
 
 ## Notes
 
-- All power JSONs in this pack use the 2.0 `neoorigins:*` verb namespace
-  inside conditions and actions. Legacy `neoorigins:*` still works but emits
-  a `[2.0-legacy]` deprecation warning. See
-  [docs/MIGRATION.md](../docs/MIGRATION.md).
+- Prefer `neoorigins:*` for new actions and conditions. The pack also contains
+  compatibility examples, including older power IDs such as `night_vision`
+  and `status_effect`. See [the migration guide](../docs/MIGRATION.md).
 - Specter bundles `specter_no_fall_base` + `specter_conditional_fall` to
   demonstrate the `neoorigins:conditional` gate pattern.
 - Display text lives in `assets/examplepack/lang/en_us.json` using the

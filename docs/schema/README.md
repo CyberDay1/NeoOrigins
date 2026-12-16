@@ -52,18 +52,12 @@ Machine-readable schemas for pack JSON. Point your IDE or datapack validator at 
 
 ## Coverage
 
-Schemas enumerate every valid `type` value so autocomplete and
-typo-detection work across the full surface. 168 power-type branches, 75
-condition verbs and 80 action verbs carry full field constraints
-(required/optional, types, enums). The rest fall through to a permissive
-fallback branch that still catches typos in the `type` discriminator.
+The power, action and condition schemas come from the mod's field
+descriptions. Some compatibility types have a permissive fallback.
+A valid type name alone does not guarantee the loader will use every
+field in your file. Keep the nested schemas beside the power schema.
 
-Additions welcome. A pull request that tightens a fallback branch with a
-real field table costs nothing at runtime and saves pack authors from
-silent misconfigurations.
-
-## Source of truth
-
-Schemas are derived from the Java Config records. If a schema disagrees
-with a prose doc, the schema wins; if a schema disagrees with the Java
-record, the record wins. Open an issue.
+The loader determines what works in game. For a native origin, include
+`name` and `description` and list the power IDs in `powers` (use `[]` for
+a power-free origin). See [pack format](../PACK_FORMAT.md) and
+[test the pack](../guides/testing.md) on the target build.
