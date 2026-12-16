@@ -25,6 +25,8 @@ NeoOrigins content is plain JSON in a datapack. This page sends you to the right
 | Look up an action or a condition | [Entity Actions](ACTIONS.md), [Conditions](CONDITIONS.md) |
 | Add a class, or see what the built-in classes do | [Custom Classes](CLASSES.md), [Class Catalog](CLASS_CATALOG.md) |
 | Port an Origins (Fabric) pack | [Mod Compatibility](COMPATIBILITY.md), [Migration Guide](MIGRATION.md) |
+| Test a power or manage player choices | [Commands](COMMANDS.md) |
+| Check an addon's dependency range | [Moving a 2.x addon to 3.0](JAVA_API.md#moving-a-2x-addon-to-30) |
 | Debug a pack that loads wrong | [Test and debug a pack](guides/testing.md) |
 | Tune a built-in power on my server without a datapack | [Power Overrides Config](POWER_OVERRIDES_CONFIG.md) |
 | Turn origins, classes or classic mode on and off | [Content Config](CONTENT_CONFIG.md) |
