@@ -46,12 +46,12 @@ by id; powers in declaration order within each set).
 
 ## Who gets the powers, and when
 
-- **Players**: matching global powers are granted **on login** and re-reconciled
-  **on datapack sync** (`/reload`). They are granted through the same dynamic-grant
-  mechanism as the `grant_power` action, so they activate normally, persist across
-  respawn, and survive datapack reloads. If a global set is removed (or stops
-  matching) the player's grant is revoked on the next login / `/reload`, unless an
-  origin still supplies that power.
+- **Players** receive matching powers on login and datapack sync (`/reload`).
+  Each power uses the same dynamic grant as [actions](actions/effects.md#neooriginsgrant_power)
+  and [power commands](COMMANDS.md#power-commands-for-datapacks). It survives respawn.
+  Once the last matching set drops a power, the next sync or login clears
+  that shared grant, even if an action also granted it. An origin or
+  [Java addon](JAVA_API.md#granting-powers-at-runtime) can still keep the effect active.
 - **Mobs**: matching, **mob-applicable** powers are applied at spawn
   (`FinalizeSpawnEvent`), the same hook mob origins use. This runs once per fresh
   spawn: mobs already in the world (including ones loaded back from disk) are

@@ -150,11 +150,36 @@ public final class ApiSmokeMod {
                         require(player.getMaxHealth() == initialHealth, "parent revoke must remove its child effects");
                         require(!ActiveOriginService.activePowerIds(player).contains(id("managed/_embedded/child")),
                             "parent revoke must remove its owned child grant");
+                        checkLegacyActions(player, initialHealth);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
             } catch (Throwable failure) { finish(server, failure); }
         });
+    }
+
+    /** A legacy pack and a binary addon hold the same reloaded parent. */
+    private static void checkLegacyActions(ServerPlayer player, float initialHealth) {
+        var grant = NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:grant_power","power_id":"api_smoke:managed","source":"pack:old"}
+            """).getAsJsonObject(), "api_smoke");
+        var revoke = NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:revoke_power","power":"api_smoke:managed"}
+            """).getAsJsonObject(), "api_smoke");
+
+        grant.accept(player);
+        grant.accept(player);
+        require(player.getMaxHealth() == initialHealth + 10, "legacy grant must apply the reloaded child once");
+        NeoOriginsAPI.grantPower(player, id("managed"), SOURCE);
+        revoke.accept(player);
+        require(player.getMaxHealth() == initialHealth + 10, "addon must keep the child after a pack revoke");
+        grant.accept(player);
+        NeoOriginsAPI.revokePower(player, id("managed"), SOURCE);
+        require(player.getMaxHealth() == initialHealth + 10, "pack must keep the child after an addon revoke");
+        revoke.accept(player);
+        require(player.getMaxHealth() == initialHealth, "last pack revoke must remove the child modifier");
+        require(!ActiveOriginService.activePowerIds(player).contains(id("managed/_embedded/child")),
+            "last pack revoke must release the addon's child grant");
     }
 
     private static boolean ingredient(ServerPlayer player, String fields) {
