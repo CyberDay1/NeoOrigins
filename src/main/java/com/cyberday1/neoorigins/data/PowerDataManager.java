@@ -116,7 +116,9 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             if (!entry.getValue().isJsonObject()) continue;
             JsonObject json = entry.getValue().getAsJsonObject();
             // Inspect containers without erasing the authored alias before resolvePowerType.
-            String typeStr = OriginsFormatDetector.canonicalPowerType(OriginsFormatDetector.getType(json));
+            String typeStr = OriginsFormatDetector.getType(json);
+            // Only multi-modifier attributes need a second container check. Most powers are leaves.
+            if (typeStr.endsWith(":attribute")) typeStr = OriginsFormatDetector.canonicalPowerType(typeStr);
             if (OriginsMultipleExpander.isMultipleType(typeStr)) {
                 working.remove(id);
                 try {
@@ -279,41 +281,28 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
      * fallback below are directly testable without a ResourceManager.
      */
     public static Resolved resolvePowerType(Identifier id, JsonObject json) {
-        // The type id EXACTLY as authored, captured before canonicalization
-        // overwrites it. LegacyPowerTypeAliases is keyed on the authored id, and
-        // for the Apoli family that key does not survive the next line — see the
-        // fallback below.
-        Identifier authoredTypeId = Identifier.tryParse(json.get("type").getAsString());
-
+        // Preserve the original spelling, but only parse it as an id if translation declines.
+        String authored = json.get("type").getAsString();
         String canonicalType = OriginsFormatDetector.normalizePowerType(json);
-
-        boolean aliasFallback = false;
+        Identifier fallback = null;
         if (OriginsFormatDetector.isOriginsFormat(json)) {
-            Optional<JsonObject> translated = OriginsPowerTranslator.translate(id, json);
+            var translated = OriginsPowerTranslator.translate(id, json);
             if (translated.isPresent()) {
                 json = translated.get();
-            } else if (OriginsFormatDetector.aliasCanStillClaim(authoredTypeId, canonicalType)) {
-                // Route A has no case for the canonical id and would drop the
-                // power right here — but the alias table knows this type under
-                // the id the pack actually authored (apugli:action_on_jump,
-                // apugli:action_on_target_death). Canonicalization had already
-                // erased that key, so the alias pass below could never fire and
-                // the power was lost outright. Put the authored id back and let
-                // the alias pass have it.
-                json.addProperty("type", authoredTypeId.toString());
-                aliasFallback = true;
             } else {
-                return null; // dropped; logged by the translator
+                fallback = OriginsFormatDetector.unclaimedAlias(authored, canonicalType);
+                if (fallback == null) return null;
+                json.addProperty("type", fallback.toString());
             }
         }
 
-        Identifier typeId = Identifier.parse(json.get("type").getAsString());
+        Identifier typeId = fallback != null ? fallback : Identifier.parse(json.get("type").getAsString());
         // Apply config overrides BEFORE alias remap — see the ordering note above.
         applyConfigOverrides(id, json);
         // 2.0 legacy alias remap — transparently rewrites old type IDs.
         typeId = LegacyPowerTypeAliases.apply(typeId, json, id);
-        if (aliasFallback && !typeId.equals(authoredTypeId)) {
-            CompatTranslationLog.pass(id, authoredTypeId + " -> " + typeId + " (legacy alias)");
+        if (fallback != null && !typeId.equals(fallback)) {
+            CompatTranslationLog.pass(id, fallback + " -> " + typeId + " (legacy alias)");
         }
         return new Resolved(typeId, json);
     }

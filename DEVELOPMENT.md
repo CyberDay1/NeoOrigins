@@ -77,6 +77,27 @@ including powers that 2.2.48 skipped.
   Check raw samples and both run orders before claiming a speedup. P99 at 200 ticks
   depends on only a few slow ticks.
 
+### Investigating power reloads
+
+Use `reloadMedianMs` for the wait a server experiences. For a change to the
+loader, also profile `PowerDataManager` and `OriginsCompatPowerLoader` separately.
+Their `prepare` methods can overlap. Count allocations on both worker threads,
+but do not add the two durations. Their `apply` methods run in sequence. Include
+both to capture translation, alias fallback and registration. A reduction in
+worker allocations does not imply the same reduction in heap size or reload time.
+
+- A native and a compatibility reader can share a scan only while both are
+  preparing the same resource manager. Each needs its own mutable JSON tree.
+  Serial calls, retries and later reloads read the files again.
+- A readable `origins/powers` file takes precedence over `powers` at the same ID.
+  The short path in the `neoorigins` namespace is native only. Test both paths
+  and malformed files with `./gradlew test --tests '*PowerFileReaderTest'`.
+- Keep the authored type until translation and compatibility routing have had
+  first claim. The fallback may need the original Apugli ID. Run the addon smoke
+  test to check that these powers still execute after a reload.
+- Check `logs/neoorigins-compat.log` after reload completes. Routine entries
+  flush every 256 attempts and at close. Failures flush immediately.
+
 ## Key Technical Facts
 
 - **Stack:** five branches built side by side: `1.21.1` (MC 1.21.1, Java 21), `master` (MC 26.1, Java 25), `26.2` (MC 26.2, Java 25), `26.3` (MC 26.3, Java 25) and `26.4` (MC 26.4, Java 25). Each pins its own NeoForge build as `deps.neoforge` in `gradle.properties`. The API notes below are for the 26.x branches.
