@@ -56,12 +56,16 @@ final class ActivePowerSyncCapture {
     }
 
     static List<SyncActivePowersPayload> syncs(ServerPlayer sp) {
-        List<SyncActivePowersPayload> out = new ArrayList<>();
+        return sent(sp, SyncActivePowersPayload.class);
+    }
+
+    static <T> List<T> sent(ServerPlayer sp, Class<T> type) {
+        List<T> out = new ArrayList<>();
         for (var inv : Mockito.mockingDetails(sp.connection).getInvocations()) {
             if (!inv.getMethod().getName().equals("send")) continue;
             for (Object arg : inv.getArguments()) {
                 Object p = arg instanceof ClientboundCustomPayloadPacket c ? c.payload() : arg;
-                if (p instanceof SyncActivePowersPayload s) out.add(s);
+                if (type.isInstance(p)) out.add(type.cast(p));
             }
         }
         return out;
