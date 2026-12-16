@@ -19,9 +19,24 @@ reload: the old version is removed and the new one applied, once. Powers you
 didn't change are left alone, so resource bars, toggles and cooldowns keep
 their state.
 
+## Checking an imported pack
+
+1. Start with a copy of the world and the [original pack](../COMPATIBILITY.md#legacy-origins-packs).
+   Check the server log for a missing dependency or a file that failed to parse.
+2. Search `logs/neoorigins-compat.log` for the power ID. A `[SKIP]` in the first
+   translation pass can be followed by a `[PASS]` for the same ID. For example,
+   `apugli:action_on_jump` reaches `neoorigins:action_on_event` through the
+   legacy alias table. Check the main log for codec errors and missing mods too.
+3. On a player holding the origin, run `/power has @s oldpack:bundle_inner_group_charge`,
+   replacing the example with a [leaf ID](../COMPATIBILITY.md#imported-power-ids)
+   from the pack. A result of 1 shows ownership. Trigger the ability to check
+   its condition, cooldown and actual effect.
+4. Run `/reload` and repeat the trigger. Check that one event still gives one
+   effect, then reconnect and check the player's resource and toggle state.
+
 ## The deprecation log
 
-Every legacy type emits a single one-shot warning at first use:
+A deprecated alias logs its replacement once per type per server start.
 
 ```
 [2.0-legacy] power type 'neoorigins:thorns_aura' is deprecated, remap to 'neoorigins:action_on_event' (first seen on power 'mypack:spiky_skin')

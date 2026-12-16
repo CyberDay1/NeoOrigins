@@ -34,15 +34,15 @@ folder is ignored, and a warning names it so nothing goes missing in silence.
 
 ## Legacy Origins packs
 
-A pack written for the Fabric Origins mod on 1.19/1.20 runs **as downloaded**: no
-edits to the zip. NeoOrigins wraps the pack's own resource provider and repairs the
-1.20 → 1.21 breakages, and those 26.x added, such as the loot-data format 26.3
-introduced, while a file is being read, so vanilla and the power translator only ever see content the current
-game can parse. Nothing is written back to disk, and each kind of repair
-announces itself once per pack in the log rather than once per file.
+Try the original pack first. Put the zip in `config/originpacks/` and start a
+test world. NeoOrigins adapts supported older folder names and JSON formats
+as it reads the pack. The original zip stays untouched. The log reports each
+kind of repair once per pack.
 
-The table below is the syntax-level layer. Power-type translation is a separate
-pass; its remap tables and gaps are in [MIGRATION.md](MIGRATION.md).
+The table covers file and syntax repairs. [Power translation](#imported-power-ids)
+is a separate step. A pack can load while an individual power still needs a
+mod, an unsupported action or a manual edit. See the [migration tables](MIGRATION.md)
+for known differences.
 
 | Legacy form | Why it breaks | What NeoOrigins does |
 |---|---|---|
@@ -123,6 +123,30 @@ so a `tellraw` payload or a `title` that happens to contain `Item.tag.foo` is le
 alone, and the verbs whose payload is unquoted free text (`say`, `me`, `msg`,
 `tell`, `w`, `teammsg`, `tm`) are excluded outright. In an `execute` chain only the
 tail after `run` is excluded, so the selectors ahead of it are still repaired.
+
+### Imported power IDs
+
+Keep the original namespace and folder. For a power named `oldpack:leap`,
+both `data/oldpack/powers/leap.json` and
+`data/oldpack/origins/powers/leap.json` work. If both files exist, the
+second path takes precedence. Use your own namespace for custom content.
+
+| What the pack contains | What to check in game |
+|---|---|
+| [`apugli:action_on_jump`](powers/apoli-compat.md#apugliaction_on_jump) | The holder's action runs on a jump. A configured cooldown still applies. |
+| [`apugli:action_on_target_death`](powers/apoli-compat.md#apugliaction_on_target_death) | The action runs on the holder who got the kill. |
+| Nested `apoli:multiple` or `apugli:multiple` | Children load in declaration order. A hidden parent keeps them out of the info panel. |
+
+For example, in `oldpack:bundle`, the child `charge` inside `inner_group`
+has the ID `oldpack:bundle_inner_group_charge`. Older resource and cooldown
+lookups can still use `oldpack:bundle/inner_group/charge`. Use the underscore
+ID in new [power commands](COMMANDS.md#power-commands-for-datapacks).
+
+The compatibility layer reads pack data. If a mod supplies custom Java
+behavior, its code must also load on your Minecraft and NeoForge versions.
+For compiled addons, check the [dependency version range](JAVA_API.md#moving-a-2x-addon-to-30)
+before changing the pack. Follow the [import checks](guides/testing.md#checking-an-imported-pack)
+to distinguish a missing power from an inactive one.
 
 ### Addons made for Origins-NeoForge
 

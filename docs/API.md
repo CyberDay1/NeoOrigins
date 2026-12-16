@@ -48,13 +48,10 @@ of `neoorigins:biome` and `neoorigins:not(origins:enchantment)`. The 2.0 design
 goal is that virtually any behaviour a pack wants is a composition of
 verbs that already exist, rather than a bespoke power type.
 
-The upstream layer (for cross-mod pack compatibility) is handled by the
-compat loader: `origins:` and `apace:` types are translated into the 2.0
-vocabulary by `OriginsPowerTranslator` / `OriginsCompatPowerLoader`, while
-`apoli:` and `apugli:` spellings are canonicalized to `origins:` first.
-`LegacyPowerTypeAliases` is a narrower remap table: retired `neoorigins:`
-ids plus a few cross-mod entries. See [MIGRATION.md](MIGRATION.md) and the
-[Namespaces](#namespaces--prefixes) table.
+For [imported packs](COMPATIBILITY.md#imported-power-ids), NeoOrigins keeps
+the authored power ID while looking up a translation. The same rules apply
+to standalone powers and children of a `multiple` container. See the
+[namespace table](#namespaces--prefixes) and [migration guide](MIGRATION.md).
 
 ---
 
@@ -308,10 +305,10 @@ NeoOrigins accepts legacy prefixes for cross-mod pack compat.
 | Prefix | Meaning | How it's resolved |
 |---|---|---|
 | `neoorigins:*` | Canonical 2.0 namespace. Use this for new packs. | Direct registry lookup. |
-| `origins:*` | Upstream Apoli / vanilla Origins. | Translator in `OriginsCompatPowerLoader` maps to `neoorigins:*` or a DSL recipe. |
-| `apace:*` | Apace mod variant. | Same translator as `origins:*`. |
-| `apoli:*` | Upstream Apoli mod. | Canonicalized to `origins:*` and fed through the same translator; `LegacyPowerTypeAliases` covers only the odd cross-mod id (e.g. `apoli:edible_item`). |
-| `apugli:*` | Apugli mod. | Canonicalized to `origins:*` like `apoli:*` and fed through the same translator. `LegacyPowerTypeAliases` also covers `apugli:edible_item`, `apugli:action_on_jump` and `apugli:action_on_target_death`. |
+| `origins:*` | Origins | Supported powers translate to native types or run through the compatibility loader. |
+| `apace:*` | Apace | Accepted for the power types with explicit Apace handlers. |
+| `apoli:*` | Apoli | Looks up the corresponding `origins:` power. |
+| `apugli:*` | Apugli | Tries the `origins:` translation first. If neither loader claims the power, the original ID can still match an alias such as `apugli:action_on_jump` or `apugli:action_on_target_death`. |
 
 A remapped type logs one `[2.0-legacy]` warning per old type id per boot,
 naming the replacement. The remap rewrites only the fields it knows about;
