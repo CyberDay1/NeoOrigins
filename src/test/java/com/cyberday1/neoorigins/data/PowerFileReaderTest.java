@@ -9,6 +9,12 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -39,6 +45,125 @@ class PowerFileReaderTest {
         assertNotSame(nativeRead.get(leap), compatRead.get(leap));
         assertTrue(nativeRead.containsKey(ResourceLocation.parse("neoorigins:short")));
         assertFalse(compatRead.containsKey(ResourceLocation.parse("neoorigins:short")));
+    }
+
+    @Test
+    void overlappingListenersReadOnceAndGetIndependentTrees() throws Exception {
+        for (PowerFileReader first : PowerFileReader.values()) {
+            var second = first == PowerFileReader.NATIVE ? PowerFileReader.COMPAT : PowerFileReader.NATIVE;
+            var started = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            var resources = mock(ResourceManager.class);
+            var path = ResourceLocation.parse("pack:powers/legacy.json");
+            var id = ResourceLocation.parse("pack:legacy");
+            var opens = new AtomicInteger();
+            var body = new AtomicReference<>("""
+                {"type":"apugli:multiple","nested":{"type":"apoli:resource","values":[1]}}
+                """);
+            var resource = new Resource(mock(PackResources.class), () -> {
+                opens.incrementAndGet();
+                started.countDown();
+                awaitRelease(release);
+                return new ByteArrayInputStream(body.get().getBytes(StandardCharsets.UTF_8));
+            });
+            when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(path, resource));
+
+            try (var pool = Executors.newSingleThreadExecutor()) {
+                var worker = pool.submit(() -> first.read(resources));
+                try {
+                    assertTrue(started.await(10, TimeUnit.SECONDS));
+                    var peer = second.prepare(resources);
+                    assertFalse(peer.isDone());
+                    release.countDown();
+                    var left = worker.get(10, TimeUnit.SECONDS).get(id).getAsJsonObject();
+                    var right = peer.get(10, TimeUnit.SECONDS).powers.get(id).getAsJsonObject();
+                    assertEquals(1, opens.get());
+                    left.getAsJsonObject("nested").getAsJsonArray("values").add(2);
+                    assertEquals(1, right.getAsJsonObject("nested").getAsJsonArray("values").size());
+                    right.addProperty("type", "origins:multiple");
+                    assertEquals("apugli:multiple", left.get("type").getAsString());
+                } finally {
+                    release.countDown();
+                }
+            }
+
+            body.set("{\"type\":\"origins:resource\"}");
+            var edited = second.read(resources).get(id).getAsJsonObject();
+            assertEquals("origins:resource", edited.get("type").getAsString());
+            assertEquals(2, opens.get());
+        }
+    }
+
+    @Test
+    void failedScanReleasesItsPeerAndDoesNotPoisonRetry() throws Exception {
+        var resources = mock(ResourceManager.class);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(resources.listResources(eq("origins/powers"), any())).thenAnswer(call -> {
+            started.countDown();
+            awaitRelease(release);
+            throw new IllegalStateException("broken pack");
+        }).thenReturn(Map.of(ResourceLocation.parse("pack:origins/powers/restored.json"), file("origins:resource")));
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var worker = pool.submit(() -> PowerFileReader.COMPAT.read(resources));
+            try {
+                assertTrue(started.await(10, TimeUnit.SECONDS));
+                var peer = PowerFileReader.NATIVE.prepare(resources);
+                release.countDown();
+                var ownerError = assertThrows(ExecutionException.class, () -> worker.get(10, TimeUnit.SECONDS));
+                var peerError = assertThrows(ExecutionException.class, () -> peer.get(10, TimeUnit.SECONDS));
+                assertSame(ownerError.getCause(), peerError.getCause());
+            } finally {
+                release.countDown();
+            }
+        }
+        assertTrue(PowerFileReader.NATIVE.read(resources).containsKey(ResourceLocation.parse("pack:restored")));
+    }
+
+    @Test
+    void invalidLongPathStillFallsBackToReadableShortPath() {
+        var resources = mock(ResourceManager.class);
+        var invalid = new Resource(mock(PackResources.class), () -> new ByteArrayInputStream(new byte[]{'{'}));
+        when(resources.listResources(eq("origins/powers"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:origins/powers/duplicate.json"), invalid));
+        when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:powers/duplicate.json"), file("apoli:resource")));
+        for (var reader : PowerFileReader.values()) {
+            assertEquals("apoli:resource", reader.read(resources).get(ResourceLocation.parse("pack:duplicate"))
+                .getAsJsonObject().get("type").getAsString());
+        }
+    }
+
+    @Test
+    void longUtf8FilesAndCustomReaderOverridesKeepTheirContents() {
+        var resources = mock(ResourceManager.class);
+        // Split a multi-byte codepoint across the small-file boundary.
+        String prefix = "{\"name\":\"";
+        String name = "x".repeat(8191 - prefix.length()) + "€雪";
+        var longFile = new Resource(mock(PackResources.class), () -> new ByteArrayInputStream(
+            (prefix + name + "\"}").getBytes(StandardCharsets.UTF_8)));
+        var custom = new Resource(mock(PackResources.class), () -> {
+            throw new AssertionError("custom reader bypassed");
+        }) {
+            @Override public java.io.BufferedReader openAsReader() {
+                return new java.io.BufferedReader(new java.io.StringReader("{\"type\":\"addon:custom\"}"));
+            }
+        };
+        when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:powers/long.json"), longFile,
+            ResourceLocation.parse("pack:powers/custom.json"), custom));
+        var result = PowerFileReader.NATIVE.read(resources);
+        assertEquals(name, result.get(ResourceLocation.parse("pack:long")).getAsJsonObject().get("name").getAsString());
+        assertEquals("addon:custom", result.get(ResourceLocation.parse("pack:custom")).getAsJsonObject().get("type").getAsString());
+    }
+
+    private static void awaitRelease(CountDownLatch release) {
+        try {
+            assertTrue(release.await(10, TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
     }
 
     private static Resource file(String type) {
