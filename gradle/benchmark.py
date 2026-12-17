@@ -42,6 +42,22 @@ def metrics(data):
             results[label, name + "MeanMs"] = mean(values) / 1e6
             for p in (50, 95, 99):
                 results[label, f"{name}P{p}Ms"] = percentile(values, p / 100) / 1e6
+        # A single player lands on only one tick in ten. Keep the original mixed
+        # percentile and expose how much of its tail comes from each kind of tick.
+        if players and any(not s["actions"] for s in samples):
+            for name, active in (("landing", True), ("noLanding", False)):
+                group = [s for s in samples if bool(s["actions"]) == active]
+                if not group:
+                    continue
+                results[label, name + "Samples"] = len(group)
+                results[label, name + "BytesPerTick"] = mean(s["bytes"] for s in group)
+                for p in (50, 95):
+                    results[label, f"{name}P{p}Ms"] = percentile([s["hookNs"] for s in group], p / 100) / 1e6
+        # Subtract matched intervals before taking the percentile.
+        outside = [window - s["hookNs"] for window, s in zip(span, samples)]
+        if min(outside) < 0:
+            raise ValueError(f"hook exceeds server window for {label}")
+        results[label, "outsideHookP95Ms"] = percentile(outside, .95) / 1e6
         results[label, "allocatedBytesPerTick"] = mean(s["bytes"] for s in samples)
         results[label, "ticksOver50ms"] = sum(t > 50_000_000 for t in span)
         if players:
@@ -141,15 +157,17 @@ def compare(directory):
         raise ValueError("no complete pairs")
     # Keep each pair visible. A large shift in a single server launch can dominate
     # a two-pair comparison even when the other pair goes the opposite way.
-    with (directory / "reload-pairs.csv").open("w", newline="", encoding="utf8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["pair", "scenario", "metric", "baseline", "candidate", "delta_percent"])
-        for pair_id, (a, b) in zip(pair_ids, pairs):
-            for key, old in a.items():
-                if not key[1].startswith("reload") or old is None or b[key] is None:
-                    continue
-                delta = round((b[key] / old - 1) * 100, 2) if old else ""
-                writer.writerow([pair_id, *key, round(old, 6), round(b[key], 6), delta])
+    for filename, prefix in (("reload-pairs.csv", "reload"), ("tick-pairs.csv", None)):
+        with (directory / filename).open("w", newline="", encoding="utf8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["pair", "scenario", "metric", "baseline", "candidate", "delta_percent"])
+            for pair_id, (a, b) in zip(pair_ids, pairs):
+                for key, old in a.items():
+                    include = key[1].startswith(prefix) if prefix else key[0].endswith("powers")
+                    if not include or old is None or b[key] is None:
+                        continue
+                    delta = round((b[key] / old - 1) * 100, 2) if old else ""
+                    writer.writerow([pair_id, *key, round(old, 6), round(b[key], 6), delta])
     with (directory / "comparison.csv").open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream)
         writer.writerow(["scenario", "metric", "baseline", "candidate", "delta_percent",
