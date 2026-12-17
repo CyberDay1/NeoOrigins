@@ -6,9 +6,10 @@
 # files-scanned: 1001   typed-objects: 1634   distinct-types: 194
 
 == RECOGNIZED VERBS ==
-[action] (95)
+[action] (96)
   neoorigins:activate_power
   neoorigins:actor_action
+  neoorigins:add_block
   neoorigins:add_to_set
   neoorigins:add_velocity
   neoorigins:add_xp

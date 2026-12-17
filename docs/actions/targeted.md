@@ -526,7 +526,7 @@ The generic primitive: sets the **context block** to `to`, optionally only when 
 
 ## `neoorigins:block_target_action`
 
-The block-side analogue of [`target_action`](bientity.md#target_action): resolves the impacted block from the active dispatch context and runs the inner block-target verb against it. No-op when no block context resolves or the inner action isn't a block-target verb (`strip` / `till` / `path` / `grow` or `bonemeal` / `transform_block` / `set_block`). The actor (the power holder) is the one running the power.
+The block-side analogue of [`target_action`](bientity.md#target_action): resolves the impacted block from the active dispatch context and runs the inner block-target verb against it. No-op when no block context resolves or the inner action isn't a block-target verb (`strip` / `till` / `path` / `grow` or `bonemeal` / `transform_block` / `set_block` / `add_block`). The actor (the power holder) is the one running the power.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -607,12 +607,36 @@ Performs a block and/or entity raycast from the player's eye position along thei
 | `fluid_handling` | enum | no | `none` | How fluids are treated: `none` / `source_only` / `any` |
 | `shape_type` | enum | no | `visual` | Block shape used for the trace: `visual`, `outline` or `collider`. `visual` and `collider` both pass through blocks that have no collision, such as crops, saplings, short grass and flowers, and hit the block behind them. `visual` also passes through glass, glass panes and iron bars. `outline` is the shape your crosshair targets, so use it when the ray should stop at plants |
 | `block_action` | object | no | — | Action to run at the hit block position (dispatched with `RaycastBlockContext` so `~ ~ ~` resolves to the hit block) |
-| `bientity_action` | object | no | — | Entity action run on the **caster** when a living entity is hit, with the hit entity published as the context target: wrap target-side effects in `target_action` (a bare `origins:damage` here hurts the caster). Entity hits are checked before blocks |
+| `bientity_action` | object | no | — | Entity action run on the **caster** when a living entity is hit, with the hit entity published as the context target: wrap target-side effects in `target_action` (a bare `origins:damage` here hurts the caster). By default entity hits take priority over blocks |
 | `miss_action` | object | no | — | Action to run when nothing is hit within range |
 | `before_action` | object | no | — | Entity action run once before the ray is cast, regardless of hit outcome (e.g. consume a reagent) |
 | `command_along_ray` | string | no | — | Command run at each step along the ray, hit or miss. Bare `/particle <id> ~ ~ ~` commands are force-rendered so trails stay visible past the client particle setting |
 | `command_step` | double | no | `1.0` | Block increment between `command_along_ray` executions |
+| `stop_at_hit` | bool | no | `false` | Resolve the nearest enabled hit before running the trail. Stop at the last whole step up to that hit. A miss uses the full distance. |
 | `command_at_hit` | string | no | — | Command run at the precise impact point when the ray hits a block or entity (same force-rendering as `command_along_ray`) |
+
+With `stop_at_hit` omitted or false, all trail steps run before targeting and entities take priority when enabled. With it enabled, a closer block shields entities behind it and wins ties. A hit closer than one step produces no trail command. Use `command_at_hit` for a separate effect at impact.
+
+**Place fire against the face you hit**
+
+```json
+{
+  "type": "neoorigins:raycast",
+  "distance": 16,
+  "block": true,
+  "entity": false,
+  "shape_type": "outline",
+  "stop_at_hit": true,
+  "command_along_ray": "particle minecraft:flame ~ ~ ~",
+  "command_step": 0.5,
+  "block_action": {
+    "type": "origins:add_block",
+    "block": "minecraft:fire"
+  }
+}
+```
+
+[`add_block`](effects.md#neooriginsadd_block) leaves the target intact. Normal fire rules still apply. Aim at the top of a solid block for a simple test. To affect an area, replace the inner action with a [filtered block sweep](../conditions/block.md#neooriginsreplaceable).
 
 **Example: execute command at the looked-at block**
 ```json

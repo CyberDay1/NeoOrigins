@@ -19,7 +19,7 @@ A block condition answers true or false for a single block position, not for an 
 
 Types take any namespace (`origins:fluid` and `neoorigins:fluid` are the same). Every node honours `"inverted": true`, which negates just that node.
 
-Types on this page: [`block`](#neooriginsblock) · [`in_tag`](#neooriginsin_tag) · [`fluid`](#neooriginsfluid) · [`light_level`](#neooriginslight_level) · [`exposed_to_sky`](#neooriginsexposed_to_sky) · [`movement_blocking`](#neooriginsmovement_blocking) · [`active_beacon`](#neooriginsactive_beacon) · [`bonemealable`](#neooriginsbonemealable) · [`and` / `or`](#neooriginsand--neooriginsor) · [`offset`](#neooriginsoffset) · [`block_state`](#neooriginsblock_state) · [`height`](#neooriginsheight) · [`adjacent`](#neooriginsadjacent) · [Fluid conditions](#fluid-conditions)
+Types on this page: [`block`](#neooriginsblock) · [`in_tag`](#neooriginsin_tag) · [`fluid`](#neooriginsfluid) · [`light_level`](#neooriginslight_level) · [`exposed_to_sky`](#neooriginsexposed_to_sky) · [`replaceable`](#neooriginsreplaceable) · [`movement_blocking`](#neooriginsmovement_blocking) · [`active_beacon`](#neooriginsactive_beacon) · [`bonemealable`](#neooriginsbonemealable) · [`and` / `or`](#neooriginsand--neooriginsor) · [`offset`](#neooriginsoffset) · [`block_state`](#neooriginsblock_state) · [`height`](#neooriginsheight) · [`adjacent`](#neooriginsadjacent) · [Fluid conditions](#fluid-conditions)
 
 ## Summary
 
@@ -30,6 +30,7 @@ Types on this page: [`block`](#neooriginsblock) · [`in_tag`](#neooriginsin_tag)
 | `fluid` | `fluid_condition` (optional) | The fluid at the position matches `fluid_condition`. Without one, any fluid matches. |
 | `light_level` | `comparison` (default `>=`), `compare_to` (default `0`), `light_type` (`sky` or `block`; unset reads the combined light) | The light at the position compares true. |
 | `exposed_to_sky` | none | Nothing above the position blocks the sky. |
+| `replaceable` | none | The block state allows replacement. |
 | `movement_blocking` | none | The block stops movement. A torch or tall grass does not. |
 | `active_beacon` | none | The block is a lit beacon: a pyramid under it and a clear beam. |
 | `bonemealable` | none | Bone meal would be accepted here right now, the same check `grow` makes before it rolls. |
@@ -94,6 +95,34 @@ The light reaching the position compares true.
 ## `neoorigins:exposed_to_sky`
 
 Nothing above the position blocks the sky. No fields.
+
+## `neoorigins:replaceable`
+
+Checks whether the block state at the tested position can be replaced. Takes no fields. The spelling `replacable` also works. To exclude fluids, combine this check with an inverted `fluid` condition. This [raycast](../actions/targeted.md#neooriginsraycast) block action checks each position in the cube independently.
+
+```json
+{
+  "type": "origins:area_of_effect",
+  "radius": 2,
+  "shape": "cube",
+  "block_condition": {
+    "type": "origins:and",
+    "conditions": [
+      {
+        "type": "origins:replaceable"
+      },
+      {
+        "inverted": true,
+        "type": "origins:fluid"
+      }
+    ]
+  },
+  "block_action": {
+    "type": "origins:set_block",
+    "block": "minecraft:fire"
+  }
+}
+```
 
 ## `neoorigins:movement_blocking`
 
