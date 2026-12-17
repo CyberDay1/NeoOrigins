@@ -130,7 +130,7 @@ public final class PowerFormPanel {
         JsonObject body = rawMode ? null : target.bodyOrNull();
         this.rawMode = body == null;
         if (this.rawMode) {
-            rawBox = new EditBox(font, x + LABEL_DX, y, w - LABEL_DX - 6, h - 4,
+            rawBox = new EditBox(font, x + LABEL_DX, y + 14, w - LABEL_DX - 6, 20,
                 Component.literal("raw json"));
             // Avoid truncating a previously imported config on the first pull/push.
             rawBox.setMaxLength(Math.max(32767, target.rawJson == null ? 0 : target.rawJson.length()));
@@ -351,6 +351,15 @@ public final class PowerFormPanel {
             rowTop += rh;
             total += rh;
         }
+        // The scissor only clips drawing. A nested row may have children
+        // outside the panel that would otherwise intercept header/footer clicks.
+        for (Renderable child : clipped) {
+            if (!(child instanceof net.minecraft.client.gui.components.AbstractWidget widget)) continue;
+            if (widget.getY() < scroll.viewTop() || widget.getY() + widget.getHeight() > scroll.viewBottom()) {
+                widget.visible = false;
+                widget.active = false;
+            }
+        }
         if (!rawMode && target != null) scroll.setContentHeight(total);
     }
 
@@ -441,12 +450,12 @@ public final class PowerFormPanel {
             // problem is visible where the user is typing (not just at Save).
             String err = rawJsonError();
             if (err != null) {
-                g.drawString(font, "✕ " + err, x + LABEL_DX, y - 10,
+                g.drawString(font, "✕ " + err, x + LABEL_DX, y + 1,
                     com.cyberday1.neoorigins.screen.creator.CreatorStyle.ERR, false);
             } else {
                 g.drawString(font,
                     "Editing this power's config as JSON — the \"type\" is added for you on save.",
-                    x + LABEL_DX, y - 10,
+                    x + LABEL_DX, y + 1,
                     com.cyberday1.neoorigins.screen.creator.CreatorStyle.TEXT_DIM, false);
             }
             return;

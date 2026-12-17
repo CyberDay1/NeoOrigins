@@ -6,6 +6,7 @@ import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -48,6 +49,19 @@ class MobOriginCreatorEscapeTest {
         }
 
         @Override public void onClose() { closes++; }
+
+        EditBox field(String value) {
+            return children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                .filter(box -> value.equals(box.getValue())).findFirst().orElseThrow();
+        }
+
+        // The headless screen has no last input device for vanilla focus selection.
+        @Override protected void setInitialFocus() {}
+
+        void resizePanel() {
+            height -= 30;
+            repositionElements();
+        }
 
         boolean escape() { return keyPressed(256, 0, 0); }
 
@@ -175,5 +189,25 @@ class MobOriginCreatorEscapeTest {
         for (int t : new int[] {1, 2, 3, 0}) s.tab(t); // JSON needs a client
         s.keyed(NEW).onPress();
         assertFalse(s.hasKey(DISCARD));
+    }
+
+    @Test
+    void resizePreservesPendingTextAndInvalidPowerJson() {
+        MobOriginDraft d = new MobOriginDraft();
+        d.name = "Old name";
+        OriginDraft.PowerDraft power = new OriginDraft.PowerDraft(null, "neoorigins:active_dash");
+        power.rawJson = "{";
+        d.powers.add(power);
+        Screen s = new Screen(d);
+        s.field("Old name").setValue("New name");
+        s.resizePanel();
+        assertEquals("New name", d.name);
+        assertEquals("New name", s.field("New name").getValue());
+
+        s.tab(1);
+        s.field("{").setValue("{\"unfinished\":");
+        s.resizePanel();
+        assertEquals("{\"unfinished\":", power.rawJson);
+        assertEquals(power.rawJson, s.field(power.rawJson).getValue());
     }
 }
