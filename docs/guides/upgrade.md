@@ -70,11 +70,35 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 | Raycasts | Existing action trails still run their full distance unless `stop_at_hit` is enabled. Entity-only conditions and previously unsupported block operations can now succeed. [Check affected powers](raycasts.md) before enabling them on a live server. |
 | Mythic Origins | The optional [Valkyrie override](../COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) ties the slam to Divine Wings. The addon retains its own behavior by default. |
 
+## If an addon excludes 3.0.1
+
+Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.1 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.1, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
+
+From a NeoOrigins source checkout you can [scan the jars before launching](../JAVA_API.md#scan-addon-ranges). For a permanent fix the addon author should test the old and new versions and update the addon's declared range.
+
+### Try a single blocked addon on a copy
+
+NeoForge has a per-addon override. This relaxes the addon's dependency constraint on NeoOrigins, including its minimum version. It can allow an incompatible addon to start. Use this only to test an upper bound after checking the Minecraft version, loader and other dependencies. Leave explicitly incompatible mods and unknown errors alone.
+
+1. Stop a **disposable copy** of the instance with NeoOrigins installed. Back up its `config/fml.toml`. Keep your live instance unchanged.
+2. If the file has `dependencyOverrides = {}`, replace that empty entry with the table below. If it already has a `[dependencyOverrides]` table, add just the addon entry there. Preserve other entries. Replace `example_addon` with the exact mod ID of the addon requesting NeoOrigins.
+
+```toml
+[dependencyOverrides]
+example_addon = ["-neoorigins"]
+```
+
+3. Restart the test instance. Check the log for the specific dependency override. A server setting does not change a client's loader checks. Check each affected side.
+4. Verify the origin, grants, costs and effects, run `/reload`, reconnect, then [compare with 2.2.48](testing.md#check-301-against-2248). Stop on any startup, linkage or gameplay error.
+5. Stop the copy and restore the original config. Retest an updated addon without the override.
+
+In the five test environments the loader rejected an addon restricted to versions below 3.0.0, then accepted that same fixture with the scoped override. This result covers the fixture only. NeoOrigins never changes the loader configuration for you.
+
 ## Troubleshoot by symptom
 
 | Symptom | First check |
 |---|---|
-| Loader refuses to start | Read the dependency error. An upper bound of `[2.0.0,3.0.0)` excludes 3.0.1. Obtain a compatible build from the addon author. |
+| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-301) before changing any files. |
 | Origin missing from the picker | Check the layer entry and `[Compat] Hiding origin` in the server log. The [starter guide](getting-started.md#4-check-your-work) explains the default filter. |
 | Origin loads but an ability is missing | Follow the power ID through `logs/neoorigins-compat.log` and the server log. A first-pass skip can be followed by a successful translation. [Check an imported pack](testing.md#checking-an-imported-pack). |
 | Power is held but does nothing | Check its key, condition, cost and cooldown. For Sword Immortal, test a vanilla sword in the main hand, then the addon item and its `minecraft:swords` tag. |

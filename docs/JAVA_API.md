@@ -72,6 +72,22 @@ older lower bound if you still support those releases. Use `required` if the
 addon depends on NeoOrigins. For an optional integration, check
 `ModList.get().isLoaded("neoorigins")` before calling its API.
 
+### Scan addon ranges
+
+Run this read-only check from a source checkout. Set `addonPath` to a single jar or the instance's `mods` directory. Quote the whole property if the path contains spaces.
+
+```sh
+./gradlew checkAddonRanges "-PaddonPath=/path/to/instance/mods" -PaddonTarget=3.0.1
+```
+
+On Windows use `.\gradlew.bat`. Run with `-PaddonTarget=2.2.48` to compare. The task reads top-level `META-INF/neoforge.mods.toml` declarations and uses Maven version ranges. It never adds the inspected jars to the classpath or edits them.
+
+- `ALLOWS` means this NeoOrigins range accepts the proposed version. Check the printed Minecraft range, side, loader and remaining dependencies separately.
+- `BLOCKS` means a required or present optional dependency rejects the version, or an incompatible range matches it. A restriction can apply only to a particular side.
+- `WARNS` is a matching discouraged range. `REVIEW` means metadata needs inspection. Blockers and review items fail the task after all jars are scanned.
+
+A jar with no NeoOrigins declaration gets no row. Nested jars, other loaders, local overrides, API behavior and mixins are outside this check. The [temporary test procedure](guides/upgrade.md#try-a-single-blocked-addon-on-a-copy) covers a restrictive upper bound. Avoid publishing a range based on the scanner alone.
+
 ### Moving a 2.x addon to 3.0
 
 The old example range `[2.0.0,3.0.0)` excludes **every 3.0 release**, including
