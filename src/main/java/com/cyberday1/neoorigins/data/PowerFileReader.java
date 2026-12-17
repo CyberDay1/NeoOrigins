@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.data;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.ClassesExCounter;
 import com.cyberday1.neoorigins.compat.CompatTranslationLog;
+import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.FileToIdConverter;
@@ -251,6 +252,7 @@ public enum PowerFileReader {
                 batch.issues.notes.add("[LEGACY PATH] " + id + " from " + file);
             }
             if (!body.isJsonObject()) batch.issues.errors.put(id, file + " expected a power object");
+            else OriginsMultipleExpander.resolveRelativePowerIds(body.getAsJsonObject(), id.getNamespace());
             batch.powers.put(id, body);
         } catch (Exception e) {
             batch.issues.errors.put(id, file + " from " + resource.sourcePackId() + " " + e);
