@@ -491,9 +491,9 @@ public final class ActiveOriginService {
 
     private static java.util.Set<ResourceLocation> collectActivePowerIds(PlayerOriginData data,
             ResourceLocation overrideLayer, ResourceLocation overrideOrigin, int tier) {
-        java.util.Map<ResourceLocation, ResourceLocation> origins =
-            new java.util.HashMap<>(data.getOrigins());
+        var origins = data.getOrigins();
         if (overrideLayer != null) {
+            origins = new java.util.HashMap<>(origins);
             if (overrideOrigin == null) origins.remove(overrideLayer);
             else origins.put(overrideLayer, overrideOrigin);
         }
@@ -504,7 +504,7 @@ public final class ActiveOriginService {
             ids.addAll(layerPowers(entry.getKey(), origin, tier));
         }
         ids.addAll(data.getDynamicGrantedPowers());
-        ids.addAll(PowerGrantService.grantedLeafIds(data));
+        PowerGrantService.addGrantedLeafIds(data, ids);
         return ids;
     }
 
@@ -643,7 +643,7 @@ public final class ActiveOriginService {
             if (old != null) held.addAll(layerPowers(entry.getKey(), old, tier));
         }
         held.addAll(data.getDynamicGrantedPowers());
-        held.addAll(PowerGrantService.grantedLeafIds(data));
+        PowerGrantService.addGrantedLeafIds(data, held);
         java.util.Set<ResourceLocation> active = collectActivePowerIds(player, null, null);
         java.util.LinkedHashSet<ResourceLocation> revoke = new java.util.LinkedHashSet<>(held);
         revoke.removeAll(active);

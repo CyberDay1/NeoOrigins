@@ -131,6 +131,43 @@ class GatedClientTagResyncTest {
     }
 
     @Test
+    void idleChecksAndGateChangesKeepToggleStateSeparateFromConditions() {
+        ServerPlayer sp = join();
+        var stealth = ResourceLocation.fromNamespaceAndPath("neoorigins", "class_rogue_stealth");
+        NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(sp, stealth, SOURCE);
+        var data = sp.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        data.setPowerToggledOff(stealth.toString(), true);
+        NeoOriginsNetwork.syncActivePowersToPlayer(sp);
+        int before = syncCount(sp);
+        WATER_CHECKS.set(0);
+        for (int i = 0; i < 3; i++) {
+            sp.tickCount++;
+            NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        }
+        assertEquals(before, syncCount(sp));
+        assertEquals(3, WATER_CHECKS.get(), "addon gates stay live on quiet ticks");
+
+        WATER_OPEN.set(false);
+        sp.tickCount += 10;
+        NeoOriginsNetwork.resyncIfPhaseGateFlipped(sp);
+        assertEquals(before + 1, syncCount(sp));
+        var packet = ActivePowerSyncCapture.syncs(sp).getLast();
+        assertEquals(Boolean.FALSE, packet.powers().get(stealth));
+        assertEquals(Boolean.TRUE, packet.powers().get(WATER_WALK));
+        assertFalse(packet.capabilities().contains("walk_on_water"));
+        assertEquals(4, WATER_CHECKS.get());
+
+        data.setPowerToggledOff(stealth.toString(), false);
+        ServerPlayer observer = join();
+        PlayerLifecycleEvents.onStartTracking(new PlayerEvent.StartTracking(observer, sp));
+        var tracked = ActivePowerSyncCapture.sent(observer, SyncPlayerPowersPayload.class).getLast();
+        assertEquals(Boolean.TRUE, tracked.powers().get(stealth));
+        assertEquals(Boolean.FALSE, packet.powers().get(stealth), "earlier payload remains unchanged");
+        assertEquals(5, WATER_CHECKS.get());
+    }
+
+    @Test
     void changedGateIsNotEvaluatedAgainWhenSendingTheUpdate() {
         ServerPlayer sp = join();
         NeoOriginsAPI.grantPower(sp, WATER_WALK, SOURCE);

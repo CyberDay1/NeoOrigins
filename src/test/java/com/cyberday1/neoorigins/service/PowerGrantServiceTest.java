@@ -143,6 +143,30 @@ class PowerGrantServiceTest {
     }
 
     @Test
+    void mergingLeafIdsPreservesGrantOrderAndKeepsSharedOwners() {
+        var multiple = id("shared_rewards");
+        var map = OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP;
+        map.put(multiple, List.of(OTHER_SIX, PLUS_SIX));
+        try {
+            ServerPlayer sp = join();
+            var data = sp.getData(OriginAttachments.originData());
+            NeoOriginsAPI.grantPower(sp, PLUS_SIX, MOD_A);
+            NeoOriginsAPI.grantPower(sp, multiple, MOD_A);
+            NeoOriginsAPI.grantPower(sp, multiple, MOD_B);
+            assertEquals(List.of(PLUS_SIX, OTHER_SIX), List.copyOf(PowerGrantService.grantedLeafIds(data)));
+            var held = new java.util.LinkedHashSet<>(List.of(ABYSSAL_ARMOR, OTHER_SIX));
+            PowerGrantService.addGrantedLeafIds(data, held);
+            assertEquals(List.of(ABYSSAL_ARMOR, OTHER_SIX, PLUS_SIX), List.copyOf(held));
+            NeoOriginsAPI.revokePower(sp, multiple, MOD_A);
+            assertEquals(32.0, sp.getMaxHealth(), 1e-6);
+            NeoOriginsAPI.revokePower(sp, multiple, MOD_B);
+            assertEquals(26.0, sp.getMaxHealth(), 1e-6);
+        } finally {
+            map.remove(multiple);
+        }
+    }
+
+    @Test
     void grantResultsAndUnknownPowers() {
         ServerPlayer sp = join();
         assertEquals(GrantPowerResult.UNKNOWN_POWER, NeoOriginsAPI.grantPower(sp, id("no_such_power"), MOD_A));

@@ -1415,13 +1415,12 @@ public class NeoOriginsNetwork {
 
     private static void syncActivePowersToPlayer(ServerPlayer player, PowerSnapshot snapshot) {
         var powerMap = snapshot.powers();
-        var capabilities = snapshot.capabilities();
-        var activeHolders = snapshot.activeHolders();
+        var capabilities = snapshot.capabilities;
         // Remember the client-read tags we just published so the per-tick
         // detector (resyncIfPhaseGateFlipped) re-sends only when a gate flip
         // actually moves one of them.
         LAST_CLIENT_CAPS.put(player.getUUID(), phaseGateSignature(capabilities));
-        LAST_MORPH.put(player.getUUID(), morphPowerFrom(activeHolders));
+        LAST_MORPH.put(player.getUUID(), snapshot.morphPower);
         LAST_SYNC_TICK.put(player.getUUID(), player.tickCount);
         PacketDistributor.sendToPlayer(player,
             new SyncActivePowersPayload(powerMap, capabilities, apiGrantLayers(player)));
@@ -1434,7 +1433,7 @@ public class NeoOriginsNetwork {
         syncFoodNutritionToPlayer(player);
         // Morph state (entity_model power) must reach every client that can see
         // this player, not just the player themselves — broadcast it separately.
-        broadcastMorphState(player, morphSpecFrom(activeHolders));
+        broadcastMorphState(player, snapshot.morphSpec());
         // Same for the invisibility armor-hide flag (neoorigins:invisibility with
         // render_armor:false) — every viewer's armor-layer mixin needs it.
         broadcastInvisibilityArmor(player, hidesArmorWhenInvisible(powerMap));
@@ -1489,7 +1488,7 @@ public class NeoOriginsNetwork {
         PlayerOriginData data = tracked.getData(OriginAttachments.originData());
         PacketDistributor.sendToPlayer(observer,
             new SyncPlayerPowersPayload(tracked.getId(), tracked.getUUID(),
-                new HashMap<>(data.getOrigins()), snapshot.powers(), snapshot.capabilities(),
+                new HashMap<>(data.getOrigins()), snapshot.powers(), snapshot.capabilities,
                 data.getEvolutionTier()));
     }
 
@@ -1635,37 +1634,6 @@ public class NeoOriginsNetwork {
         return false;
     }
 
-    /**
-     * Resolve the player's current morph from their active powers, or empty if
-     * none of them is an {@code entity_model}. The holder list comes from the
-     * same pass that computed the capability set, so morph detection stays in
-     * lockstep with the power's actual active state (toggles, conditions,
-     * dimension restrictions).
-     *
-     * <p>Resolution happens here, on the server, so the client receives one
-     * concrete {@link MorphSpec} and never has to know about morph definition
-     * ids or inline-override precedence. When several {@code entity_model}
-     * powers are somehow active at once the first one wins — stacking morphs
-     * has no coherent meaning.
-     */
-    /** The power behind the player's current morph, so a swap between two morphs counts as a change. */
-    private static java.util.Optional<ResourceLocation> morphPowerFrom(List<PowerHolder<?>> activeHolders) {
-        for (PowerHolder<?> holder : activeHolders) {
-            if (holder.type() instanceof EntityModelPower) return java.util.Optional.of(holder.id());
-        }
-        return java.util.Optional.empty();
-    }
-
-    private static java.util.Optional<MorphSpec> morphSpecFrom(List<PowerHolder<?>> activeHolders) {
-        for (PowerHolder<?> holder : activeHolders) {
-            if (holder.type() instanceof EntityModelPower
-                    && holder.config() instanceof EntityModelPower.Config cfg) {
-                return java.util.Optional.of(cfg.resolve());
-            }
-        }
-        return java.util.Optional.empty();
-    }
-
     /** Broadcast a player's morph state to all tracking clients and the player. */
     private static void broadcastMorphState(ServerPlayer player,
                                             java.util.Optional<MorphSpec> spec) {
@@ -1687,7 +1655,7 @@ public class NeoOriginsNetwork {
     }
 
     private static void sendMorphStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        java.util.Optional<MorphSpec> spec = morphSpecFrom(snapshot.activeHolders());
+        java.util.Optional<MorphSpec> spec = snapshot.morphSpec();
         if (spec.isEmpty()) return;
         PacketDistributor.sendToPlayer(observer,
             new SyncPlayerMorphPayload(tracked.getId(), spec));
@@ -1909,10 +1877,10 @@ public class NeoOriginsNetwork {
     }
 
     private static void sendElytraFlightStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        if (!rendersElytraFrom(snapshot.capabilities())) return;
+        if (!rendersElytraFrom(snapshot.capabilities)) return;
         PacketDistributor.sendToPlayer(observer,
             new SyncElytraFlightPayload(tracked.getId(), true,
-                alwaysRendersElytraFrom(snapshot.capabilities()), elytraTextureFrom(snapshot.capabilities())));
+                alwaysRendersElytraFrom(snapshot.capabilities), elytraTextureFrom(snapshot.capabilities)));
     }
 
     private static void handleSyncElytraFlight(SyncElytraFlightPayload payload, IPayloadContext ctx) {
@@ -1938,22 +1906,55 @@ public class NeoOriginsNetwork {
      * independently of membership. A closed gate suppresses capabilities and
      * morphs, but the power and its toggle state still belong in the roster.
      */
-    private record PowerSnapshot(Map<ResourceLocation, Boolean> powers, Set<String> capabilities,
-                                 List<PowerHolder<?>> activeHolders) {}
+    private static final class PowerSnapshot {
+        private final List<PowerHolder<?>> holders;
+        private final Set<String> capabilities = new HashSet<>();
+        private java.util.BitSet disabled;
+        private Map<ResourceLocation, Boolean> powers;
+        private java.util.Optional<ResourceLocation> morphPower = java.util.Optional.empty();
+        private EntityModelPower.Config morph;
 
-    private static PowerSnapshot collectActivePowers(ServerPlayer player) {
-        Map<ResourceLocation, Boolean> powers = new HashMap<>();
-        Set<String> capabilities = new HashSet<>();
-        List<PowerHolder<?>> activeHolders = new ArrayList<>();
-        for (PowerHolder<?> holder : ActiveOriginService.allPowers(player)) {
-            boolean on = !isToggleLike(holder) || !isToggleLikeOff(player, holder);
-            powers.put(holder.id(), on);
-            if (on && holder.isConditionSatisfied(player)) {
-                capabilities.addAll(holder.capabilities(player));
-                activeHolders.add(holder);
+        PowerSnapshot(ServerPlayer player) {
+            // The ordered roster is immutable. A gate callback may change membership
+            // for the next check, but must not alter the packet for this pass.
+            holders = ActiveOriginService.allPowers(player);
+            for (int i = 0; i < holders.size(); i++) {
+                PowerHolder<?> holder = holders.get(i);
+                if (isToggleLike(holder) && isToggleLikeOff(player, holder)) {
+                    if (disabled == null) disabled = new java.util.BitSet();
+                    disabled.set(i);
+                    continue;
+                }
+                if (!holder.isConditionSatisfied(player)) continue;
+                var tags = holder.capabilities(player);
+                if (!tags.isEmpty()) capabilities.addAll(tags);
+                if (holder.type() instanceof EntityModelPower) {
+                    if (morphPower.isEmpty()) morphPower = java.util.Optional.of(holder.id());
+                    if (morph == null && holder.config() instanceof EntityModelPower.Config cfg) morph = cfg;
+                }
             }
         }
-        return new PowerSnapshot(powers, capabilities, activeHolders);
+
+        // Most gate checks never send a packet. Materialize the wire map only
+        // on demand, without calling any toggle or addon condition a second time.
+        Map<ResourceLocation, Boolean> powers() {
+            if (powers == null) {
+                powers = new HashMap<>();
+                for (int i = 0; i < holders.size(); i++) {
+                    powers.put(holders.get(i).id(), disabled == null || !disabled.get(i));
+                }
+            }
+            return powers;
+        }
+
+        // Resolve the first active model on the server only when sending it.
+        java.util.Optional<MorphSpec> morphSpec() {
+            return morph == null ? java.util.Optional.empty() : java.util.Optional.of(morph.resolve());
+        }
+    }
+
+    private static PowerSnapshot collectActivePowers(ServerPlayer player) {
+        return new PowerSnapshot(player);
     }
 
     /**
@@ -2076,12 +2077,11 @@ public class NeoOriginsNetwork {
      */
     public static void resyncIfPhaseGateFlipped(ServerPlayer player) {
         PowerSnapshot snapshot = collectActivePowers(player);
-        Set<String> held = phaseGateSignature(snapshot.capabilities());
+        Set<String> held = phaseGateSignature(snapshot.capabilities);
         Set<String> prev = LAST_CLIENT_CAPS.get(player.getUUID());
         if (prev != null && !movementTagMoved(prev, held)) {
             if (prev.equals(held)) {
-                java.util.Optional<ResourceLocation> morph = morphPowerFrom(snapshot.activeHolders());
-                if (morph.equals(LAST_MORPH.getOrDefault(player.getUUID(), java.util.Optional.empty()))) return;
+                if (snapshot.morphPower.equals(LAST_MORPH.getOrDefault(player.getUUID(), java.util.Optional.empty()))) return;
             }
             Integer last = LAST_SYNC_TICK.get(player.getUUID());
             // tickCount restarts on respawn, so a count behind the last one is a new entity.

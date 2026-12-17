@@ -54,7 +54,10 @@ including powers that 2.2.48 skipped.
 - The lifecycle samples time a managed parent and child grant and revoke, selecting
   Human, the respawn hook on the same player and clearing that origin. There are
   10 warmups and 50 measured iterations. This excludes death, reconnect and vanilla
-  player replacement.
+  player replacement. For each operation, `allocatedBytesPerOperation` reports
+  the median server-thread allocation over those same iterations. The harness
+  reads the counters outside the timer and records the results afterwards.
+  Older captures omit these counters and still work with `--summarize`.
 - One cohort is idle. Others use 1, 10, 25 or 50 NeoForge fake players with eight
   active powers each. Two more use 50 players with one or 32 powers each. The
   benchmark advances the player tick counter, changes ground state, and calls

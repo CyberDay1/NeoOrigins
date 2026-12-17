@@ -36,7 +36,7 @@ public final class PowerGrantService {
     public static GrantPowerResult grant(ServerPlayer player, ResourceLocation power, ResourceLocation source,
                                          @Nullable ResourceLocation layer) {
         List<ResourceLocation> leaves = expand(power);
-        if (leaves.stream().noneMatch(id -> PowerDataManager.INSTANCE.getPower(id) != null)) {
+        if (!hasDefinition(leaves)) {
             return GrantPowerResult.UNKNOWN_POWER;
         }
         PlayerOriginData data = player.getData(OriginAttachments.originData());
@@ -52,6 +52,13 @@ public final class PowerGrantService {
         }
         finish(player, maxHealthBefore);
         return existing.isPresent() ? GrantPowerResult.UPDATED : GrantPowerResult.GRANTED;
+    }
+
+    private static boolean hasDefinition(List<ResourceLocation> leaves) {
+        for (var id : leaves) {
+            if (PowerDataManager.INSTANCE.getPower(id) != null) return true;
+        }
+        return false;
     }
 
     public static boolean revoke(ServerPlayer player, ResourceLocation power, ResourceLocation source) {
@@ -123,8 +130,26 @@ public final class PowerGrantService {
     /** The leaf power ids the player's API grants hold right now. */
     public static Set<ResourceLocation> grantedLeafIds(PlayerOriginData data) {
         Set<ResourceLocation> ids = new LinkedHashSet<>();
-        for (ResourceLocation power : data.getPowerGrantIds()) ids.addAll(expand(power));
+        addGrantedLeafIds(data, ids);
         return ids;
+    }
+
+    /** Merge into the caller's working set without building a second set of leaf IDs. */
+    static void addGrantedLeafIds(PlayerOriginData data, Set<ResourceLocation> ids) {
+        var grants = data.getPowerGrants();
+        if (grants.isEmpty()) return;
+        // Ordinary grants are already leaves. Expand each multiple only once,
+        // even if several addons share it. Keep first-grant order for callers.
+        Set<ResourceLocation> expanded = null;
+        for (var grant : grants) {
+            var power = grant.power();
+            if (!OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP.containsKey(power)) {
+                ids.add(power);
+            } else {
+                if (expanded == null) expanded = new HashSet<>();
+                if (expanded.add(power)) ids.addAll(expand(power));
+            }
+        }
     }
 
     /** True when an API grant holds {@code powerId} (a leaf id). */
