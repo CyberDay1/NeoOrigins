@@ -11,7 +11,8 @@ import java.util.zip.ZipFile;
 
 /**
  * Vanilla walks the entire archive even for a missing data folder. Remember only
- * the top-level folders on the currently open handle. Positive hits still use
+ * top-level folders and the registry or origin folders under tags/ and origins/
+ * on the currently open handle. Positive hits still use
  * vanilla listing, including its path validation, suppliers and encounter order.
  */
 final class ZipPackDirectories {
@@ -57,13 +58,26 @@ final class ZipPackDirectories {
                 int ns = name.indexOf('/', root.length());
                 if (ns < 0) continue;
                 int end = name.indexOf('/', ns + 1);
-                if (end >= 0) dirs.add(name.substring(root.length(), end));
+                if (end < 0) continue;
+                dirs.add(name.substring(root.length(), end));
+                // TagLoader asks for each registry separately. An item tag alone should
+                // not trigger a full archive walk for every other registry. Keep parent
+                // listings and both historical spellings independent.
+                if (hasSubfolders(name, ns + 1)) {
+                    int child = name.indexOf('/', end + 1);
+                    if (child >= 0) dirs.add(name.substring(root.length(), child));
+                }
             }
             return new Index(zip, Set.copyOf(dirs));
         }
 
+        private static boolean hasSubfolders(String path, int start) {
+            return path.startsWith("tags/", start) || path.startsWith("origins/", start);
+        }
+
         boolean mayContain(String namespace, String path) {
             int slash = path.indexOf('/');
+            if (hasSubfolders(path, 0)) slash = path.indexOf('/', slash + 1);
             String dir = slash < 0 ? path : path.substring(0, slash);
             return directories.contains(namespace + "/" + dir);
         }
