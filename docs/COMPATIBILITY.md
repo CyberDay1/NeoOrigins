@@ -164,6 +164,18 @@ It merges into the built-in origin list: see
 
 ---
 
+## Optional Mythic Origins Valkyrie fix
+
+Mythic Origins 1.1.3 defines Divine Wings and Valkyrie's Wrath as separate powers. The slam checks whether the player is airborne, so it can fire on a second jump with wings off. If you want the wings toggle to control the slam, build the optional override from your own addon jar in the NeoOrigins checkout for your Minecraft version.
+
+```sh
+python gradle/valkyrie.py "/path/to/Mythic-Origins-1.1.3-neoforge-1.21.jar"
+```
+
+Put `build/compat/mythic-valkyrie-wings.zip` in the world's `datapacks` folder at a higher priority than the addon and run `/reload`. The override adds a `power_active` check for `mythic:winged_flight` to `mythic:valkyrie_slam` and keeps the addon's actions, costs and cooldown. If another pack customizes the same slam, add the check to that pack instead. Remove the override and reload to restore the original behavior.
+
+The override requires the addon powers. It does not install the addon or port its Java code to another Minecraft version.
+
 ## Gameplay integrations
 
 | Mod | Mod id | What it adds |
