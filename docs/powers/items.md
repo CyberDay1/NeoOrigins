@@ -30,7 +30,20 @@ There are two shapes. The **singular** shape sets `item` at the root and grants 
 | `count` | int | no | `1` | Singular shape: stack count |
 | `enchantments` | list | no | `[]` | Singular shape: list of `{"id": "...", "level": N}` enchantment entries |
 | `legacy_tag` | string | no | `""` | SNBT string for legacy NBT data (Potion, display.Name, etc.). Recognised keys are translated to data components; unrecognised keys go to `minecraft:custom_data`. |
-| `components` | string | no | `""` | SNBT string representing a `DataComponentPatch`. Supports any registered data component (vanilla or modded). Parsed with registry context at grant time. |
+| `components` | string or object | no | `""` | A data component patch. Existing SNBT strings still work. Starting with 3.0.1, the root item and individual `stacks` entries also accept a JSON component map. |
+
+For example, an older pack can supply a custom name as JSON inside a string. Keep the original SNBT form if your pack works on both 2.2.48 and 3.0.1. The component IDs and values must be valid on the target game and any modded components require their provider.
+
+```json
+{
+  "type": "neoorigins:starting_equipment",
+  "grant_id": "example_sword",
+  "item": "minecraft:iron_sword",
+  "components": {
+    "minecraft:custom_name": "{\"text\":\"Keepsake\",\"bold\":true}"
+  }
+}
+```
 
 **Example: enchanted trident**
 ```json
