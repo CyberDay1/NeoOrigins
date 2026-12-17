@@ -15,8 +15,9 @@ optionally a toggle that drains it while it is on.
 A `neoorigins:resource` shows on the HUD and refills on its
 own:
 
+`data/mypack/origins/powers/mana.json`
+
 ```json
-// data/mypack/origins/powers/mana.json
 {
   "type": "neoorigins:resource",
   "name": "Mana",
@@ -32,8 +33,9 @@ own:
 `resource_cost_amount`. With less than 25 mana the key does nothing, and
 no cooldown starts:
 
+`data/mypack/origins/powers/surge.json`
+
 ```json
-// data/mypack/origins/powers/surge.json
 {
   "type": "neoorigins:active_ability",
   "name": "Surge",
@@ -56,8 +58,9 @@ those by hand: gate the power on a `neoorigins:resource` condition, and
 spend from a `power_activated` listener, which only fires when the ability
 actually went off:
 
+`data/mypack/origins/powers/lunge.json`
+
 ```json
-// data/mypack/origins/powers/lunge.json
 {
   "type": "neoorigins:active_dash",
   "power": 1.8,
@@ -72,8 +75,9 @@ actually went off:
 }
 ```
 
+`data/mypack/origins/powers/lunge_cost.json`
+
 ```json
-// data/mypack/origins/powers/lunge_cost.json
 {
   "type": "neoorigins:action_on_event",
   "event": "power_activated",
@@ -99,8 +103,9 @@ Every toggle type takes the same
 upkeep, charged every `upkeep_interval` ticks. When the bar can't cover a
 charge, the toggle switches itself off:
 
+`data/mypack/origins/powers/levitate.json`
+
 ```json
-// data/mypack/origins/powers/levitate.json
 {
   "type": "neoorigins:creative_flight",
   "resource_cost": "mypack:mana",
@@ -118,8 +123,9 @@ Full rules, including how a toggle with no key behaves:
 
 [`effect_over_time`](../powers/core.md#neooriginseffect_over_time) charges its upkeep once per pulse, in every mode, rather than on an `upkeep_interval`. An active (keybind) aura that can't pay switches itself off; a plain passive aura skips that pulse and tries again on the next one. This passive healing field costs 1 food point (saturation first) every 2 seconds, and stops healing once food and saturation are both empty:
 
+`data/mypack/origins/powers/mending_field.json`
+
 ```json
-// data/mypack/origins/powers/mending_field.json
 {
   "type": "neoorigins:effect_over_time",
   "activation": "passive",

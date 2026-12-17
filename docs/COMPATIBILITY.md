@@ -23,16 +23,15 @@ If a prose doc disagrees with the code, the code wins.
 | **Origins / Apoli** | Reads Origins-format origin and power datapacks and translates them into NeoOrigins powers at load time. | Most power types are supported directly; a few translate with reduced fidelity. Unsupported types are logged at reload and become no-ops rather than crashing the pack. Action and condition fields are accepted in both Apoli forms: a single object or an array (an array is an implicit all-of). Apoli's `command` action verb dispatches as `execute_command`, subject to the same command blacklist. |
 | **Apugli / Apace** | Legacy power-type vocabularies are remapped to the 2.0 type names. | See [MIGRATION.md](MIGRATION.md) for the remap table and the known DSL gaps. |
 
-You do not need any of these mods installed; NeoOrigins reads their pack format
-natively. Drop an Origins pack into `config/originpacks/` and it loads. If that folder is
-empty or absent, the older game-root `originpacks/` folder is read instead, but
-that location is deprecated: it warns once at load and will be removed in a
-future release. Once `config/originpacks/` holds a pack of its own, the game-root
-folder is ignored, and a warning names it so nothing goes missing in silence.
+For supported data, NeoOrigins can read a pack without the upstream mod installed. An addon that defines custom Java behavior still needs compatible code in `mods/`. Consult the [3.0.1 installation table](guides/upgrade.md#put-each-file-in-one-place) before moving files.
+
+The older game-root `originpacks/` folder is a fallback when `config/originpacks/` is absent or empty. Once the new location has packs, the old location is ignored and a warning identifies it. Keep one active copy of each pack.
 
 ---
 
 ## Legacy Origins packs
+
+In 3.0.1, review [raycast conditions and placement](guides/raycasts.md#check-an-old-pack) if an imported ability depended on a previously unsupported operation. Check [Shadow Orb ownership](powers/active.md#neooriginsshadow_orb) if an addon gives a player more than one such power.
 
 Try the original pack first. Put the zip in `config/originpacks/` and start a
 test world. NeoOrigins adapts supported older folder names and JSON formats

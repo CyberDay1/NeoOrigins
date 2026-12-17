@@ -16,8 +16,9 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 
 ### 1. Define the parent origins
 
+`data/mypack/origins/origins/elf.json`
+
 ```json
-// data/mypack/origins/origins/elf.json
 {
   "name": "Elf",
   "description": "A graceful, long-lived race.",
@@ -27,8 +28,9 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 }
 ```
 
+`data/mypack/origins/origins/dwarf.json`
+
 ```json
-// data/mypack/origins/origins/dwarf.json
 {
   "name": "Dwarf",
   "description": "A stout, hardy race.",
@@ -40,8 +42,9 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 
 ### 2. Put parents in the main layer
 
+`data/origins/origin_layers/origin.json`
+
 ```json
-// data/origins/origin_layers/origin.json
 {
   "replace": false,
   "origins": ["mypack:elf", "mypack:dwarf"]
@@ -50,8 +53,9 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 
 ### 3. Create a conditioned sub-layer
 
+`data/origins/origin_layers/elven_lineage.json`
+
 ```json
-// data/origins/origin_layers/elven_lineage.json
 {
   "order": 2,
   "name": "Elven Lineage",
@@ -76,8 +80,9 @@ This sub-layer only appears in the picker when the player chose **Elf** in the `
 
 ### 4. Define sub-origin JSONs
 
+`data/mypack/origins/origins/elf/high.json`
+
 ```json
-// data/mypack/origins/origins/elf/high.json
 {
   "name": "High Elf",
   "description": "Keen mind, mastery of basic magic.",
@@ -97,8 +102,8 @@ Multiple origins sharing one condition. This is the format used by most packs:
 
 ```json
 {
-  "condition": { ... },
-  "origins": ["namespace:id1", "namespace:id2", ...]
+  "condition": { "type": "origins:origin", "origin": "mypack:elf" },
+  "origins": ["mypack:elf/high", "mypack:elf/wood"]
 }
 ```
 
@@ -108,8 +113,8 @@ A single origin with its own condition:
 
 ```json
 {
-  "origin": "namespace:id",
-  "condition": { ... }
+  "origin": "mypack:elf/high",
+  "condition": { "type": "origins:origin", "origin": "mypack:elf" }
 }
 ```
 
@@ -207,8 +212,9 @@ When a player changes their parent layer choice (via Orb of Origin or `/neoorigi
 
 Half-Elf in D&D picks 2 skills from a list. Use two layers with `inverted` conditions to prevent picking the same skill twice:
 
+`data/origins/origin_layers/skill_1.json`
+
 ```json
-// data/origins/origin_layers/skill_1.json
 {
   "order": 3,
   "name": "Skill 1",
@@ -223,8 +229,11 @@ Half-Elf in D&D picks 2 skills from a list. Use two layers with `inverted` condi
     }
   ]
 }
+```
 
-// data/origins/origin_layers/skill_2.json
+`data/origins/origin_layers/skill_2.json`
+
+```json
 {
   "order": 4,
   "name": "Skill 2",

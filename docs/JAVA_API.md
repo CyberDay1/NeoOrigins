@@ -11,13 +11,16 @@ or exempt summoned minions from their own logic.
 
 ## Stability contract
 
-Types under `com.cyberday1.neoorigins.api.**` follow semver:
+The public Java API follows semantic versioning. Patch releases preserve the API surface. Minor releases can add members while keeping existing signatures. Breaking changes belong in a major release, with deprecations honored for at least one minor cycle beforehand.
 
-| Release | What can change |
+For **3.0.1**, the compatibility baseline is the public `com.cyberday1.neoorigins.api` surface from **2.2.48 on the same Minecraft line**. Keep an existing addon binary for the first test. Confirm that the loader accepts its dependency range, then check the behavior of its registrations in a copied world.
+
+| Check | What it establishes |
 |---|---|
-| `3.0.0` (major) | Any breaking change. Deprecations honoured for at least one minor cycle beforehand. |
-| `2.x.0` (minor) | Additive only: new methods, new power types, new events. Existing signatures stable. |
-| `2.0.x` (patch) | Bug fixes only. No API surface changes. |
+| [Minecraft and NeoForge versions](guides/upgrade.md#choose-the-right-build) | The mod and addon target the same game and loader line. |
+| [Dependency range](#moving-a-2x-addon-to-30) | NeoForge can consider the intended NeoOrigins version. |
+| Public Java signatures | Existing compiled references to API classes, fields and methods can resolve. |
+| [Integration example](#running-the-addon-integration-example) | A fixture compiled against an older build can register content, exercise grants and survive a reload. |
 
 Types under `service/`, `event/`, `power/builtin/`, `compat/`, `mixin/`,
 `network/` are **internal**. They can change between patch releases. Don't
@@ -41,33 +44,24 @@ repositories {
 }
 
 dependencies {
-    // Compile against the oldest NeoOrigins release your addon supports
-    // for this Minecraft version. The loader checks the range in your TOML.
-    // Replace <VERSION> with the latest release tag (e.g. v2.2.27).
-    // For 26.1.x:
-    compileOnly "maven.modrinth:neo-origins:<VERSION>+26.1"
-    // For 26.2:
-    // compileOnly "maven.modrinth:neo-origins:<VERSION>+26.2"
-    // For 26.3:
-    // compileOnly "maven.modrinth:neo-origins:<VERSION>+26.3"
-    // For 26.4 (from v2.2.46):
-    // compileOnly "maven.modrinth:neo-origins:<VERSION>+26.4"
-    // For 1.21.1:
-    // compileOnly "maven.modrinth:neo-origins:<VERSION>+1.21.1"
+    // Example for Minecraft 26.1.x. Use the oldest release your addon supports on this line.
+    compileOnly "maven.modrinth:neo-origins:v2.2.48+26.1"
 }
 ```
 
 > **Version format:** Modrinth Maven uses the exact version string from the
 > [releases page](https://modrinth.com/mod/neo-origins/versions).
 > The format is `v{version}+{mc_version}`, where `{mc_version}` is `1.21.1`,
-> `26.1`, `26.2`, `26.3` or `26.4` (e.g. `v2.2.27+1.21.1`).
+> `26.1`, `26.2`, `26.3` or `26.4` (e.g. `v2.2.48+1.21.1`).
 
-`neoforge.mods.toml`:
+This page uses the Minecraft 26.1.x dependency in the example. Match the suffix to your game. In Java examples, use `net.minecraft.resources.ResourceLocation` on 1.21.1 and `net.minecraft.resources.Identifier` on 26.x.
+
+In `META-INF/neoforge.mods.toml`, replace `your_mod` with your addon's mod ID.
 
 ```toml
 [[dependencies.your_mod]]
     modId = "neoorigins"
-    type = "optional"   # or "required"
+    type = "required"   # use "optional" for an integration that can run without NeoOrigins
     versionRange = "[2.2.48,3.1.0)"  # Example for an addon tested on 2.2.48 and 3.0.x
     ordering = "AFTER"
     side = "BOTH"
@@ -92,6 +86,12 @@ API cannot override that limit.
 3. Load an existing world **from a copy**. Exercise your registrations, grant
    and revoke a power, run `/reload`, then reconnect and check the saved state.
    Include a dedicated server when your addon supports multiplayer.
+
+In development builds, inspect the version that NeoForge actually reports. A checkout reporting `2.2.48` only tests the loader range for that version.
+
+In local server tests with the mod reporting `3.0.1`, the same 2.2.48-compiled fixture failed to load with `[2.0.0,3.0.0)` and passed with `[2.2.48,3.1.0)` on all five Minecraft lines. This result covers the fixture’s API calls and dependency declaration. Repeat the check with your addon and the packaged release.
+
+For a runtime grant, record both the power ID and its source. Grant the same power from a second source, revoke the first and verify that the power stays active. Revoke the last source and verify cleanup. See [runtime ownership](#granting-powers-at-runtime) for layer changes and persistent grants.
 
 The project's `AddonApiCompatibilityTest` checks compiled classes, fields and
 method descriptors in `com.cyberday1.neoorigins.api` against this lane's 2.2.48

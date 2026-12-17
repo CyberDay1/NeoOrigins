@@ -5,7 +5,8 @@ nav_order: 4
 has_children: true
 ---
 
-# NeoOrigins 2.0 Condition Reference
+<a id="neoorigins-20-condition-reference"></a>
+# NeoOrigins Condition Reference
 
 Conditions evaluate to true/false against an entity (usually the power's owning player). They gate power activation, `action_on_event` triggers, `conditional` wrappers, bientity interactions, and (as of v2.0.20) **any power type** via the universal condition gate.
 
@@ -81,11 +82,15 @@ Active teleport blocked while sneaking:
 }
 ```
 
-```json
-// "true when the player is NOT swimming"
-{ "type": "neoorigins:swimming", "inverted": true }
+This condition passes when the player is out of the swimming state.
 
-// inside an AND, etc.
+```json
+{ "type": "neoorigins:swimming", "inverted": true }
+```
+
+The same flag can invert a single child in a group. This checks for creative flight while the player is free of fire.
+
+```json
 { "type": "neoorigins:and", "conditions": [
   { "type": "neoorigins:creative_flying" },
   { "type": "neoorigins:on_fire", "inverted": true }

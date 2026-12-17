@@ -6,6 +6,8 @@ nav_order: 7
 
 # Commands
 
+For a 3.0.1 upgrade, [check the imported power](guides/testing.md#checking-an-imported-pack) before changing a player's choices. Use `/neoorigins get` to inspect their layers and `/power has` to check ownership. A held power can still be toggled off, blocked by its condition or cooling down.
+
 Use `/neoorigins` in chat. The shorter `/origin` accepts the same subcommands.
 In a datapack function omit the leading slash. Replace `<required>` arguments
 and leave off `[optional]` arguments you don't need.

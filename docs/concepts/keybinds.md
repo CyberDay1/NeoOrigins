@@ -35,7 +35,9 @@ field up and registers the binding:
 `key` can also be an object form that carries the `continuous` flag:
 
 ```json
-"key": { "key": "examplepack.key.origins.channel", "continuous": true }
+{
+  "key": { "key": "examplepack.key.origins.channel", "continuous": true }
+}
 ```
 
 - `key` is a free-form translation key string. Ship the human label as the

@@ -10,7 +10,7 @@ Technical reference for working with the NeoOrigins codebase.
 ./gradlew runServer      # Launch a dedicated server (headless)
 ```
 
-Build requires Java 21 on the `1.21.1` branch and Java 25 on `master`, `26.2`, `26.3` and `26.4`. Output JAR goes to `build/libs/`. Deploy to the test instance at `C:\Users\conno\curseforge\minecraft\Instances\26.1 Test Build\mods\`.
+Use Java 21 for `1.21.1` and Java 25 for the four 26.x branches. See the [build matrix](docs/guides/upgrade.md#choose-the-right-build) for each branch's NeoForge target. On Windows use `.\gradlew.bat` in place of `./gradlew`. To try the packaged mod, copy the matching jar from `build/libs/` into a test instance's `mods/` folder and remove any older copy from that instance.
 
 ## Regression checks against 2.2.48
 
@@ -24,6 +24,18 @@ Run these on the same setup as the gameplay benchmarks below. Each command start
 Both runs check collision before selection, the nine Sword Immortal gates, riding and sheathing, and Flickering Slash. The test-only datapack adds a stick to `minecraft:swords` to exercise tag extensions. On 2.2.48 the test expects revoking Darkness Mage to clear Umbral's orb and a marked entity ray to fail. The candidate must keep the orb and match only a visible marked target. `DisconnectCapabilitiesTest` separately exercises the client logout callback before the next world sends a sync.
 
 For [Mythic Origins](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix), run `python gradle/valkyrie.py path/to/addon.jar --fixtures` first and append `-PmythicChecks` to both commands. This compares the original slam and the guarded version using the addon's JSON data. It never starts third-party Java code.
+
+### Check an addon compiled against 2.2.48
+
+Run `./gradlew check` for the automated checks. After the baseline run above, keep its compiled classes and run the regular addon fixture against the current mod on the same Minecraft line.
+
+```sh
+./gradlew -PapiSmoke -PapiSmokeBaseline=build/classes/java/gameplayBase runApiSmoke
+```
+
+The old classes are used to compile the addon. Only the current mod runs on the test server. Look for `[API SMOKE] PASS` as well as a successful build. This checks the API calls exercised by the fixture. Check [declared dependency ranges](docs/JAVA_API.md#moving-a-2x-addon-to-30) separately with the packaged release.
+
+To test a prospective version locally while `gradle.properties` still says 2.2.48, add `-Pmod_version=3.0.1` to the regular addon smoke command. Check the version printed by NeoForge. The bundled fixture declares `[2.2.38,)`. To test a specific third-party range, use the addon's own metadata in a test copy. An upper bound of `[2.0.0,3.0.0)` stops startup before the addon can register anything.
 
 ## Gameplay benchmarks against 2.2.48
 
@@ -219,13 +231,11 @@ Native-format files win on ID collision. After `power_data` loads, `OriginsCompa
 
 ### Compat Translation Layer (`com.cyberday1.neoorigins.compat`)
 
-When a power JSON has an `origins:` or `apace:` type namespace, it goes through translation before parsing:
+The [translation pipeline](docs/ARCHITECTURE.md#compat-translation-layer) covers both loaders, their precedence and the lifetime of the shared scan. When debugging an import, start with the original ID.
 
-1. `OriginsFormatDetector`: detects Origins-format JSON
-2. `OriginsMultipleExpander`: expands `origins:multiple` into synthetic sub-power IDs (e.g. `ns:path/subkey`); writes to static `MULTIPLE_EXPANSION_MAP`
-3. `OriginsPowerTranslator`: maps ~20 Origins power types to NeoOrigins equivalents
-4. `OriginsOriginTranslator`: normalizes origin JSON fields (icon, impact int→string, hidden→unchoosable, powers list rewritten using expansion map)
-5. `CompatTranslationLog`: opened in `PowerDataManager.apply()`, closed in `OriginDataManager.apply()`; writes `logs/neoorigins-compat.log`
+1. Check [imported power IDs](docs/COMPATIBILITY.md#imported-power-ids). A native, Origins, Apace, Apoli or Apugli `multiple` container named `ns:path` gives its child `charge` the ID `ns:path_charge`. Older resource and cooldown lookups also recognize `ns:path/charge`.
+2. Preserve namespaces when following nested actions and conditions. Player lookups try an exact registered ID before falling back to a built-in path. Actor and target roles can depend on the prefix.
+3. Read all entries for that ID in `logs/neoorigins-compat.log`. An early `[SKIP]` can be followed by a `[PASS]` from another route. [Test the effect in game](docs/guides/testing.md#checking-an-imported-pack) before changing the pack.
 
 ### Power Type System
 
@@ -254,31 +264,4 @@ When a power JSON has an `origins:` or `apace:` type namespace, it goes through 
 
 ## JSON Data Formats
 
-**NeoOrigins origin** (`data/<ns>/origins/origins/<name>.json`):
-```json
-{
-  "name": "Merling",
-  "description": "Adapted to life underwater.",
-  "icon": "minecraft:prismarine_shard",
-  "impact": "medium",
-  "powers": ["neoorigins:merling_water_breathing"]
-}
-```
-
-**NeoOrigins power** (`data/<ns>/origins/powers/<name>.json`):
-```json
-{
-  "type": "neoorigins:status_effect",
-  "effect": "minecraft:water_breathing",
-  "amplifier": 0
-}
-```
-
-**Layer** (`data/<ns>/origins/origin_layers/<name>.json`):
-```json
-{
-  "id": "neoorigins:origin",
-  "order": 0,
-  "origins": [{"type": "origins", "origins": ["neoorigins:merling"]}]
-}
-```
+Use the [Stone Walker tutorial](docs/guides/getting-started.md#zero-to-origin-in-five-minutes) as a three-file test pack. It includes a layer entry, the origin and the power it references. The [pack format reference](docs/PACK_FORMAT.md) explains how to add world metadata, merge layers and override built-in content. For an import test, keep the [legacy layout](docs/COMPATIBILITY.md#legacy-origins-packs) and compare the same pack on 2.2.48 and the candidate.

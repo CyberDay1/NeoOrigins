@@ -11,6 +11,8 @@ Use this index to find [power types](POWER_TYPES.md), condition and action
 verbs, and event keys. For the Java integration surface see the
 [Java API](JAVA_API.md).
 
+For 3.0.1, start with [upgrading a world or pack](guides/upgrade.md), [checking legacy names](COMPATIBILITY.md#legacy-action-and-condition-names) or the [raycast examples](guides/raycasts.md).
+
 - [Layer model](#layer-model)
 - [Documents in this API](#documents-in-this-api)
 - [Power types](#power-types)

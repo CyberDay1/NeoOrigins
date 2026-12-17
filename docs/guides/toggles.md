@@ -36,8 +36,9 @@ The pattern for a mode shared by other powers is three pieces:
 A passive that lets the player climb walls, but only while a separate
 "climb mode" flag is on. The active ability flips the flag.
 
+`data/mypack/origins/powers/climb_mode.json`
+
 ```json
-// data/mypack/origins/powers/climb_mode.json — the flag (visible so the player sees it cycle)
 {
   "type": "neoorigins:toggle",
   "default": false,
@@ -46,8 +47,9 @@ A passive that lets the player climb walls, but only while a separate
 }
 ```
 
+`data/mypack/origins/powers/wall_climb.json`
+
 ```json
-// data/mypack/origins/powers/wall_climb.json — gated capability
 {
   "type": "neoorigins:wall_climbing",
   "condition": {
@@ -59,8 +61,9 @@ A passive that lets the player climb walls, but only while a separate
 }
 ```
 
+`data/mypack/origins/powers/toggle_climb.json`
+
 ```json
-// data/mypack/origins/powers/toggle_climb.json — the keybind
 {
   "type": "neoorigins:active_ability",
   "cooldown_ticks": 10,
@@ -83,8 +86,9 @@ A flag that's flipped on by attacking and back off after the next kill.
 no keybind required. While the flag is on, the player gains
 Strength I against all targets.
 
+`data/mypack/origins/powers/marked.json`
+
 ```json
-// data/mypack/origins/powers/marked.json — the internal flag
 {
   "type": "neoorigins:toggle",
   "default": false,
@@ -92,8 +96,9 @@ Strength I against all targets.
 }
 ```
 
+`data/mypack/origins/powers/mark_on_hit.json`
+
 ```json
-// data/mypack/origins/powers/mark_on_hit.json — flip on when hitting (visible: this is the user-facing description)
 {
   "type": "neoorigins:action_on_hit",
   "entity_action": {
@@ -109,8 +114,9 @@ Strength I against all targets.
 }
 ```
 
+`data/mypack/origins/powers/mark_clear_on_kill.json`
+
 ```json
-// data/mypack/origins/powers/mark_clear_on_kill.json — internal: flip off on kill
 {
   "type": "neoorigins:action_on_event",
   "event": "kill",
@@ -133,8 +139,9 @@ Use `action_on_event` with `"event": "kill"` here, not the legacy
 `action`/`amount`/`effect` and overwrites whatever the file supplied, so a
 toggle written under it is dropped and the power heals instead.
 
+`data/mypack/origins/powers/marked_strength.json`
+
 ```json
-// data/mypack/origins/powers/marked_strength.json — gated buff
 {
   "type": "neoorigins:persistent_effect",
   "condition": { "type": "neoorigins:power_active", "power": "mypack:marked" },

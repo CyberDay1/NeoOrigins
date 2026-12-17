@@ -19,6 +19,16 @@ build/libs/neoorigins-<version>+<mc>.jar  →  <curseforge-instance>/mods/
 
 ---
 
+## Updating the documentation
+
+The published guides come from `docs/` on `master`. The web editor comes from `website/` on `1.21.1`. For a change shared by all five [Minecraft versions](docs/guides/upgrade.md#choose-the-right-build), check the branch copies for differences in pack metadata, Java types and loader versions.
+
+- Link a new guide from [Start here](docs/START_HERE.md) and the relevant reference page. Keep existing anchors when renaming sections so older links still work.
+- Put filenames outside JSON blocks. Use `json` for valid examples and `text` for sketches with comments or placeholders. State where to insert a partial object.
+- Load the example in a test world, use [the testing guide](docs/guides/testing.md) to check its behavior, then repeat after `/reload`. For a compatibility change, also run the [2.2.48 regression checks](DEVELOPMENT.md#regression-checks-against-2248) on the unchanged legacy input.
+
+---
+
 ## Adding a New Passive Power Type
 
 1. **Implement the power class** in `power/builtin/`:
@@ -61,8 +71,10 @@ build/libs/neoorigins-<version>+<mc>.jar  →  <curseforge-instance>/mods/
 
 6. **Add translations** to `assets/neoorigins/lang/en_us.json`:
    ```json
-   "power.neoorigins.my_power.name": "My Power",
-   "power.neoorigins.my_power.description": "Does something cool."
+   {
+     "power.neoorigins.my_power.name": "My Power",
+     "power.neoorigins.my_power.description": "Does something cool."
+   }
    ```
 
 ---

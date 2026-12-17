@@ -8,7 +8,7 @@ permalink: /
 # NeoOrigins
 {: .fs-9 }
 
-NeoForge port of Origins with a JSON-first power framework, an event dispatcher, projectile + VFX pipeline, and an extensive pack-author and Java API surface.
+Choose an origin and a class, run a NeoForge server or build powers from JSON. Find instructions for Minecraft 1.21.1 and 26.1.x through 26.4.
 {: .fs-5 .fw-300 }
 
 [Get Started](START_HERE){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
@@ -19,15 +19,17 @@ NeoForge port of Origins with a JSON-first power framework, an event dispatcher,
 
 ## Start here
 
-- **New to pack making**: [Getting started](guides/getting-started) builds a first origin, then the [Cookbook](COOKBOOK) has patterns to copy.
-- **Looking for a task** ("give an ability a mana cost", "make a toggle"): the [Start here](START_HERE) page has an "I want to..." table.
-- **Server admins**: [Content Config](CONTENT_CONFIG), [Gameplay Config](GAMEPLAY_CONFIG), [Admin Config](ADMIN_CONFIG) and [Power Overrides Config](POWER_OVERRIDES_CONFIG).
-- **Players**: the [Origin Catalog](ORIGINS) and the [Class Catalog](CLASS_CATALOG).
-- **Java extenders**: the [Java API](JAVA_API) reference and the [Custom Projectiles & VFX](CUSTOM_PROJECTILES) guide.
-- **Upgrading from 1.x**: the [Migration Guide](MIGRATION).
-- **Prefer a visual tool?** The [Web Editor](https://cyberday1.github.io/NeoOrigins/editor/) builds origin and mob-origin JSON in the browser.
+**3.0.1 preview** · [Upgrade from 2.2.48](guides/upgrade) · [Match your loader and Java version](guides/upgrade#choose-the-right-build)
 
-This site documents the Minecraft 26.x builds. Where the 1.21.1 build behaves differently, the page says so in a note that starts **1.21.1 vs 26.x**.
+| If you are… | Start with | Then try |
+|---|---|---|
+| Playing | [Choose an origin](ORIGINS) and [class](CLASS_CATALOG) | [Link HUD bars](concepts/cooldowns-and-hud#link-resource-bars-in-301) |
+| Running a server | [Install mods and packs](guides/upgrade#put-each-file-in-one-place) | [Commands](COMMANDS) and [admin settings](ADMIN_CONFIG) |
+| Building a datapack | [Create Stone Walker](guides/getting-started) | [Aim an ability](guides/raycasts) and [test your pack](guides/testing) |
+| Bringing an older pack | [Import support and limits](COMPATIBILITY) | [Legacy aliases](MIGRATION) |
+| Maintaining an addon | [Check the dependency range](JAVA_API#moving-a-2x-addon-to-30) | [Register and grant powers](JAVA_API) |
+
+The shared site follows the 26.1.x source branch. For other Minecraft versions, check the matching [build and pack metadata](guides/upgrade#choose-the-right-build) before copying a version-specific example.
 
 ## Reference
 

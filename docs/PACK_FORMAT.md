@@ -6,9 +6,11 @@ nav_order: 6
 
 # NeoOrigins Pack Format Reference
 
-Packs are folders, ZIPs, or JARs dropped into `config/originpacks/`. If that folder does not exist but an `originpacks/` folder exists in the game directory, the game-directory folder is used instead and a deprecation warning is logged. NeoOrigins registers the folder as both a data-pack and a resource-pack source, so a pack's `assets/` (lang files) load from there too. The same `data/` layout also works as an ordinary world datapack in `<world>/datapacks/`, which loads only `data/`. See [pack.mcmeta](#packmcmeta) for when the metadata file is needed and which format numbers to use.
+Install a folder, ZIP or data-bearing JAR under `config/originpacks/`. NeoOrigins can read both `data/` and local client resources under `assets/`. It falls back to the older game-directory `originpacks/` only when the new location has no packs. A world datapack under `<world>/datapacks/` loads only `data/` and needs its own [pack.mcmeta](#packmcmeta).
 
 ---
+
+For a 3.0.1 upgrade, start with [where each file belongs](guides/upgrade.md#put-each-file-in-one-place). An imported pack can keep its supported paths and IDs. Use the layout below for new content.
 
 ## Directory Layout
 
@@ -61,6 +63,8 @@ namespace's.
 ---
 
 ## pack.mcmeta
+
+For a new world datapack, copy the [complete metadata for your Minecraft version](guides/upgrade.md#world-datapack-metadata). The example below matches this source branch.
 
 Minecraft 26.1.2 uses data-pack format `101.1` (major `101`, minor `1`)
 and resource-pack format `84` (the `pack_version` in the 26.1.2 game jar's
@@ -368,6 +372,8 @@ Only the `power.` keys are looked up automatically. An origin's `name` and `desc
 
 ## Resource Bar HUD
 
+Authors control bar rendering and visibility. Players can [link conditional bars](concepts/cooldowns-and-hud.md#link-resource-bars-in-301) without changing pack data. The client stores `bar_stacks` in its own HUD layout. Leave that field out of power JSON.
+
 Powers of type `neoorigins:resource` display a HUD bar. The appearance is configured via a `hud_render` object in the power JSON:
 
 ```json
@@ -398,7 +404,7 @@ Bars automatically **hide when full** and reappear when the resource drops below
 
 ## Origins Mod Compatibility
 
-Packs originally written for the Fabric Origins mod can be dropped into `config/originpacks/` and will be translated automatically. See the README for which power types translate and which are skipped.
+The importer translates supported data as it reads the pack. Check [legacy formats and limits](COMPATIBILITY.md#legacy-origins-packs), [duplicate paths and nested IDs](COMPATIBILITY.md#imported-power-ids) and [how to test an imported power](guides/testing.md#checking-an-imported-pack).
 
 The translation pass runs on load and on `/reload`. A full log is written to `logs/neoorigins-compat.log`.
 
