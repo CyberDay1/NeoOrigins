@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.command;
 
+import com.cyberday1.neoorigins.compat.CompatTranslationLog;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.attachment.EntityAttachments;
@@ -9,6 +10,7 @@ import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.MobOriginDataManager;
 import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.data.PowerFileReader;
 import com.cyberday1.neoorigins.evolution.EssenceEvolutionManager;
 import com.cyberday1.neoorigins.service.MountConsentManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
@@ -90,6 +92,24 @@ public class OriginCommand {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> buildCommandTree(String name) {
         return Commands.literal(name)
             // ── Player-level commands (permission 0) ───────────────────
+            .then(Commands.literal("diagnose")
+                .requires(cs -> cs.hasPermission(2))
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal(CompatTranslationLog.summary()
+                        + ". See logs/neoorigins-compat.log for details."), false);
+                    return 1;
+                })
+                .then(Commands.argument("power", ResourceLocationArgument.id())
+                    .executes(ctx -> {
+                        var source = ctx.getSource();
+                        var id = ResourceLocationArgument.getId(ctx, "power");
+                        String status = CompatTranslationLog.outcome(id, PowerDataManager.INSTANCE.hasPower(id));
+                        source.sendSuccess(() -> Component.literal(id + " — " + status), false);
+                        for (String line : PowerFileReader.sources(source.getServer().getResourceManager(), id)) {
+                            source.sendSuccess(() -> Component.literal(line), false);
+                        }
+                        return 1;
+                    })))
             .then(Commands.literal("evolve")
                 // /neoorigins evolve accept — player accepts pending prompt
                 .then(Commands.literal("accept")

@@ -96,4 +96,38 @@ class OriginFileReaderTest {
         assertTrue(OriginDataManager.isOriginFile(id("old:origins/flat.json")));
         assertTrue(OriginDataManager.isOriginFile(id("old:origins/origins/powers/nested.json")));
     }
+
+    @Test
+    void singularFoldersKeepOldAliasesAndPreferExistingOrigins() {
+        add("old:origins/origin/fox.json", "{\"powers\":[]}");
+        add("old:origins/origin/bear.json", "{\"powers\":[]}");
+        add("old:origins/bear.json", "{\"powers\":[\"old:strength\"]}");
+        add("old:origins/power/jump.json", "{\"type\":\"origins:attribute_modifier\"}");
+        add("old:origins/power/hero.json", "{\"powers\":[]}");
+        add("old:origins/layer/foo.json", "{\"origins\":[\"old:fox\"]}");
+        var result = new OriginDataManager().prepare(manager, null);
+        assertNotSame(result.get(id("old:fox")), result.get(id("old:origin/fox")));
+        assertTrue(result.containsKey(id("old:fox")));
+        assertTrue(result.containsKey(id("old:origin/fox")));
+        assertEquals(1, result.get(id("old:bear")).getAsJsonObject().getAsJsonArray("powers").size());
+        assertTrue(result.containsKey(id("old:power/hero")));
+        assertFalse(result.containsKey(id("old:power/jump")));
+        assertFalse(result.containsKey(id("old:layer/foo")));
+    }
+
+    @Test
+    void singularLayersCanFillAGapWithoutAppendingToExistingLayers() {
+        add("old:origins/origin_layers/kin.json", "{\"origins\":[\"old:bear\"]}");
+        add("old:origins/layer/kin.json", "{\"origins\":[\"old:fox\"]}");
+        add("old:origins/layer/gift.json", "{\"origins\":[\"old:eagle\"]}");
+        when(manager.listResourceStacks(eq("origins/origin_layers"), any())).thenReturn(Map.of(
+            id("old:origins/origin_layers/kin.json"), java.util.List.of(files.get(id("old:origins/origin_layers/kin.json")))));
+        when(manager.listResourceStacks(eq("origins/layer"), any())).thenReturn(Map.of(
+            id("old:origins/layer/kin.json"), java.util.List.of(files.get(id("old:origins/layer/kin.json"))),
+            id("old:origins/layer/gift.json"), java.util.List.of(files.get(id("old:origins/layer/gift.json")))));
+        var result = LayerDataManager.INSTANCE.prepare(manager, null);
+        assertEquals(1, result.get(id("old:kin")).getAsJsonArray("origins").size());
+        assertEquals("old:bear", result.get(id("old:kin")).getAsJsonArray("origins").get(0).getAsString());
+        assertTrue(result.containsKey(id("old:gift")));
+    }
 }

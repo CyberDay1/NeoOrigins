@@ -181,27 +181,15 @@ public final class InlineRecipeRegistry {
         }
     }
 
-    /**
-     * Apoli ships inline recipes in the pre-1.20.5 crafting JSON shape. On
-     * NeoForge 1.21.1 the <b>ingredient</b> object form — {@code {"item": ...}} /
-     * {@code {"tag": ...}} — is still what the (either-list-or-object) ingredient
-     * codec wants, so ingredients are left untouched. The one breaking change is
-     * the <b>result</b>: it is now an {@code ItemStack} keyed by {@code "id"}
-     * (was {@code "item"}), with {@code "count"} unchanged. (An earlier attempt
-     * also rewrote ingredients to bare {@code "id"}/{@code "#tag"} strings — that
-     * is the <em>vanilla</em> shape, which NeoForge's codec rejects, so it broke
-     * every inline recipe. Only the result is rewritten here.)
-     *
-     * <p>Mutates a deep copy so the registered source JSON is left intact for
-     * re-injection after subsequent reloads.
-     */
-    private static JsonObject normalizeApoliRecipe(JsonObject src) {
+    /** Reuse the folder importer on a copy so later reloads see the original recipe. */
+    static JsonObject normalizeApoliRecipe(JsonObject src) {
         JsonObject out = src.deepCopy();
         // Result: rename item -> id (object form) or wrap a bare string. Ingredients
         // (ingredients[] / ingredient / key{}) keep their {"item"|"tag":...} objects.
         if (out.has("result")) {
             out.add("result", normalizeResult(out.get("result")));
         }
+        com.cyberday1.neoorigins.compat.LegacyDataShapeRewriter.rewriteRecipe(out);
         return out;
     }
 

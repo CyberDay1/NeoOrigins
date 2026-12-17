@@ -170,6 +170,13 @@ public final class PowerSchemaGenerator {
             branches.add(new Branch(id, branch));
         }
 
+        for (String ns : List.of("origins", "apace", "apoli", "apugli")) {
+            for (String path : List.of("attribute_modifier", "modify_insomnia_ticks")) {
+                String id = ns + ":" + path;
+                branches.add(new Branch(id, legacyModifier(id, path.equals("modify_insomnia_ticks"))));
+            }
+        }
+
         // Generated branches for the 2.0 legacy alias ids. These are authorable
         // (LegacyPowerTypeAliases remaps them at load, so they run) but are not
         // power types: no PowerType class, no Config record, no PowerTypes
@@ -321,6 +328,45 @@ public final class PowerSchemaGenerator {
             + "condition holds. Takes one condition object. Prefer power_condition in new packs.");
         node.addProperty("$ref", "condition.schema.json");
         return node;
+    }
+
+    private static JsonObject legacyModifier(String id, boolean insomnia) {
+        JsonObject branch = buildPowerBranch(id, List.of());
+        JsonObject props = branch.getAsJsonObject("properties");
+        props.add("condition", conditionAlias());
+        if (insomnia) {
+            JsonObject single = com.google.gson.JsonParser.parseString("""
+                {"type":"object","required":["operation","value"],
+                 "properties":{"operation":{"const":"multiply_base_additive"},"value":{"const":-1}},
+                 "not":{"anyOf":[{"required":["resource"]},{"required":["condition"]},
+                                 {"required":["modifier"]},{"required":["modifiers"]}]}}
+                """).getAsJsonObject();
+            JsonObject array = com.google.gson.JsonParser.parseString("""
+                {"type":"array","minItems":1,"maxItems":1}
+                """).getAsJsonObject();
+            array.add("items", single);
+            JsonArray options = new JsonArray();
+            options.add(single);
+            options.add(array);
+            JsonObject shape = new JsonObject();
+            shape.add("oneOf", options);
+            props.add("modifier", shape);
+            props.add("modifiers", shape);
+            branch.add("oneOf", com.google.gson.JsonParser.parseString("""
+                [{"required":["modifier"]},{"required":["modifiers"]}]
+                """));
+        } else {
+            props.add("attribute", com.google.gson.JsonParser.parseString("{\"type\":\"string\"}"));
+            props.add("modifier", com.google.gson.JsonParser.parseString("{\"type\":\"object\"}"));
+            props.add("modifiers", com.google.gson.JsonParser.parseString("""
+                {"type":"array","minItems":1,"items":{"type":"object"}}
+                """));
+            branch.add("anyOf", com.google.gson.JsonParser.parseString("""
+                [{"required":["modifier"]},{"required":["modifiers"]},
+                 {"required":["attribute","value"]},{"required":["attribute","amount"]}]
+                """));
+        }
+        return branch;
     }
 
     /**

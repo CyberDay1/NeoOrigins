@@ -336,7 +336,7 @@ public final class TargetActionParser {
      * BuiltinActions counterpart: simple/data-less particles only.
      */
     private static TargetAction parseSpawnParticles(JsonObject json) {
-        String particleId = json.has("particle") ? json.get("particle").getAsString() : "minecraft:poof";
+        String particleId = ActionParser.simpleParticleId(json);
         int count = json.has("count") ? json.get("count").getAsInt() : 1;
         double speed = json.has("speed") ? json.get("speed").getAsDouble() : 0.0;
         double offsetY = json.has("offset_y") ? json.get("offset_y").getAsDouble() : 0.0;
@@ -347,12 +347,7 @@ public final class TargetActionParser {
             sy = sp.has("y") ? sp.get("y").getAsDouble() : 0.0;
             sz = sp.has("z") ? sp.get("z").getAsDouble() : 0.0;
         }
-        net.minecraft.core.particles.ParticleOptions options = null;
-        var pid = ResourceLocation.tryParse(particleId);
-        if (pid != null) {
-            var ptype = BuiltInRegistries.PARTICLE_TYPE.get(pid);
-            if (ptype instanceof net.minecraft.core.particles.ParticleOptions po) options = po;
-        }
+        var options = ActionParser.actionParticle(particleId);
         if (options == null) {
             NeoOrigins.LOGGER.warn("[CompatB] spawn_particles (target): unsupported/unknown particle '{}' — no-op", particleId);
             return (t, a) -> {};

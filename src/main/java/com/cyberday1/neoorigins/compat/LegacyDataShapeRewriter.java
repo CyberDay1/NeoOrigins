@@ -48,7 +48,9 @@ public final class LegacyDataShapeRewriter {
     @Nullable
     public static String rewrite(String path, String json) {
         boolean alternative = json.contains(ALTERNATIVE);
-        if (!alternative && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\""))) return null;
+        boolean table = (path.startsWith("loot_table/") || path.startsWith("loot_tables/"))
+            && json.contains("loot_table") && json.contains("\"name\"");
+        if (!alternative && !table && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\""))) return null;
         JsonElement root;
         try {
             root = JsonParser.parseString(json);
@@ -57,6 +59,11 @@ public final class LegacyDataShapeRewriter {
         }
         boolean changed = false;
         if (root instanceof JsonObject obj) {
+            if (table && obj.get("pools") instanceof JsonArray pools) {
+                for (JsonElement pool : pools) {
+                    if (pool instanceof JsonObject data) changed |= legacyTableEntries(data.get("entries"));
+                }
+            }
             if (startsWithAny(path, RECIPE_DIRS)) changed = rewriteRecipe(obj);
             else if (startsWithAny(path, ADVANCEMENT_DIRS)) changed = rewriteAdvancement(obj);
         }
@@ -64,7 +71,30 @@ public final class LegacyDataShapeRewriter {
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
 
-    private static boolean rewriteRecipe(JsonObject recipe) {
+    private static boolean legacyTableEntries(@Nullable JsonElement list) {
+        if (!(list instanceof JsonArray entries)) return false;
+        boolean changed = false;
+        for (JsonElement element : entries) {
+            if (!(element instanceof JsonObject entry)) continue;
+            changed |= legacyTableEntry(entry);
+            changed |= legacyTableEntries(entry.get("children"));
+        }
+        return changed;
+    }
+
+    // Only a table reference changed key. Preserve item names, foreign types and modern values.
+    private static boolean legacyTableEntry(JsonObject entry) {
+        String type = stringOrNull(entry.get("type"));
+        if (!("minecraft:loot_table".equals(type) || "loot_table".equals(type))
+                || entry.has("value") || stringOrNull(entry.get("name")) == null) return false;
+        // Apoli supplies this virtual table at runtime. It is never a static table ID.
+        if ("apoli:replaced_loot_table".equals(stringOrNull(entry.get("name")))) return false;
+        renameKey(entry, "name", "value");
+        return true;
+    }
+
+    /** Normalize a vanilla recipe in place for this lane, including embedded recipe powers. */
+    public static boolean rewriteRecipe(JsonObject recipe) {
         String type = stringOrNull(recipe.get("type"));
         if (type == null) return false;
         if (type.startsWith("minecraft:")) type = type.substring("minecraft:".length());

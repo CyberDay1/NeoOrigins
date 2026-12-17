@@ -205,4 +205,22 @@ class PowerFileReaderTest {
         byte[] json = ("{\"type\":\"" + type + "\"}").getBytes(StandardCharsets.UTF_8);
         return new Resource(mock(PackResources.class), () -> new ByteArrayInputStream(json));
     }
+
+    @Test
+    void singularPowersOnlyFillGapsAndNeverStealNestedOrigins() {
+        ResourceManager resources = mock(ResourceManager.class);
+        when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:powers/a.json"), file("origins:resource")));
+        when(resources.listResources(eq("origins/power"), any())).thenReturn(Map.of(
+            ResourceLocation.parse("pack:origins/power/a.json"), file("other:loser"),
+            ResourceLocation.parse("pack:origins/power/b.json"), file("apoli:active_self"),
+            ResourceLocation.parse("pack:origins/power/nested.json"), new Resource(mock(PackResources.class),
+                () -> new ByteArrayInputStream("{\"powers\":[]}".getBytes(StandardCharsets.UTF_8)))));
+        for (var reader : PowerFileReader.values()) {
+            var result = reader.read(resources);
+            assertEquals(2, result.size());
+            assertEquals("origins:resource", result.get(ResourceLocation.parse("pack:a")).getAsJsonObject().get("type").getAsString());
+            assertTrue(result.containsKey(ResourceLocation.parse("pack:b")));
+        }
+    }
 }

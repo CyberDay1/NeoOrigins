@@ -1484,4 +1484,22 @@ public final class ActionParser {
             }
         };
     }
+
+    // Some Apoli actions wrap a simple particle in a type object, including target actions.
+    static String simpleParticleId(JsonObject action) {
+        var particle = action.get("particle");
+        if (particle == null) return "minecraft:poof";
+        if (particle.isJsonObject() && particle.getAsJsonObject().size() == 1
+                && particle.getAsJsonObject().has("type")) particle = particle.getAsJsonObject().get("type");
+        return particle.getAsString();
+    }
+
+    static net.minecraft.core.particles.ParticleOptions actionParticle(String name) {
+        var id = ResourceLocation.tryParse(name);
+        if (id == null) return null;
+        var type = BuiltInRegistries.PARTICLE_TYPE.getOptional(id).orElse(null);
+        if (type instanceof net.minecraft.core.particles.ParticleOptions simple) return simple;
+        return type == null ? null
+            : com.cyberday1.neoorigins.power.builtin.ParticlePower.Config.defaultOptionsFor(type);
+    }
 }

@@ -14,7 +14,7 @@ If a prose doc disagrees with the code, the code wins.
 
 | Mod / format | What NeoOrigins does | Notes |
 |---|---|---|
-| **Origins / Apoli** | Reads Origins-format origin and power datapacks and translates them into NeoOrigins powers at load time. | Most power types are supported directly; a few translate with reduced fidelity. Unsupported types are logged at reload and become no-ops rather than crashing the pack. Action and condition fields are accepted in both Apoli forms: a single object or an array (an array is an implicit all-of). Apoli's `command` action verb dispatches as `execute_command`, subject to the same command blacklist. |
+| **Origins / Apoli** | Reads Origins-format origin and power datapacks and translates them into NeoOrigins powers at load time. | Most power types are supported directly; a few translate with reduced fidelity. Check the final reload report for powers that could not register. Unsupported actions can also leave a registered power with reduced behavior. Action and condition fields are accepted in both Apoli forms: a single object or an array (an array is an implicit all-of). Apoli's `command` action verb dispatches as `execute_command`, subject to the same command blacklist. |
 | **Apugli / Apace** | Legacy power-type vocabularies are remapped to the 2.0 type names. | See [MIGRATION.md](MIGRATION.md) for the remap table and the known DSL gaps. |
 
 For supported data, NeoOrigins can read a pack without the upstream mod installed. An addon that defines custom Java behavior still needs compatible code in `mods/`. Consult the [3.0.1 installation table](guides/upgrade.md#put-each-file-in-one-place) before moving files.
@@ -29,11 +29,11 @@ Use the [scanner](JAVA_API.md#scan-addon-ranges) on your installed versions. The
 
 | Addon and file version | Advice | What to verify |
 |---|---|---|
-| Origins Backgrounds 1.0.2 | Can move | Check the Retainer's named sword and enchantments. |
-| Origins Classes Ex 1.0.1 | Can move | The [Gladiator counter fix](#classes-ex-gladiator-counter) must win pack priority. |
+| Origins Backgrounds 1.0.2 | Review | Check the virtual Apoli fishing table and the Retainer's sword. |
+| Origins Classes Ex 1.0.1 | Review | The [Gladiator counter fix](#classes-ex-gladiator-counter) must win pack priority. |
 | Origins Fantasy 1.1.2 | Can move | Check conditional bonuses and any optional integrations. |
 | Origins Furries 1.0.0 | Can move | Check layer entries and item conditions. |
-| Origins More Backgrounds 1.0.2 | Can move | Check loot behavior. Older loot declarations produced warnings or errors in testing. |
+| Origins More Backgrounds 1.0.2 | Review | Check the virtual Apoli butcher table. |
 | Mythic Origins 1.1.3 | Keep in `mods/` | The jar contains Java flight logic. Importing data alone loses that behavior. |
 | Mermod 3.3.2 | Keep in `mods/` | Its code needs the loader. The importer cannot supply the custom `mermod:tail_style` power. |
 
@@ -41,7 +41,32 @@ We tested these jars in `mods/` on 1.21.1, then moved copies of the five data-on
 
 On 26.x we tested the five data-only addons and Mythic Origins through the importer. A data import cannot verify Java behavior on a different Minecraft version. Follow the [move and rollback steps](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) on a test copy.
 
+## Reading the reload report
+
+Run `/neoorigins diagnose` as an operator after startup or `/reload`. Translated and recovered powers are subsets of loaded content and can overlap. A group expanded into item stacks counts as successful when all its children registered.
+
+Open `logs/neoorigins-compat.log` on the server. The original `PASS`, `SKIP`, `FAIL` and summary lines count attempts. Look for `FINAL` to see what survived both loaders.
+
+| Report line | Meaning and next step |
+|---|---|
+| `LOADED AFTER FALLBACK` | The first translation declined or failed and a later handler registered the power. |
+| `REQUIRED MODS ABSENT` | The `required_mods` gate excluded the power. Install the integration only if you want that feature. |
+| `UNLOADED` | Check the type, configuration or missing provider. A custom type such as `mermod:tail_style` needs a real handler. |
+| `MISSING` | A loaded origin references an unavailable power. Mod-gated references are counted separately. |
+| `SHADOWED` or `LEGACY PATH` | A preferred folder won or a singular file filled a gap. Check pack order with the command below. |
+| `HIDDEN` | The origin fell below the configured minimum fraction of working powers. |
+
+Try `/neoorigins diagnose origins_classes_ex:kill_count_two`. Within each file path, the last pack listed has the highest priority. The corrective datapack should appear after Classes Ex. A generated child can lack a direct file. Look up its parent for the source pack. Check the server log for action, recipe and loot warnings too. Power registration alone cannot verify those behaviors.
+
 ## Legacy Origins packs
+
+### Compatibility additions in 3.0.1
+
+- Legacy `origins:attribute_modifier` uses the existing attribute parser, including flat `attribute`, `amount` and `operation` fields. The same spelling works under `apace`, `apoli` and `apugli`. The native `neoorigins:attribute_modifier` keeps its own codec.
+- `origins:modify_insomnia_ticks` supports the Fantasy case of one `multiply_base_additive` modifier with `value` equal to `-1`. The holder stops triggering default phantom spawns while the condition passes. Other spawn decisions and the rest statistic stay intact. Fractional, stacked and resource-driven modifiers are reported as unsupported.
+- Inline recipe powers reuse the ingredient conversion for the current Minecraft version. The Backgrounds book and Fantasy TNT recipes still require their owning powers.
+- More Backgrounds ships a legacy global loot index. Minecraft 1.21.1 can resolve the requested `neoorigins:kill_loot_drops` definition when that index enables it. On 26.x the importer ignores the obsolete index and keeps the individual modifiers.
+- Apoli's `apoli:replaced_loot_table` is a runtime placeholder. The scanner flags it for review. The Backgrounds fishing and butcher tables using it can still be skipped or report errors. Test actual drops before relying on those effects.
 
 In 3.0.1, review [raycast conditions and placement](guides/raycasts.md#check-an-old-pack) if an imported ability depended on a previously unsupported operation. Check [Shadow Orb ownership](powers/active.md#neooriginsshadow_orb) if an addon gives a player more than one such power.
 
@@ -159,18 +184,13 @@ It can determine **which entity** receives the effect. See the
 
 ### Addons made for Origins-NeoForge
 
-IAFEnvoy's Origins-NeoForge port uses a different pack layout, and NeoOrigins does not
-support it:
+NeoOrigins 3.0.1 can recover individual definitions from singular folders used by some Origins-NeoForge packs. The original loader's Java code and tag-based layer selection still need separate support.
 
-- Its files sit in `data/<namespace>/origins/origin/`, `power/` and `layer/`. The folders
-  NeoOrigins reads are in [PACK_FORMAT.md](PACK_FORMAT.md#directory-layout).
-- Its layers can list a tag, such as `"#origins:origin"`. NeoOrigins layers take origin
-  IDs only: a `#tag` entry is skipped with a warning in the log.
-- An addon that only adds its origins to the `#origins:origin` tag therefore adds nothing
-  to the NeoOrigins picker.
+- A power in `origins/power/` fills a missing ID after `origins/powers/` and `powers/`. Mythic Origins 1.1.3 has 31 singular files. The 29 existing IDs keep their preferred definitions. The older folder supplies `illusion_magic` and the `kitsune_weakness` group.
+- An origin with a `powers` list in `origins/origin/` keeps its old `origin/name` alias and can supply `name` if neither preferred origin folder defines it.
+- A layer with an `origins` array in `origins/layer/` fills a missing layer ID. Entries such as `"#origins:origin"` are still skipped. List explicit origin IDs so the picker has entries.
 
-To support both mods, also ship the origins in a layout NeoOrigins reads, plus a layer
-file that lists them, for example `data/<namespace>/origins/origin_layers/origin.json`:
+For a new pack, use the [standard layout](PACK_FORMAT.md#directory-layout) and list the origin IDs in `data/<namespace>/origins/origin_layers/origin.json`.
 
 ```json
 { "origins": ["mypack:elf", "mypack:dwarf"] }

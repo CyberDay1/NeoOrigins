@@ -54,6 +54,7 @@ public final class OriginsPowerTranslator {
         "origins:prevent_item_use",      "apace:prevent_item_use",
         "origins:restrict_armor",        "apace:restrict_armor",
         "origins:prevent_sleep",         "apace:prevent_sleep",
+        "origins:modify_insomnia_ticks", "apace:modify_insomnia_ticks",
         "origins:prevent_block_use",     "apace:prevent_block_use",
         "origins:prevent_entity_use",    "apace:prevent_entity_use",
         "origins:modify_food",           "apace:modify_food",
@@ -326,6 +327,7 @@ public final class OriginsPowerTranslator {
      */
     public static final java.util.Set<String> ROUTE_A_TYPES = java.util.Set.of(
         "origins:attribute", "apace:attribute",
+        "origins:attribute_modifier", "apace:attribute_modifier",
         "origins:modify_attribute", "apace:modify_attribute",
         "origins:elytra_flight", "apace:elytra_flight", "apoli:elytra_flight",
         "origins:creative_flight", "apace:creative_flight",
@@ -386,6 +388,7 @@ public final class OriginsPowerTranslator {
     private static Optional<JsonObject> doTranslate(ResourceLocation id, String type, JsonObject src) {
         return switch (type) {
             case "origins:attribute",              "apace:attribute"              -> translateAttribute(src);
+            case "origins:attribute_modifier",     "apace:attribute_modifier"     -> translateAttribute(src);
             case "origins:modify_attribute",       "apace:modify_attribute"       -> translateModifyAttribute(id, src);
             case "origins:elytra_flight",          "apace:elytra_flight",
                  "apoli:elytra_flight"                                             -> translateElytraFlight(src);
