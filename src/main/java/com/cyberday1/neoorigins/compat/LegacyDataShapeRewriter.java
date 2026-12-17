@@ -112,6 +112,19 @@ public final class LegacyDataShapeRewriter {
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
 
+    // Resolve the placeholder during a replacement roll. Giving the registry a virtual
+    // table ID instead can prevent a dedicated server from starting on newer versions.
+    private static boolean virtualTable(JsonObject entry) {
+        String type = stringOrNull(entry.get("type"));
+        if (!"minecraft:loot_table".equals(type) && !"loot_table".equals(type)) return false;
+        String key = entry.has("value") ? "value" : "name";
+        if (!"apoli:replaced_loot_table".equals(stringOrNull(entry.get(key)))) return false;
+        entry.addProperty("type", "minecraft:dynamic");
+        entry.remove("value");
+        entry.addProperty("name", "neoorigins:apoli_original");
+        return true;
+    }
+
     /** Normalize a vanilla recipe in place for this lane, including embedded recipe powers. */
     public static boolean rewriteRecipe(JsonObject recipe) {
         String type = stringOrNull(recipe.get("type"));
@@ -248,8 +261,7 @@ public final class LegacyDataShapeRewriter {
             if (!(list instanceof JsonArray arr)) return;
             for (JsonElement el : arr) {
                 if (!(el instanceof JsonObject entry)) continue;
-                // A legacy loot_table "name" can be a virtual Apoli table. Promoting it
-                // to a registry key here can abort startup after the pack guard runs.
+                changed |= virtualTable(entry);
                 tagEntry(entry);
                 entries(entry.get("children"));
                 conditionsToCondition(entry);

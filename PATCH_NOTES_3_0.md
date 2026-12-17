@@ -6,11 +6,16 @@
 
 ### Players
 
+- **Mermod tails.** A compatible Mermod client can show a tail granted by `mermod:tail_style`. The equipped necklace keeps priority. [Setup and checks](docs/COMPATIBILITY.md#mermod-tail-styles)
+
 - **Link conditional resource bars.** Open **Edit HUD**, select the bottom bar, choose **Link**, then select the bar that should sit above it. Hidden bars leave no gap. Existing layouts stay independent until linked. [Moving and unlinking stacks](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
 - **Shadow Orb powers keep their own anchors.** Revoking Darkness Mage leaves Umbral's orbs in place. Each power tracks its own limit and dimension. The first active orb power to read an old list adopts it. [Save migration](docs/powers/active.md#neooriginsshadow_orb)
 - **Changing worlds clears old movement flags.** A previous world's phasing state no longer remains active while the client waits for the next power sync.
 
 ### Pack authors
+
+- **Apoli drops.** [Loot replacement powers](docs/COMPATIBILITY.md#replacing-loot-tables) can roll the original table through `apoli:replaced_loot_table`. The importer accepts the old `name` and modern `value` spellings.
+- **Insomnia.** [Modifier arrays and live resources](docs/COMPATIBILITY.md#modifying-insomnia) adjust phantom spawn checks without changing the player's stored rest time.
 
 - **Legacy powers and recipes.** Origins Fantasy's flat attribute bonuses and zero-insomnia power now load. Mythic’s singular folders fill missing IDs while preferred files retain priority. Legacy embedded book and TNT recipes use the ingredient format for the running game. [Coverage and limits](docs/COMPATIBILITY.md#compatibility-additions-in-301)
 
