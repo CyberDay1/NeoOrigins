@@ -29,8 +29,19 @@ public class PlayerOriginData {
     private boolean hadAllOrigins = false;
     /** Tracks power grant_ids for StartingEquipmentPower — persisted so items aren't duplicated on respawn. */
     private final Set<String> grantedEquipmentPowers = new HashSet<>();
-    /** Positions of placed shadow orbs for ShadowOrbPower — persisted. */
+    // Older saves have positions but no owner or dimension. Claim those only once.
     private final List<BlockPos> shadowOrbs = new ArrayList<>();
+    private record OrbGroup(Identifier dimension, List<BlockPos> positions) {
+        private static final Codec<OrbGroup> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+            Identifier.CODEC.fieldOf("dimension").forGetter(OrbGroup::dimension),
+            BlockPos.CODEC.listOf().fieldOf("positions").forGetter(OrbGroup::positions)
+        ).apply(inst, OrbGroup::new));
+
+        private OrbGroup {
+            positions = List.copyOf(positions);
+        }
+    }
+    private final Map<Identifier, OrbGroup> orbGroups = new LinkedHashMap<>();
     /** Tracks how many times the player has used an Orb of Origin — persisted for escalating XP cost. */
     private int orbUseCount = 0;
     /** Persisted toggle-off state for AbstractTogglePower — keyed by power toggle key. */
@@ -139,7 +150,7 @@ public class PlayerOriginData {
             .forGetter(d -> new ArrayList<>(d.grantedEquipmentPowers)),
         BlockPos.CODEC.listOf()
             .optionalFieldOf("shadow_orbs", List.of())
-            .forGetter(d -> List.copyOf(d.shadowOrbs)),
+            .forGetter(PlayerOriginData::getShadowOrbs),
         Codec.INT
             .optionalFieldOf("orb_use_count", 0)
             .forGetter(d -> d.orbUseCount),
@@ -238,8 +249,16 @@ public class PlayerOriginData {
                     out.put(name, byId);
                 });
                 return out;
-            })
-    ).apply(inst, (data, grants, expiry) -> {
+            }),
+        Codec.unboundedMap(Identifier.CODEC, OrbGroup.CODEC)
+            .optionalFieldOf("shadow_orb_groups", Map.of())
+            .forGetter(d -> d.orbGroups)
+    ).apply(inst, (data, grants, expiry, groups) -> {
+        if (!groups.isEmpty()) {
+            // shadow_orbs is also written as a flat view for older readers.
+            data.shadowOrbs.clear();
+            data.orbGroups.putAll(groups);
+        }
         data.powerGrants.addAll(grants);
         expiry.forEach((name, timers) -> {
             Set<UUID> members = data.entitySets.get(name);
@@ -384,13 +403,38 @@ public class PlayerOriginData {
         grantedEquipmentPowers.clear();
     }
 
+    /** Original addon API and save field. A legacy write replaces the entire collection. */
     public List<BlockPos> getShadowOrbs() {
-        return List.copyOf(shadowOrbs);
+        if (orbGroups.isEmpty()) return List.copyOf(shadowOrbs);
+        return orbGroups.values().stream().flatMap(group -> group.positions().stream()).toList();
     }
 
     public void setShadowOrbs(List<BlockPos> orbs) {
+        orbGroups.clear();
         shadowOrbs.clear();
         shadowOrbs.addAll(orbs);
+    }
+
+    public List<BlockPos> shadowOrbsFor(Identifier power, Identifier dimension) {
+        if (!shadowOrbs.isEmpty()) {
+            orbGroups.put(power, new OrbGroup(dimension, shadowOrbs));
+            shadowOrbs.clear();
+        }
+        OrbGroup group = orbGroups.get(power);
+        return group != null && dimension.equals(group.dimension()) ? group.positions() : List.of();
+    }
+
+    public void placeShadowOrb(Identifier power, Identifier dimension, BlockPos pos, int limit) {
+        if (limit < 1) return;
+        var current = shadowOrbsFor(power, dimension);
+        var next = new ArrayList<>(current.subList(Math.max(0, current.size() - limit + 1), current.size()));
+        next.add(pos.immutable());
+        orbGroups.put(power, new OrbGroup(dimension, next));
+    }
+
+    public void removeShadowOrbs(Identifier power) {
+        orbGroups.remove(power);
+        shadowOrbs.clear();
     }
 
     public int getOrbUseCount() {
@@ -718,6 +762,7 @@ public class PlayerOriginData {
         pendingAdminReselect = false;
         grantedEquipmentPowers.clear();
         shadowOrbs.clear();
+        orbGroups.clear();
         toggledOffPowers.clear();
         dynamicGrantedPowers.clear();
         globalGrantedPowers.clear();
