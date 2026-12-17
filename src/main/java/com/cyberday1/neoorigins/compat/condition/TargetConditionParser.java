@@ -48,11 +48,33 @@ public final class TargetConditionParser {
 
     private TargetConditionParser() {}
 
+    // Only a raycast opts into reading the actor's sets against the traced target.
+    // Keep the established fallback for older AoE, prevention and aura filters.
+    private enum Mode { NORMAL, PER_TICK_ACTOR, RAYCAST }
+
+    static java.util.function.BiPredicate<ServerPlayer, Entity> parseRaycastFilter(
+            JsonObject json, String contextId) {
+        return parseBiEntity(json, contextId, Mode.RAYCAST);
+    }
+
+    private static TargetCondition inSet(JsonObject json, Mode mode) {
+        if (mode != Mode.RAYCAST || !json.has("set") || !json.get("set").isJsonPrimitive()
+                || !json.getAsJsonPrimitive("set").isString()) return null;
+        String name = json.get("set").getAsString();
+        if (name.isBlank()) return null;
+        return (target, actor) -> actor.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData())
+            .entitySetContains(actor, name, target.getUUID());
+    }
+
     /**
      * @return a {@link TargetCondition} for a generalizable verb, or {@code null}
      *         if the verb is not generalizable to a non-player target.
      */
     public static TargetCondition parse(JsonObject json, String contextId) {
+        return parse(json, contextId, Mode.NORMAL);
+    }
+
+    private static TargetCondition parse(JsonObject json, String contextId, Mode mode) {
         if (json == null) return null;
         String type = canonicalType(json);
 
@@ -65,8 +87,9 @@ public final class TargetConditionParser {
             // In a target-typed slot t already is the target, so the wrapper is transparent.
             case "neoorigins:target_condition"  -> {
                 if (!json.has("condition") || !json.get("condition").isJsonObject()) yield null;
-                yield parse(json.getAsJsonObject("condition"), contextId);
+                yield parse(json.getAsJsonObject("condition"), contextId, mode);
             }
+            case "neoorigins:in_set"            -> inSet(json, mode);
             case "neoorigins:living"            -> (t, a) -> t.isAlive();
             case "neoorigins:tamed"             -> (t, a) -> PetOwnership.isTamed(t);
             // The target is a pet of the acting player, as the bientity form reads it.
@@ -93,10 +116,10 @@ public final class TargetConditionParser {
                 yield (t, a) -> command.test(t);
             }
             case "neoorigins:and",
-                 "neoorigins:all_of"            -> parseAndOr(json, contextId, true);
+                 "neoorigins:all_of"            -> parseAndOr(json, contextId, true, mode);
             case "neoorigins:or",
-                 "neoorigins:any_of"            -> parseAndOr(json, contextId, false);
-            case "neoorigins:not"               -> parseNot(json, contextId);
+                 "neoorigins:any_of"            -> parseAndOr(json, contextId, false, mode);
+            case "neoorigins:not"               -> parseNot(json, contextId, mode);
             // Not generalizable — caller keeps player-typed / bypass behaviour.
             default -> null;
         };
@@ -214,7 +237,7 @@ public final class TargetConditionParser {
      */
     public static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntity(
             JsonObject json, String contextId) {
-        return parseBiEntity(json, contextId, false);
+        return parseBiEntity(json, contextId, Mode.NORMAL);
     }
 
     /**
@@ -225,11 +248,11 @@ public final class TargetConditionParser {
      */
     public static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntityPerTickActor(
             JsonObject json, String contextId) {
-        return parseBiEntity(json, contextId, true);
+        return parseBiEntity(json, contextId, Mode.PER_TICK_ACTOR);
     }
 
     private static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntity(
-            JsonObject json, String contextId, boolean actorPerTick) {
+            JsonObject json, String contextId, Mode mode) {
         if (json == null) return null;
         String type = canonicalType(json);
 
@@ -240,7 +263,11 @@ public final class TargetConditionParser {
             }
             case "neoorigins:target_condition" -> {
                 if (!json.has("condition") || !json.get("condition").isJsonObject()) yield null;
-                TargetCondition tc = parse(json.getAsJsonObject("condition"), contextId);
+                TargetCondition tc = parse(json.getAsJsonObject("condition"), contextId, mode);
+                yield tc == null ? null : asTargetPredicate(tc);
+            }
+            case "neoorigins:in_set" -> {
+                TargetCondition tc = inSet(json, mode);
                 yield tc == null ? null : asTargetPredicate(tc);
             }
             case "neoorigins:actor_condition" -> {
@@ -251,7 +278,7 @@ public final class TargetConditionParser {
                 // for a prevention would mean "never prevents" — quiet but wrong.
                 // Surface it as unparseable so the caller can refuse to compile.
                 if (CompatPolicy.failClosedCount() > 0) yield null;
-                yield actorPerTick ? actorOncePerTick(ac) : (actor, target) -> ac.test(actor);
+                yield mode == Mode.PER_TICK_ACTOR ? actorOncePerTick(ac) : (actor, target) -> ac.test(actor);
             }
             // can_see: unobstructed line of sight from the actor to the target.
             // Apoli's own bientity verb, and the only filter Origins++ Ignisian
@@ -269,11 +296,11 @@ public final class TargetConditionParser {
                 double toSq = to * to;
                 yield (actor, target) -> cmp.test(actor.position().distanceToSqr(target.position()), toSq);
             }
-            case "neoorigins:and", "neoorigins:all_of" -> parseBiEntityAndOr(json, contextId, true, actorPerTick);
-            case "neoorigins:or",  "neoorigins:any_of" -> parseBiEntityAndOr(json, contextId, false, actorPerTick);
+            case "neoorigins:and", "neoorigins:all_of" -> parseBiEntityAndOr(json, contextId, true, mode);
+            case "neoorigins:or",  "neoorigins:any_of" -> parseBiEntityAndOr(json, contextId, false, mode);
             case "neoorigins:not" -> {
                 if (!json.has("condition") || !json.get("condition").isJsonObject()) yield null;
-                var inner = parseBiEntity(json.getAsJsonObject("condition"), contextId, actorPerTick);
+                var inner = parseBiEntity(json.getAsJsonObject("condition"), contextId, mode);
                 yield inner == null ? null : inner.negate();
             }
             default -> null;
@@ -330,13 +357,13 @@ public final class TargetConditionParser {
 
     /** and/all_of or or/any_of over bientity children; null unless EVERY child compiles. */
     private static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntityAndOr(
-            JsonObject json, String contextId, boolean matchAll, boolean actorPerTick) {
+            JsonObject json, String contextId, boolean matchAll, Mode mode) {
         JsonArray arr = JsonHelpers.asArray(json, "conditions");
         java.util.List<java.util.function.BiPredicate<ServerPlayer, Entity>> children =
             new java.util.ArrayList<>(arr.size());
         for (var el : arr) {
             if (!el.isJsonObject()) return null;
-            var child = parseBiEntity(el.getAsJsonObject(), contextId, actorPerTick);
+            var child = parseBiEntity(el.getAsJsonObject(), contextId, mode);
             if (child == null) return null;
             children.add(child);
         }
@@ -447,12 +474,12 @@ public final class TargetConditionParser {
     }
 
     /** and/all_of (matchAll=true) or or/any_of: generalizable only when EVERY child is. */
-    private static TargetCondition parseAndOr(JsonObject json, String contextId, boolean matchAll) {
+    private static TargetCondition parseAndOr(JsonObject json, String contextId, boolean matchAll, Mode mode) {
         JsonArray arr = JsonHelpers.asArray(json, "conditions");
         java.util.List<TargetCondition> children = new java.util.ArrayList<>(arr.size());
         for (var el : arr) {
             if (!el.isJsonObject()) return null;
-            TargetCondition child = parse(el.getAsJsonObject(), contextId);
+            TargetCondition child = parse(el.getAsJsonObject(), contextId, mode);
             if (child == null) return null; // any non-generalizable child → stay player-typed
             children.add(child);
         }
@@ -468,9 +495,9 @@ public final class TargetConditionParser {
     }
 
     /** not: negate the single nested {@code condition}; null unless it is generalizable. */
-    private static TargetCondition parseNot(JsonObject json, String contextId) {
+    private static TargetCondition parseNot(JsonObject json, String contextId, Mode mode) {
         if (!json.has("condition") || !json.get("condition").isJsonObject()) return null;
-        TargetCondition inner = parse(json.getAsJsonObject("condition"), contextId);
+        TargetCondition inner = parse(json.getAsJsonObject("condition"), contextId, mode);
         if (inner == null) return null;
         final TargetCondition fInner = inner;
         return (t, a) -> !fInner.test(t, a);
