@@ -15,6 +15,7 @@ New to NeoOrigins? Choose an [origin](ORIGINS.md) and [class](CLASS_CATALOG.md),
 | Task | Read |
 |---|---|
 | Choose the right NeoForge build | [Minecraft and Java versions](guides/upgrade.md#choose-the-right-build) |
+| Find out which addon jars can move to `config/originpacks/` | [Scan the mods folder](JAVA_API.md#scan-addon-ranges) and [interpret the advice](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) |
 | Install a mod or import a datapack | [Where each file goes](guides/upgrade.md#put-each-file-in-one-place) |
 | Keep bars together as they hide and reappear | [Link bars in Edit HUD](concepts/cooldowns-and-hud.md#link-resource-bars-in-301) |
 | Place beside a block or check a living target | [Raycast examples](guides/raycasts.md) |
