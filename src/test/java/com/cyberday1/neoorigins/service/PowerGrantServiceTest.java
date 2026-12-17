@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.service;
 
 import com.cyberday1.neoorigins.api.NeoOriginsAPI;
+import com.cyberday1.neoorigins.api.event.PowerRevokedEvent;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.api.power.GrantPowerResult;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
@@ -31,6 +32,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +42,7 @@ import org.mockito.Mockito;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -201,6 +204,27 @@ class PowerGrantServiceTest {
         assertTrue(NeoOriginsAPI.revokePower(sp, PLUS_SIX, MOD_B));
         assertEquals(20.0, sp.getMaxHealth(), 1e-6);
         assertFalse(NeoOriginsAPI.hasPower(sp, PLUS_SIX));
+    }
+
+    @Test
+    void clearKeepsAnAddonGrantMadeDuringRevocation() {
+        ServerPlayer sp = join();
+        NeoOriginsAPI.setOrigin(sp, ORIGIN, ABYSSAL);
+        Consumer<PowerRevokedEvent> listener = event -> {
+            if (event.getEntity() == sp && event.getPowerId().equals(ABYSSAL_ARMOR)) {
+                NeoOriginsAPI.grantPower(sp, OTHER_SIX, MOD_B);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PowerRevokedEvent.class, listener);
+        try {
+            assertTrue(NeoOriginsAPI.clearOrigin(sp, ORIGIN));
+            assertEquals(Set.of(OTHER_SIX), NeoOriginsAPI.grantedPowers(sp, MOD_B));
+            assertEquals(26.0, sp.getMaxHealth(), 1e-6, "keep the new modifier during the orphan sweep");
+            assertTrue(NeoOriginsAPI.revokePower(sp, OTHER_SIX, MOD_B));
+            assertEquals(20.0, sp.getMaxHealth(), 1e-6);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(listener);
+        }
     }
 
     @Test
