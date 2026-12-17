@@ -72,6 +72,10 @@ def metrics(data):
     for name, times in data["lifecycle"].items():
         results[name, "medianUs"] = median(times) / 1e3
         results[name, "p95Us"] = percentile(times, .95) / 1e3
+        values = data.get("lifecycleBytes", {}).get(name)
+        if "lifecycleBytes" in data and (not values or len(values) != len(times) or min(values) < 0):
+            raise ValueError(f"incomplete {name} allocation samples")
+        results[name, "allocatedBytesPerOperation"] = median(values) if values else None
     return results
 
 
