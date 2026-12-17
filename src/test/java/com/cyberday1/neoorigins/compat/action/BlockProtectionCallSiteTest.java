@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -149,13 +150,17 @@ class BlockProtectionCallSiteTest {
         }
     }
 
-    @Test
-    void growIsRefusedInsideSpawnProtection() throws ReflectiveOperationException {
+    private void seedWorldRandom() throws ReflectiveOperationException {
         Field random = Level.class.getDeclaredField("random");
         random.setAccessible(true);
         RandomSource rng = RandomSource.create(1L);
         random.set(world.level, rng);
         Mockito.when(world.level.getRandom()).thenReturn(rng);
+    }
+
+    @Test
+    void growIsRefusedInsideSpawnProtection() throws ReflectiveOperationException {
+        seedWorldRandom();
         BlockTargetAction grow = BlockTargetActionParser.parse(json("{\"type\":\"neoorigins:grow\"}"), "test");
         world.blocks.put(POS, Blocks.WHEAT.defaultBlockState());
         world.spawnProtected.add(POS);
@@ -164,6 +169,80 @@ class BlockProtectionCallSiteTest {
         world.spawnProtected.clear();
         grow.execute(world.level, POS, actor(true));
         assertTrue(world.at(POS).getValue(CropBlock.AGE) > 0);
+    }
+
+    @Test
+    void raycastPlacesAgainstTheHitFaceAndChecksTheDestination() {
+        ServerPlayer caster = actor(true);
+        Vec3 hit = Vec3.atCenterOf(POS);
+        Mockito.when(caster.getEyePosition(1.0F)).thenReturn(hit.add(3, 0, 0));
+        Mockito.when(caster.getViewVector(1.0F)).thenReturn(new Vec3(-1, 0, 0));
+        Mockito.when(world.level.clip(Mockito.any())).thenReturn(
+            new net.minecraft.world.phys.BlockHitResult(hit, net.minecraft.core.Direction.EAST, POS, false));
+        world.blocks.put(POS, Blocks.STONE.defaultBlockState());
+        EntityAction ray = ActionParser.parse(json("""
+            {"type":"origins:raycast","stop_at_hit":true,
+             "block_action":{"type":"origins:add_block","block":"minecraft:glass"}}
+            """), "test");
+        Object previous = ActionContextHolder.get();
+        world.spawnProtected.add(POS.east());
+        ray.execute(caster);
+        assertEquals(0, world.writes);
+        world.spawnProtected.clear();
+        world.blocks.put(POS.east(), Blocks.STONE.defaultBlockState());
+        ray.execute(caster);
+        assertEquals(0, world.writes);
+        world.blocks.remove(POS.east());
+        ray.execute(caster);
+        assertSame(previous, ActionContextHolder.get());
+        assertSame(Blocks.STONE, world.at(POS).getBlock());
+        assertSame(Blocks.GLASS, world.at(POS.east()).getBlock());
+        assertEquals(1, world.writes);
+    }
+
+    @Test
+    void offsetPreservesTheFaceButPositionOnlyContextsDoNotInventOne() {
+        EntityAction offset = ActionParser.parse(json("""
+            {"type":"apoli:offset","y":1,"action":{"type":"neoorigins:block_target_action",
+             "action":{"type":"apoli:add_block","block":"minecraft:glass"}}}
+            """), "test");
+        ServerPlayer caster = actor(true);
+        onBlock(offset, caster, POS);
+        assertEquals(0, world.writes);
+        Object prev = ActionContextHolder.set(new ActionParser.RaycastBlockContext(POS, net.minecraft.core.Direction.NORTH));
+        try {
+            offset.execute(caster);
+            assertSame(Blocks.GLASS, world.at(POS.above().north()).getBlock());
+        } finally {
+            ActionContextHolder.restore(prev);
+        }
+    }
+
+    @Test
+    void legacyAreaFiltersEachPositionForReplaceabilityAndFluid() throws ReflectiveOperationException {
+        seedWorldRandom();
+        Mockito.when(world.level.getFluidState(Mockito.any(BlockPos.class)))
+            .thenAnswer(call -> world.at(call.getArgument(0)).getFluidState());
+        world.blocks.put(POS, Blocks.STONE.defaultBlockState());
+        world.blocks.put(POS.east(), Blocks.WATER.defaultBlockState());
+        EntityAction area = ActionParser.parse(json("""
+            {"type":"origins:area_of_effect","radius":2,"shape":"cube",
+             "block_condition":{"type":"origins:and","conditions":[
+                {"type":"origins:replaceable"},{"inverted":true,"type":"origins:fluid"}]},
+             "block_action":{"type":"origins:set_block","block":"minecraft:fire"}}
+            """), "test");
+        ServerPlayer caster = actor(true);
+        var alias = com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.compileBlockPredicate(
+            json("""
+                {"type":"apoli:replacable","inverted":true}
+                """), "test");
+        assertTrue(alias.test(caster, POS));
+        assertFalse(alias.test(caster, POS.above()));
+        onBlock(area, caster, POS);
+        assertSame(Blocks.STONE, world.at(POS).getBlock());
+        assertSame(Blocks.WATER, world.at(POS.east()).getBlock());
+        assertSame(Blocks.FIRE, world.at(POS.above()).getBlock());
+        assertEquals(123, world.writes);
     }
 
     @Test

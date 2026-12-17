@@ -4039,6 +4039,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // The world-reading leaves share the in_block compiler's leaf. It skips
         // `inverted`, which compileBlockPredicate applies, so it is negated once.
         if (bareType.equals("fluid") || bareType.equals("light_level")
+                || bareType.equals("replaceable") || bareType.equals("replacable")
                 || bareType.equals("exposed_to_sky") || bareType.equals("movement_blocking")
                 || bareType.equals("active_beacon") || bareType.equals("bonemealable")) {
             var leaf = com.cyberday1.neoorigins.compat.condition.ConditionParser

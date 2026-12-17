@@ -10,8 +10,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Block-condition verb (active_beacon / adjacent / all_of / and / any_of / block / block_state / bonemealable / exposed_to_sky / fluid / height / in_tag / light_level / movement_blocking / offset / or). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:active_beacon|adjacent|all_of|and|any_of|block|block_state|bonemealable|exposed_to_sky|fluid|height|in_tag|light_level|movement_blocking|offset|or)$"
+      "description": "Block-condition verb (active_beacon / adjacent / all_of / and / any_of / block / block_state / bonemealable / exposed_to_sky / fluid / height / in_tag / light_level / movement_blocking / offset / or / replacable / replaceable). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:active_beacon|adjacent|all_of|and|any_of|block|block_state|bonemealable|exposed_to_sky|fluid|height|in_tag|light_level|movement_blocking|offset|or|replacable|replaceable)$"
     }
   },
   "oneOf": [
@@ -487,6 +487,33 @@
       ]
     },
     {
+      "$comment": "neoorigins:replaceable",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:replaceable",
+            "neoorigins:replacable",
+            "apace:replaceable",
+            "apace:replacable",
+            "origins:replaceable",
+            "origins:replacable",
+            "apoli:replaceable",
+            "apoli:replacable",
+            "apugli:replaceable",
+            "apugli:replacable"
+          ]
+        },
+        "inverted": {
+          "description": "When true, this node's result is negated.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "Fallback branch — any registered type not exhaustively schema'd yet. Allows extra fields permissively.",
       "properties": {
         "type": {
@@ -508,6 +535,8 @@
               "apace:movement_blocking",
               "apace:offset",
               "apace:or",
+              "apace:replacable",
+              "apace:replaceable",
               "apoli:active_beacon",
               "apoli:adjacent",
               "apoli:all_of",
@@ -524,6 +553,8 @@
               "apoli:movement_blocking",
               "apoli:offset",
               "apoli:or",
+              "apoli:replacable",
+              "apoli:replaceable",
               "apugli:active_beacon",
               "apugli:adjacent",
               "apugli:all_of",
@@ -540,6 +571,8 @@
               "apugli:movement_blocking",
               "apugli:offset",
               "apugli:or",
+              "apugli:replacable",
+              "apugli:replaceable",
               "neoorigins:active_beacon",
               "neoorigins:adjacent",
               "neoorigins:all_of",
@@ -556,6 +589,8 @@
               "neoorigins:movement_blocking",
               "neoorigins:offset",
               "neoorigins:or",
+              "neoorigins:replacable",
+              "neoorigins:replaceable",
               "origins:active_beacon",
               "origins:adjacent",
               "origins:all_of",
@@ -571,7 +606,9 @@
               "origins:light_level",
               "origins:movement_blocking",
               "origins:offset",
-              "origins:or"
+              "origins:or",
+              "origins:replacable",
+              "origins:replaceable"
             ]
           }
         }

@@ -77,6 +77,7 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="neooriginsexecute_command"></a><a id="position-resolution"></a>[`neoorigins:execute_command`](actions/effects.md#neooriginsexecute_command) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginscommand"></a>[`neoorigins:command`](actions/effects.md#neooriginscommand) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsdrop_items"></a><a id="top-level-fields"></a><a id="per-entry-fields"></a><a id="modes"></a><a id="notes"></a>[`neoorigins:drop_items`](actions/effects.md#neooriginsdrop_items) | [Core effect verbs](actions/effects.md) |
+| <a id="neooriginsadd_block"></a>[`neoorigins:add_block`](actions/effects.md#neooriginsadd_block) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsset_block"></a>[`neoorigins:set_block`](actions/effects.md#neooriginsset_block) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsmodify_food"></a>[`neoorigins:modify_food`](actions/effects.md#neooriginsmodify_food) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsgrant_power"></a>[`neoorigins:grant_power`](actions/effects.md#neooriginsgrant_power) | [Core effect verbs](actions/effects.md) |

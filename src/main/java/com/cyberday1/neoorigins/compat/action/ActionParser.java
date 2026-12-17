@@ -36,7 +36,7 @@ public final class ActionParser {
      */
     public static final java.util.Set<String> KNOWN_TYPES = java.util.Set.of(
         "neoorigins:activate_power",
-        "neoorigins:actor_action", "neoorigins:add_to_set", "neoorigins:add_velocity",
+        "neoorigins:actor_action", "neoorigins:add_block", "neoorigins:add_to_set", "neoorigins:add_velocity",
         "neoorigins:add_xp", "neoorigins:and", "neoorigins:apply_effect",
         "neoorigins:area_of_effect", "neoorigins:block_action_at", "neoorigins:block_target_action",
         "neoorigins:cancel_event", "neoorigins:cast_spell", "neoorigins:cast_iron_spell",
@@ -350,6 +350,7 @@ public final class ActionParser {
         double commandStep = json.has("command_step") ? json.get("command_step").getAsDouble() : 1.0;
         if (commandStep <= 0) commandStep = 1.0; // guard against infinite loops on bad config
         final double finalStep = commandStep;
+        boolean stopAtHit = json.has("stop_at_hit") && json.get("stop_at_hit").getAsBoolean();
         // {@code before_action}: an entity_action run once, up-front, before the
         // ray is cast — deanos spells use it to consume the offhand reagent (the
         // ender pearl in Teleport) regardless of what the ray hits.
@@ -366,80 +367,89 @@ public final class ActionParser {
             Vec3 look = player.getViewVector(1.0F);
             Vec3 to = from.add(look.x * distance, look.y * distance, look.z * distance);
 
-            // Run the along-ray command (if any) before bail-out so it fires
-            // regardless of whether a block / entity is hit. Pack authors who
-            // want hit-gated trails use block_action with execute_command.
-            if (commandAlongRay != null && !commandAlongRay.isEmpty() && player.getServer() != null
-                    && !commandBlocked(commandAlongRay, contextId + " command_along_ray")) {
-                int steps = (int) Math.floor(distance / finalStep);
-                var server = player.getServer();
-                var commands = server.getCommands();
-                // Checked once, not per step: the step position cannot change the parse.
-                com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
-                    player.createCommandSourceStack().withSuppressedOutput().withPermission(2),
-                    commandAlongRay, contextId, "command_along_ray", true);
-                for (int i = 1; i <= steps; i++) {
-                    Vec3 stepPos = from.add(look.x * finalStep * i, look.y * finalStep * i, look.z * finalStep * i);
-                    var src = player.createCommandSourceStack()
-                        .withPosition(stepPos)
-                        .withSuppressedOutput()
-                        .withPermission(2);
-                    try {
-                        commands.performPrefixedCommand(src, commandAlongRay);
-                    } catch (Exception e) {
-                        com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn(
-                            "[CompatB] raycast {} command_along_ray step {} failed: {}",
-                            contextId, i, e.getMessage());
-                        break; // don't repeat the same failure for every remaining step
-                    }
-                }
-            }
+            // Legacy trail commands can change the world before targeting.
+            if (!stopAtHit) runRayTrail(player, from, look, distance, finalStep, commandAlongRay, contextId);
 
+            net.minecraft.world.phys.EntityHitResult entityHit = null;
             if (checkEntity) {
-                // Entity raycast: walk the AABB along the ray and find the
-                // closest LivingEntity hit. Cheap server-side approximation
-                // — vanilla's ProjectileUtil.getHitResultOnViewVector is
-                // expensive and we don't need projectile-level precision.
                 var aabb = player.getBoundingBox().expandTowards(look.scale(distance)).inflate(1.0);
-                var entityHit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                entityHit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
                     player, from, to, aabb,
                     e -> e instanceof net.minecraft.world.entity.LivingEntity && e != player,
                     distance * distance);
-                if (entityHit != null && entityHit.getEntity() instanceof net.minecraft.world.entity.LivingEntity le) {
-                    Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                        new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(le));
-                    try {
-                        bientityAction.execute(player);
-                        runCommandAt(player, commandAtHit, le.position(), contextId);
-                    }
-                    finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
-                    return;
+            }
+            net.minecraft.world.phys.BlockHitResult hit = null;
+            // Keep legacy entity priority. Clipped rays use the nearest enabled hit.
+            if (checkBlock && (stopAtHit || entityHit == null)) {
+                var candidate = player.level().clip(new net.minecraft.world.level.ClipContext(
+                    from, to, blockShape, fluidMode, player));
+                if (candidate.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                        && (entityHit == null || from.distanceToSqr(candidate.getLocation())
+                            <= from.distanceToSqr(entityHit.getLocation()))) {
+                    hit = candidate;
                 }
             }
-
-            if (checkBlock) {
-                var clipCtx = new net.minecraft.world.level.ClipContext(from, to,
-                    blockShape, fluidMode, player);
-                var hit = player.level().clip(clipCtx);
-                if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
-                    BlockPos pos = hit.getBlockPos();
-                    // Publish a synthetic block-event-shaped context so
-                    // execute_command's `~ ~ ~` resolves to the hit block.
-                    Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                        new RaycastBlockContext(pos));
-                    try {
-                        blockAction.execute(player);
-                        // command_at_hit runs at the precise impact point (not the
-                        // block centre) so "tp @s ~ ~ ~" lands exactly where you aimed.
-                        runCommandAt(player, commandAtHit, hit.getLocation(), contextId);
-                    }
-                    finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
-                    return;
-                }
+            if (stopAtHit) {
+                var impact = hit != null ? hit : entityHit;
+                double length = impact == null ? distance : Math.min(distance, from.distanceTo(impact.getLocation()));
+                runRayTrail(player, from, look, length, finalStep, commandAlongRay, contextId);
             }
-
+            if (hit != null) {
+                BlockPos pos = hit.getBlockPos();
+                // Publish a synthetic block-event-shaped context so
+                // execute_command's `~ ~ ~` resolves to the hit block.
+                Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
+                    new RaycastBlockContext(pos, hit.getDirection()));
+                try {
+                    blockAction.execute(player);
+                    // command_at_hit runs at the precise impact point (not the
+                    // block centre) so "tp @s ~ ~ ~" lands exactly where you aimed.
+                    runCommandAt(player, commandAtHit, hit.getLocation(), contextId);
+                }
+                finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
+                return;
+            }
+            if (entityHit != null && entityHit.getEntity() instanceof net.minecraft.world.entity.LivingEntity le) {
+                Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
+                    new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(le));
+                try {
+                    bientityAction.execute(player);
+                    runCommandAt(player, commandAtHit, le.position(), contextId);
+                }
+                finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
+                return;
+            }
             missAction.execute(player);
         };
+    }
+
+    private static void runRayTrail(net.minecraft.server.level.ServerPlayer player, Vec3 from, Vec3 look,
+                                    double distance, double finalStep, String commandAlongRay, String contextId) {
+        if (commandAlongRay != null && !commandAlongRay.isEmpty() && player.getServer() != null
+                && !commandBlocked(commandAlongRay, contextId + " command_along_ray")) {
+            int steps = (int) Math.floor(distance / finalStep);
+            var server = player.getServer();
+            var commands = server.getCommands();
+            // Checked once, not per step: the step position cannot change the parse.
+            com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
+                player.createCommandSourceStack().withSuppressedOutput().withPermission(2),
+                commandAlongRay, contextId, "command_along_ray", true);
+            for (int i = 1; i <= steps; i++) {
+                Vec3 stepPos = from.add(look.x * finalStep * i, look.y * finalStep * i, look.z * finalStep * i);
+                var src = player.createCommandSourceStack()
+                    .withPosition(stepPos)
+                    .withSuppressedOutput()
+                    .withPermission(2);
+                try {
+                    commands.performPrefixedCommand(src, commandAlongRay);
+                } catch (Exception e) {
+                    com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn(
+                        "[CompatB] raycast {} command_along_ray step {} failed: {}",
+                        contextId, i, e.getMessage());
+                    break; // don't repeat the same failure for every remaining step
+                }
+            }
+        }
     }
 
     /**
@@ -508,7 +518,19 @@ public final class ActionParser {
      * the hit block. Defined as a simple record so equality / debug-print
      * are sane without extra ceremony.
      */
-    public record RaycastBlockContext(BlockPos pos) {}
+    public record RaycastBlockContext(BlockPos pos, net.minecraft.core.Direction face) {
+        /** Position-only contexts have no hit face. Keep the original constructor for addons. */
+        public RaycastBlockContext(BlockPos pos) { this(pos, null); }
+    }
+
+    static net.minecraft.core.Direction extractBlockFace(Object ctx) {
+        if (ctx instanceof RaycastBlockContext ray) return ray.face();
+        if (ctx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.ProjectileHitContext projectile
+                && projectile.result() instanceof net.minecraft.world.phys.BlockHitResult hit) {
+            return hit.getDirection();
+        }
+        return null;
+    }
 
     /**
      * Positional context for actions run by a standalone area entity (currently
@@ -850,13 +872,14 @@ public final class ActionParser {
                 // (Fairy verdant_touch: 2).
                 int br = (int) Math.ceil(Math.min(blockRadius, 16.0f));
                 double br2 = (double) blockRadius * blockRadius;
+                var face = extractBlockFace(ctx);
                 boolean sphere = "sphere".equalsIgnoreCase(finalShape);
                 for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
                         center.offset(-br, -br, -br), center.offset(br, br, br))) {
                     if (sphere && pos.distSqr(center) > br2) continue;
                     if (finalBlockCond != null && !finalBlockCond.test(source, pos)) continue;
                     Object prevCtx = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                        new RaycastBlockContext(pos.immutable()));
+                        new RaycastBlockContext(pos.immutable(), face));
                     try {
                         finalBlockAction.execute(source);
                     } finally {

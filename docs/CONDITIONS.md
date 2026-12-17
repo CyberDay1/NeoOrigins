@@ -187,6 +187,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsfluid-block"></a>[`neoorigins:fluid` (block)](conditions/block.md#neooriginsfluid) | [Block conditions](conditions/block.md) |
 | <a id="neooriginslight_level-block"></a>[`neoorigins:light_level` (block)](conditions/block.md#neooriginslight_level) | [Block conditions](conditions/block.md) |
 | <a id="neooriginsexposed_to_sky-block"></a>[`neoorigins:exposed_to_sky` (block)](conditions/block.md#neooriginsexposed_to_sky) | [Block conditions](conditions/block.md) |
+| <a id="neooriginsreplaceable-block"></a>[`neoorigins:replaceable` (block)](conditions/block.md#neooriginsreplaceable) | [Block conditions](conditions/block.md) |
 | <a id="neooriginsmovement_blocking-block"></a>[`neoorigins:movement_blocking` (block)](conditions/block.md#neooriginsmovement_blocking) | [Block conditions](conditions/block.md) |
 | <a id="neooriginsactive_beacon-block"></a>[`neoorigins:active_beacon` (block)](conditions/block.md#neooriginsactive_beacon) | [Block conditions](conditions/block.md) |
 | <a id="neooriginsbonemealable-block"></a>[`neoorigins:bonemealable` (block)](conditions/block.md#neooriginsbonemealable) | [Block conditions](conditions/block.md) |

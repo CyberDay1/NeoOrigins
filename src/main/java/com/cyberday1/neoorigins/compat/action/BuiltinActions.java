@@ -644,6 +644,11 @@ public final class BuiltinActions {
             List.of(new FieldSpec("speed", FormFieldSpec.Kind.NUMBER, false).def(1.0)
                 .doc("Upward impulse magnitude (default 1.0).")));
 
+        define("add_block",
+            (json, ctx) -> blockTargetEntityAction(addBlockAction(json)),
+            List.of(new FieldSpec("block", FormFieldSpec.Kind.STRING, true)
+                .doc("Block to place in the replaceable space against the hit face. Requires a face.")));
+
         // set_block — place a block. Lift-and-shift of parseSetBlock. Block id is
         // the hard requirement (parser no-ops without it). `keep` optional (parser
         // default false). Legacy code-registered Origins block ids are remapped to
@@ -1968,7 +1973,8 @@ public final class BuiltinActions {
                         return;
                     }
                     Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                        new ActionParser.RaycastBlockContext(base.offset(x, y, z)));
+                        new ActionParser.RaycastBlockContext(base.offset(x, y, z),
+                            ActionParser.extractBlockFace(com.cyberday1.neoorigins.service.ActionContextHolder.get())));
                     try {
                         inner.execute(player);
                     } finally {
@@ -2285,7 +2291,7 @@ public final class BuiltinActions {
             },
             List.of(new FieldSpec("action", FormFieldSpec.Kind.REF, false)
                 .ref("#")
-                .doc("Inner block-target verb to run on the resolved context block (strip/till/path/grow/set_block/transform_block).")));
+                .doc("Inner block-target verb to run on the resolved context block (strip/till/path/grow/set_block/add_block/transform_block).")));
 
         // kubejs_callback — invoke a KubeJS-registered callback by `id`. Lift-and-
         // shift of parseKubeJSCallback. `id` is the hard requirement; a missing id
@@ -2863,6 +2869,8 @@ public final class BuiltinActions {
                     .doc("Optional command run at each step along the ray (fires regardless of hit)."),
                 new FieldSpec("command_step", FormFieldSpec.Kind.NUMBER, false).def(1.0).range(0.0, null)
                     .doc("Block increment between command_along_ray executions (default 1)."),
+                new FieldSpec("stop_at_hit", FormFieldSpec.Kind.BOOLEAN, false).def(false)
+                    .doc("Limit trail steps and targeting to the nearest enabled hit. A miss uses the full distance."),
                 new FieldSpec("command_at_hit", FormFieldSpec.Kind.STRING, false)
                     .doc("Optional command run at the precise impact point when the ray hits a block or entity.")));
 
@@ -3630,6 +3638,20 @@ public final class BuiltinActions {
                 com.cyberday1.neoorigins.service.ActionContextHolder.get(), actorLevel);
             if (bt == null) return;
             verb.execute(bt.level(), bt.pos(), actor);
+        };
+    }
+
+    static BlockTargetAction addBlockAction(com.google.gson.JsonObject json) {
+        var block = resolveSetBlock(json, "add_block");
+        return (level, pos, actor) -> {
+            var face = ActionParser.extractBlockFace(com.cyberday1.neoorigins.service.ActionContextHolder.get());
+            if (actor == null || face == null) return;
+            if (block == null) return;
+            var destination = pos.relative(face);
+            if (level.getBlockState(destination).canBeReplaced()) {
+                com.cyberday1.neoorigins.service.BlockPlacementGuard.place(actor, level, destination,
+                    block.defaultBlockState(), face, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
         };
     }
 

@@ -4,10 +4,10 @@ import com.google.gson.JsonObject;
 
 /**
  * Parses a block-targeted action JSON into a {@link BlockTargetAction} — the
- * block-side sibling of {@link TargetActionParser}. It handles the six
- * block-target verbs whose effect is a state swap / growth at a single
+ * block-side sibling of {@link TargetActionParser}. It handles the
+ * block-target verbs that act at or against a single
  * {@link net.minecraft.core.BlockPos}: {@code strip}, {@code till}, {@code path},
- * {@code grow}, {@code set_block}, and the generic {@code transform_block}.
+ * {@code grow}, {@code set_block}, {@code add_block}, and the generic {@code transform_block}.
  *
  * <p>Returns {@code null} for any verb that is not a block-target verb. The
  * caller ({@code block_target_action} in {@link BuiltinActions}) then no-ops for
@@ -62,6 +62,7 @@ public final class BlockTargetActionParser {
             // form was registered, so a `block_action` of set_block — Beholder
             // Origin carving a clicked sculk block to air — fell through to
             // null and silently no-opped.
+            case "neoorigins:add_block" -> BuiltinActions.addBlockAction(json);
             case "neoorigins:set_block" -> {
                 final net.minecraft.world.level.block.Block block =
                     BuiltinActions.resolveBlockOrNull(json.has("block") ? json.get("block").getAsString() : null, "set_block.block");

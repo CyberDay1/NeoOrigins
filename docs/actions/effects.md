@@ -771,6 +771,20 @@ Use `rolls: N` to repeat the pick (with replacement); same item type can win mul
 
 ---
 
+## `neoorigins:add_block`
+
+Places a block against the face hit by a [raycast](targeted.md#neooriginsraycast) or projectile. A top hit places above the target, a side hit places beside it, and a bottom hit places below it. The destination must be replaceable and pass the normal block protection checks. Without a hit face the action does nothing. Use [`set_block`](#neooriginsset_block) to change the target itself.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `block` | string | yes | — | Block ID to place in its default state |
+
+```json
+{ "type": "origins:add_block", "block": "minecraft:glass" }
+```
+
+---
+
 ## `neoorigins:set_block`
 
 Replaces a block with the given block's default state. When the action runs inside a block context — a `block_use` or bonemeal interaction, a projectile or raycast block hit, or a `block_action_at` / `offset` wrapper — it replaces the block that context resolved to. With no block context active it falls back to the block at the target's feet (their `blockPosition`). Inside `target_action` on a non-player mob it places at the mob's block, checked against the actor's build rights.
