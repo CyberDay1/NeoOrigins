@@ -30,8 +30,8 @@ public final class MermodTailBridge {
                     .getConstructor(Identifier.class, int.class, int.class, boolean.class,
                         int.class, boolean.class, int.class, boolean.class, boolean.class);
             }
-            Object result = constructor.newInstance(style.texture(), style.model(), style.tailColor(),
-                style.hasBra(), style.braColor(), style.hasGradient(), style.gradientColor(),
+            Object result = constructor.newInstance(style.texture(), style.model(), style.tailArgb(),
+                style.hasBra(), style.braArgb(), style.hasGradient(), style.gradientArgb(),
                 style.hasGlint(), style.permanent());
             if (STYLES.size() >= 128) STYLES.clear();
             STYLES.put(tag, result);

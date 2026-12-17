@@ -7,6 +7,7 @@ import com.cyberday1.neoorigins.attachment.EntityAttachments;
 import com.cyberday1.neoorigins.attachment.MobOriginData;
 import com.cyberday1.neoorigins.data.MobOriginDataManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
+import com.cyberday1.neoorigins.network.payload.SyncMobOriginPayload;
 import com.cyberday1.neoorigins.service.MobOriginService;
 import com.cyberday1.neoorigins.service.MobOriginSpawnEggService;
 import net.minecraft.core.BlockPos;
@@ -23,7 +24,11 @@ import net.minecraft.world.item.component.TypedEntityData;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.level.LightLayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -47,6 +52,19 @@ import java.util.Optional;
 public final class MobOriginEventHandler {
 
     private MobOriginEventHandler() {}
+
+    /** Spawn-time broadcasts miss late observers and mobs restored from disk. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (!(event.getEntity() instanceof ServerPlayer observer)
+                || !(event.getTarget() instanceof LivingEntity mob) || mob instanceof Player) return;
+        var type = EntityAttachments.mobOriginData();
+        if (!mob.hasData(type)) return;
+        var origin = mob.getData(type).getOriginId();
+        if (origin.isPresent()) {
+            PacketDistributor.sendToPlayer(observer, new SyncMobOriginPayload(mob.getId(), origin));
+        }
+    }
 
     /**
      * Global power sets (apoli:global port) for mobs. Independent

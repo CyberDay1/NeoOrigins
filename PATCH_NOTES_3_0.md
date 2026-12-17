@@ -6,7 +6,9 @@
 
 ### Players
 
-- **Mermod tails.** A compatible Mermod client can show a tail granted by `mermod:tail_style`. The equipped necklace keeps priority. [Setup and checks](docs/COMPATIBILITY.md#mermod-tail-styles)
+- **Mermod tails.** A compatible Mermod client can show a tail granted by `mermod:tail_style`. RGB colors now render at full opacity. The equipped necklace keeps priority. [Setup and checks](docs/COMPATIBILITY.md#mermod-tail-styles)
+
+- **Jade mob origins.** Jade shows assigned mob origins when you enter tracking range. Older Jade builds on 26.1.x and 26.2 can use the current loot tables for shears detection. [Tested versions](docs/COMPATIBILITY.md#jade-mob-origins)
 
 - **Link conditional resource bars.** Open **Edit HUD**, select the bottom bar, choose **Link**, then select the bar that should sit above it. Hidden bars leave no gap. Existing layouts stay independent until linked. [Moving and unlinking stacks](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
 - **Shadow Orb powers keep their own anchors.** Revoking Darkness Mage leaves Umbral's orbs in place. Each power tracks its own limit and dimension. The first active orb power to read an old list adopts it. [Save migration](docs/powers/active.md#neooriginsshadow_orb)
@@ -33,7 +35,7 @@
 - **Check addon version ranges.** The API checks use 2.2.48 as a baseline on each Minecraft line. An addon with an exclusive upper bound of 3.0.0 still needs an updated dependency declaration. [Addon checklist](docs/JAVA_API.md#moving-a-2x-addon-to-30)
 - **Valkyrie is optional.** Mythic Origins defines flight and its airborne slam separately. An [override generator](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) lets servers require Divine Wings for the slam without changing other jump powers.
 - **Starting equipment keeps custom names from older packs.** The [equipment power](docs/powers/items.md#neooriginsstarting_equipment) accepts component objects alongside the existing SNBT strings. This restores the sword name from Origins: Backgrounds.
-- **Check addon jars before upgrading.** The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks version ranges and [recommends a folder](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) for each recognized addon. It leaves all jars untouched. See the [Classes Ex counter workaround](docs/COMPATIBILITY.md#classes-ex-gladiator-counter) for a separate pack error.
+- **Check addon jars before upgrading.** The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks version ranges and [recommends a folder](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) for each recognized addon. It leaves all jars untouched. The scanner identifies the [Classes Ex 1.0.1 counter](docs/COMPATIBILITY.md#classes-ex-gladiator-counter) that 3.0.1 repairs automatically in memory. Existing overrides still take priority when loaded last.
 
 ### Reloads and gameplay
 

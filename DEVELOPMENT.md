@@ -41,6 +41,14 @@ The old classes are used to compile the addon. Only the current mod runs on the 
 
 To test a prospective version locally while `gradle.properties` still says 2.2.48, add `-Pmod_version=3.0.1` to the regular addon smoke command. Check the version printed by NeoForge. The bundled fixture declares `[2.2.38,)`. To test a specific third-party range, use the addon's own metadata in a test copy. An upper bound of `[2.0.0,3.0.0)` stops startup before the addon can register anything.
 
+## Compatibility checks with optional mods
+
+Use a disposable world and copies of the original addons. Run the normal API smoke test separately with the optional mods absent.
+
+- **Mermod 3.3.2 on 1.21.1** — Start without a necklace or another source of the power. Use `/power grant @s mermod:fabulous_fins`. Check the model in third person on land and with the camera underwater. Verify that the fins themselves are visible. Use `/power revoke @s mermod:fabulous_fins` in water and check that the legs return. Regrant, equip a necklace with a different style and remove it. Check a second player's view when testing multiplayer.
+- **Classes Ex 1.0.1** — Test the [Gladiator counter](docs/COMPATIBILITY.md#classes-ex-gladiator-counter) without a repair pack. Confirm the counter advances before and after `/reload`. Repeat with a higher-priority definition that has a different maximum. That value should survive and the repair line should disappear.
+- **Jade** — Assign a [mob origin](docs/MOB_ORIGINS.md) before entering tracking range, check the tooltip, then apply and clear it while watching the same mob. For shears detection on 26.x, give a normally non-shearable block a shears-only drop in a test datapack. Use the shears condition from that lane's vanilla short grass loot table. Verify Jade lists the test block on startup and after `/reload`. Older Jade collectors skip blocks that their built-in tool rules already handle.
+
 ## Gameplay benchmarks against 2.2.48
 
 Run `python gradle/benchmark.py --offline` from a checkout with cached dependencies.

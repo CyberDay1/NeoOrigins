@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.tools;
 
+import com.cyberday1.neoorigins.compat.ClassesExCounter;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 
@@ -61,6 +62,14 @@ record AddonContent(Set<String> ids, List<String> warnings, Set<String> integrat
                     warnings.add(path + " uses the Apoli original table, check for a matching replace_loot_table power");
                 }
                 continue;
+            }
+            if (ClassesExCounter.ARCHIVE_PATH.equals(path)) {
+                String corrected = ClassesExCounter.repair(text);
+                if (corrected != null) {
+                    warnings.add(path + " missing comma in Classes Ex 1.0.1. NeoOrigins 3.0.1 repairs it in memory."
+                        + " Older releases need a corrected addon or higher-priority datapack.");
+                    text = corrected;
+                }
             }
             try {
                 JsonElement parsed = JsonParser.parseString(text);
