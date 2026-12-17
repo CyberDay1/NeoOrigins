@@ -120,6 +120,7 @@ public final class OriginsMultipleExpander {
     private static List<ResourceLocation> flatten(ResourceLocation id, String legacyPath, JsonObject src,
             Map<ResourceLocation, JsonObject> leaves, Map<ResourceLocation, ResourceLocation> parents) {
         boolean routeB = parents != null;
+        boolean legacyContainer = routeB && !"neoorigins:multiple".equals(OriginsFormatDetector.getType(src));
         boolean hidden = readHiddenFlag(src);
         List<ResourceLocation> ids = routeB ? List.of() : new ArrayList<>();
         if (!routeB) MULTIPLE_DISPLAY_MAP.put(id, buildDisplay(id, legacyPath, src));
@@ -139,7 +140,8 @@ public final class OriginsMultipleExpander {
                 parents.put(childId, id);
                 CompatAttachments.registerLegacySyntheticId(id.getNamespace() + ":" + childPath, childId.toString());
             }
-            boolean nested = isMultipleType(OriginsFormatDetector.getType(child));
+            String childType = OriginsFormatDetector.getType(child);
+            boolean nested = isMultipleType(childType);
             // Preserve the two historical scopes for *:* references. Route A resolves
             // a subtree at its outer container, Route B resolves at the immediate parent.
             if (!routeB || !nested) child = resolveSelfReferences(child, id);
@@ -154,6 +156,18 @@ public final class OriginsMultipleExpander {
                     CompatTranslationLog.fail(childId, "nested origins:multiple expansion error: " + reason);
                 }
             } else {
+                // Legacy multiple powers often use resources as private counters.
+                // Suppress only the implicit bar, keeping the power and its value accessible.
+                if (legacyContainer && childType.endsWith(":resource")
+                        && !child.has("hud_render") && !child.has("hidden")) {
+                    String type = OriginsFormatDetector.canonicalPowerType(childType);
+                    if ("origins:resource".equals(type) || "apace:resource".equals(type)) {
+                        child = child.deepCopy();
+                        JsonObject hud = new JsonObject();
+                        hud.addProperty("should_render", false);
+                        child.add("hud_render", hud);
+                    }
+                }
                 leaves.put(childId, child);
                 if (!routeB) ids.add(childId);
             }
@@ -235,6 +249,42 @@ public final class OriginsMultipleExpander {
         display.addProperty("auto_name", "power." + id.getNamespace() + "." + legacyPath + ".name");
         display.addProperty("auto_description", "power." + id.getNamespace() + "." + legacyPath + ".description");
         return display;
+    }
+
+    /**
+     * Resolve legacy {@code *:path} in the freshly parsed power, before either
+     * loader expands it. Keep {@code *:*} and {@code *:*_child} for flatten(),
+     * which knows the correct parent even inside nested multiple powers.
+     */
+    public static void resolveRelativePowerIds(JsonObject power, String namespace) {
+        String type = OriginsFormatDetector.canonicalPowerType(OriginsFormatDetector.getType(power));
+        if (type.startsWith("origins:") || type.startsWith("apace:")) {
+            resolveRelativeFields(power, namespace);
+        }
+    }
+
+    private static void resolveRelativeFields(JsonElement node, String namespace) {
+        if (node.isJsonArray()) {
+            for (var child : node.getAsJsonArray()) resolveRelativeFields(child, namespace);
+        } else if (node.isJsonObject()) {
+            var object = node.getAsJsonObject();
+            for (var entry : object.entrySet()) {
+                var value = entry.getValue();
+                if (value.isJsonObject() || value.isJsonArray()) {
+                    resolveRelativeFields(value, namespace);
+                } else if (("power".equals(entry.getKey()) || "resource".equals(entry.getKey()))
+                        && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                    String ref = value.getAsString();
+                    if (!ref.startsWith("*:") || ref.length() <= 2 || ref.charAt(2) == '*') continue;
+                    String type = OriginsFormatDetector.canonicalPowerType(OriginsFormatDetector.getType(object));
+                    // Untyped modifiers may also read a resource. Leave addon payloads alone.
+                    if (!type.startsWith("origins:") && !type.startsWith("apace:")
+                            && !(type.isEmpty() && object.has("operation") && "resource".equals(entry.getKey()))) continue;
+                    var resolved = ResourceLocation.tryParse(namespace + ref.substring(1));
+                    if (resolved != null) entry.setValue(new com.google.gson.JsonPrimitive(resolved.toString()));
+                }
+            }
+        }
     }
 
     /**

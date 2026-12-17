@@ -212,6 +212,16 @@ The importer recognizes both `name` and `value` for the virtual entry. Each roll
 - A standalone table with `apoli:replaced_loot_table` needs a matching power. The Backgrounds fishing and butcher tables do not grant themselves. Check the holder's powers before assuming a scanner warning means loot should double.
 - Test the base drop, grant the power, repeat after `/reload`, then revoke it and confirm the original behavior returns.
 
+### Resource bars in legacy multiple powers
+
+Inside an Origins or Apoli `multiple` power, a `resource` child with no `hud_render` or `hidden` setting acts as an internal counter. Actions and conditions can still read and change it. This keeps timers, jump counts and other bookkeeping off the HUD. Standalone resources, native NeoOrigins resources and cooldown visibility keep their previous defaults.
+
+To display a nested resource, add `"hud_render": {"should_render": true}` to that child. If you want the previous automatic visibility rules, set `"hidden": false` on the child and leave out `hud_render`. A hidden parent or a boolean counter from 0 to 1 still suppresses the bar.
+
+Legacy action and condition fields named `power` or `resource` can use `*:path` for the file's namespace. For example, in a power from `example`, `*:fox/timer` resolves to `example:fox/timer`. The existing `*:*_timer` syntax refers to a child of the current multiple power. Explicit namespaces keep their meaning.
+
+**[ThDilos Fox Origin v5.1.0](https://github.com/ThDilos/ThDilos.Fox.Origin/releases/tag/V5.1.0) has partial support.** We tested the 1.21.1 ZIP on Minecraft 1.21.1 through 26.2 and the 26.3 ZIP on 26.3 and 26.4. Fox can be selected after initial load and after a reload. The two resource bars for magnet icons and hunt hits remain available. Ability cooldowns can appear separately. The settings function, advancement tree and some conditions still report compatibility errors. The older ZIP also uses overlay sprites that the importer cannot display.
+
 ### Imported power IDs
 
 Keep the original namespace and folder. For a power named `oldpack:leap`,
@@ -604,7 +614,7 @@ Minecraft version.
 
 | Mod | Mod id | What it adds |
 |---|---|---|
-| **JEI** | `jei` | Adds an information panel for the Orb of Origin item. |
+| **JEI** | `jei` | Adds an information panel for the Orb of Origin item. On NeoForge 26.2.0.81, JEI 30.11.0.68 logged a missing `ContainerScreenEvent$Render$Foreground` while registering its GUI plugin. The client continued to run. |
 | **REI** | `roughlyenoughitems` | Adds the Orb of Origin to the item list. |
 | **EMI** | `emi` | Adds an information panel for the Orb of Origin item (the same copy as the JEI panel). **1.21.1 only**: the 26.1, 26.2, 26.3 and 26.4 builds contain no EMI plugin. |
 
@@ -640,7 +650,7 @@ With Jade enabled, look at a mob with an assigned origin. The tooltip shows `Ori
 
 Use a Jade build for your Minecraft version in `mods/`. On 26.1.x and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
 
-On Minecraft 26.4 we tested Jade 26.4.1. The 26.3.5 jar references an obsolete permission field and can stop a 26.4 server from starting.
+For Minecraft 26.4 with NeoForge 26.4.0.9-beta, use Jade 26.4.2. We verified client startup and dedicated server reload with that build. Jade 26.4.1 passed a server check but crashed on the client while loading `CustomizeGuiOverlayEvent$BossEventProgress`. The 26.3.5 jar references an obsolete permission field and can stop a 26.4 server from starting.
 
 ---
 

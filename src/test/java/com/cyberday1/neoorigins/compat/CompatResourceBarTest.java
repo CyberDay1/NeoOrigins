@@ -8,7 +8,10 @@ import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+
+import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,6 +68,7 @@ class CompatResourceBarTest {
         toggles.close();
         packets.close();
         CompatAttachments.clearResourceMeta();
+        CompatAttachments.clearLegacySyntheticIds();
         ResourceBarVisibility.reset();
     }
 
@@ -72,6 +78,40 @@ class CompatResourceBarTest {
         ServerPlayer sp = PlayerLifecycle.realPlayerHolding(id);
         cfg.onGranted().accept(sp);
         return CompatAttachments.fullSyncEntries(sp).get(id);
+    }
+
+    @Test
+    void legacyMultipleCountersStayUsableWithoutAddingImplicitBars() {
+        var parent = ResourceLocation.parse("test:fox");
+        var source = JsonParser.parseString("""
+            {"type":"origins:multiple",
+             "timer":{"type":"origins:resource","max":1200,"start_value":37},
+             "nested":{"type":"apoli:multiple","counter":{"type":"apoli:resource","max":10}},
+             "icons":{"type":"origins:resource","max":7,"hud_render":{"bar_index":15}},
+             "shown":{"type":"origins:resource","max":10,"hidden":false},
+             "native":{"type":"neoorigins:resource","max":10}}
+            """).getAsJsonObject();
+        var leaves = new HashMap<ResourceLocation, JsonObject>();
+        OriginsMultipleExpander.expandForCompat(parent, source, leaves, new HashMap<>());
+
+        String timer = "test:fox_timer";
+        var cfg = CompatCooldownBarTest.compile(timer, leaves.get(ResourceLocation.parse(timer)).toString());
+        ServerPlayer player = PlayerLifecycle.realPlayerHolding(timer);
+        cfg.onGranted().accept(player);
+        assertEquals(37, player.getData(CompatAttachments.resourceState()).get("test:fox/timer", -1));
+        assertFalse(CompatAttachments.fullSyncEntries(player).containsKey(timer));
+        assertFalse(source.getAsJsonObject("timer").has("hud_render"));
+        assertFalse(leaves.get(ResourceLocation.parse(timer)).has("hidden"));
+        String counter = "test:fox_nested_counter";
+        assertNull(grantAndSync(counter, leaves.get(ResourceLocation.parse(counter)).toString()));
+        for (String id : new String[]{"test:fox_icons", "test:fox_shown"}) {
+            assertNotNull(grantAndSync(id, leaves.get(ResourceLocation.parse(id)).toString()), id);
+        }
+        assertFalse(leaves.get(ResourceLocation.parse("test:fox_native")).has("hud_render"));
+
+        source.addProperty("type", "neoorigins:multiple");
+        OriginsMultipleExpander.expandForCompat(parent, source, leaves, new HashMap<>());
+        assertFalse(leaves.get(ResourceLocation.parse(timer)).has("hud_render"));
     }
 
     private static boolean drawnFullAfterSpend(String key, com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry e) {

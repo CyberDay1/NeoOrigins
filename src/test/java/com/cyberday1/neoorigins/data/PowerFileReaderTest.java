@@ -258,4 +258,34 @@ class PowerFileReaderTest {
             assertTrue(result.containsKey(ResourceLocation.parse("pack:b")));
         }
     }
+
+    @Test
+    void legacyPowerAndResourceReferencesUseThePackNamespaceInBothReaders() {
+        ResourceManager resources = mock(ResourceManager.class);
+        String power = """
+            {"type":"apoli:multiple","trigger":{"type":"origins:active_self","entity_action":{
+              "type":"origins:and","actions":[
+                {"type":"origins:revoke_power","power":"*:optional/sit"},
+                {"type":"apoli:change_resource","resource":"*:fox/timer"},
+                {"type":"origins:trigger_cooldown","power":"*:*_timer"},
+                {"type":"origins:execute_command","command":"say *:fox/timer"},
+                {"type":"addon:custom","power":"*:literal"},
+                {"type":"origins:grant_power","power":"other:explicit"}]}},
+              "bonus":{"type":"origins:modifier","modifier":{"operation":"addition","resource":"*:bonus"}}}
+            """;
+        var file = new Resource(mock(PackResources.class),
+            () -> new ByteArrayInputStream(power.getBytes(StandardCharsets.UTF_8)));
+        when(resources.listResources(eq("powers"), any())).thenReturn(Map.of(ResourceLocation.parse("pack:powers/fox.json"), file));
+        for (var reader : PowerFileReader.values()) {
+            var root = reader.read(resources).get(ResourceLocation.parse("pack:fox")).getAsJsonObject();
+            var actions = root.getAsJsonObject("trigger").getAsJsonObject("entity_action").getAsJsonArray("actions");
+            assertEquals("pack:optional/sit", actions.get(0).getAsJsonObject().get("power").getAsString());
+            assertEquals("pack:fox/timer", actions.get(1).getAsJsonObject().get("resource").getAsString());
+            assertEquals("*:*_timer", actions.get(2).getAsJsonObject().get("power").getAsString());
+            assertEquals("say *:fox/timer", actions.get(3).getAsJsonObject().get("command").getAsString());
+            assertEquals("*:literal", actions.get(4).getAsJsonObject().get("power").getAsString());
+            assertEquals("other:explicit", actions.get(5).getAsJsonObject().get("power").getAsString());
+            assertEquals("pack:bonus", root.getAsJsonObject("bonus").getAsJsonObject("modifier").get("resource").getAsString());
+        }
+    }
 }
