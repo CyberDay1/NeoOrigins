@@ -249,7 +249,7 @@ public final class PowersTab implements CreatorTab {
         }
 
         g.text(font, "Power " + (sel + 1) + " / " + ps.size(),
-            x + 140, y + 6, CreatorStyle.TEXT_DIM, false);
+            x + LABEL_DX + 190, y + 6, CreatorStyle.TEXT_DIM, false);
         PowerDraft p = current();
         int idY = y + HDR_H * 2 + 8;
         if (p != null && p.powerId != null) {

@@ -22,7 +22,7 @@ import java.util.List;
 public class MobOriginCreatorScreen extends Screen implements CreatorHost {
 
     private static final int TITLE_Y = 12, TAB_STRIP_Y = 28, TAB_H = 18;
-    private static final int CONTENT_TOP_GAP = 8, HELP_H = 14, BOTTOM_BAR = 34;
+    private static final int CONTENT_TOP_GAP = 8, HELP_H = 14, BOTTOM_BAR = 48;
 
     private final Screen parent;
     private MobOriginDraft draft;
@@ -66,6 +66,17 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     @Override
     public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay overlay) {
         escape.track(overlay);
+    }
+
+    private void pushActiveTab() {
+        if (!confirm.isOpen()) tabs.get(activeTab).pushToDraft();
+    }
+
+    @Override
+    protected void repositionElements() {
+        // A resize rebuilds the widgets from the draft, including unfinished JSON.
+        pushActiveTab();
+        super.repositionElements();
     }
 
     @Override
@@ -254,7 +265,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public void onClose() {
-        if (!confirm.isOpen()) tabs.get(activeTab).pushToDraft();
+        pushActiveTab();
         Minecraft.getInstance().gui.setScreen(parent);
     }
 }
