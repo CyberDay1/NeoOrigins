@@ -18,6 +18,17 @@ def percentile(xs, p):
     return sorted(xs)[math.ceil(p * len(xs)) - 1]
 
 
+def reload_groups(data):
+    # Older captures have only the initial sweep. Never pool the two 100-file samples.
+    groups = [(100, False), (1000, False), (5000, False)]
+    if any(r.get("afterLarge", False) for r in data["reloads"]):
+        groups.append((100, True))
+    if [(r["files"], r.get("afterLarge", False), r["iteration"]) for r in data["reloads"]] != [
+            (size, late, i) for size, late in groups for i in range(4)]:
+        raise ValueError("incomplete reload series")
+    return groups
+
+
 def metrics(data):
     results = {}
     for load in data["ticks"]:
@@ -40,12 +51,12 @@ def metrics(data):
             results[label, "cpuUsPerPlayerTick"] = mean(cpu) / players / 1000 if median(cpu) > 0 else None
             results[label, "modelPayloadBytes"] = load["payloadBytes"]
             results[label, "checksPerTick"] = mean(s["conditions"] for s in samples)
-    for size in (100, 1000, 5000):
-        series = [r for r in data["reloads"] if r["files"] == size and r["iteration"] > 0]
-        if len(series) != 3:
-            raise ValueError(f"incomplete reloads at {size}")
-        results[str(size), "reloadMedianMs"] = median(r["ns"] for r in series) / 1e6
-        results[str(size), "heapAfterGcMiB"] = median(r["heapBytes"] for r in series) / 2**20
+    for size, late in reload_groups(data):
+        series = [r for r in data["reloads"] if r["files"] == size
+                  and r.get("afterLarge", False) == late and r["iteration"] > 0]
+        label = "100-after-5000" if late else str(size)
+        results[label, "reloadMedianMs"] = median(r["ns"] for r in series) / 1e6
+        results[label, "heapAfterGcMiB"] = median(r["heapBytes"] for r in series) / 2**20
     for name, times in data["lifecycle"].items():
         results[name, "medianUs"] = median(times) / 1e3
         results[name, "p95Us"] = percentile(times, .95) / 1e3
@@ -65,9 +76,7 @@ def validate(data):
             count = ((load["players"] + 9 - tick % 10) // 10) * load["powers"]
             if sample["actions"] != count or sample["conditions"] != 5 * count:
                 raise ValueError("unequal work in tick sample")
-    if [(x["files"], x["iteration"]) for x in data["reloads"]] != [
-            (size, i) for size in (100, 1000, 5000) for i in range(4)]:
-        raise ValueError("incomplete reload series")
+    reload_groups(data)
     for operation in ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook"):
         if len(data["lifecycle"][operation]) != 50:
             raise ValueError(f"incomplete {operation} samples")
@@ -91,9 +100,11 @@ def compare(directory):
         length = validate(a)
         if validate(b) != length:
             raise ValueError("sample count changed between arms")
-        current = a["baseline"], a["java"], a["warmup"], length, a.get("ownership", "grant")
+        if reload_groups(a) != reload_groups(b):
+            raise ValueError("mismatched reload schedules")
+        current = a["baseline"], a["java"], a["warmup"], length, a.get("ownership", "grant"), reload_groups(a)
         if pairs and current != identity:
-            raise ValueError("different baseline, JVM or tick count between pairs")
+            raise ValueError("different baseline, JVM, ownership, tick count or reload schedule between pairs")
         identity = current
         pairs.append((metrics(a), metrics(b)))
     if not pairs:
@@ -120,7 +131,8 @@ def run(args):
     def git(*options):
         return subprocess.check_output(["git", *options], cwd=ROOT, text=True).strip()
     metadata = {"commit": git("rev-parse", "HEAD"), "status": git("status", "--porcelain"),
-                "pairs": args.pairs, "ticks": args.ticks, "ownership": args.ownership}
+                "pairs": args.pairs, "ticks": args.ticks, "ownership": args.ownership,
+                "repeatSmall": args.repeat_small}
     (output / "checkout.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
     wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
     for i in range(args.pairs):
@@ -131,6 +143,8 @@ def run(args):
             print(f"Running {filename} in {output}", flush=True)
             cmd = [str(wrapper), "--console=plain", f"-Pgameplay={mode}", f"-PbenchTicks={args.ticks}",
                    f"-PbenchOwnership={args.ownership}", "runApiSmoke"]
+            if args.repeat_small:
+                cmd.append("-PbenchRepeatSmall=true")
             if args.offline:
                 cmd.append("--offline")
             with (output / (filename + ".log")).open("wb") as log:
@@ -144,6 +158,8 @@ if __name__ == "__main__":
     parser.add_argument("--ownership", choices=("grant", "origin"), default="grant")
     parser.add_argument("--pairs", type=int, default=2)
     parser.add_argument("--ticks", type=int, default=200)
+    parser.add_argument("--repeat-small", action="store_true",
+                        help="repeat the 100-file pack after 5000 and report it separately")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--summarize", type=Path)
     opts = parser.parse_args()
