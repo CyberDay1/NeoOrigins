@@ -148,6 +148,10 @@ class LegacyEffectsTest {
             assertEquals(style, MermodTailStyle.decode(tag));
             assertTrue(style.permanent());
             assertEquals(143, style.tailColor());
+            assertEquals(0xff00008f, style.tailArgb());
+            assertEquals(0xff00000d, style.braArgb());
+            assertEquals(0xff000025, style.gradientArgb());
+            assertEquals(0xffffffff, MermodTailStyle.parse(json("{}")).tailArgb());
             assertThrows(IllegalArgumentException.class, () -> MermodTailStyle.decode("mermod_tail:bogus"));
         } finally {
             ClientPlayerPowers.remove(uuid);

@@ -7,12 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Optional;
 
-/**
- * S→C: tells clients tracking entity {@code entityId} which mob origin it
- * carries (or none). Sent on spawn-time assignment and on clear. Phase 2
- * stores it in a client cache for future client-visible rendering; no
- * rendering consumes it yet.
- */
+/** Server-to-client mob origin for Jade. Sent on assignment, first tracking and clear. */
 public record SyncMobOriginPayload(int entityId, Optional<ResourceLocation> originId)
         implements CustomPacketPayload {
 

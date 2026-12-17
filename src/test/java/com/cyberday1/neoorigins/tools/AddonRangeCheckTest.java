@@ -189,6 +189,29 @@ class AddonRangeCheckTest {
     }
 
     @Test
+    void classesExAdviceIsSpecificAndLeavesTheJarAlone() throws Exception {
+        String path = "data/origins_classes_ex/origins/powers/kill_count_two.json";
+        String broken = """
+            {
+              "type": "neoorigins:variable",
+              "start": 0,
+              "min": 0,
+              "max": 1000
+              "hidden": true
+            }""";
+        var file = jar(path, broken);
+        byte[] original = Files.readAllBytes(file);
+        var content = AddonRangeCheck.scan(file, "3.0.1", new HashMap<>()).content();
+        assertTrue(content.ids().contains("origins_classes_ex:kill_count_two"));
+        assertTrue(content.warnings().getFirst().contains("3.0.1 repairs it in memory"));
+        assertArrayEquals(original, Files.readAllBytes(file));
+        var changed = AddonRangeCheck.scan(jar(path, broken.replace("1000", "42")), "3.0.1", new HashMap<>());
+        assertTrue(changed.content().warnings().getFirst().contains("unreadable power JSON"));
+        var fixed = AddonRangeCheck.scan(jar(path, broken.replace("1000", "42,")), "3.0.1", new HashMap<>());
+        assertTrue(fixed.content().warnings().isEmpty());
+    }
+
+    @Test
     void malformedPowersAreReviewedAndCodeStillStaysInMods() throws Exception {
         assertEquals(AddonPlacement.REVIEW, placement(jar(POWER, "{")).label());
         assertEquals(AddonPlacement.REVIEW, placement(jar(POWER, "{}")).label());

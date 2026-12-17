@@ -28,6 +28,11 @@ public record MermodTailStyle(ResourceLocation texture, int model, int tailColor
         return json.has(field) && json.get(field).getAsBoolean();
     }
 
+    // The capability carries legacy RGB. Mermod renders ARGB, where zero alpha hides the model.
+    public int tailArgb() { return 0xff000000 | tailColor; }
+    public int braArgb() { return 0xff000000 | braColor; }
+    public int gradientArgb() { return 0xff000000 | gradientColor; }
+
     String tag() {
         int flags = (hasBra ? 1 : 0) | (hasGradient ? 2 : 0) | (hasGlint ? 4 : 0) | (permanent ? 8 : 0);
         return PREFIX + texture + "|" + model + "|" + tailColor + "|" + braColor + "|" + gradientColor + "|" + flags;

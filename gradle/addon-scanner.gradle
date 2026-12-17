@@ -5,6 +5,9 @@ def scannerLibs = configurations.testRuntimeClasspath.filter { f ->
 def scannerJar = tasks.register('addonScannerJar', Jar) {
     archiveFileName = 'NeoOrigins-Addon-Scanner.jar'
     destinationDirectory = layout.buildDirectory.dir('addon-scanner')
+    from(sourceSets.main.output.classesDirs) {
+        include 'com/cyberday1/neoorigins/compat/ClassesExCounter.class'
+    }
     from(sourceSets.test.output.classesDirs) {
         include 'com/cyberday1/neoorigins/tools/AddonRangeCheck.class'
         include 'com/cyberday1/neoorigins/tools/AddonRangeCheck$*.class'

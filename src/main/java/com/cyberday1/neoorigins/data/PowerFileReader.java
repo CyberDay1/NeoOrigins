@@ -1,13 +1,16 @@
 package com.cyberday1.neoorigins.data;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.compat.ClassesExCounter;
 import com.cyberday1.neoorigins.compat.CompatTranslationLog;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -218,10 +221,31 @@ public enum PowerFileReader {
             && !body.getAsJsonObject().has("powers");
     }
 
+    private static final ResourceLocation CLASSES_EX_COUNTER =
+        ResourceLocation.fromNamespaceAndPath(ClassesExCounter.NAMESPACE, ClassesExCounter.PATH);
+
+    private static JsonElement readCounter(Resource resource, Batch batch) throws IOException {
+        // Peek at a bounded prefix of this one file. Preserve custom readers and pack priority.
+        try (var reader = resource.openAsReader()) {
+            reader.mark(ClassesExCounter.LIMIT + 1);
+            var text = new StringBuilder();
+            int c;
+            while (text.length() < ClassesExCounter.LIMIT && (c = reader.read()) != -1) text.append((char) c);
+            String corrected = ClassesExCounter.repair(text.toString());
+            if (corrected != null) {
+                batch.issues.notes.add("[REPAIRED] " + CLASSES_EX_COUNTER + " from " + resource.sourcePackId()
+                    + " (Classes Ex 1.0.1 missing comma)");
+                return JsonParser.parseString(corrected);
+            }
+            reader.reset();
+            return JsonParser.parseReader(reader);
+        }
+    }
+
     private void readFile(ResourceLocation file, ResourceLocation id, Resource resource,
                           Batch batch, DatapackJsonReader json) {
         try {
-            JsonElement body = json.parse(resource);
+            JsonElement body = CLASSES_EX_COUNTER.equals(file) ? readCounter(resource, batch) : json.parse(resource);
             if (file.getPath().startsWith("origins/power/")) {
                 if (!isSingularPower(body)) return;
                 batch.issues.notes.add("[LEGACY PATH] " + id + " from " + file);
