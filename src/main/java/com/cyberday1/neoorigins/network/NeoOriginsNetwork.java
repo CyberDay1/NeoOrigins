@@ -6,6 +6,7 @@ import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
+import com.cyberday1.neoorigins.compat.CompatPower;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.data.LayerDataManager;
@@ -1485,7 +1486,7 @@ public class NeoOriginsNetwork {
 
     private static void syncActivePowersToPlayer(ServerPlayer player, PowerSnapshot snapshot) {
         var powerMap = snapshot.powers();
-        var capabilities = snapshot.capabilities;
+        var capabilities = snapshot.capabilities();
         // Remember the client-read tags we just published so the per-tick
         // detector (resyncIfPhaseGateFlipped) re-sends only when a gate flip
         // actually moves one of them.
@@ -1558,7 +1559,7 @@ public class NeoOriginsNetwork {
         PlayerOriginData data = tracked.getData(OriginAttachments.originData());
         PacketDistributor.sendToPlayer(observer,
             new SyncPlayerPowersPayload(tracked.getId(), tracked.getUUID(),
-                new HashMap<>(data.getOrigins()), snapshot.powers(), snapshot.capabilities,
+                new HashMap<>(data.getOrigins()), snapshot.powers(), snapshot.capabilities(),
                 data.getEvolutionTier()));
     }
 
@@ -1948,10 +1949,10 @@ public class NeoOriginsNetwork {
     }
 
     private static void sendElytraFlightStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        if (!rendersElytraFrom(snapshot.capabilities)) return;
+        if (!rendersElytraFrom(snapshot.capabilities())) return;
         PacketDistributor.sendToPlayer(observer,
             new SyncElytraFlightPayload(tracked.getId(), true,
-                alwaysRendersElytraFrom(snapshot.capabilities), elytraTextureFrom(snapshot.capabilities)));
+                alwaysRendersElytraFrom(snapshot.capabilities()), elytraTextureFrom(snapshot.capabilities())));
     }
 
     private static void handleSyncElytraFlight(SyncElytraFlightPayload payload, IPayloadContext ctx) {
@@ -1979,7 +1980,7 @@ public class NeoOriginsNetwork {
      */
     private static final class PowerSnapshot {
         private final List<PowerHolder<?>> holders;
-        private final Set<String> capabilities = new HashSet<>();
+        private Set<String> capabilities;
         private java.util.BitSet disabled;
         private Map<Identifier, Boolean> powers;
         private java.util.Optional<Identifier> morphPower = java.util.Optional.empty();
@@ -1991,6 +1992,7 @@ public class NeoOriginsNetwork {
             holders = ActiveOriginService.allPowers(player);
             for (int i = 0; i < holders.size(); i++) {
                 PowerHolder<?> holder = holders.get(i);
+                if (CompatPower.canSkipCapabilityCheck(holder)) continue;
                 if (isToggleLike(holder) && isToggleLikeOff(player, holder)) {
                     if (disabled == null) disabled = new java.util.BitSet();
                     disabled.set(i);
@@ -1998,12 +2000,22 @@ public class NeoOriginsNetwork {
                 }
                 if (!holder.isConditionSatisfied(player)) continue;
                 var tags = holder.capabilities(player);
-                if (!tags.isEmpty()) capabilities.addAll(tags);
+                if (!tags.isEmpty()) capabilities().addAll(tags);
                 if (holder.type() instanceof EntityModelPower) {
                     if (morphPower.isEmpty()) morphPower = java.util.Optional.of(holder.id());
                     if (morph == null && holder.config() instanceof EntityModelPower.Config cfg) morph = cfg;
                 }
             }
+        }
+
+        Set<String> clientTags() {
+            return capabilities == null ? Set.of() : phaseGateSignature(capabilities);
+        }
+
+        // Gate checks usually have no tags. Keep the mutable set for packet consumers.
+        Set<String> capabilities() {
+            if (capabilities == null) capabilities = new HashSet<>();
+            return capabilities;
         }
 
         // Most gate checks never send a packet. Materialize the wire map only
@@ -2129,6 +2141,7 @@ public class NeoOriginsNetwork {
 
     /** True if a movement tag is in one signature but not the other. */
     static boolean movementTagMoved(Set<String> before, Set<String> after) {
+        if (before == after) return false;
         for (String cap : after) {
             if (!before.contains(cap) && isMovementTag(cap)) return true;
         }
@@ -2148,7 +2161,7 @@ public class NeoOriginsNetwork {
      */
     public static void resyncIfPhaseGateFlipped(ServerPlayer player) {
         PowerSnapshot snapshot = collectActivePowers(player);
-        Set<String> held = phaseGateSignature(snapshot.capabilities);
+        Set<String> held = snapshot.clientTags();
         Set<String> prev = LAST_CLIENT_CAPS.get(player.getUUID());
         if (prev != null && !movementTagMoved(prev, held)) {
             if (prev.equals(held)) {

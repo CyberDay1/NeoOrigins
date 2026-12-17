@@ -134,7 +134,9 @@ public final class ActionParser {
             ActionParser::parse,
             list -> {
                 if (list.isEmpty()) return EntityAction.noop();
-                return player -> { for (EntityAction a : list) a.execute(player); };
+                return player -> {
+                    for (int i = 0; i < list.size(); i++) list.get(i).execute(player);
+                };
             });
     }
 
