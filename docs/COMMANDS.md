@@ -82,6 +82,15 @@ Use `eval condition` to test a condition against your player.
 /neoorigins debug eval action {"type":"neoorigins:heal","amount":1}
 ```
 
+### Check compatibility
+
+| Command after `/neoorigins` | Result |
+|---|---|
+| `diagnose` | Show final registration counts for the last completed reload and the server log location. |
+| `diagnose <power>` | Show the status of one power ID and its source packs in priority order, lowest first. |
+
+Use `/neoorigins diagnose origins_classes_ex:kill_count_two` to check a counter override. See [reading the reload report](COMPATIBILITY.md#reading-the-reload-report) for examples.
+
 Run **`/reload`** after editing a datapack. The command
 `/neoorigins reload` only prints a reminder to use it.
 See [Test and debug a pack](guides/testing.md) for log messages and common problems.

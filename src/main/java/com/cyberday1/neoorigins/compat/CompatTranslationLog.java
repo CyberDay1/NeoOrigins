@@ -23,11 +23,49 @@ public final class CompatTranslationLog {
     private static int passed;
     private static int failed;
     private static int skipped;
+    private static CompatReport report;
+    private static volatile CompatReport.Snapshot last = new CompatReport.Snapshot(
+        "No completed datapack reload yet", java.util.List.of(), java.util.Map.of());
+
+    public static String summary() { return last.summary(); }
+
+    public static String outcome(Identifier id, boolean registered) {
+        return last.outcomes().getOrDefault(id, registered ? "registered" : "no registered definition");
+    }
+
+    public static void gated(Identifier id, com.google.gson.JsonElement mods) {
+        if (report != null) report.gated(id, mods.toString());
+    }
+
+    public static void note(String text) {
+        if (report != null) report.note(text);
+    }
+
+    public static void hidden(Identifier origin) {
+        if (report != null) report.hidden(origin);
+    }
+
+    public static void missing(Identifier origin, Identifier power) {
+        if (report != null) report.reference(origin, power);
+    }
+
+    public static void finish(java.util.Set<Identifier> loaded) {
+        if (report == null) return;
+        var snapshot = report.finish(loaded, OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP);
+        last = snapshot;
+        if (writer != null) {
+            writer.println("Final registration results");
+            snapshot.lines().forEach(writer::println);
+            writer.println("[FINAL] " + snapshot.summary());
+        }
+        close();
+    }
 
     private CompatTranslationLog() {}
 
     public static void open() {
         if (writer != null) close(); // A previous reload may have stopped before origins applied.
+        report = new CompatReport();
         passed = 0;
         failed = 0;
         skipped = 0;
@@ -47,22 +85,26 @@ public final class CompatTranslationLog {
     }
 
     public static void pass(Identifier id, String detail) {
+        if (report != null) report.pass(id);
         passed++;
         writeLine("[PASS] " + id + "  (" + detail + ")");
     }
 
     public static void fail(Identifier id, String reason) {
+        if (report != null) report.fail(id, reason);
         failed++;
         writeLine("[FAIL] " + id + "  (" + reason + ")");
         if (writer != null) writer.flush();
     }
 
     public static void skip(Identifier id, String originType, String reason) {
+        if (report != null) report.skip(id, originType + " " + reason);
         skipped++;
         writeLine("[SKIP] " + id + "  (" + originType + " — " + reason + ")");
     }
 
     public static void close() {
+        report = null;
         if (writer == null) return;
         writer.println("---------------------------------------------------------");
         writer.println("Summary: " + passed + " passed, " + failed + " failed, " + skipped + " skipped");

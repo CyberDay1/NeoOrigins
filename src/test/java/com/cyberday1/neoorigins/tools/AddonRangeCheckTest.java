@@ -95,6 +95,7 @@ class AddonRangeCheckTest {
     }
 
     private static final String META = "META-INF/neoforge.mods.toml";
+    private static final String DATA = "{\"type\":\"origins:resource\"}";
     private static final String POWER = "data/example/origins/powers/flame.json";
     private static final String MOD = """
         modLoader = "lowcodefml"
@@ -111,7 +112,7 @@ class AddonRangeCheckTest {
 
     @Test
     void blockedRangeAndMovableDataAreIndependent() throws Exception {
-        Path pack = archive(Map.of(META, MOD, POWER, "{}", "assets/example/lang/en_us.json", "{}"));
+        Path pack = archive(Map.of(META, MOD, POWER, DATA, "assets/example/lang/en_us.json", "{}"));
         var before = Files.readAllBytes(pack);
         var scan = AddonRangeCheck.scan(pack, "3.0.1", new HashMap<>());
         assertEquals("BLOCKS", scan.ranges().getFirst().status());
@@ -126,7 +127,7 @@ class AddonRangeCheckTest {
         for (String path : new String[]{"origins/elf", "powers/nested/leap", "origin_layers/origin",
                 "origins/origins/elf", "origins/origin_layers/class", "origins/mob_origins/fox",
                 "global_powers/run", "neoorigins/morphs/fox", "neoorigins/entity_groups/pets"}) {
-            assertEquals(AddonPlacement.MOVE, placement(jar("data/example/" + path + ".json", "{}")).label(), path);
+            assertEquals(AddonPlacement.MOVE, placement(jar("data/example/" + path + ".json", DATA)).label(), path);
         }
         assertNull(placement(jar("data/example/recipe/armor.json", "{}")));
     }
@@ -136,30 +137,30 @@ class AddonRangeCheckTest {
         for (String path : new String[]{"example/Flight.class", "META-INF/versions/21/Widget.class",
                 "META-INF/jarjar/embedded.jar", "META-INF/services/example.Api", "test.mixins.json",
                 "META-INF/accesstransformer.cfg", "META-INF/coremods.json", "lib/native.dll"}) {
-            var pack = archive(Map.of(META, MOD, POWER, "{}", path, ""));
+            var pack = archive(Map.of(META, MOD, POWER, DATA, path, ""));
             assertEquals(AddonPlacement.KEEP, placement(pack).label(), path);
         }
-        var hooked = archive(Map.of(META, MOD + "[[mixins]]\nconfig='hooks.json'", POWER, "{}"));
+        var hooked = archive(Map.of(META, MOD + "[[mixins]]\nconfig='hooks.json'", POWER, DATA));
         assertEquals(AddonPlacement.KEEP, placement(hooked).label());
     }
 
     @Test
     void cannotRecommendMovingAnUnknownLayoutOrConflict() throws Exception {
-        var noPower = archive(Map.of(META, MOD, "wrapper/" + POWER, "{}", "data/test/tags/item/fish.json", "{}"));
+        var noPower = archive(Map.of(META, MOD, "wrapper/" + POWER, DATA, "data/test/tags/item/fish.json", "{}"));
         assertEquals(AddonPlacement.REVIEW, placement(noPower).label());
         assertEquals(AddonPlacement.REVIEW, placement(jar("data/example/origins/power/old.json", "{}")).label());
-        var conflict = archive(Map.of(META, MOD + "type='incompatible'", POWER, "{}"));
+        var conflict = archive(Map.of(META, MOD + "type='incompatible'", POWER, DATA));
         assertEquals(AddonPlacement.REVIEW, placement(conflict).label());
-        var foreign = archive(Map.of("fabric.mod.json", "{}", POWER, "{}"));
+        var foreign = archive(Map.of("fabric.mod.json", "{}", POWER, DATA));
         assertEquals(AddonPlacement.REVIEW, placement(foreign).label());
-        var dependent = archive(Map.of(META, MOD + "[[dependencies.example]]\nmodId='library'", POWER, "{}"));
+        var dependent = archive(Map.of(META, MOD + "[[dependencies.example]]\nmodId='library'", POWER, DATA));
         assertEquals(AddonPlacement.REVIEW, placement(dependent).label());
     }
 
     @Test
     void requiredModIdOnASecondOwnerKeepsTheWholeJarInMods() throws Exception {
         var requiredBy = new HashMap<String, String>();
-        var pack = archive(Map.of(META, MOD + "[[mods]]\nmodId='another'", POWER, "{}"));
+        var pack = archive(Map.of(META, MOD + "[[mods]]\nmodId='another'", POWER, DATA));
         var addon = AddonRangeCheck.scan(pack, "3.0.1", requiredBy);
         var dependency = "[[mods]]\nmodId='consumer'\n[[dependencies.consumer]]\nmodId='another'\n";
         AddonRangeCheck.scan(jar(META, dependency + "type='optional'"), "3.0.1", requiredBy);
@@ -169,5 +170,29 @@ class AddonRangeCheckTest {
         assertEquals(AddonPlacement.KEEP, advice.label());
         assertTrue(advice.reason().contains("consumer"));
         assertTrue(advice.reason().contains("another"));
+    }
+
+    @Test
+    void reportsShadowedDefinitionsMalformedDataAndCustomProviders() throws Exception {
+        var scan = AddonRangeCheck.scan(archive(Map.of(
+            POWER, DATA,
+            "data/example/origins/power/flame.json", DATA,
+            "data/example/powers/gear.json", "{\"type\":\"other:gear\",\"required_mods\":[\"other\"]}",
+            "data/example/powers/bad.json", "{",
+            "data/example/loot_tables/fish.json", "{\"name\":\"apoli:replaced_loot_table\"}"
+        )), "3.0.1", new HashMap<>());
+        assertEquals(1, scan.content().shadows());
+        assertEquals(1, scan.content().singular());
+        assertTrue(scan.content().providers().contains("other:gear"));
+        assertEquals(2, scan.content().warnings().size());
+        assertEquals(AddonPlacement.REVIEW, scan.placement().label());
+    }
+
+    @Test
+    void malformedPowersAreReviewedAndCodeStillStaysInMods() throws Exception {
+        assertEquals(AddonPlacement.REVIEW, placement(jar(POWER, "{")).label());
+        assertEquals(AddonPlacement.REVIEW, placement(jar(POWER, "{}")).label());
+        assertEquals(AddonPlacement.KEEP,
+            placement(archive(Map.of(POWER, "{", META, MOD, "pkg/Widget.class", ""))).label());
     }
 }

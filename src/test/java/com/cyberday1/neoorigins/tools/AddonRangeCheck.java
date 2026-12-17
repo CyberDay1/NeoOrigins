@@ -28,7 +28,7 @@ public final class AddonRangeCheck {
 
     record Result(String owner, String side, String type, String range, String status, String minecraft) {}
 
-    record Scan(Path file, List<Result> ranges, Set<String> owners, AddonPlacement placement) {}
+    record Scan(Path file, List<Result> ranges, Set<String> owners, AddonPlacement placement, AddonContent content) {}
 
     static List<Result> inspect(Path file, String target) throws IOException, InvalidVersionSpecificationException {
         return scan(file, target, new LinkedHashMap<>()).ranges();
@@ -71,7 +71,13 @@ public final class AddonRangeCheck {
                 }
             }
             var placement = AddonPlacement.inspect(jar, config, results, owners, otherDependency);
-            return new Scan(file, results, owners, placement);
+            var content = placement == null || owners.contains("neoorigins")
+                ? AddonContent.EMPTY : AddonContent.read(jar);
+            if (placement != null && placement.label().equals(AddonPlacement.MOVE)
+                    && (!content.warnings().isEmpty() || !content.providers().isEmpty())) {
+                placement = new AddonPlacement(AddonPlacement.REVIEW, "check pack data and external power providers");
+            }
+            return new Scan(file, results, owners, placement, content);
         }
     }
 
@@ -92,26 +98,34 @@ public final class AddonRangeCheck {
         if (args.length != 2 || args[0].isBlank() || args[1].isBlank()) {
             throw new IllegalArgumentException("Supply -PaddonPath=<mods directory or jar> and -PaddonTarget=<version>");
         }
-        Path source = Path.of(args[0]);
+        if (!run(args[0], args[1])) throw new IllegalStateException("Check the dependency report above.");
+    }
+
+    static boolean run(String path, String target) throws IOException {
+        if (target.isBlank()) throw new IllegalArgumentException("a target version is required");
+        Path source = Path.of(path).toAbsolutePath().normalize();
         List<Path> files;
         if (Files.isDirectory(source)) {
             try (var stream = Files.list(source)) {
                 files = stream.filter(Files::isRegularFile)
-                    .filter(f -> f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+                    .filter(f -> {
+                        String name = f.getFileName().toString().toLowerCase(Locale.ROOT);
+                        return name.endsWith(".jar") || name.endsWith(".zip");
+                    })
                     .sorted().toList();
             }
         } else {
             files = List.of(source);
         }
-        if (files.isEmpty()) throw new IOException("No jars in " + source);
+        if (files.isEmpty()) throw new IOException("No jars or zips in " + source);
         int declarations = 0, blocks = 0, review = 0;
-        System.out.println("NeoOrigins " + args[1] + " | Ranges apply in mods/. Placement is advisory. No files are moved.");
+        System.out.println("NeoOrigins " + target + " | Ranges apply in mods/. Placement is advisory. No files are moved.");
         System.out.println("Check the Minecraft version, side and dependencies outside this scan. Test one copy at a time.");
         Map<String, String> requiredBy = new LinkedHashMap<>();
         List<Scan> addons = new ArrayList<>();
         for (Path file : files) {
             try {
-                var scan = scan(file, args[1], requiredBy);
+                var scan = scan(file, target, requiredBy);
                 if (scan.placement() != null) addons.add(scan);
             } catch (IOException | InvalidVersionSpecificationException | RuntimeException ex) {
                 review++;
@@ -120,7 +134,15 @@ public final class AddonRangeCheck {
         }
         // Check dependencies after reading every descriptor so filename order cannot affect advice.
         Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, Path> sources = new LinkedHashMap<>();
         for (Scan addon : addons) {
+            String name = addon.file().getFileName().toString();
+            addon.content().print(name);
+            for (String id : addon.content().ids()) {
+                Path previous = sources.putIfAbsent(id, addon.file());
+                if (previous != null) System.out.printf("OVERLAP %s | %s and %s | check pack order%n",
+                    id, previous.getFileName(), name);
+            }
             for (var row : addon.ranges()) {
                 declarations++;
                 if (row.status().equals("BLOCKS")) blocks++;
@@ -129,6 +151,14 @@ public final class AddonRangeCheck {
                     addon.file().getFileName(), row.owner(), row.side(), row.type(), row.range(), row.minecraft());
             }
             var advice = addon.placement().withDependents(addon.owners(), requiredBy);
+            Path parent = addon.file().getParent();
+            if (parent != null && parent.endsWith("mods") && parent.getParent() != null
+                    && Files.isRegularFile(parent.getParent().resolve("config/originpacks").resolve(name))) {
+                System.out.println("DUPLICATE " + name + " | same filename in mods/ and config/originpacks/");
+                if (advice.label().equals(AddonPlacement.MOVE)) {
+                    advice = new AddonPlacement(AddonPlacement.REVIEW, "check both copies before moving");
+                }
+            }
             counts.merge(advice.label(), 1, Integer::sum);
             System.out.printf("%s | %s | %s%n", advice.label(), addon.file().getFileName(), advice.reason());
         }
@@ -136,8 +166,8 @@ public final class AddonRangeCheck {
         else System.out.printf("Placement | %d can move | %d keep in mods/ | %d review before moving%n",
             counts.getOrDefault(AddonPlacement.MOVE, 0), counts.getOrDefault(AddonPlacement.KEEP, 0),
             counts.getOrDefault(AddonPlacement.REVIEW, 0));
-        System.out.printf("Ranges | %d jars, %d NeoOrigins declarations, %d blockers, %d to review%n",
+        System.out.printf("Ranges | %d archives, %d NeoOrigins declarations, %d blockers, %d to review%n",
             files.size(), declarations, blocks, review);
-        if (blocks > 0 || review > 0) throw new IllegalStateException("Check the dependency report above.");
+        return blocks == 0 && review == 0;
     }
 }

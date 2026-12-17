@@ -30,6 +30,7 @@
         "apace:active_self",
         "apace:attacker_action_when_hit",
         "apace:attribute",
+        "apace:attribute_modifier",
         "apace:bonemeal",
         "apace:burn",
         "apace:climbing",
@@ -70,6 +71,7 @@
         "apace:modify_food",
         "apace:modify_harvest",
         "apace:modify_healing",
+        "apace:modify_insomnia_ticks",
         "apace:modify_jump",
         "apace:modify_lava_speed",
         "apace:modify_player_spawn",
@@ -135,6 +137,7 @@
         "apoli:active_self",
         "apoli:attacker_action_when_hit",
         "apoli:attribute",
+        "apoli:attribute_modifier",
         "apoli:bonemeal",
         "apoli:burn",
         "apoli:climbing",
@@ -177,6 +180,7 @@
         "apoli:modify_food",
         "apoli:modify_harvest",
         "apoli:modify_healing",
+        "apoli:modify_insomnia_ticks",
         "apoli:modify_jump",
         "apoli:modify_lava_speed",
         "apoli:modify_player_spawn",
@@ -244,6 +248,7 @@
         "apugli:active_self",
         "apugli:attacker_action_when_hit",
         "apugli:attribute",
+        "apugli:attribute_modifier",
         "apugli:bonemeal",
         "apugli:burn",
         "apugli:climbing",
@@ -286,6 +291,7 @@
         "apugli:modify_food",
         "apugli:modify_harvest",
         "apugli:modify_healing",
+        "apugli:modify_insomnia_ticks",
         "apugli:modify_jump",
         "apugli:modify_lava_speed",
         "apugli:modify_player_spawn",
@@ -509,6 +515,7 @@
         "origins:active_self",
         "origins:attacker_action_when_hit",
         "origins:attribute",
+        "origins:attribute_modifier",
         "origins:bonemeal",
         "origins:burn",
         "origins:climbing",
@@ -551,6 +558,7 @@
         "origins:modify_food",
         "origins:modify_harvest",
         "origins:modify_healing",
+        "origins:modify_insomnia_ticks",
         "origins:modify_jump",
         "origins:modify_lava_speed",
         "origins:modify_player_spawn",
@@ -703,6 +711,58 @@
       ]
     },
     {
+      "$comment": "apace:attribute_modifier",
+      "properties": {
+        "type": {
+          "const": "apace:attribute_modifier"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "modifier": {
+          "type": "object"
+        },
+        "modifiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "amount"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "apace:cooldown",
       "properties": {
         "type": {
@@ -820,6 +880,207 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apace:modify_insomnia_ticks",
+      "properties": {
+        "type": {
+          "const": "apace:modify_insomnia_ticks"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "modifier": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "modifiers": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        }
       ]
     },
     {
@@ -956,6 +1217,58 @@
       ]
     },
     {
+      "$comment": "apoli:attribute_modifier",
+      "properties": {
+        "type": {
+          "const": "apoli:attribute_modifier"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "modifier": {
+          "type": "object"
+        },
+        "modifiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "amount"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "apoli:cooldown",
       "properties": {
         "type": {
@@ -1073,6 +1386,207 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apoli:modify_insomnia_ticks",
+      "properties": {
+        "type": {
+          "const": "apoli:modify_insomnia_ticks"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "modifier": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "modifiers": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        }
       ]
     },
     {
@@ -1307,6 +1821,58 @@
       ]
     },
     {
+      "$comment": "apugli:attribute_modifier",
+      "properties": {
+        "type": {
+          "const": "apugli:attribute_modifier"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "modifier": {
+          "type": "object"
+        },
+        "modifiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "amount"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "apugli:cooldown",
       "properties": {
         "type": {
@@ -1424,6 +1990,207 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apugli:modify_insomnia_ticks",
+      "properties": {
+        "type": {
+          "const": "apugli:modify_insomnia_ticks"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "modifier": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "modifiers": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        }
       ]
     },
     {
@@ -8954,6 +9721,58 @@
       ]
     },
     {
+      "$comment": "origins:attribute_modifier",
+      "properties": {
+        "type": {
+          "const": "origins:attribute_modifier"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "attribute": {
+          "type": "string"
+        },
+        "modifier": {
+          "type": "object"
+        },
+        "modifiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "attribute",
+            "amount"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "origins:cooldown",
       "properties": {
         "type": {
@@ -9074,6 +9893,207 @@
       ]
     },
     {
+      "$comment": "origins:modify_insomnia_ticks",
+      "properties": {
+        "type": {
+          "const": "origins:modify_insomnia_ticks"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "modifier": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "modifiers": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "operation",
+                "value"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "multiply_base_additive"
+                },
+                "value": {
+                  "const": -1
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "condition"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "modifiers"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "multiply_base_additive"
+                  },
+                  "value": {
+                    "const": -1
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "condition"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "modifiers"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "modifier"
+          ]
+        },
+        {
+          "required": [
+            "modifiers"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "origins:modify_status_effect_duration",
       "properties": {
         "type": {
@@ -9160,23 +10180,29 @@
           "not": {
             "enum": [
               "apace:action_on_death",
+              "apace:attribute_modifier",
               "apace:cooldown",
               "apace:modify_fall_damage",
               "apace:modify_healing",
+              "apace:modify_insomnia_ticks",
               "apace:modify_status_effect_duration",
               "apace:modify_xp_gain",
               "apoli:action_on_death",
+              "apoli:attribute_modifier",
               "apoli:cooldown",
               "apoli:modify_fall_damage",
               "apoli:modify_healing",
+              "apoli:modify_insomnia_ticks",
               "apoli:modify_status_effect_duration",
               "apoli:modify_xp_gain",
               "apugli:action_on_death",
               "apugli:action_on_jump",
               "apugli:action_on_target_death",
+              "apugli:attribute_modifier",
               "apugli:cooldown",
               "apugli:modify_fall_damage",
               "apugli:modify_healing",
+              "apugli:modify_insomnia_ticks",
               "apugli:modify_status_effect_duration",
               "apugli:modify_xp_gain",
               "neoorigins:action_on_event",
@@ -9336,9 +10362,11 @@
               "neoorigins:wraith_phase",
               "neoorigins:xeno_passive",
               "origins:action_on_death",
+              "origins:attribute_modifier",
               "origins:cooldown",
               "origins:modify_fall_damage",
               "origins:modify_healing",
+              "origins:modify_insomnia_ticks",
               "origins:modify_status_effect_duration",
               "origins:modify_xp_gain"
             ]

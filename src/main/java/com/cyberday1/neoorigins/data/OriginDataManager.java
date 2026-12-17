@@ -60,6 +60,7 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
         var files = resourceManager.listResources("origins", OriginDataManager::isOriginFile);
         var json = new DatapackJsonReader();
         Map<Identifier, JsonElement> result = new HashMap<>();
+        Map<Identifier, JsonElement> singular = new HashMap<>();
         Map<Identifier, JsonElement> nested = new HashMap<>();
         for (var entry : files.entrySet()) {
             var file = entry.getKey();
@@ -86,8 +87,21 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
             } else {
                 body = readOrigin(json, file, entry.getValue());
             }
-            if (body != null) result.put(id, body);
+            if (body == null) continue;
+            // Keep old flat aliases (including origin/foo). Only promote an origin
+            // after both preferred folders have had the opportunity to define foo.
+            if (id.getPath().startsWith("power/") && PowerFileReader.isSingularPower(body)) continue;
+            if (body.isJsonObject()) {
+                JsonObject object = body.getAsJsonObject();
+                if (id.getPath().startsWith("layer/") && object.has("origins") && !object.has("powers")) continue;
+                if (id.getPath().startsWith("origin/") && object.has("powers")) {
+                    String name = id.getPath().substring("origin/".length());
+                    if (!name.isEmpty()) singular.put(Identifier.fromNamespaceAndPath(id.getNamespace(), name), body);
+                }
+            }
+            result.put(id, body);
         }
+        singular.forEach((id, body) -> result.computeIfAbsent(id, key -> body.deepCopy()));
         return result;
     }
 
@@ -171,7 +185,10 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
 
                 // Top-level required_mods gate — skip origins whose target mod(s)
                 // are absent so they never load or appear in the picker (see ModGate).
-                if (!ModGate.satisfied(json.get("required_mods"))) continue;
+                if (!ModGate.satisfied(json.get("required_mods"))) {
+                    CompatTranslationLog.note("[ORIGIN REQUIRES MODS] " + id + " " + json.get("required_mods"));
+                    continue;
+                }
 
                 // Normalize Origins-format origin fields to NeoOrigins format
                 if (OriginsFormatDetector.isOriginsOriginFormat(json)) {
@@ -200,7 +217,10 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
 
                 final JsonObject finalJson = json;
                 Origin.CODEC.parse(JsonOps.INSTANCE, json)
-                    .resultOrPartial(err -> NeoOrigins.LOGGER.error("Failed to parse origin {}: {}", id, err))
+                    .resultOrPartial(err -> {
+                        CompatTranslationLog.note("[ORIGIN CONFIG] " + id + " " + err);
+                        NeoOrigins.LOGGER.error("Failed to parse origin {}: {}", id, err);
+                    })
                     .ifPresent(origin -> {
                         if (isClassic) {
                             classic.put(id, origin);
@@ -213,6 +233,7 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
                         rawSnapshot.put(id, finalJson.deepCopy());
                     });
             } catch (Exception e) {
+                CompatTranslationLog.note("[ORIGIN ERROR] " + id + " " + e);
                 NeoOrigins.LOGGER.error("Error loading origin {}", id, e);
             }
         }
@@ -239,6 +260,7 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
                     NeoOrigins.LOGGER.info("[Compat] Hiding origin {} — only {}/{} powers loaded ({} < {})",
                         entry.getKey(), loadedPowers, origin.powers().size(),
                         String.format("%.0f%%", ratio * 100), String.format("%.0f%%", minRatio * 100));
+                    CompatTranslationLog.hidden(entry.getKey());
                     it.remove();
                     compatFiltered++;
                 }
@@ -274,7 +296,13 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Identi
                 .forEach(e -> NeoOrigins.LOGGER.info("  [DIAG] origins namespace '{}': {}", e.getKey(), e.getValue()));
         }
         NeoForge.EVENT_BUS.post(new OriginsLoadedEvent());
-        CompatTranslationLog.close();
+        var registered = PowerDataManager.INSTANCE.getAllPowers().keySet();
+        this.origins.forEach((originId, origin) -> {
+            for (var power : origin.powers()) {
+                if (!registered.contains(power)) CompatTranslationLog.missing(originId, power);
+            }
+        });
+        CompatTranslationLog.finish(registered);
     }
 
     /**
