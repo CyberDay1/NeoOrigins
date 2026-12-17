@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.screen.creator.model;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -29,6 +30,17 @@ public final class OriginDraft {
         public String typeId = "";
         /** Raw power JSON body (without the synthetic {@code id}); "" until edited. */
         public String rawJson = "{}";
+
+        /** Blank configs mean {}. Unfinished input must stay editable and must never become {}. */
+        public JsonObject bodyOrNull() {
+            if (rawJson == null || rawJson.isBlank()) return new JsonObject();
+            try {
+                JsonElement parsed = JsonParser.parseString(rawJson);
+                return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+            } catch (RuntimeException malformed) {
+                return null;
+            }
+        }
 
         public PowerDraft(Identifier powerId, String typeId) {
             this.powerId = powerId;

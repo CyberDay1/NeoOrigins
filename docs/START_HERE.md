@@ -19,6 +19,7 @@ New to NeoOrigins? Choose an [origin](ORIGINS.md) and [class](CLASS_CATALOG.md),
 | Install a mod or import a datapack | [Where each file goes](guides/upgrade.md#put-each-file-in-one-place) |
 | Keep bars together as they hide and reappear | [Link bars in Edit HUD](concepts/cooldowns-and-hud.md#link-resource-bars-in-301) |
 | Place beside a block or check a living target | [Raycast examples](guides/raycasts.md) |
+| Edit a power or combine conditions | [Form, Blocks and JSON](guides/editors.md) |
 | Make my first origin and power | [Getting started](guides/getting-started.md) |
 | Copy a working pattern (diet, dash, aura, projectile...) | [Cookbook](COOKBOOK.md) |
 | Find the power type for an effect | [Power Types](POWER_TYPES.md): one table per category |
