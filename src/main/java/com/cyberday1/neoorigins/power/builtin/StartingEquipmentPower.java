@@ -5,7 +5,13 @@ import com.cyberday1.neoorigins.api.power.PowerType;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
@@ -56,6 +62,33 @@ import java.util.List;
  */
 public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Config> {
 
+    // Preserve the existing record fields, SNBT encoding and grant-time registry lookup.
+    // Older addons can also supply a JSON component map instead of an SNBT string.
+    private static final Codec<String> COMPONENTS = Codec.PASSTHROUGH.comapFlatMap(input -> {
+        var value = input.convert(JsonOps.INSTANCE).getValue();
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            return DataResult.success(value.getAsString());
+        }
+        if (!value.isJsonObject()) return DataResult.error(() -> "Expected an SNBT string or component object");
+        JsonObject components = value.getAsJsonObject();
+        // 1.21.1 packs encoded the text component as JSON inside a string.
+        // The 26.x codec expects the text object directly. Leave plain names alone.
+        var name = components.get("minecraft:custom_name");
+        if (name != null && name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()
+                && name.getAsString().stripLeading().startsWith("{")) {
+            try {
+                var decoded = JsonParser.parseString(name.getAsString());
+                if (decoded.isJsonObject()) {
+                    components = components.deepCopy();
+                    components.add("minecraft:custom_name", decoded);
+                }
+            } catch (JsonParseException ignored) {
+                // A literal display name may start with a brace.
+            }
+        }
+        return DataResult.success(components.toString());
+    }, snbt -> new Dynamic<>(JsonOps.INSTANCE, JsonOps.INSTANCE.createString(snbt)));
+
     public record EnchantEntry(String id, int level) {
         public static final Codec<EnchantEntry> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.STRING.fieldOf("id").forGetter(EnchantEntry::id),
@@ -80,7 +113,7 @@ public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Con
             Codec.INT.optionalFieldOf("count", 1).forGetter(StackEntry::count),
             EnchantEntry.CODEC.listOf().optionalFieldOf("enchantments", List.of()).forGetter(StackEntry::enchantments),
             Codec.STRING.optionalFieldOf("legacy_tag", "").forGetter(StackEntry::legacyTag),
-            Codec.STRING.optionalFieldOf("components", "").forGetter(StackEntry::components)
+            COMPONENTS.optionalFieldOf("components", "").forGetter(StackEntry::components)
         ).apply(inst, StackEntry::new));
     }
 
@@ -116,7 +149,7 @@ public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Con
             // Arbitrary data components as SNBT — allows modded components like
             // irons_spellbooks:spell_container to be set directly on the item.
             // Parsed via DataComponentPatch.CODEC with registry ops at grant time.
-            Codec.STRING.optionalFieldOf("components", "").forGetter(Config::components),
+            COMPONENTS.optionalFieldOf("components", "").forGetter(Config::components),
             StackEntry.CODEC.listOf().optionalFieldOf("stacks", List.of()).forGetter(Config::stacks)
         ).apply(inst, Config::new));
     }
