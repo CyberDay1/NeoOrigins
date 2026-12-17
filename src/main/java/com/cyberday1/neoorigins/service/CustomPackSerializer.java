@@ -4,7 +4,6 @@ import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.util.Locale;
 
@@ -64,14 +63,8 @@ public final class CustomPackSerializer {
 
     /** A power definition body — {@code rawJson} with {@code type} ensured. */
     public static JsonObject powerJson(OriginDraft.PowerDraft p) {
-        JsonObject body;
-        try {
-            var el = JsonParser.parseString(p.rawJson == null || p.rawJson.isBlank()
-                ? "{}" : p.rawJson);
-            body = el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
-        } catch (RuntimeException e) {
-            body = new JsonObject();
-        }
+        JsonObject body = p.bodyOrNull();
+        if (body == null) body = new JsonObject(); // Invalid drafts are rejected before writing.
         pruneBlankArrayEntries(body);
         // type is authoritative from the draft, not the raw body.
         body.addProperty("type", p.typeId);
