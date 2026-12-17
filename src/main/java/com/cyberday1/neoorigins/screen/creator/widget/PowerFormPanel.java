@@ -123,19 +123,24 @@ public final class PowerFormPanel {
         if (target == null) { scroll.setContentHeight(0); return; }
 
         Font font = parent.font();
-        if (rawMode) {
+        // Selecting another power, changing tabs or opening Appearance can rebuild this
+        // panel in form mode while an earlier JSON edit is still incomplete.
+        JsonObject body = rawMode ? null : target.bodyOrNull();
+        this.rawMode = body == null;
+        if (this.rawMode) {
             rawBox = new EditBox(font, x + LABEL_DX, y, w - LABEL_DX - 6, h - 4,
                 Component.literal("raw json"));
-            rawBox.setMaxLength(32767);
+            // Avoid truncating a previously imported config on the first pull/push.
+            rawBox.setMaxLength(Math.max(32767, target.rawJson == null ? 0 : target.rawJson.length()));
             parent.register(rawBox);
             scroll.setContentHeight(0);
         } else {
-            buildForm(font);
+            buildForm(font, body);
         }
         layout();
     }
 
-    private void buildForm(Font font) {
+    private void buildForm(Font font, JsonObject body) {
         Identifier type = parseType(target.typeId);
         List<FormFieldSpec> specs;
         try {
@@ -144,12 +149,6 @@ public final class PowerFormPanel {
             specs = List.of(); // unresolvable — raw toggle still covers it
         }
         int fieldW = Math.min(w - FIELD_DX - 12, 240);
-        // Parse the current body once so each row can seed its initial value
-        // during build. Crucial for RefRow / ArrayRefRow: their sub-form / item
-        // list is built from the current type / array, so the JSON must be
-        // known before layout() runs.
-        JsonObject body = parseObject(target.rawJson);
-
         // starting_equipment carries BOTH a legacy singular shape (item/count/…
         // at the root) and the plural `stacks` array. Showing all five singular
         // fields above the array buries the "+ add" and confuses authors about
@@ -318,14 +317,16 @@ public final class PowerFormPanel {
 
     private void applyString(String field, String value) {
         if (target == null) return;
-        JsonObject body = parseObject(target.rawJson);
+        JsonObject body = target.bodyOrNull();
+        if (body == null) return;
         body.addProperty(field, value);
         target.rawJson = body.toString();
     }
 
     private void applyRef(String field, String typeId) {
         if (target == null) return;
-        JsonObject body = parseObject(target.rawJson);
+        JsonObject body = target.bodyOrNull();
+        if (body == null) return;
         JsonObject ref = new JsonObject();
         ref.addProperty("type", typeId);
         body.add(field, ref);
@@ -413,7 +414,8 @@ public final class PowerFormPanel {
         // Rows rewrite their key from what they model, so a nested key a sub-form
         // doesn't know (inverted, a typeless item_condition, an array action)
         // would be lost; FormMerge writes only what the user changed.
-        JsonObject body = parseObject(target.rawJson);
+        JsonObject body = target.bodyOrNull();
+        if (body == null) return;
         for (int i = 0; i < rows.size(); i++) {
             FieldRow row = rows.get(i);
             JsonElement[] base = baselines.get(i);
@@ -500,12 +502,5 @@ public final class PowerFormPanel {
     private static Identifier parseType(String s) {
         try { return Identifier.parse(s); }
         catch (RuntimeException e) { return null; }
-    }
-
-    private static JsonObject parseObject(String s) {
-        try {
-            JsonElement el = JsonParser.parseString(s == null || s.isBlank() ? "{}" : s);
-            return el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
-        } catch (RuntimeException e) { return new JsonObject(); }
     }
 }

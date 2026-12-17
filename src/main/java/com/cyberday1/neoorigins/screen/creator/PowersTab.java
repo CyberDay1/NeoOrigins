@@ -91,6 +91,9 @@ public final class PowersTab implements CreatorTab {
         PowerDraft p = current();
         if (p == null) return; // empty list — render() shows the hint
 
+        int formTop = y + HDR_H * 2 + 26;
+        form.init(parent, p, rawMode, x, formTop, w, (y + h) - formTop);
+        rawMode = form.isRaw();
         int r2 = y + HDR_H + 4;
         parent.register(Button.builder(
                 Component.literal("Type: " + shortType(p.typeId) + "  (change)"),
@@ -100,9 +103,6 @@ public final class PowersTab implements CreatorTab {
                 Component.literal(rawMode ? "Switch to form" : "Switch to JSON"),
                 b -> toggleRaw())
             .bounds(x + w - 110, r2, 104, HDR_H).build());
-
-        int formTop = y + HDR_H * 2 + 26;
-        form.init(parent, p, rawMode, x, formTop, w, (y + h) - formTop);
     }
 
     // ── header actions ──────────────────────────────────────────────────────
@@ -198,6 +198,7 @@ public final class PowersTab implements CreatorTab {
     private void toggleRaw() {
         if (current() == null) return;
         pushToDraft();
+        if (rawMode && form.errorCount() != 0) return;
         rawMode = !rawMode;
         parent.requestRebuild();
     }
