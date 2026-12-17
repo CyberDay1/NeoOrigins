@@ -62,6 +62,7 @@ class ResourceHudEditorLayoutTest {
         NeoOriginsClientConfig.SHOW_RESOURCE_LABELS.set(true);
         NeoOriginsClientConfig.SHOW_RESOURCE_VALUES.set(true);
         if (loadedClient) InMemoryConfig.unload(NeoOriginsClientConfig.SPEC);
+        ResourceHudPositions.resetLinks();
         for (String k : List.of(LOW, MID, TOP)) {
             ResourceHudPositions.remove(k);
             ResourceHudPositions.setBarScale(k, 1.0f);
@@ -155,6 +156,109 @@ class ResourceHudEditorLayoutTest {
         int[] topBox = ResourceHudOverlay.barBounds(e.textFont(), top.res(), top.bar(), top.x(), top.y());
         assertTrue(midBox[3] < topBox[1], "parked above the drawn stack, clear of TOP: "
             + midBox[3] + " vs " + topBox[1]);
+    }
+
+    private static void link(Editor e, String lower, String upper) {
+        e.select(lower);
+        e.button("screen.neoorigins.hud_editor.link").onPress(left(0, 0));
+        e.select(upper);
+    }
+
+    @Test
+    void hiddenAndScaledMembersNearTheEdgeLeaveTheVisibleStackIntact() {
+        threeBarsMiddleHidden();
+        ResourceHudPositions.set(LOW, 0.2f, 0.01f);
+        ResourceHudPositions.setBarScale(TOP, 2.0f);
+        var links = ResourceHudPositions.links();
+        links.link(LOW, MID);
+        links.link(LOW, TOP);
+        Editor e = new Editor();
+        for (var p : hud()) {
+            assertArrayEquals(at(p), e.barAnchor(p.key()));
+            assertTrue(p.y() >= p.bar().scaledTop());
+        }
+        assertTrue(e.barAnchor(MID)[1] > e.barAnchor(LOW)[1], "dim preview fits below a stack at the top");
+    }
+
+    @Test
+    void cancellingLinkKeepsTheOriginalPositions() {
+        threeBarsMiddleHidden();
+        ResourceHudPositions.set(TOP, 0.1f, 0.5f);
+        Editor e = new Editor();
+        int[] anchor = e.barAnchor(TOP);
+        e.select(TOP);
+        e.button("screen.neoorigins.hud_editor.link").onPress(left(0, 0));
+        e.button("gui.cancel").onPress(left(0, 0));
+        e.select(LOW);
+        assertTrue(ResourceHudPositions.links().stacks().isEmpty());
+        assertArrayEquals(anchor, e.barAnchor(TOP));
+    }
+
+    @Test
+    void linkAndDragByAnUpperBarThenDetachTheBase() {
+        threeBarsMiddleHidden();
+        Editor e = new Editor();
+        link(e, LOW, MID);
+        link(e, LOW, TOP);
+        assertEquals(List.of(LOW, MID, TOP), ResourceHudPositions.links().members(MID));
+        assertNull(ResourceHudPositions.get(LOW), "linking alone keeps an automatic base");
+        int[] base = e.barAnchor(LOW);
+        int[] a = e.barAnchor(TOP);
+        assertTrue(e.mouseClicked(left(a[0] + 5, a[1]), false));
+        assertTrue(e.mouseDragged(left(a[0] + 55, a[1] - 30), 50, -30));
+        e.mouseReleased(left(a[0] + 55, a[1] - 30));
+        e.commitLayout();
+        assertArrayEquals(new int[]{base[0] + 50, base[1] - 30}, e.barAnchor(LOW));
+        assertArrayEquals(new int[]{a[0] + 50, a[1] - 30}, e.barAnchor(TOP));
+        assertNull(ResourceHudPositions.get(TOP), "one shared anchor");
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()));
+        Editor reopened = new Editor();
+        reopened.pressSplit();
+        for (var p : hud()) assertArrayEquals(at(p), reopened.barAnchor(p.key()));
+        reopened.select(LOW);
+        reopened.button("screen.neoorigins.hud_editor.unlink").onPress(left(0, 0));
+        assertNull(ResourceHudPositions.get(LOW));
+        assertEquals(List.of(MID, TOP), ResourceHudPositions.links().members(TOP));
+        assertArrayEquals(new int[]{base[0] + 50, base[1] - 30}, reopened.barAnchor(TOP),
+            "a hidden new base cannot leave a gap");
+        ResourceHudPositions.setSplitCooldown(false);
+    }
+
+    @Test
+    void aPinnedStackClosesEitherGapAndPreservesOrderAcrossMissingResources() {
+        threeBarsMiddleHidden();
+        ResourceHudPositions.set(LOW, 0.25f, 0.5f);
+        ResourceHudPositions.setBarScale(TOP, 1.5f);
+        ResourceHudPositions.setBarLabel(MID, false);
+        ResourceHudPositions.setBarValue(TOP, false);
+        var links = ResourceHudPositions.links();
+        links.link(LOW, TOP);
+        links.link(TOP, MID);
+        assertEquals(List.of(LOW, TOP, MID), links.members(MID));
+        for (int mask = 0; mask < 8; mask++) {
+            var order = List.of(LOW, TOP, MID);
+            for (int i = 0; i < order.size(); i++) {
+                ClientResourceState.applyValues(Map.of(order.get(i), (mask & (1 << i)) == 0 ? 100 : 30));
+            }
+            var shown = hud();
+            assertEquals(Integer.bitCount(mask), shown.size());
+            Editor e = new Editor();
+            ResourceBarStacking.Bar previous = null;
+            int y = H / 2;
+            for (String id : order) {
+                var row = shown.stream().filter(p -> p.key().equals(id)).findFirst();
+                if (row.isEmpty()) continue;
+                var bar = row.get().bar();
+                if (previous != null) y -= ResourceBarStacking.stride(previous, bar);
+                assertArrayEquals(new int[]{W / 4, y}, at(row.get()));
+                assertArrayEquals(at(row.get()), e.barAnchor(id));
+                previous = bar;
+            }
+        }
+        ClientResourceState.clear();
+        ClientResourceState.apply(Map.of(TOP, sprite(35, "Top")));
+        assertArrayEquals(new int[]{W / 4, H / 2}, at(hud().getFirst()));
+        assertEquals(List.of(LOW, TOP, MID), links.members(TOP));
     }
 
     @Test
@@ -288,10 +392,12 @@ class ResourceHudEditorLayoutTest {
             threeBarsMiddleHidden();
             ResourceHudPositions.setBarLabel(LOW, false);
             ResourceHudPositions.setBarValue(MID, false);
+            ResourceHudPositions.links().link(LOW, MID);
             Editor e = new Editor();
             e.button("screen.neoorigins.hud_editor.reset").onPress(left(0, 0));
             assertNull(ResourceHudPositions.getBarLabel(LOW));
             assertNull(ResourceHudPositions.getBarValue(MID));
+            assertTrue(ResourceHudPositions.links().stacks().isEmpty());
         } finally {
             if (!existed) java.nio.file.Files.deleteIfExists(file);
         }
