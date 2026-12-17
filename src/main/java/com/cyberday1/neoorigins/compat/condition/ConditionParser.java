@@ -1598,6 +1598,9 @@ public final class ConditionParser {
                 return comparison.test(light, target);
             };
         }
+        if (bare.equals("replaceable") || bare.equals("replacable")) {
+            return (level, pos) -> level.getBlockState(pos).canBeReplaced();
+        }
         if (bare.equals("exposed_to_sky")) {
             return (level, pos) -> level instanceof Level l && l.canSeeSky(pos);
         }

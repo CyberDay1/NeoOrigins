@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified action verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
     }
   },
   "oneOf": [
@@ -56,6 +56,28 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:add_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:add_block",
+            "apace:add_block",
+            "origins:add_block",
+            "apoli:add_block",
+            "apugli:add_block"
+          ]
+        },
+        "block": {
+          "description": "Block to place in the replaceable space against the hit face. Requires a face.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "block"
       ]
     },
     {
@@ -361,7 +383,7 @@
           ]
         },
         "action": {
-          "description": "Inner block-target verb to run on the resolved context block (strip/till/path/grow/set_block/transform_block).",
+          "description": "Inner block-target verb to run on the resolved context block (strip/till/path/grow/set_block/add_block/transform_block).",
           "$ref": "#"
         }
       },
@@ -1992,6 +2014,11 @@
           "default": 1.0,
           "minimum": 0.0
         },
+        "stop_at_hit": {
+          "description": "Limit trail steps and targeting to the nearest enabled hit. A miss uses the full distance.",
+          "type": "boolean",
+          "default": false
+        },
         "command_at_hit": {
           "description": "Optional command run at the precise impact point when the ray hits a block or entity.",
           "type": "string"
@@ -3221,6 +3248,7 @@
             "enum": [
               "apace:activate_power",
               "apace:actor_action",
+              "apace:add_block",
               "apace:add_to_set",
               "apace:add_velocity",
               "apace:add_xp",
@@ -3322,6 +3350,7 @@
               "apace:trigger_morph_animation",
               "apoli:activate_power",
               "apoli:actor_action",
+              "apoli:add_block",
               "apoli:add_to_set",
               "apoli:add_velocity",
               "apoli:add_xp",
@@ -3423,6 +3452,7 @@
               "apoli:trigger_morph_animation",
               "apugli:activate_power",
               "apugli:actor_action",
+              "apugli:add_block",
               "apugli:add_to_set",
               "apugli:add_velocity",
               "apugli:add_xp",
@@ -3524,6 +3554,7 @@
               "apugli:trigger_morph_animation",
               "neoorigins:activate_power",
               "neoorigins:actor_action",
+              "neoorigins:add_block",
               "neoorigins:add_to_set",
               "neoorigins:add_velocity",
               "neoorigins:add_xp",
@@ -3625,6 +3656,7 @@
               "neoorigins:trigger_morph_animation",
               "origins:activate_power",
               "origins:actor_action",
+              "origins:add_block",
               "origins:add_to_set",
               "origins:add_velocity",
               "origins:add_xp",

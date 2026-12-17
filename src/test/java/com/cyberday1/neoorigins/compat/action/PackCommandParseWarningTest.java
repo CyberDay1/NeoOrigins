@@ -194,6 +194,54 @@ class PackCommandParseWarningTest {
     }
 
     @Test
+    void trailClippingIsOptInAndLeavesMissesAtFullRange() {
+        Vec3 hit = player.getEyePosition().add(0, 0, 2.25);
+        var block = new BlockHitResult(hit, Direction.NORTH, BlockPos.containing(hit), false);
+        Mockito.when(player.level().clip(any())).thenReturn(block, block,
+            BlockHitResult.miss(hit, Direction.NORTH, BlockPos.containing(hit)));
+        JsonObject ray = json("""
+            {"type":"origins:raycast","distance":5,"command_step":0.5,"command_along_ray":"say trail"}
+            """);
+        ActionParser.parse(ray, "test:legacy").execute(player);
+        Mockito.verify(commands, Mockito.times(10)).performPrefixedCommand(any(), eq("say trail"));
+        ray.addProperty("stop_at_hit", true);
+        EntityAction clipped = ActionParser.parse(ray, "test:clipped");
+        clipped.execute(player);
+        Mockito.verify(commands, Mockito.times(14)).performPrefixedCommand(any(), eq("say trail"));
+        clipped.execute(player);
+        Mockito.verify(commands, Mockito.times(24)).performPrefixedCommand(any(), eq("say trail"));
+    }
+
+    @Test
+    void nearestEnabledHitLimitsBothTrailAndPayloadOnlyWhenOptedIn() {
+        Vec3 eye = player.getEyePosition();
+        Vec3 wall = eye.add(0, 0, 3.5);
+        Mockito.when(player.level().clip(any())).thenReturn(
+            new BlockHitResult(wall, Direction.NORTH, BlockPos.containing(wall), false));
+        var target = Mockito.mock(net.minecraft.world.entity.LivingEntity.class);
+        var far = new net.minecraft.world.phys.EntityHitResult(target, eye.add(0, 0, 4.5));
+        var near = new net.minecraft.world.phys.EntityHitResult(target, eye.add(0, 0, 1.5));
+        JsonObject ray = json("""
+            {"type":"origins:raycast","entity":true,"distance":5,"command_along_ray":"say trail",
+             "block_action":{"type":"origins:execute_command","command":"say block"},
+             "bientity_action":{"type":"origins:execute_command","command":"say entity"}}
+            """);
+        try (var trace = Mockito.mockStatic(net.minecraft.world.entity.projectile.ProjectileUtil.class)) {
+            trace.when(() -> net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                eq(player), any(), any(), any(), any(), Mockito.anyDouble())).thenReturn(far, far, near);
+            ActionParser.parse(ray, "test:legacy").execute(player);
+            Mockito.verify(commands).performPrefixedCommand(any(), eq("say entity"));
+            ray.addProperty("stop_at_hit", true);
+            EntityAction clipped = ActionParser.parse(ray, "test:clipped");
+            clipped.execute(player);
+            Mockito.verify(commands).performPrefixedCommand(any(), eq("say block"));
+            clipped.execute(player);
+            Mockito.verify(commands, Mockito.times(2)).performPrefixedCommand(any(), eq("say entity"));
+            Mockito.verify(commands, Mockito.times(5 + 3 + 1)).performPrefixedCommand(any(), eq("say trail"));
+        }
+    }
+
+    @Test
     void raycastCommandAtHit() {
         var level = player.level();
         Mockito.when(level.clip(any())).thenReturn(
