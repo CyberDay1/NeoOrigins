@@ -4,6 +4,7 @@ import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.power.PowerConfiguration;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
+import com.cyberday1.neoorigins.compat.CompatPower;
 import com.cyberday1.neoorigins.api.power.PowerType;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
@@ -106,6 +107,7 @@ public final class ActiveOriginService {
                                   java.util.Set<String> capsOut,
                                   List<PowerHolder<?>> dynamicOut) {
         for (PowerHolder<?> holder : holders) {
+            if (CompatPower.canSkipCapabilityCheck(holder)) continue;
             if (hasDynamicCapabilities(holder.type())) {
                 dynamicOut.add(holder);
             } else {
@@ -139,7 +141,7 @@ public final class ActiveOriginService {
     /** Class-level form, so the exhaustiveness test can classify a type without constructing one. */
     static boolean isDynamicCapabilityType(Class<?> type) {
         return com.cyberday1.neoorigins.power.builtin.ModelColorPower.class.isAssignableFrom(type)
-            || com.cyberday1.neoorigins.compat.CompatPower.class.isAssignableFrom(type)
+            || CompatPower.class.isAssignableFrom(type)
             || com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower.class.isAssignableFrom(type)
             || com.cyberday1.neoorigins.power.builtin.EntityModelPower.class.isAssignableFrom(type)
             || com.cyberday1.neoorigins.power.builtin.PosePower.class.isAssignableFrom(type)
@@ -241,7 +243,8 @@ public final class ActiveOriginService {
         ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
         try {
             CacheEntry pass = getOrBuild(player);
-            for (PowerHolder<?> holder : pass.allPowers) {
+            for (int i = 0; i < pass.allPowers.size(); i++) {
+                PowerHolder<?> holder = pass.allPowers.get(i);
                 // An earlier holder's action can revoke a later one (a resource's
                 // min_action running revoke_power). Ticking it anyway re-applies what
                 // onRevoked just took off, with nothing left to take it off again (#176).
