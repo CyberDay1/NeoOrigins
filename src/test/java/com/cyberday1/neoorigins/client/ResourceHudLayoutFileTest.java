@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,6 +22,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * older files still load.
  */
 class ResourceHudLayoutFileTest {
+
+    @Test
+    void linksRoundTripWithoutChangingOlderLayouts() {
+        var legacy = ResourceHudPositions.decode(JsonParser.parseString("""
+            {"base":{"xPct":0.25,"yPct":0.5}}
+            """));
+        assertFalse(ResourceHudPositions.encode(legacy).has("bar_stacks"));
+        var layout = ResourceHudPositions.decode(JsonParser.parseString("""
+            {"positions":{"base":{"xPct":0.25,"yPct":0.5}},
+             "bar_stacks":[["base","middle","top"],["x","x"],null,["middle","other"],
+                           ["bad",5],["x","y"],["neoorigins:cooldown_cluster","invalid"]]}
+            """));
+        var back = roundTrip(layout);
+        assertEquals(legacy.positions(), back.positions());
+        assertEquals(List.of(List.of("base", "middle", "top"), List.of("x", "y")), back.links().stacks());
+        back.links().link("middle", "y");
+        assertEquals(List.of("base", "middle", "top", "x", "y"), back.links().members("x"));
+        back.links().unlink("middle");
+        assertEquals(List.of("base", "top", "x", "y"), back.links().members("top"));
+        assertTrue(back.links().members("middle").isEmpty());
+    }
 
     private static Layout roundTrip(Layout layout) {
         return ResourceHudPositions.decode(JsonParser.parseString(ResourceHudPositions.encode(layout).toString()));
