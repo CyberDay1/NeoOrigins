@@ -597,6 +597,8 @@ Iterates inventory slots and runs an item action on each matching stack.
 
 ## `neoorigins:raycast`
 
+For a complete ability that puts glass beside the hit block, see [Aim an ability with a raycast](../guides/raycasts.md#place-a-block-on-the-face-you-hit). The [raycast condition](../conditions/entity.md#neooriginsraycast) can check the target before the action starts. Each performs its own trace.
+
 Performs a block and/or entity raycast from the player's eye position along their look vector. Runs nested actions at the hit position.
 
 | Field | Type | Required | Default | Description |

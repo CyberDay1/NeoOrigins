@@ -1,27 +1,24 @@
 # NeoOrigins
 
-A modern, ground-up reimplementation of the Origins experience for **NeoForge**.
+Choose an origin and a class in Minecraft, or build your own with JSON powers, actions and conditions. NeoOrigins runs on **NeoForge** and imports supported Origins, Apoli, Apace and Apugli data.
 
-Supports **MC 1.21.1** (Java 21), **MC 26.1**, **MC 26.2**, **MC 26.3** and **MC 26.4** (Java 25).
+**This checkout targets Minecraft 26.2 with Java 25.** Builds cover 1.21.1 and 26.1.x through 26.4. Check the [version table](docs/guides/upgrade.md#choose-the-right-build) before installing a jar. The 26.4 loader is in beta.
 
-📖 [Start here](docs/START_HERE.md) · [Build your first origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Upgrading an addon](docs/JAVA_API.md#moving-a-2x-addon-to-30)
+[Start here](docs/START_HERE.md) · [First origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Web editor](https://cyberday1.github.io/NeoOrigins/editor/) · [Releases](https://github.com/CyberDay1/NeoOrigins/releases)
 
-🛠️ **Web editor**: [cyberday1.github.io/NeoOrigins/editor](https://cyberday1.github.io/NeoOrigins/editor/). Build origin and mob-origin JSON in the browser, no install needed.
+## 3.0.1 preview
 
----
+Upgrading from 2.2.48? Start with a copy of the world and your existing pack files. Keep custom IDs and namespaces intact. See the [upgrade checklist](docs/guides/upgrade.md) and [3.0.1 patch notes](PATCH_NOTES_3_0.md).
 
-## What's new in 2.0
+| I want to… | Where to start |
+|---|---|
+| Keep conditional bars together as they appear and disappear | [Link bars in Edit HUD](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301) |
+| Place against a hit face, clip a trail or test a living target | [Raycast examples](docs/guides/raycasts.md) |
+| Bring an older pack into an existing world | [Install pack data](docs/guides/upgrade.md#put-each-file-in-one-place) and [check imported powers](docs/guides/testing.md#checking-an-imported-pack) |
+| Check whether an existing addon will load | [Dependency ranges and API checks](docs/JAVA_API.md#moving-a-2x-addon-to-30) |
 
-NeoOrigins 2.0 collapses 88 bespoke Java power-type classes into ~25 generic types driven by a JSON action / condition / event DSL. Pack authors now get a stable, schema-validated authoring surface; existing Origins-mod packs keep loading verbatim via transparent legacy aliases.
-
-Highlights this release:
-
-- **Aquatic overhaul**: Abyssal / Merling / Kraken / Siren rebuilt around a real dry-out mechanic with master configs for drain rate and drown damage. New "Pescivore + Raw Adapted" diet (raw cod and salmon nourish like cooked). Spawn placement now prefers ocean floor / water surface for aquatic origins.
-- **Mod compat**: `LightTexture` and water-vision mixins now apply at higher priority so they survive other mods (Alex's Caves, etc.) that touch the same vanilla pipelines.
-- **Dedicated-server stable** on both 1.21.1 and 26.1 (singleplayer-tested through alpha.27 hid six classes of dist crash; all fixed).
-- **New `throw_target` action**: raycast the entity under your crosshair and hurl them away + upward.
-
----
+<a id="whats-new-in-20"></a>
+Earlier changes are in the [2.2 notes](PATCH_NOTES_2_2.md) and [2.0 notes](PATCH_NOTES_2_0.md).
 
 ## Features
 
@@ -38,7 +35,7 @@ Highlights this release:
 - **Skinnable UI**: origin selection / info screens read colours, panel texture, font and 9-slice insets from a datapack-and-resourcepack theme. Ships with `neoorigins:parchment` (bundled Newsreader OFL font); addon packs can register their own theme and activate it via `data/<ns>/neoorigins/active_theme.json`. See [docs/THEMING.md](docs/THEMING.md) and the copy-and-edit skeleton at [`docs/theme-template/`](docs/theme-template)
 - **JEI / REI integration**: JEI shows an info panel for the Orb of Origin; REI lists the Orb of Origin as an entry
 - **Hot-reload**: `/reload` rebuilds all origins and powers without restarting the server
-- **Origins pack compatibility**: drop existing Origins mod content packs into `config/originpacks/` and they load automatically
+- **Origins pack compatibility** reads supported data from `config/originpacks/`. See [translation limits](docs/COMPATIBILITY.md#legacy-origins-packs).
 - **Data-driven**: all origins and powers defined in JSON; fully overridable via datapacks
 - **Advancement-based origin upgrades**: any origin can declare upgrade paths in its JSON; when the player earns the advancement, their origin swaps automatically (see [examples/](examples/))
 - **Epic Fight compatibility**: sized origins maintain correct scale when Epic Fight takes over rendering in combat mode
@@ -206,7 +203,7 @@ files are migrated automatically on first launch, values intact:
 - `neoorigins/power_overrides.toml`: per-power parameter overrides
 - `neoorigins/content.toml`: classic mode, origin/class enable toggles + resource-bar, night-vision and enhanced-vision disables (SERVER config, auto-synced to clients; per-world override via `<world>/serverconfig/neoorigins/content.toml`)
 - `neoorigins/client.toml`: client-only options (UI theme and picker, HUD, hotkey pool, cross-mod compat)
-- `neoorigins/hud.json`: saved HUD bar/cluster positions and per-bar scales
+- `neoorigins/hud.json` stores HUD positions, scales and optional resource bar stacks on the client.
 
 ```toml
 # config/neoorigins/content.toml — classic mode, and disabling specific origins or classes
@@ -251,24 +248,20 @@ tame_scare_entity_blacklist = []
 
 ## Installation
 
-1. Install [NeoForge](https://neoforged.net) for your Minecraft version (1.21.1, 26.1, 26.2, 26.3 or 26.4; 26.4 is in beta)
-2. Drop `neoorigins-<version>.jar` into your `mods/` folder
-3. Launch. The `config/originpacks/` folder is created automatically
+1. Install [NeoForge](https://neoforged.net) for the Minecraft version you play.
+2. Place the matching NeoOrigins jar in `mods/` on the client and server. Add compiled NeoForge addons there too.
+3. Launch once, then choose an origin and class in a test world. Press **O** to see your powers. If the server uses automatic assignment or skips the picker, check the [gameplay settings](docs/GAMEPLAY_CONFIG.md).
+4. To add a pack, choose [one installation location](docs/guides/upgrade.md#put-each-file-in-one-place). Keep a backup before changing an existing world.
 
 ---
 
 ## Origins Pack Compatibility (`originpacks/`)
 
-NeoOrigins can load content from existing Origins mod packs without any modification. On first launch, a `config/originpacks/` folder is created. A legacy `originpacks/` folder at the game root is still read whenever `config/originpacks/` is empty or absent, with a log warning to move it. If both hold packs, only `config/originpacks/` is read, and the log says so.
+For shared pack data, put a folder, ZIP or data-bearing JAR in `config/originpacks/` with `data/` at its root. The importer can supply missing pack metadata there. On a client it can also supply local assets. It never runs Java code from this folder. Install any required Java code as a compatible NeoForge addon in `mods/`.
 
-**Supported pack formats:**
-| Format | How to install |
-|--------|---------------|
-| `.jar` (Origins mod JAR) | Drop directly into `config/originpacks/` |
-| `.zip` (datapack) | Drop directly into `config/originpacks/` |
-| Folder | Drop the unpacked folder into `config/originpacks/` |
+For a single world, use `<world>/datapacks/` with a readable [pack.mcmeta](docs/PACK_FORMAT.md#packmcmeta). Install one copy and use [these checks](docs/guides/testing.md) after `/reload`.
 
-Packs are scanned at world load and on `/reload`. No `pack.mcmeta` is required.
+If you have packs in the older game-root `originpacks/` directory, [read the fallback rules](docs/COMPATIBILITY.md#datapack-formats) before adding a new pack.
 
 ### What translates automatically
 
@@ -330,7 +323,7 @@ A full compat log is written to `logs/neoorigins-compat.log` every time origins 
 
 ## Writing Your Own Origins
 
-Place JSON files in your datapack under:
+The [Stone Walker tutorial](docs/guides/getting-started.md) includes a layer entry, an origin and a working power. The [pack format reference](docs/PACK_FORMAT.md) covers file layouts and Minecraft version differences.
 
 ```
 data/<namespace>/origins/origins/<name>.json   # origin definitions
@@ -338,12 +331,12 @@ data/<namespace>/origins/powers/<name>.json    # power definitions
 data/<namespace>/origins/origin_layers/<name>.json  # layer definitions
 ```
 
-NeoOrigins format example:
+This example uses two of the built-in Merling powers. Save it as `data/mypack/origins/origins/reef_diver.json` and add `mypack:reef_diver` to your layer.
 
 ```json
 {
-  "name": { "text": "Merling" },
-  "description": { "text": "Adapted to life underwater." },
+  "name": "Reef Diver",
+  "description": "Adapted to life underwater.",
   "icon": "minecraft:prismarine_shard",
   "impact": "medium",
   "powers": ["neoorigins:merling_water_breathing", "neoorigins:merling_aquatic_speed"]
@@ -425,14 +418,7 @@ See the [examples/](examples/) folder for working datapacks demonstrating simple
 
 ## Building from Source
 
-```bash
-git clone https://github.com/CyberDay1/NeoOrigins.git
-cd NeoOrigins
-./gradlew build
-# Output: build/libs/neoorigins-<version>.jar
-```
-
-Requires Java 21 on the `1.21.1` branch, and Java 25 on `master` (MC 26.1), `26.2`, `26.3` and `26.4`.
+Use Java 25 for this checkout. Run `./gradlew build` from the repository root or `.\gradlew.bat build` on Windows. Find the jar in `build/libs/`. The [development guide](DEVELOPMENT.md) covers the compatibility tests, dedicated-server checks and benchmarks.
 
 ---
 

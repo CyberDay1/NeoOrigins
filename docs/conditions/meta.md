@@ -63,20 +63,23 @@ Time is world game time. It only sees the checks it gets: where a condition is c
 | `delay_true_ticks` | int | no | `0` | Ticks `condition` must keep passing before this turns true. A negative value counts as 0 |
 | `delay_false_ticks` | int | no | `0` | Ticks this stays true after `condition` stops passing. A negative value counts as 0 |
 
-**Example: show a resource bar while low on health and holding food, and keep it up for a second after health recovers**
+Add this `hud_render` field to a resource power. While the player holds food, the bar appears at low health and remains for a second after health recovers.
+
 ```json
-"hud_render": {
-  "should_render": true,
-  "condition": {
-    "type": "origins:and",
-    "conditions": [
-      {
-        "type": "neoorigins:delay",
-        "condition": { "type": "origins:relative_health", "comparison": "<", "compare_to": 0.5 },
-        "delay_false_ticks": 20
-      },
-      { "type": "origins:equipped_item", "equipment_slot": "mainhand", "item_condition": { "type": "origins:food" } }
-    ]
+{
+  "hud_render": {
+    "should_render": true,
+    "condition": {
+      "type": "origins:and",
+      "conditions": [
+        {
+          "type": "neoorigins:delay",
+          "condition": { "type": "origins:relative_health", "comparison": "<", "compare_to": 0.5 },
+          "delay_false_ticks": 20
+        },
+        { "type": "origins:equipped_item", "equipment_slot": "mainhand", "item_condition": { "type": "origins:food" } }
+      ]
+    }
   }
 }
 ```
@@ -109,16 +112,19 @@ Use it where an action runs on the caster but should branch on the other entity:
 |---|---|---|---|---|
 | `condition` | condition object | yes | — | Inner condition evaluated on the context target |
 
-**Example: heal what the orb hits, unless it is undead**
+Add this `on_hit_action` to a [`spawn_projectile` action](../actions/effects.md#neooriginsspawn_projectile). When the projectile hits a living target, it damages undead targets and heals the others.
+
 ```json
-"on_hit_action": {
-  "type": "neoorigins:if_else",
-  "condition": {
-    "type": "neoorigins:target_condition",
-    "condition": { "type": "neoorigins:entity_type", "entity_type": "#minecraft:undead" }
-  },
-  "if_action": { "type": "neoorigins:target_action", "action": { "type": "neoorigins:damage", "amount": 4 } },
-  "else_action": { "type": "neoorigins:target_action", "action": { "type": "neoorigins:heal", "amount": 4 } }
+{
+  "on_hit_action": {
+    "type": "neoorigins:if_else",
+    "condition": {
+      "type": "neoorigins:target_condition",
+      "condition": { "type": "neoorigins:entity_type", "entity_type": "#minecraft:undead" }
+    },
+    "if_action": { "type": "neoorigins:target_action", "action": { "type": "neoorigins:damage", "amount": 4 } },
+    "else_action": { "type": "neoorigins:target_action", "action": { "type": "neoorigins:heal", "amount": 4 } }
+  }
 }
 ```
 

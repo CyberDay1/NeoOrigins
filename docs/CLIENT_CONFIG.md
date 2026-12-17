@@ -103,6 +103,12 @@ Layout is a separate axis from skin. Colours and font stay under `theme_override
 | `hud_ability_display` | enum | `COOLDOWNS_AND_TOGGLES` | What the ability HUD cluster shows besides live cooldowns. `COOLDOWNS_AND_TOGGLES`: cooldown slots only while recharging, plus icon-bearing toggle powers (bright = on, dimmed = off). Idle non-toggle icons stay hidden unless the power declares `"always_show_icon": true` or you enable `always_show_ability_icons` below. `ALL_ACTIVE_ABILITIES`: every keybind ability with an icon keeps a persistent slot (full-bright while idle, cooldown sweep while recharging, bright/dim for toggles). |
 | `always_show_ability_icons` | bool | `false` | Force every icon-bearing ability to stay on the HUD cluster even while off cooldown (as if each power declared `"always_show_icon": true`). Default `false`: idle cooldown icons disappear unless the power itself opts in. |
 
+### Keep conditional bars together
+
+Use **Edit HUD** in the pause menu when you have a resource bar or an ability slot. You can also bind **Edit HUD** in Controls. Select the bottom bar, choose **Link**, then click the bar that should appear above it. A hidden member takes no space during play.
+
+Links belong to the client layout in `config/neoorigins/hud.json`. Leave existing bars unlinked to keep their positions. Use **Unlink** to remove one member. **Reset All** also clears links, so use it only when you want to reset the whole layout. See [the three-bar example](concepts/cooldowns-and-hud.md#link-resource-bars-in-301).
+
 The cooldown icon and countdown fields that powers declare (`cooldown_icon`,
 `cooldown_countdown`, `always_show_icon`) are documented in
 [POWER_TYPES.md](POWER_TYPES.md); the switches above are the per-client
