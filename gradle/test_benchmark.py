@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from benchmark import compare, metrics, reload_groups
+from benchmark import compare, lifecycle_schedule, metrics, reload_groups
 
 
 def capture(repeat):
@@ -84,6 +84,30 @@ class ReloadScheduleTest(unittest.TestCase):
                               if r["scenario"] == "100" and r["metric"] == "reloadMedianMs"],
                              [("01", 100), ("02", -10)])
             self.assertNotIn("reloadAllocatedMiB", {r["metric"] for r in rows})
+
+            for mode in ("candidate", "baseline"):
+                f = path / f"{mode}-02.json"
+                data = json.loads(f.read_text(encoding="utf8"))
+                data["longLifecycle"] = True
+                data["lifecycle"] = {k: [1] * 1000 for k in data["lifecycle"]}
+                f.write_text(json.dumps(data), encoding="utf8")
+                error = "mismatched lifecycle" if mode == "candidate" else "schedule between pairs"
+                with self.assertRaisesRegex(ValueError, error):
+                    compare(path)
+
+    def test_lifecycle_schedule_defaults_to_the_original_capture_length(self):
+        data = capture(False)
+        names = ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook")
+        data["lifecycle"] = {k: [1] * 50 for k in names}
+        self.assertEqual(lifecycle_schedule(data), 50)
+        data["longLifecycle"] = True
+        with self.assertRaisesRegex(ValueError, "incomplete grant"):
+            lifecycle_schedule(data)
+        data["lifecycle"] = {k: [1] * 1000 for k in names}
+        self.assertEqual(lifecycle_schedule(data), 1000)
+        data["longLifecycle"] = "false"
+        with self.assertRaisesRegex(ValueError, "invalid lifecycle"):
+            lifecycle_schedule(data)
 
     def test_optional_lifecycle_allocations_track_the_same_operations(self):
         data = capture(False)
