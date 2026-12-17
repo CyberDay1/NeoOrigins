@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.command;
 
+import com.cyberday1.neoorigins.compat.CompatTranslationLog;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.attachment.EntityAttachments;
@@ -10,6 +11,7 @@ import com.cyberday1.neoorigins.data.MobOriginDataManager;
 import com.cyberday1.neoorigins.data.OriginClaimsData;
 import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.data.PowerFileReader;
 import com.cyberday1.neoorigins.evolution.EssenceEvolutionManager;
 import com.cyberday1.neoorigins.service.MountConsentManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
@@ -127,6 +129,24 @@ public class OriginCommand {
         // (evolve accept/decline, bare gui, editor) open. `get` is gated by
         // REQUIRE_GM OR the public_origin_get config toggle.
         return Commands.literal(name)
+                .then(Commands.literal("diagnose")
+                    .requires(REQUIRE_GM)
+                    .executes(ctx -> {
+                        ctx.getSource().sendSuccess(() -> Component.literal(CompatTranslationLog.summary()
+                            + ". See logs/neoorigins-compat.log for details."), false);
+                        return 1;
+                    })
+                    .then(Commands.argument("power", IdentifierArgument.id())
+                        .executes(ctx -> {
+                            var source = ctx.getSource();
+                            var id = IdentifierArgument.getId(ctx, "power");
+                            String status = CompatTranslationLog.outcome(id, PowerDataManager.INSTANCE.hasPower(id));
+                            source.sendSuccess(() -> Component.literal(id + " — " + status), false);
+                            for (String line : PowerFileReader.sources(source.getServer().getResourceManager(), id)) {
+                                source.sendSuccess(() -> Component.literal(line), false);
+                            }
+                            return 1;
+                        })))
                 .then(Commands.literal("evolve")
                     .then(Commands.literal("accept")
                         .executes(OriginCommand::executeEvolveAccept))

@@ -12,12 +12,17 @@
 
 ### Pack authors
 
+- **Legacy powers and recipes.** Origins Fantasy's flat attribute bonuses and zero-insomnia power now load. Mythic’s singular folders fill missing IDs while preferred files retain priority. Legacy embedded book and TNT recipes use the ingredient format for the running game. [Coverage and limits](docs/COMPATIBILITY.md#compatibility-additions-in-301)
+
 - **Place beside the hit block.** `add_block` uses the hit face and checks the adjacent destination. `set_block` still targets the hit position. Block filters accept `replaceable` and the legacy spelling `replacable`. [Worked examples](docs/guides/raycasts.md)
 - **Clip a particle trail at impact.** Set `stop_at_hit` on the raycast action. Omitting it keeps the original command timing and entity priority.
 - **Test a living target before paying a cost.** A raycast condition with `"entity": true` and `"block": false` can check a target's type and membership in the caster's set. A nearer nonmatching mob can block the check. [Entity conditions](docs/conditions/entity.md#neooriginsraycast)
 - **Check older packs before editing them.** A previously unsupported condition or placement can now succeed. Supported aliases, short paths and nested powers still load. Preserve custom namespaces, particularly in actions with separate actor and target roles. [Legacy lookup](docs/COMPATIBILITY.md#legacy-action-and-condition-names)
 
 ### Server owners and addon developers
+
+- **Trace a missing power.** Run `/neoorigins diagnose` for the final reload counts or append a power ID for its status and resource stack. The [compatibility log](docs/COMPATIBILITY.md#reading-the-reload-report) separates successful fallbacks, absent dependencies and unresolved powers.
+- **Scan without a game launch.** A [standalone scanner](docs/JAVA_API.md#scan-addon-ranges) now flags malformed power JSON, duplicate definitions, virtual loot tables and custom power providers alongside existing version and placement advice.
 
 - **Existing grants survive unrelated cleanup.** A grant made by a revoke callback during origin clearing is retained. Continue to revoke grants by their original source. [Runtime grants](docs/JAVA_API.md#granting-powers-at-runtime)
 - **Check addon version ranges.** The API checks use 2.2.48 as a baseline on each Minecraft line. An addon with an exclusive upper bound of 3.0.0 still needs an updated dependency declaration. [Addon checklist](docs/JAVA_API.md#moving-a-2x-addon-to-30)
