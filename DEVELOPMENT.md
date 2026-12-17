@@ -85,6 +85,23 @@ including powers that 2.2.48 skipped.
   Check raw samples and both run orders before claiming a speedup. P99 at 200 ticks
   depends on only a few slow ticks.
 
+### Investigating small gameplay workloads
+
+Use `tick-pairs.csv` to compare each server launch with its paired run. Keep
+`hookP95Ms` as the overall measure. For one player with eight powers, the
+`landing` and `noLanding` rows separate ticks that ran the nested actions from
+those that only ran the regular hooks. Both groups report their sample count,
+hook P50 and P95, and mean bytes allocated per tick. At 100 ticks only ten
+landings contribute, so the landing P95 is the maximum. Use more ticks and
+check both launch orders before treating a difference as repeatable.
+
+`outsideHookP95Ms` takes the P95 of the time left in each server window after
+subtracting that same tick's hook time. It includes benchmark bookkeeping,
+other server work and scheduling delays. The two P95s can come from different
+ticks and should not be added together. The zero-player hook times only the
+empty loop and timer overhead. Re-summarizing older captures also produces
+these rows without changing the workload.
+
 ### Checking small-pack reloads
 
 Use `python gradle/benchmark.py --offline --repeat-small` to load the same
