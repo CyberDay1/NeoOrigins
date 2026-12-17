@@ -96,14 +96,16 @@ public class ResourceHudOverlay {
         for (var entry : entries) {
             bars.add(stackBar(entry.getKey(), entry.getValue(), drawnInGame(entry.getKey(), entry.getValue())));
         }
-        int[] offsets = ResourceBarStacking.stackOffsets(bars);
+        var links = ResourceHudPositions.links();
+        int[] offsets = links.offsets(bars, false, screenH);
         var out = new java.util.ArrayList<Placed>();
         for (int i = 0; i < entries.size(); i++) {
             if (!bars.get(i).drawn()) continue;
             String key = entries.get(i).getKey();
-            ResourceHudPositions.Pos saved = ResourceHudPositions.get(key);
+            ResourceHudPositions.Pos saved = ResourceHudPositions.get(links.base(key));
             int x = saved != null ? Math.round(saved.xPct() * screenW) : defaultBaseX(screenW);
-            int y = saved != null ? Math.round(saved.yPct() * screenH) : baseY - offsets[i];
+            int y = saved != null ? Math.round(saved.yPct() * screenH) : baseY;
+            if (saved == null || !links.members(key).isEmpty()) y -= offsets[i];
             out.add(new Placed(key, entries.get(i).getValue(), bars.get(i), x, y));
         }
         return out;

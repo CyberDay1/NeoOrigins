@@ -31,6 +31,7 @@ import java.util.Map;
  *   "positions": {
  *     "<id>": { "xPct": 0.5, "yPct": 0.9, "scale": 1.0, "vertical": false }
  *   },
+ *   "bar_stacks": [["example:base", "example:above"]],
  *   "bar_scales": { "<resource id>": 1.5 },
  *   "bar_labels": { "<resource id>": false },
  *   "bar_values": { "<resource id>": true }
@@ -81,6 +82,7 @@ public final class ResourceHudPositions {
     private static Map<String, Float> barScales = new HashMap<>();
     private static Map<String, Boolean> barLabels = new HashMap<>();
     private static Map<String, Boolean> barValues = new HashMap<>();
+    private static ResourceBarLinks links = new ResourceBarLinks();
     private static boolean splitCooldown = false;
     private static boolean loaded = false;
 
@@ -175,6 +177,25 @@ public final class ResourceHudPositions {
         return next == global ? null : next;
     }
 
+    static ResourceBarLinks links() {
+        ensureLoaded();
+        return links;
+    }
+
+    /** Transfer the pin when the bottom bar leaves. The detached bar returns to automatic placement. */
+    static void unlink(String id) {
+        var stack = links().members(id);
+        if (stack.isEmpty()) return;
+        Pos anchor = positions.remove(id);
+        if (id.equals(stack.getFirst()) && anchor != null) positions.put(stack.get(1), anchor);
+        links.unlink(id);
+    }
+
+    static void resetLinks() {
+        for (var stack : links().stacks()) positions.remove(stack.getFirst());
+        links = new ResourceBarLinks();
+    }
+
     public static void remove(String resourceId) {
         ensureLoaded();
         positions.remove(resourceId);
@@ -201,7 +222,7 @@ public final class ResourceHudPositions {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
             try (Writer w = Files.newBufferedWriter(CONFIG_PATH)) {
-                GSON.toJson(encode(new Layout(splitCooldown, positions, barScales, barLabels, barValues)), w);
+                GSON.toJson(encode(new Layout(splitCooldown, positions, barScales, barLabels, barValues, links)), w);
             }
         } catch (IOException e) {
             NeoOrigins.LOGGER.warn("Failed to save HUD positions: {}", e.getMessage());
@@ -220,6 +241,7 @@ public final class ResourceHudPositions {
             barScales = layout.barScales();
             barLabels = layout.barLabels();
             barValues = layout.barValues();
+            links = layout.links();
         } catch (Exception e) {
             NeoOrigins.LOGGER.warn("Failed to load HUD positions: {}", e.getMessage());
         }
@@ -227,7 +249,12 @@ public final class ResourceHudPositions {
 
     /** Everything {@code hud.json} holds. */
     record Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales,
-                  Map<String, Boolean> barLabels, Map<String, Boolean> barValues) {
+                  Map<String, Boolean> barLabels, Map<String, Boolean> barValues, ResourceBarLinks links) {
+
+        Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales,
+               Map<String, Boolean> barLabels, Map<String, Boolean> barValues) {
+            this(splitCooldown, positions, barScales, barLabels, barValues, new ResourceBarLinks());
+        }
 
         /** A layout with no per-bar Name or Count toggles. */
         Layout(boolean splitCooldown, Map<String, Pos> positions, Map<String, Float> barScales) {
@@ -242,6 +269,8 @@ public final class ResourceHudPositions {
         if (!layout.barScales().isEmpty()) root.add("bar_scales", GSON.toJsonTree(layout.barScales(), SCALE_MAP_TYPE));
         if (!layout.barLabels().isEmpty()) root.add("bar_labels", GSON.toJsonTree(layout.barLabels(), FLAG_MAP_TYPE));
         if (!layout.barValues().isEmpty()) root.add("bar_values", GSON.toJsonTree(layout.barValues(), FLAG_MAP_TYPE));
+        var stacks = layout.links().stacks();
+        if (!stacks.isEmpty()) root.add("bar_stacks", GSON.toJsonTree(stacks));
         return root;
     }
 
@@ -269,7 +298,8 @@ public final class ResourceHudPositions {
             read != null ? new HashMap<>(read) : new HashMap<>(),
             scales != null ? new HashMap<>(scales) : new HashMap<>(),
             labels != null ? new HashMap<>(labels) : new HashMap<>(),
-            values != null ? new HashMap<>(values) : new HashMap<>());
+            values != null ? new HashMap<>(values) : new HashMap<>(),
+            ResourceBarLinks.decode(obj.has("positions") ? obj.get("bar_stacks") : null));
     }
 
     private ResourceHudPositions() {}
