@@ -145,9 +145,11 @@ public final class ApiSmokeMod {
                 Files.writeString(OVERRIDE, changed.toString());
                 var packs = new ArrayList<>(server.getPackRepository().getSelectedIds());
                 if (!packs.contains("file/api_smoke_override")) packs.add("file/api_smoke_override");
+                if (!packs.contains("file/api_smoke_tags.zip")) packs.add("file/api_smoke_tags.zip");
                 server.reloadResources(packs).whenCompleteAsync((ignored, error) -> {
                     try {
                         if (error != null) throw new IllegalStateException("resource reload failed", error);
+                        checkZipTags();
                         // Fake players are not online connections: reconcile the real loaded generations explicitly.
                         PowerReloadReconciler.reconcile(player, before, PowerDataManager.INSTANCE.definitions(),
                             held, ActiveOriginService.activePowerIds(player));
@@ -165,6 +167,16 @@ public final class ApiSmokeMod {
                 }, server);
             } catch (Throwable failure) { finish(server, failure); }
         });
+    }
+
+    private static void checkZipTags() {
+        var legacy = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, id("legacy"));
+        require(net.minecraft.world.item.Items.APPLE.getDefaultInstance().is(legacy),
+            "the legacy tags/items folder must load even without tags/item");
+        var priority = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id("priority"));
+        require(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState().is(priority)
+                && !net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState().is(priority),
+            "a modern tag must win over a legacy tag at the same ID");
     }
 
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */

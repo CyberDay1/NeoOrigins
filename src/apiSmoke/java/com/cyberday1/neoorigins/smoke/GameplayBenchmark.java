@@ -127,16 +127,45 @@ final class GameplayBenchmark {
         }
     }
 
+    // JVM-wide deltas include other reload listeners and background work. Sample outside
+    // the wall timer so reading the MXBeans and the explicit post-reload GC are excluded.
+    private final com.sun.management.OperatingSystemMXBean os =
+        (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+    private final List<java.lang.management.GarbageCollectorMXBean> collectors =
+        ManagementFactory.getGarbageCollectorMXBeans();
+
+    private long collectionMillis() {
+        long total = 0;
+        for (var collector : collectors) {
+            long ms = collector.getCollectionTime();
+            if (ms < 0) return -1;
+            total += ms;
+        }
+        return total;
+    }
+
+    private static long delta(long before, long after) {
+        return before < 0 || after < before ? -1 : after - before;
+    }
+
     private void reload(int index, int repetition) {
         boolean afterLarge = index == SIZES.length;
         int size = afterLarge ? SIZES[0] : SIZES[index];
         var packs = new ArrayList<>(server.getPackRepository().getSelectedIds());
         packs.removeIf(p -> p.startsWith("file/bench"));
         packs.add("file/bench" + size + ".zip");
+        long gc = collectionMillis();
+        long processCpu = os.getProcessCpuTime();
+        long totalBytes = threads.getTotalThreadAllocatedBytes();
+        long serverCpu = threads.getCurrentThreadCpuTime();
         long begin = System.nanoTime();
         server.reloadResources(packs).whenCompleteAsync((unused, error) -> {
             try {
                 long elapsed = System.nanoTime() - begin;
+                long serverCpuNs = delta(serverCpu, threads.getCurrentThreadCpuTime());
+                long allocatedBytes = delta(totalBytes, threads.getTotalThreadAllocatedBytes());
+                long processCpuNs = delta(processCpu, os.getProcessCpuTime());
+                long gcMs = delta(gc, collectionMillis());
                 if (error != null) throw new IllegalStateException("reload failed", error);
                 var powers = PowerDataManager.INSTANCE.getAllPowers();
                 long loaded = powers.keySet().stream().filter(k -> k.getNamespace().equals("bench")).count();
@@ -145,6 +174,8 @@ final class GameplayBenchmark {
                 // GC and validation are outside the reload timer. Heap is a trend, not a leak detector.
                 System.gc();
                 reloads.add(Map.of("files", size, "iteration", repetition, "afterLarge", afterLarge, "ns", elapsed,
+                    "serverCpuNs", serverCpuNs, "processCpuNs", processCpuNs,
+                    "allocatedBytes", allocatedBytes, "gcMs", gcMs,
                     "heapBytes", ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()));
                 if (repetition < 3) reload(index, repetition + 1);
                 else if (index + 1 < SIZES.length || (!afterLarge && Boolean.getBoolean("neoorigins.bench.repeatSmall"))) {

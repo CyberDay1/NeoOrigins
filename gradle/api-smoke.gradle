@@ -93,6 +93,18 @@ max-tick-time=120000
                 'level-seed=301\npause-when-empty-seconds=-1\nspawn-monsters=false\n'
             return
         }
+        // Exercise vanilla ZIP discovery on the normal smoke server only. There
+        // are no explicit directory entries or modern item tag directory.
+        def archive = new File(runDir, 'world/datapacks/api_smoke_tags.zip')
+        archive.parentFile.mkdirs()
+        new java.util.zip.ZipOutputStream(archive.newOutputStream()).withCloseable { zip ->
+            zip.putNextEntry(new java.util.zip.ZipEntry('pack.mcmeta'))
+            zip.write(file('src/main/resources/pack.mcmeta').bytes)
+            ['items/legacy': 'apple', 'blocks/priority': 'dirt', 'block/priority': 'stone'].each { path, value ->
+                zip.putNextEntry(new java.util.zip.ZipEntry("data/api_smoke/tags/${path}.json"))
+                zip.write(('{"values":["minecraft:' + value + '"]}').getBytes('UTF-8'))
+            }
+        }
         // Reset only our fixture definition so repeated runs start from the same state.
         def pack = new File(runDir, 'world/datapacks/api_smoke_override')
         copy {
