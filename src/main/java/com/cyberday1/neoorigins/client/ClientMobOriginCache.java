@@ -6,13 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Client-side mirror of which mob origin each tracked entity carries, fed by
- * {@code SyncMobOriginPayload}. Phase 2 only stores it; client-visible
- * rendering (custom name / scale / particles) that would read this is a later
- * concern. Keyed by network entity id; entries are best-effort and naturally
- * go stale when an entity untracks — acceptable for purely cosmetic reads.
- */
+/** Mob origins sent by the server for currently tracked entities, keyed by network ID. */
 public final class ClientMobOriginCache {
 
     private static final Map<Integer, Identifier> ORIGINS = new ConcurrentHashMap<>();
@@ -27,6 +21,8 @@ public final class ClientMobOriginCache {
     public static Identifier get(int entityId) {
         return ORIGINS.get(entityId);
     }
+
+    public static void remove(int entityId) { ORIGINS.remove(entityId); }
 
     public static void clear() { ORIGINS.clear(); }
 }
