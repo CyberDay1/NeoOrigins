@@ -58,6 +58,7 @@ neoForge {
                 systemProperty 'neoorigins.bench.root', project.projectDir.absolutePath
                 systemProperty 'neoorigins.bench.classes', project.gameplayMod.output.classesDirs.singleFile.absolutePath
                 systemProperty 'neoorigins.bench.baseline', project.gameplayCommit
+                systemProperty 'neoorigins.bench.repeatSmall', providers.gradleProperty('benchRepeatSmall').getOrElse('false')
                 systemProperty 'neoorigins.bench.samples', providers.gradleProperty('benchTicks').getOrElse('200')
                 jvmArgument '-Xms2G'
                 jvmArgument '-Xmx2G'

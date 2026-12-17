@@ -2,18 +2,11 @@ package com.cyberday1.neoorigins.data;
 
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.SequenceInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -28,7 +21,6 @@ import java.util.concurrent.FutureTask;
 public enum PowerFileReader {
     NATIVE, COMPAT;
 
-    private static final int PREFIX_BYTES = 8192;
     private static final FileToIdConverter CURRENT = FileToIdConverter.json("origins/powers");
     private static final FileToIdConverter LEGACY = FileToIdConverter.json("powers");
 
@@ -57,9 +49,9 @@ public enum PowerFileReader {
     public Map<Identifier, JsonElement> read(ResourceManager resources) {
         Batch files = prepare(resources).join();
         if (this == NATIVE && !files.nativeOnly.isEmpty()) {
-            byte[] buffer = new byte[PREFIX_BYTES];
+            var json = new DatapackJsonReader();
             files.nativeOnly.forEach((file, resource) ->
-                readFile(file, LEGACY.fileToId(file), resource, files.powers, buffer));
+                readFile(file, LEGACY.fileToId(file), resource, files.powers, json));
         }
         return files.powers;
     }
@@ -156,7 +148,7 @@ public enum PowerFileReader {
     }
 
     private void scan(Iterable<Map.Entry<Identifier, Resource>> entries, FileToIdConverter files, Batch result) {
-        byte[] buffer = new byte[PREFIX_BYTES];
+        var json = new DatapackJsonReader();
         for (var entry : entries) {
             var file = entry.getKey();
             var id = files.fileToId(file);
@@ -166,37 +158,18 @@ public enum PowerFileReader {
             if (files == LEGACY && NeoOrigins.MOD_ID.equals(id.getNamespace())) {
                 result.nativeOnly.put(file, entry.getValue());
             } else {
-                readFile(file, id, entry.getValue(), result.powers, buffer);
+                readFile(file, id, entry.getValue(), result.powers, json);
             }
         }
     }
 
     private void readFile(Identifier file, Identifier id, Resource resource,
-                          Map<Identifier, JsonElement> powers, byte[] buffer) {
+                          Map<Identifier, JsonElement> powers, DatapackJsonReader json) {
         try {
-            powers.put(id, parse(resource, buffer));
+            powers.put(id, json.parse(resource));
         } catch (Exception e) {
             if (this == COMPAT) NeoOrigins.LOGGER.error("[CompatB] Error reading {}", file, e);
             else NeoOrigins.LOGGER.error("Error reading power file {}", file, e);
-        }
-    }
-
-    private static JsonElement parse(Resource resource, byte[] buffer) throws IOException {
-        // Preserve reader overrides supplied by mods. Vanilla wraps each tiny file in two
-        // large buffers before Gson even sees it. Reuse a bounded prefix for the common case.
-        if (resource.getClass() != Resource.class) {
-            try (Reader reader = resource.openAsReader()) {
-                return JsonParser.parseReader(reader);
-            }
-        }
-        try (var stream = resource.open()) {
-            int size = stream.readNBytes(buffer, 0, buffer.length);
-            if (size < buffer.length) {
-                return JsonParser.parseString(new String(buffer, 0, size, StandardCharsets.UTF_8));
-            }
-            // Decode the prefix and remainder together, even if a UTF-8 character spans them.
-            var all = new SequenceInputStream(new ByteArrayInputStream(buffer), stream);
-            return JsonParser.parseReader(new InputStreamReader(all, StandardCharsets.UTF_8));
         }
     }
 }
