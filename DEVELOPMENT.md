@@ -12,6 +12,19 @@ Technical reference for working with the NeoOrigins codebase.
 
 Build requires Java 21 on the `1.21.1` branch and Java 25 on `master`, `26.2`, `26.3` and `26.4`. Output JAR goes to `build/libs/`. Deploy to the test instance at `C:\Users\conno\curseforge\minecraft\Instances\26.1 Test Build\mods\`.
 
+## Regression checks against 2.2.48
+
+Run these on the same setup as the gameplay benchmarks below. Each command starts a fresh dedicated test world. The checks use the lane's frozen 2.2.48 API for the addon and verify the loaded mod classes.
+
+```sh
+./gradlew -Pgameplay=baseline -PissueChecks runApiSmoke
+./gradlew -Pgameplay=candidate -PissueChecks runApiSmoke
+```
+
+Both runs check collision before selection, the nine Sword Immortal gates, riding and sheathing, and Flickering Slash. The test-only datapack adds a stick to `minecraft:swords` to exercise tag extensions. On 2.2.48 the test expects revoking Darkness Mage to clear Umbral's orb and a marked entity ray to fail. The candidate must keep the orb and match only a visible marked target. `DisconnectCapabilitiesTest` separately exercises the client logout callback before the next world sends a sync.
+
+For [Mythic Origins](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix), run `python gradle/valkyrie.py path/to/addon.jar --fixtures` first and append `-PmythicChecks` to both commands. This compares the original slam and the guarded version using the addon's JSON data. It never starts third-party Java code.
+
 ## Gameplay benchmarks against 2.2.48
 
 Run `python gradle/benchmark.py --offline` from a checkout with cached dependencies.
