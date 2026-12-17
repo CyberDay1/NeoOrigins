@@ -2069,6 +2069,7 @@ public class NeoOriginsNetwork {
 
     /** Client-read tags that carry a payload after their prefix. */
     private static final List<String> CLIENT_PREFIXES = List.of(
+        com.cyberday1.neoorigins.compat.MermodTailStyle.PREFIX,
         com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_TEXTURE_PREFIX,
         com.cyberday1.neoorigins.power.builtin.LavaVisionPower.CAPABILITY_PREFIX,
         com.cyberday1.neoorigins.power.builtin.PhaseBlacklist.CAPABILITY_PREFIX,

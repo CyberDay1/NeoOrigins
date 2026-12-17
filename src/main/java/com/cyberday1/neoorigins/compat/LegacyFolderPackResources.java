@@ -263,7 +263,8 @@ public final class LegacyFolderPackResources implements PackResources {
                 changed = true;
             }
         }
-        if (shape) {
+        if (shape || (loot && text.contains("apoli:replaced_loot_table")
+                && (path.startsWith("loot_table/") || path.startsWith("loot_tables/")))) {
             String rewritten = LegacyDataShapeRewriter.rewrite(path, text);
             if (rewritten != null) {
                 announceShapeRewrite();

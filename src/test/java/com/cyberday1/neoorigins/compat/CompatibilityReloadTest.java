@@ -36,6 +36,14 @@ class CompatibilityReloadTest {
             """), "armor").apply(3f));
     }
 
+    private static boolean singleZero(JsonObject body) {
+        try {
+            return InsomniaModifiers.zeroOnly(InsomniaModifiers.parse(body));
+        } catch (RuntimeException invalid) {
+            return false;
+        }
+    }
+
     @Test
     void onlyGuaranteedZeroInsomniaCanDenyASpawn() {
         var single = json("""
@@ -43,22 +51,22 @@ class CompatibilityReloadTest {
             """);
         var body = new JsonObject();
         body.add("modifier", single);
-        assertTrue(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertTrue(singleZero(body));
         body.add("modifier", JsonParser.parseString("[" + single + "]"));
-        assertTrue(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertTrue(singleZero(body));
         body.add("modifiers", single);
-        assertFalse(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertFalse(singleZero(body));
         body.remove("modifier");
         single.addProperty("value", -0.5);
-        assertFalse(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertFalse(singleZero(body));
         single.addProperty("value", -1);
         single.addProperty("resource", "other:charge");
-        assertFalse(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertFalse(singleZero(body));
         single.remove("resource");
         single.addProperty("operation", "addition");
-        assertFalse(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertFalse(singleZero(body));
         body.add("modifiers", JsonParser.parseString("[{},{}]"));
-        assertFalse(OriginsCompatPowerLoader.suppressesPhantoms(body));
+        assertFalse(singleZero(body));
     }
 
     @Test
@@ -87,7 +95,13 @@ class CompatibilityReloadTest {
         String table = """
             {"pools":[{"entries":[{"type":"minecraft:loot_table","name":"apoli:replaced_loot_table"}]}]}
             """;
-        assertNull(LegacyDataShapeRewriter.rewrite("loot_table/fishing.json", table));
+        for (String key : List.of("name", "value")) {
+            String result = LegacyDataShapeRewriter.rewrite("loot_table/fishing.json", table.replace("name", key));
+            assertTrue(result.contains("minecraft:dynamic"));
+            assertTrue(result.contains("neoorigins:apoli_original"));
+            assertFalse(result.contains("apoli:replaced_loot_table"));
+            assertNull(LegacyDataShapeRewriter.rewrite("loot_table/fishing.json", result));
+        }
     }
 
     @Test
