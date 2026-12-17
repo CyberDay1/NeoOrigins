@@ -58,6 +58,11 @@ including powers that 2.2.48 skipped.
   the median server-thread allocation over those same iterations. The harness
   reads the counters outside the timer and records the results afterwards.
   Older captures omit these counters and still work with `--summarize`.
+  To investigate sustained costs after more JVM warmup use `--long-lifecycle`
+  (Gradle `-PbenchLongLifecycle=true`). It runs 2,000 warmups and then times
+  1,000 iterations of each operation. It measures repeated changes on the same player.
+  The extra calls also warm up code shared with the following tick workloads.
+  Keep it separate from the default runs. The driver rejects mixed schedules.
 - One cohort is idle. Others use 1, 10, 25 or 50 NeoForge fake players with eight
   active powers each. Two more use 50 players with one or 32 powers each. The
   benchmark advances the player tick counter, changes ground state, and calls
