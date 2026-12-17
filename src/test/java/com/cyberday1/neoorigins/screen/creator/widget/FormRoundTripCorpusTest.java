@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -51,6 +52,39 @@ class FormRoundTripCorpusTest {
         @Override public int hostHeight() { return 320; }
         @Override public void queueTooltip(List<String> lines, int mx, int my) { }
         @Override public void trackOverlay(com.cyberday1.neoorigins.screen.creator.OverlayEscape.Overlay o) { }
+    }
+
+    @Test
+    void unfinishedJsonSurvivesReopeningAndCannotBeSavedAsAnEmptyMobPower() {
+        var mob = new com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft();
+        mob.targetEntityType = "minecraft:cow";
+        var power = new OriginDraft.PowerDraft(ResourceLocation.parse("neoorigins_custom:test"), "addon:tail");
+        mob.powers.add(power);
+        for (String raw : List.of("{", "[1]", "null", "false")) {
+            power.rawJson = raw;
+            var panel = new PowerFormPanel();
+            panel.init(new Host(), power, false, 0, 0, 480, 320);
+            assertTrue(panel.isRaw());
+            panel.pull();
+            panel.push();
+            assertEquals(raw, power.rawJson);
+            var result = com.cyberday1.neoorigins.service.MobCreatorValidator.validate(mob);
+            assertTrue(result.errors().stream().anyMatch(error -> error.contains("JSON object")));
+        }
+        power.rawJson = "{\"extra\":\"" + "x".repeat(33000) + "\"}";
+        String before = power.rawJson;
+        var panel = new PowerFormPanel();
+        panel.init(new Host(), power, true, 0, 0, 480, 320);
+        panel.pull();
+        panel.push();
+        assertEquals(before, power.rawJson);
+        panel.init(new Host(), power, false, 0, 0, 480, 320);
+        assertFalse(panel.isRaw());
+        panel.push();
+        assertEquals(before, power.rawJson);
+        assertTrue(com.cyberday1.neoorigins.service.MobCreatorValidator.validate(mob).ok());
+        power.rawJson = "";
+        assertEquals(new JsonObject(), power.bodyOrNull());
     }
 
     private record Opened(JsonObject body, OriginDraft.PowerDraft draft, PowerFormPanel panel) {}

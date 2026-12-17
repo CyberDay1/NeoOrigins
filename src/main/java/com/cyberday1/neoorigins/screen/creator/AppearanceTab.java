@@ -3,9 +3,7 @@ package com.cyberday1.neoorigins.screen.creator;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft.PowerDraft;
 import com.cyberday1.neoorigins.screen.creator.widget.PowerFormPanel;
 import com.cyberday1.neoorigins.screen.creator.widget.SearchPickerOverlay;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -122,7 +120,7 @@ public final class AppearanceTab implements CreatorTab {
         }
         parent.register(Button.builder(Component.literal("- remove"), b -> removeVisual())
             .bounds(x + LABEL_DX + 158, y, 84, HDR_H).build());
-        if (visual().browse() != Browse.NONE) {
+        if (visual().browse() != Browse.NONE && p.bodyOrNull() != null) {
             parent.register(Button.builder(
                     Component.literal("Browse " + visual().browseField()), b -> openBrowse())
                 .bounds(x + LABEL_DX + 246, y, 120, HDR_H).build());
@@ -175,14 +173,8 @@ public final class AppearanceTab implements CreatorTab {
     private void setField(String field, String value) {
         PowerDraft p = match();
         if (p == null) return;
-        JsonObject body;
-        try {
-            JsonElement el = JsonParser.parseString(
-                p.rawJson == null || p.rawJson.isBlank() ? "{}" : p.rawJson);
-            body = el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
-        } catch (RuntimeException e) {
-            body = new JsonObject();
-        }
+        JsonObject body = p.bodyOrNull();
+        if (body == null) return;
         body.addProperty(field, value);
         p.rawJson = body.toString();
     }

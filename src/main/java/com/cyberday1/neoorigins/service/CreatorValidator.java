@@ -117,6 +117,10 @@ public final class CreatorValidator {
         //    and unknown registry/condition/action ids (shared with the client
         //    problems panel so both report identically).
         errors.addAll(DraftSanity.powerProblems(registries, draft));
+        // Tier-only powers also produce files, but are outside the base power form.
+        for (OriginDraft.PowerDraft p : draft.tierPowers) {
+            if (p.bodyOrNull() == null) errors.add("Tier power " + p.powerId + " needs a JSON object");
+        }
 
         // 5. target layer exists, or is an auto-merge origin/class path.
         ResourceLocation layer = draft.layerId;

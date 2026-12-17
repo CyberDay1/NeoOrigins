@@ -82,7 +82,8 @@ public final class JsonPreviewTab implements CreatorTab {
                 String path = p.powerId != null ? p.powerId.getPath() : "(unsaved)";
                 section("data/" + OriginDraft.CUSTOM_NAMESPACE
                     + "/origins/powers/" + path + ".json");
-                emit(CustomPackSerializer.powerJson(p));
+                if (p.bodyOrNull() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
+                else emit(CustomPackSerializer.powerJson(p));
             }
 
             section("layer patch → " + d.layerId.toString()
