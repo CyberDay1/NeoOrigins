@@ -32,7 +32,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     private static final int TAB_H = 18;
     private static final int CONTENT_TOP_GAP = 8;
     private static final int HELP_H = 14;
-    private static final int BOTTOM_BAR = 34;
+    private static final int BOTTOM_BAR = 48;
 
     private final Screen parent;
     private OriginDraft draft;
@@ -91,6 +91,17 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     @Override public int hostWidth()  { return width; }
     @Override public int hostHeight() { return height; }
     @Override public void trackOverlay(OverlayEscape.Overlay overlay) { escape.track(overlay); }
+
+    private void pushActiveTab() {
+        if (!templatePicker.isOpen() && !confirm.isOpen()) tabs.get(activeTab).pushToDraft();
+    }
+
+    @Override
+    protected void repositionElements() {
+        // A resize rebuilds the widgets from the draft, including unfinished JSON.
+        pushActiveTab();
+        super.repositionElements();
+    }
 
     @Override
     protected void init() {
@@ -347,7 +358,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
 
     @Override
     public void onClose() {
-        if (!templatePicker.isOpen() && !confirm.isOpen()) tabs.get(activeTab).pushToDraft();
+        pushActiveTab();
         Minecraft.getInstance().setScreen(parent);
     }
 }
