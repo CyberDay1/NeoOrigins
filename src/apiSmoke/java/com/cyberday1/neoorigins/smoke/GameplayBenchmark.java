@@ -52,6 +52,7 @@ final class GameplayBenchmark {
     private final List<Map<String, Object>> reloads = new ArrayList<>();
     private final List<Map<String, Object>> ticks = new ArrayList<>();
     private final Map<String, List<Long>> lifecycle = new LinkedHashMap<>();
+    private final Map<String, List<Long>> lifecycleBytes = new LinkedHashMap<>();
     private MinecraftServer server;
     private int checks, actions, phase, tick;
     private boolean measuring;
@@ -211,10 +212,15 @@ final class GameplayBenchmark {
     }
 
     private void timed(String operation, int iteration, Runnable body) {
+        long beforeBytes = bytes();
         long t = System.nanoTime();
         body.run();
         long ns = System.nanoTime() - t;
-        if (iteration >= 0) lifecycle.computeIfAbsent(operation, k -> new ArrayList<>()).add(ns);
+        long used = bytes() - beforeBytes;
+        if (iteration >= 0) {
+            lifecycle.computeIfAbsent(operation, k -> new ArrayList<>()).add(ns);
+            lifecycleBytes.computeIfAbsent(operation, k -> new ArrayList<>()).add(used);
+        }
     }
 
     private void nextLoad() {
@@ -316,7 +322,7 @@ final class GameplayBenchmark {
         try {
             var result = Map.of("mode", MODE, "ownership", ORIGINS ? "origin" : "grant", "baseline", System.getProperty("neoorigins.bench.baseline"),
                 "java", System.getProperty("java.version"), "warmup", WARMUP, "ticks", ticks,
-                "reloads", reloads, "lifecycle", lifecycle);
+                "reloads", reloads, "lifecycle", lifecycle, "lifecycleBytes", lifecycleBytes);
             var path = ROOT.resolve("build/gameplay/" + MODE + ".json");
             Files.createDirectories(path.getParent());
             Files.writeString(path, new GsonBuilder().create().toJson(result));
