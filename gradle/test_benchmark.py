@@ -1,7 +1,13 @@
 """Exercise legacy and repeated pack schedules without launching a game server."""
+import contextlib
+import csv
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from benchmark import metrics, reload_groups
+from benchmark import compare, metrics, reload_groups
 
 
 def capture(repeat):
@@ -29,6 +35,55 @@ class ReloadScheduleTest(unittest.TestCase):
         results = metrics(capture(True))
         self.assertEqual(results["100", "reloadMedianMs"], 2)
         self.assertEqual(results["100-after-5000", "reloadMedianMs"], 12)
+
+    def test_switching_pack_and_optional_jvm_counters_are_separate(self):
+        data = capture(True)
+        for row in data["reloads"]:
+            n = row["iteration"] or 1000
+            row.update(allocatedBytes=n * 2**20, processCpuNs=n * 2_000_000,
+                       serverCpuNs=n * 1_000_000, gcMs=0)
+        data["reloads"][1]["serverCpuNs"] = -1
+        results = metrics(data)
+        self.assertEqual(results["100", "reloadFirstMs"], 1000)
+        self.assertEqual(results["100", "reloadMedianMs"], 2)
+        self.assertEqual(results["100", "reloadAllocatedMiB"], 2)
+        self.assertEqual(results["100", "reloadProcessCpuMs"], 4)
+        self.assertEqual(results["100", "reloadGcMs"], 0)
+        self.assertIsNone(results["100", "reloadServerCpuMs"])
+        self.assertEqual(results["100-after-5000", "reloadServerCpuMs"], 2)
+        self.assertIsNone(metrics(capture(False))["100", "reloadAllocatedMiB"])
+
+    def test_mixed_pairs_are_visible_even_when_the_aggregate_is_slower(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            for pair, factor in (("01", 2), ("02", .9)):
+                for mode in ("baseline", "candidate"):
+                    data = capture(False)
+                    data.update(mode=mode, baseline="fixed", java="25", warmup=40)
+                    data["lifecycle"] = {k: [1] * 50 for k in
+                                         ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook")}
+                    for players, powers in ((0, 0), (1, 8), (10, 8), (25, 8), (50, 8), (50, 1), (50, 32)):
+                        samples = []
+                        for i in range(20):
+                            n = (players + 9 - i % 10) // 10 * powers
+                            samples.append(dict(hookNs=1, cpuNs=0, bytes=1, conditions=n * 5, actions=n))
+                        data["ticks"].append(dict(players=players, powers=powers, samples=samples,
+                                                  preToPostNs=[1] * 20, payloadBytes=1))
+                    if mode == "candidate":
+                        for row in data["reloads"]:
+                            row["ns"] *= factor
+                            row["allocatedBytes"] = 1024
+                    (path / f"{mode}-{pair}.json").write_text(json.dumps(data), encoding="utf8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                compare(path)
+            self.assertIn("mixed reload results (1 faster, 1 slower)", output.getvalue())
+            with (path / "reload-pairs.csv").open(encoding="utf8") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual([(r["pair"], float(r["delta_percent"])) for r in rows
+                              if r["scenario"] == "100" and r["metric"] == "reloadMedianMs"],
+                             [("01", 100), ("02", -10)])
+            self.assertNotIn("reloadAllocatedMiB", {r["metric"] for r in rows})
 
     def test_incomplete_or_unlabelled_repeats_are_rejected(self):
         for change in ("truncated", "unlabelled", "duplicate"):

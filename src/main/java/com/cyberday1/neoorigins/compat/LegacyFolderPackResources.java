@@ -336,6 +336,13 @@ public final class LegacyFolderPackResources implements PackResources {
             delegate.listResources(type, namespace, path, output);
             return;
         }
+        // Only directories with a legacy spelling need duplicate suppression.
+        // A powers or origins listing can contain thousands of distinct IDs.
+        String prefix = path + "/";
+        if (!path.isEmpty() && !hasLegacyListing(prefix)) {
+            listData(namespace, path, (loc, io) -> output.accept(loc, rewriteIfLegacy(type, loc, io)));
+            return;
+        }
         // Check each spelling independently. A missing modern folder can still have legacy content.
         // Forward the modern listing, remembering what it emitted so legacy
         // duplicates lose ("new folder wins").
@@ -351,12 +358,12 @@ public final class LegacyFolderPackResources implements PackResources {
             String legacyListPath;
             if (path.isEmpty()) {
                 legacyListPath = stripSlash(legacyDir);
-            } else if ((path + "/").startsWith(modernDir)) {
+            } else if (prefix.startsWith(modernDir)) {
                 // Requested at or below the modern dir (the common case:
                 // ServerFunctionLibrary lists "function", TagLoader lists
                 // "tags/item", ...). Splice the remainder onto the legacy dir.
-                legacyListPath = stripSlash(legacyDir + (path + "/").substring(modernDir.length()));
-            } else if (modernDir.startsWith(path + "/")) {
+                legacyListPath = stripSlash(legacyDir + prefix.substring(modernDir.length()));
+            } else if (modernDir.startsWith(prefix)) {
                 // Requested a parent of the modern dir (e.g. "tags") — list
                 // the whole legacy dir; remapping keeps results under `path`.
                 legacyListPath = stripSlash(legacyDir);
@@ -373,6 +380,14 @@ public final class LegacyFolderPackResources implements PackResources {
                 }
             });
         }
+    }
+
+    private static boolean hasLegacyListing(String prefix) {
+        for (var mapping : DIR_MAP) {
+            String modern = mapping.getKey();
+            if (prefix.startsWith(modern) || modern.startsWith(prefix)) return true;
+        }
+        return false;
     }
 
     private void listData(String namespace, String path, ResourceOutput output) {

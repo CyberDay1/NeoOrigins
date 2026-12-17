@@ -55,7 +55,19 @@ def metrics(data):
         series = [r for r in data["reloads"] if r["files"] == size
                   and r.get("afterLarge", False) == late and r["iteration"] > 0]
         label = "100-after-5000" if late else str(size)
+        # The first load switches packs. Show it separately without changing the
+        # historical three-sample metric for subsequent reloads of the same pack.
+        first = next(r for r in data["reloads"] if r["files"] == size
+                     and r.get("afterLarge", False) == late and r["iteration"] == 0)
+        results[label, "reloadFirstMs"] = first["ns"] / 1e6
         results[label, "reloadMedianMs"] = median(r["ns"] for r in series) / 1e6
+        for field, name, divisor in (("allocatedBytes", "reloadAllocatedMiB", 2**20),
+                                     ("gcMs", "reloadGcMs", 1),
+                                     ("processCpuNs", "reloadProcessCpuMs", 1e6),
+                                     ("serverCpuNs", "reloadServerCpuMs", 1e6)):
+            # Older captures omit these counters. A negative value means unavailable.
+            values = [r.get(field, -1) for r in series]
+            results[label, name] = median(values) / divisor if min(values) >= 0 else None
         results[label, "heapAfterGcMiB"] = median(r["heapBytes"] for r in series) / 2**20
     for name, times in data["lifecycle"].items():
         results[name, "medianUs"] = median(times) / 1e3
@@ -85,6 +97,7 @@ def validate(data):
 
 def compare(directory):
     pairs = []
+    pair_ids = []
     if len(list(directory.glob("candidate-*.json"))) != len(list(directory.glob("baseline-*.json"))):
         raise ValueError("unpaired results")
     for path in sorted(directory.glob("baseline-*.json")):
@@ -107,8 +120,20 @@ def compare(directory):
             raise ValueError("different baseline, JVM, ownership, tick count or reload schedule between pairs")
         identity = current
         pairs.append((metrics(a), metrics(b)))
+        pair_ids.append(path.stem.removeprefix("baseline-"))
     if not pairs:
         raise ValueError("no complete pairs")
+    # Keep each pair visible. A large shift in a single server launch can dominate
+    # a two-pair comparison even when the other pair goes the opposite way.
+    with (directory / "reload-pairs.csv").open("w", newline="", encoding="utf8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["pair", "scenario", "metric", "baseline", "candidate", "delta_percent"])
+        for pair_id, (a, b) in zip(pair_ids, pairs):
+            for key, old in a.items():
+                if not key[1].startswith("reload") or old is None or b[key] is None:
+                    continue
+                delta = round((b[key] / old - 1) * 100, 2) if old else ""
+                writer.writerow([pair_id, *key, round(old, 6), round(b[key], 6), delta])
     with (directory / "comparison.csv").open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream)
         writer.writerow(["scenario", "metric", "baseline", "candidate", "delta_percent",
@@ -120,7 +145,12 @@ def compare(directory):
             delta = round((new / old - 1) * 100, 2) if old else ""
             writer.writerow([*key, round(old, 6), round(new, 6), delta,
                              sum(b[key] < a[key] for a, b in pairs), len(pairs)])
-            if key[1] in ("hookP50Ms", "hookP95Ms", "allocatedBytesPerTick", "reloadMedianMs"):
+            if key[1] == "reloadMedianMs":
+                lower = sum(b[key] < a[key] for a, b in pairs)
+                higher = sum(b[key] > a[key] for a, b in pairs)
+                if lower and higher:
+                    print(f"{key[0]:>14} mixed reload results ({lower} faster, {higher} slower), see reload-pairs.csv")
+            if key[1] in ("hookP50Ms", "hookP95Ms", "allocatedBytesPerTick", "reloadMedianMs", "reloadFirstMs"):
                 print(f"{key[0]:>14} {key[1]:>22} {old:10.4f} -> {new:10.4f}  {delta}")
     print(directory / "comparison.csv")
 
