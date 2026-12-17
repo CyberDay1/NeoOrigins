@@ -4,8 +4,7 @@
 
 NeoOrigins is a NeoForge mod (MC 1.21.1, 26.1, 26.2, 26.3 and 26.4) that implements an Origins-style ability system.
 Players choose an origin at first login; each origin grants a set of passive and active powers.
-The mod also loads `.origins`-format packs (Route A + Route B compat layer) so that existing
-Origins content packs work without modification.
+The [compatibility layer](COMPATIBILITY.md) reads supported Origins pack data in two stages. Addon Java code still requires a compatible mod.
 
 ---
 
@@ -41,9 +40,9 @@ Native-format files win on ID collision.
 
 ## Compat Translation Layer
 
-Both reload listeners use `PowerFileReader`. Each reads its own mutable JSON
-tree. For the same ID, `origins/powers/` takes precedence over `powers/`.
-The compatibility listener skips the short path in the `neoorigins` namespace.
+During a reload, `PowerDataManager` and the compatibility loader can share an in-progress `PowerFileReader` scan for the same resource manager. The first worker can finish on its own. A second worker can help with the shared path. Each loader receives a separate mutable JSON tree because both may rewrite nested objects. Completed scans are discarded, including after failure.
+
+Within the same namespace, `origins/powers/` takes precedence over `powers/` for a duplicate ID. The compatibility listener skips the short path in the `neoorigins` namespace. Origin discovery filters a single listing. ZIP lookups can skip missing paths without requiring an explicit directory entry for every file. See [imported IDs](COMPATIBILITY.md#imported-power-ids) for the resulting power names.
 
 `OriginsMultipleExpander` recognizes native, Origins, Apace, Apoli and Apugli
 containers before dispatch. It joins child keys with underscores and keeps
@@ -142,15 +141,22 @@ A per-slot 5-tick debounce prevents key-spam without blocking adjacent slots.
 PlayerOriginData  (NeoForge attachment, survives respawn)
   origins: TreeMap<ResourceLocation layerId, ResourceLocation originId>
   activeCooldowns: HashMap<String cooldownKey, Integer expiryTick>  (not serialized)
-  shadowOrbs: List<BlockPos>
+  shadowOrbs: List<BlockPos>  (unclaimed legacy positions)
+  orbGroups: Map<ResourceLocation powerId, OrbGroup>  (dimension and positions)
 
 ClientOriginState  (client-side cache, synced via SyncOriginsPayload)
 ```
 
-Network payloads (selection):
+The [Shadow Orb save](powers/active.md#neooriginsshadow_orb) writes both `shadow_orb_groups` and a combined `shadow_orbs` list. The decoder uses the groups when present, so it never restores the same positions twice. The first orb power to read legacy positions claims them.
+
+On disconnect, the client clears `ClientActivePowers`, including phasing capabilities and the phase blacklist. The next session receives its own sync. Resource bar links are a local [HUD preference](CLIENT_CONFIG.md#keep-conditional-bars-together) and stay on disk.
+
+### Selection and power payloads
+
 | Payload | Direction | Purpose |
 |---|---|---|
 | `SyncOriginRegistryPayload` | S→C | Full origin / layer / power registry, so dedicated-server clients can render the GUI |
+| `SyncActivePowersPayload` | S→C | Active power flags, capabilities and grant layers for the local player |
 | `SyncOriginsPayload` | S→C | The player's layer → origin map |
 | `ChooseOriginPayload` | C→S | Player confirms an origin selection |
 | `OpenOriginScreenPayload` | S→C | Server tells client to open the selection screen |

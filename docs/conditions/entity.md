@@ -603,6 +603,8 @@ Numeric comparison against a block's destroy hardness. **Context-dependent:** in
 
 ## `neoorigins:raycast`
 
+[Try the zombie signal power](../guides/raycasts.md#check-the-nearest-living-target) for a complete example. Existing packs can [compare the flags and defaults](../guides/raycasts.md#check-an-old-pack).
+
 By default, this checks the first block in view against an optional `block_condition`. A miss fails the condition, so an `active_ability` gated by it can skip the cost and cooldown.
 
 To test a living target, set **both** `"entity": true` and `"block": false`. The nearest living target must pass the optional `bientity_condition`. The player casting the ray and spectators are excluded. A closer mob blocks the ray even if it fails the filter. Blocks and fluids still obstruct the ray according to `shape_type` and `fluid_handling`. The default block check does no entity search.
@@ -835,12 +837,14 @@ For a power that is not a toggle, the condition is true when the player has that
 Combine with `neoorigins:and` to add extra gates:
 
 ```json
-"condition": {
-  "type": "neoorigins:and",
-  "conditions": [
-    { "type": "neoorigins:power_active", "power": "mypack:wraith_phase" },
-    { "type": "neoorigins:near_block", "tag": "mypack:soul-repellent", "radius": 6 }
-  ]
+{
+  "condition": {
+    "type": "neoorigins:and",
+    "conditions": [
+      { "type": "neoorigins:power_active", "power": "mypack:wraith_phase" },
+      { "type": "neoorigins:near_block", "tag": "mypack:soul-repellent", "radius": 6 }
+    ]
+  }
 }
 ```
 

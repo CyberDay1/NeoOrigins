@@ -1,0 +1,30 @@
+# NeoOrigins 3.0 patch notes
+
+## v3.0.1
+
+**Development preview compared with 2.2.48.** Covers Minecraft 1.21.1 and 26.1.x through 26.4 on NeoForge. The 26.4 build targets a beta loader. See the [upgrade guide](docs/guides/upgrade.md) for the build matrix, backups and compatibility checks.
+
+### Players
+
+- **Link conditional resource bars.** Open **Edit HUD**, select the bottom bar, choose **Link**, then select the bar that should sit above it. Hidden bars leave no gap. Existing layouts stay independent until linked. [Moving and unlinking stacks](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
+- **Shadow Orb powers keep their own anchors.** Revoking Darkness Mage leaves Umbral's orbs in place. Each power tracks its own limit and dimension. The first active orb power to read an old list adopts it. [Save migration](docs/powers/active.md#neooriginsshadow_orb)
+- **Changing worlds clears old movement flags.** A previous world's phasing state no longer remains active while the client waits for the next power sync.
+
+### Pack authors
+
+- **Place beside the hit block.** `add_block` uses the hit face and checks the adjacent destination. `set_block` still targets the hit position. Block filters accept `replaceable` and the legacy spelling `replacable`. [Worked examples](docs/guides/raycasts.md)
+- **Clip a particle trail at impact.** Set `stop_at_hit` on the raycast action. Omitting it keeps the original command timing and entity priority.
+- **Test a living target before paying a cost.** A raycast condition with `"entity": true` and `"block": false` can check a target's type and membership in the caster's set. A nearer nonmatching mob can block the check. [Entity conditions](docs/conditions/entity.md#neooriginsraycast)
+- **Check older packs before editing them.** A previously unsupported condition or placement can now succeed. Supported aliases, short paths and nested powers still load. Preserve custom namespaces, particularly in actions with separate actor and target roles. [Legacy lookup](docs/COMPATIBILITY.md#legacy-action-and-condition-names)
+
+### Server owners and addon developers
+
+- **Existing grants survive unrelated cleanup.** A grant made by a revoke callback during origin clearing is retained. Continue to revoke grants by their original source. [Runtime grants](docs/JAVA_API.md#granting-powers-at-runtime)
+- **Check addon version ranges.** The API checks use 2.2.48 as a baseline on each Minecraft line. An addon with an exclusive upper bound of 3.0.0 still needs an updated dependency declaration. [Addon checklist](docs/JAVA_API.md#moving-a-2x-addon-to-30)
+- **Valkyrie is optional.** Mythic Origins defines flight and its airborne slam separately. An [override generator](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) lets servers require Divine Wings for the slam without changing other jump powers.
+
+### Reloads and gameplay
+
+Overlapping power loaders can share an in-progress scan while processing separate JSON trees. The loaders skip absent ZIP paths and avoid repeated origin listings. Power updates also avoid unnecessary allocations during ticks and synchronization. The [benchmark guide](DEVELOPMENT.md#gameplay-benchmarks-against-2248) separates initial loads, repeated reloads and gameplay measurements. Results depend on pack size and the Minecraft build.
+
+[Earlier 2.2 releases](PATCH_NOTES_2_2.md) · [2.0 history](PATCH_NOTES_2_0.md)

@@ -1,0 +1,83 @@
+---
+title: Upgrade to 3.0.1
+parent: Guides
+nav_order: 1.5
+permalink: /guides/upgrade
+---
+
+# Upgrade to NeoOrigins 3.0.1
+
+**Start with an unchanged copy of your current setup.** NeoOrigins still reads supported legacy Origins, Apoli, Apace and Apugli data. Keep the original power IDs and namespaces. A compiled addon has a separate loader check, even if all its JSON is compatible.
+
+This guide compares the 3.0.1 development branches with **2.2.48** on the same Minecraft version. Check the version in the jar you actually installed. The documentation can be ahead of a published release.
+
+## Choose the right build
+
+Match the Minecraft version on the server and clients. These are the declared NeoForge lower bounds and the versions used to build each branch. Other installed mods may narrow the combination.
+
+| Minecraft | Java | NeoForge minimum declared by NeoOrigins | Build target | Source branch |
+|---|---|---|---|---|
+| 1.21.1 | 21 | `21.1.224` | `21.1.265` | `1.21.1` |
+| 26.1.x | 25 | `26.1.2.29-beta` | `26.1.2.107` | `master` |
+| 26.2 | 25 | `26.2.0.3-beta` | `26.2.0.81` | `26.2` |
+| 26.3 | 25 | `26.3.0.83` | `26.3.0.95` | `26.3` |
+| 26.4 (beta) | 25 | `26.4.0.6-beta` | `26.4.0.9-beta` | `26.4` |
+
+The 26.1.x build targets Minecraft 26.1.2. The mod's Minecraft version range alone cannot establish compatibility with a particular loader build. A Java addon built for 1.21.1 still needs a corresponding build to run on 26.x.
+
+## Upgrade a world
+
+1. Stop the game or server. Back up the world, `mods/`, `config/` and any packs outside those folders together. Test on a copy, especially when a world has existing grants, class choices or evolution progress.
+2. Replace the old NeoOrigins jar in `mods/`. Keep one copy for the correct Minecraft version. Use the same NeoOrigins build on clients and the server. Leave pack order and config values unchanged for the first test.
+3. Start the copy. Check a returning player's origin, class and active powers before using an Orb of Origin or reassigning anything. Join with a fresh player to check the picker, unless the server intentionally skips it.
+4. Activate a power with a cost. Run `/reload` while it cools down. Compare the cooldown and resource cost with 2.2.48, then trigger one event and check for one effect. Temporary [delay timers](../conditions/meta.md#neooriginsdelay) reset on reload. Reconnect and check the saved choices and resource values again.
+5. If a check fails, record the mod, Minecraft, loader and addon versions, the affected power ID, the pack order and the relevant log lines. To roll back, stop the instance and restore the matching backup, including the world.
+
+## Put each file in one place
+
+| What you have | Where it goes | Important detail |
+|---|---|---|
+| Native NeoForge mod or compiled addon | `mods/` | Check its [NeoOrigins dependency](../JAVA_API.md#moving-a-2x-addon-to-30). Loading a new jar requires a restart. |
+| Origins data in a folder, ZIP or JAR | `config/originpacks/` | The importer reads data. It cannot execute an addon's Java handlers. Keep `data/` at the pack root. |
+| Datapack for one world | `<world>/datapacks/` | Include a readable [pack.mcmeta](../PACK_FORMAT.md#packmcmeta) for the target game. |
+| Client textures or translations supplied separately | Client `resourcepacks/` | Enable the resource pack on the client. Server data loading alone cannot install client assets. |
+
+If you still use the old game-root `originpacks/` folder, check it **before** adding a pack under `config/originpacks/`. The old folder is a fallback. Once the new one contains packs, the two locations are not combined. Keep one active copy of each pack.
+
+A pack installed locally under `config/originpacks/` can also provide client resources from `assets/`. If a pack adds items through automatic item registration, install the same pack on the server and clients and restart them. Item registration happens at startup. Use `/reload` for changes to existing power data.
+
+## World datapack metadata
+
+For a world datapack, save the line for your game as `pack.mcmeta` next to `data/`. In a ZIP, both belong at the top level. These examples target a single data format family. Keep a working range if you already support several versions.
+
+| Minecraft | Complete `pack.mcmeta` for a world datapack |
+|---|---|
+| 1.21.1 | `{"pack":{"description":"My origins","pack_format":48}}` |
+| 26.1.2 | `{"pack":{"description":"My origins","min_format":101,"max_format":101}}` |
+| 26.2 | `{"pack":{"description":"My origins","min_format":107,"max_format":107}}` |
+| 26.3 | `{"pack":{"description":"My origins","min_format":121,"max_format":121}}` |
+| 26.4 | `{"pack":{"description":"My origins","min_format":129,"max_format":129}}` |
+
+Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Changing the metadata alone cannot port a recipe, command or Java addon between Minecraft versions.
+
+## What changes for existing worlds
+
+| Area | Existing behavior and upgrade checks |
+|---|---|
+| Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
+| Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
+| Changing worlds | Disconnecting clears cached client power and phasing flags before the next sync. A first join with no earlier world is a different case. |
+| Raycasts | Existing action trails still run their full distance unless `stop_at_hit` is enabled. Entity-only conditions and previously unsupported block operations can now succeed. [Check affected powers](raycasts.md) before enabling them on a live server. |
+| Mythic Origins | The optional [Valkyrie override](../COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) ties the slam to Divine Wings. The addon retains its own behavior by default. |
+
+## Troubleshoot by symptom
+
+| Symptom | First check |
+|---|---|
+| Loader refuses to start | Read the dependency error. An upper bound of `[2.0.0,3.0.0)` excludes 3.0.1. Obtain a compatible build from the addon author. |
+| Origin missing from the picker | Check the layer entry and `[Compat] Hiding origin` in the server log. The [starter guide](getting-started.md#4-check-your-work) explains the default filter. |
+| Origin loads but an ability is missing | Follow the power ID through `logs/neoorigins-compat.log` and the server log. A first-pass skip can be followed by a successful translation. [Check an imported pack](testing.md#checking-an-imported-pack). |
+| Power is held but does nothing | Check its key, condition, cost and cooldown. For Sword Immortal, test a vanilla sword in the main hand, then the addon item and its `minecraft:swords` tag. |
+| Effect fires twice | Check for duplicate installations and repeat the test before and after `/reload`. Include the source ID when reporting API grants. |
+
+Pack authors can use the [migration tables](../MIGRATION.md) for selective conversions. Addon authors can use the [binary compatibility checklist](../JAVA_API.md#moving-a-2x-addon-to-30).

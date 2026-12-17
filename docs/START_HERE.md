@@ -6,12 +6,18 @@ nav_order: 1
 
 # Start here
 
-NeoOrigins content is plain JSON in a datapack. This page sends you to the right place for the job at hand.
+New to NeoOrigins? Choose an [origin](ORIGINS.md) and [class](CLASS_CATALOG.md), then press **O** to inspect your powers. The [client guide](CLIENT_CONFIG.md#built-in-keybinds) lists the default keys.
+
+**Moving from 2.2.48 to 3.0.1** is easiest with a copy of your world and your current pack files. Start with the [upgrade checklist](guides/upgrade.md).
 
 ## I want to...
 
 | Task | Read |
 |---|---|
+| Choose the right NeoForge build | [Minecraft and Java versions](guides/upgrade.md#choose-the-right-build) |
+| Install a mod or import a datapack | [Where each file goes](guides/upgrade.md#put-each-file-in-one-place) |
+| Keep bars together as they hide and reappear | [Link bars in Edit HUD](concepts/cooldowns-and-hud.md#link-resource-bars-in-301) |
+| Place beside a block or check a living target | [Raycast examples](guides/raycasts.md) |
 | Make my first origin and power | [Getting started](guides/getting-started.md) |
 | Copy a working pattern (diet, dash, aura, projectile...) | [Cookbook](COOKBOOK.md) |
 | Find the power type for an effect | [Power Types](POWER_TYPES.md): one table per category |

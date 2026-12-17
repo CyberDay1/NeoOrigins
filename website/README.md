@@ -1,84 +1,36 @@
-# sv
+# NeoOrigins datapack editor
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+The [web editor](https://cyberday1.github.io/NeoOrigins/editor/) lives on the `1.21.1` branch. The [shared documentation](../docs/START_HERE.md) and the editor have separate build steps. GitHub Pages combines both in the workflow on `master`.
 
-## Creating a project
+## Local dev
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+Use Node.js 20 to match the editor workflow. From this directory, install the locked dependencies and start Vite.
 
 ```sh
-# recreate this project
-npx sv@0.15.3 create --template minimal --types ts --add sveltekit-adapter="adapter:static" --no-download-check --install npm website
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
-
-## NeoOrigins Web Editor
-
-Schema-driven, browser-based datapack generator for NeoOrigins: the same
-schemas that drive the in-game creator, ported to a static SvelteKit app.
-
-### Local dev
-
-```sh
-npm install
+npm ci
 npm run dev
 ```
 
-### Local build
+Open the address printed by Vite. The development server serves the editor at `/`. Production builds use `/NeoOrigins/editor/`.
+
+## Local build
 
 ```sh
+npm run check:editor
 npm run build
+npm run preview
 ```
 
-Output goes to `build/` (SvelteKit `adapter-static`).
+The checks cover Svelte diagnostics, catalog drift, schema parsing, field defaults, datapack import and export, mob origins, templates, block states and bar styles. The static build goes into `build/`. Use the production path above when previewing.
 
-### Deploy
+## Schemas
 
-Published at `cyberday1.github.io/NeoOrigins/editor/` by the combined
-Pages workflow on `master` (`.github/workflows/pages.yml`), which checks
-out this branch (`1.21.1`) and builds the editor alongside the Jekyll
-docs site. `.github/workflows/editor-pages.yml` on this branch only
-builds the editor as a check and, when the `PAGES_DISPATCH_TOKEN` secret
-is set, sends `master` a `repository_dispatch` to redeploy. Without the
-secret, run the Pages workflow on `master` by hand.
+The shared editor uses the `1.21.1` schemas for every Minecraft version. Check the parser in the target branch before relying on a field from the editor.
 
-### Schemas
+Run `./gradlew generatePowerSchema generateActionConditionSchema` at the repository root after a parser change. Copy the generated JSON from [docs/schema](../docs/schema) into [static/schemas](static/schemas) and commit both sets together. Run `./gradlew schemaDriftVerify` to compare them with the registries. Refresh generated catalogs in `website/` with `npm run gen:powers` and `npm run gen:templates` when their inputs change.
 
-The source of truth is `docs/schema/*.json`, generated from the parsers
-by the Gradle schema tasks. `static/schemas/` holds committed copies:
-**do not hand-edit them**. After changing `docs/schema/`, copy the files
-across and commit both (`cp ../docs/schema/*.json static/schemas/`).
-`./gradlew schemaDriftVerify` and the drift step in `editor-pages.yml`
-both fail when the copies differ.
+For import or export changes, open a copy of an existing pack, make one edit, export it and inspect the files. Check namespaces, power IDs, layer entries and the [metadata for the target Minecraft version](../docs/guides/upgrade.md#world-datapack-metadata). Load the exported pack using the [in-game checklist](../docs/guides/testing.md).
 
-The deployed editor serves this branch's schema to authors on every
-Minecraft line, so it can offer fields a 26.x build does not read.
+## Deploy
+
+The [editor workflow](../.github/workflows/editor-pages.yml) checks the editor and sends a rebuild request to `master` when `PAGES_DISPATCH_TOKEN` is configured. Without it, a maintainer can run the combined Pages workflow on `master` manually. That workflow builds the Jekyll site and adds the editor under `/editor/`.

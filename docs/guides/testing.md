@@ -42,8 +42,20 @@ A deprecated alias logs its replacement once per type per server start.
 [2.0-legacy] power type 'neoorigins:thorns_aura' is deprecated, remap to 'neoorigins:action_on_event' (first seen on power 'mypack:spiky_skin')
 ```
 
-Grep your logs for `[2.0-legacy]` to get your migration punch list. See
-[MIGRATION.md](../MIGRATION.md) for the full remap table.
+Search for the full power ID alongside the warning. If the translated power works, you can keep its current ID. The [migration guide](../MIGRATION.md) explains when to update one field and when to leave the namespace alone.
+
+## Check 3.0.1 against 2.2.48
+
+Use the same loader, addons and pack priority on two copies of the same world. Record the actual jar version on each. Compare one change at a time.
+
+| Test | Expected result |
+|---|---|
+| Trigger a legacy ability with a cost | One activation, one charge and one cooldown. Check the recipient as well as the caster. |
+| Edit one power and run `/reload` | Check the new behavior and the value of an unchanged saved resource. Temporary state such as a [delay timer](../conditions/meta.md#neooriginsdelay) starts over. |
+| Reload, respawn, then trigger one event | A held power fires once. A removed power stops responding. |
+| Reconnect as the same player | Origin, class and saved resources match. Check a second world for stale movement flags. |
+| Test conditional bars | Unlinked bars keep their layout. Hidden members of a [linked stack](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301) leave no gap. |
+| Check raycasts | Compare the [old defaults and new options](raycasts.md#check-an-old-pack) against a wall, a miss and a living target. |
 
 ## Forcing an origin for testing
 
@@ -104,10 +116,7 @@ snaps back, keep the magnitude conservative (<1.5 per axis). `add_velocity`
 adds to the current motion by default; `set: true` replaces it instead.
 
 **"My action_on_event fires twice on respawn."**
-`onLogin` and `onRespawn` both default to calling `onGranted`. If your
-event registers a handler in `onGranted`, the handler count doubles on
-each respawn. Use `action_on_event` (which is idempotent by construction)
-rather than registering listeners from a custom power.
+Record the power ID and whether the duplicate appears only after `/reload`. Check for two definitions or two powers listening for the same event. Test once before respawn and once after it. For an addon, ensure that repeating a grant does not register another listener and that revocation removes the original one.
 
 **"My custom power type shows as unknown."**
 The type field is case-sensitive and must be fully qualified:
@@ -117,6 +126,4 @@ resolves to the `minecraft:` namespace). The log names the offender:
 really an action or condition.
 
 **"Packets say UI sent but players see nothing."**
-Most often: the client is running a much older version of NeoOrigins than
-the server. The picker payload is versioned: mismatched mod versions
-drop the payload on the client side.
+Compare the client and server versions first. Check whether initial selection is intentionally skipped or automated in [gameplay settings](../GAMEPLAY_CONFIG.md). A returning player with saved choices may also skip the first-join picker. Try the operator picker command above and check both logs for a sync error.

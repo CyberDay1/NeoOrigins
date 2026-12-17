@@ -1,4 +1,5 @@
-# NeoOrigins 2.0 Condition Reference
+<a id="neoorigins-20-condition-reference"></a>
+# NeoOrigins Condition Reference
 
 Conditions evaluate to true/false against an entity (usually the power's owning player). They gate power activation, `action_on_event` triggers, `conditional` wrappers, and bientity interactions. Any power can also be gated as a whole via the top-level `power_condition` / `power_condition_mode` fields. See the common-fields table in [POWER_TYPES.md](POWER_TYPES.md).
 
@@ -19,11 +20,15 @@ The parser logs `[2.0-legacy]` once per rewritten namespaced ID.
 
 **Universal `inverted` field:** every condition supports a top-level `"inverted": true` flag that flips its result. Compatible with the Apoli/Origins convention used by upstream packs.
 
-```json
-// "true when the player is NOT swimming"
-{ "type": "neoorigins:swimming", "inverted": true }
+This condition passes when the player is out of the swimming state.
 
-// inside an AND, etc.
+```json
+{ "type": "neoorigins:swimming", "inverted": true }
+```
+
+The same flag can invert a single child in a group. This checks for creative flight while the player is free of fire.
+
+```json
 { "type": "neoorigins:and", "conditions": [
   { "type": "neoorigins:creative_flying" },
   { "type": "neoorigins:on_fire", "inverted": true }
