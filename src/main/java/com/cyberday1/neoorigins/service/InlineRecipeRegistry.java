@@ -192,22 +192,13 @@ public final class InlineRecipeRegistry {
         }
     }
 
-    /**
-     * Apoli ships inline recipes in the pre-1.20.5 crafting JSON shape. The
-     * ingredient object form — {@code {"item": ...}} / {@code {"tag": ...}} — is
-     * still what the (either-list-or-object) ingredient codec wants, so
-     * ingredients are left untouched. The one breaking change is the
-     * <b>result</b>: it is now an {@code ItemStack} keyed by {@code "id"}
-     * (was {@code "item"}), with {@code "count"} unchanged.
-     *
-     * <p>Mutates a deep copy so the registered source JSON is left intact for
-     * re-injection after subsequent reloads.
-     */
-    private static JsonObject normalizeApoliRecipe(JsonObject src) {
+    /** Reuse the folder importer on a copy so later reloads see the original recipe. */
+    static JsonObject normalizeApoliRecipe(JsonObject src) {
         JsonObject out = src.deepCopy();
         if (out.has("result")) {
             out.add("result", normalizeResult(out.get("result")));
         }
+        com.cyberday1.neoorigins.compat.LegacyDataShapeRewriter.rewriteRecipe(out);
         return out;
     }
 

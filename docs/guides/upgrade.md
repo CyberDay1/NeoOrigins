@@ -48,13 +48,15 @@ A pack installed locally under `config/originpacks/` can also provide client res
 
 ### Can I move an addon to the compatibility folder?
 
+After a test restart, use `/neoorigins diagnose` to check the [final registration report](../COMPATIBILITY.md#reading-the-reload-report). Run it again after `/reload` and try the affected abilities.
+
 **Leave a working installation in place.** If an older jar blocks startup, run the [addon scanner](../JAVA_API.md#scan-addon-ranges) on the whole `mods/` folder. A single-jar scan cannot see other mods that require the addon's ID. The scanner leaves the files where they are.
 
 | Scanner advice | What to do |
 |---|---|
 | `CAN MOVE to config/originpacks/` | The jar appears to contain pack data only. Try moving it on a copy of the instance. Keep the jar intact. |
 | `KEEP in mods/` | The importer cannot replace the code, loader hooks or required mod ID. Use a compatible build in `mods/`. |
-| `REVIEW before moving` | The scanner could not establish a supported data-only layout. Check the reason and the addon's requirements first. |
+| `REVIEW before moving` | Check the reported data problems, dependencies or layout before moving a copy. Check the reason and the addon's requirements first. |
 
 **Why a blocked jar can still be a candidate.** NeoForge checks declared version ranges when loading a jar as a mod. In `config/originpacks/`, NeoOrigins reads supported data and local resources directly. It does not register the addon as a mod or run its Java code. An incompatible Minecraft format, missing custom power type or broken JSON can still prevent a pack from working. See [examples from tested addons](../COMPATIBILITY.md#addon-placement-examples).
 

@@ -273,7 +273,7 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
          *
          * <p>Returns null when the type has no sensible default.
          */
-        private static ParticleOptions defaultOptionsFor(ParticleType<?> type) {
+        public static ParticleOptions defaultOptionsFor(ParticleType<?> type) {
             if (type == ParticleTypes.DRAGON_BREATH) {
                 return PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0f);
             }

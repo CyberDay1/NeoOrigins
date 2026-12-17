@@ -8,6 +8,7 @@ import com.cyberday1.neoorigins.compat.action.ActionParser;
 import com.cyberday1.neoorigins.compat.action.EntityAction;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
+import com.cyberday1.neoorigins.data.ModGate;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.data.PowerFileReader;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
@@ -115,6 +116,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         "origins:prevent_item_use",     "apace:prevent_item_use",
         "origins:restrict_armor",       "apace:restrict_armor",
         "origins:prevent_sleep",        "apace:prevent_sleep",
+        "origins:modify_insomnia_ticks", "apace:modify_insomnia_ticks",
         "origins:prevent_block_use",    "apace:prevent_block_use",
         "origins:prevent_entity_use",   "apace:prevent_entity_use",
         "origins:modify_food",          "apace:modify_food",
@@ -218,6 +220,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             if (!isRouteBType(type) && !isConditionedRouteBType(type, json)) continue;
             // Route A already loaded this ID — skip
             if (PowerDataManager.INSTANCE.hasPower(id)) continue;
+            if (!ModGate.satisfied(json.get("required_mods"))) {
+                CompatTranslationLog.gated(id, json.get("required_mods"));
+                continue;
+            }
 
             try {
                 CompatPower.Config config = parseRouteB(id, type, json);
@@ -819,6 +825,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             case "origins:prevent_item_use",           "apace:prevent_item_use"           -> parsePreventItemUse(id, json);
             case "origins:restrict_armor",             "apace:restrict_armor"             -> parseRestrictArmor(id, json);
             case "origins:prevent_sleep",              "apace:prevent_sleep"              -> parsePreventSleep(id, json);
+            case "origins:modify_insomnia_ticks",      "apace:modify_insomnia_ticks"      -> parseInsomnia(id, json);
             case "origins:prevent_block_use",          "apace:prevent_block_use"          -> parsePreventBlockUse(id, json);
             case "origins:prevent_entity_use",         "apace:prevent_entity_use"         -> parsePreventEntityUse(id, json);
             case "origins:modify_food",                "apace:modify_food"                -> parseModifyFood(id, json);
@@ -3342,6 +3349,52 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             .onGranted(player -> CompatPlayerState.register(player, data))
             .onRevoked(player -> CompatPlayerState.unregister(player, data))
             .build();
+    }
+
+    // Only the zero-tick case can be represented faithfully by the NeoForge spawn check.
+    // Never rewrite a player's rest statistic or turn a partial modifier into immunity.
+    static boolean suppressesPhantoms(JsonObject json) {
+        if (json.has("modifier") == json.has("modifiers")) return false;
+        JsonElement entry = json.get(json.has("modifier") ? "modifier" : "modifiers");
+        if (entry.isJsonArray() && entry.getAsJsonArray().size() == 1) entry = entry.getAsJsonArray().get(0);
+        if (!entry.isJsonObject()) return false;
+        JsonObject modifier = entry.getAsJsonObject();
+        JsonElement op = modifier.get("operation");
+        JsonElement value = modifier.get("value");
+        return op != null && op.isJsonPrimitive() && "multiply_base_additive".equals(op.getAsString())
+            && value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
+            && value.getAsBigDecimal().compareTo(java.math.BigDecimal.ONE.negate()) == 0
+            && !modifier.has("resource") && !modifier.has("modifier") && !modifier.has("modifiers")
+            && !modifier.has("condition");
+    }
+
+    private CompatPower.Config parseInsomnia(Identifier id, JsonObject json) {
+        if (!suppressesPhantoms(json)) {
+            throw new IllegalArgumentException("Only a single multiply_base_additive insomnia modifier of -1 is supported");
+        }
+        JsonElement gate = json.get("condition");
+        if (gate != null && !validInsomniaGate(gate)) {
+            throw new IllegalArgumentException("Malformed insomnia condition");
+        }
+        CompatPolicy.resetFailClosedCount();
+        EntityCondition condition = parseConditionField(json, "condition", id.toString());
+        if (CompatPolicy.failClosedCount() > 0) throw new IllegalArgumentException("Unsupported insomnia condition");
+        var data = new CompatPlayerState.EventPowerData(
+            id.toString(), CompatPlayerState.EventType.PREVENT_PHANTOMS,
+            condition, null, null, null, null);
+        return CompatPower.Config.builder()
+            .onGranted(player -> CompatPlayerState.register(player, data))
+            .onRevoked(player -> CompatPlayerState.unregister(player, data))
+            .build();
+    }
+
+    private static boolean validInsomniaGate(JsonElement gate) {
+        if (gate.isJsonObject()) return gate.getAsJsonObject().has("type");
+        if (!gate.isJsonArray() || gate.getAsJsonArray().isEmpty()) return false;
+        for (JsonElement child : gate.getAsJsonArray()) {
+            if (!child.isJsonObject() || !child.getAsJsonObject().has("type")) return false;
+        }
+        return true;
     }
 
     private CompatPower.Config parsePreventSleep(Identifier id, JsonObject json) {

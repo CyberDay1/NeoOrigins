@@ -23,7 +23,9 @@ their state.
 
 1. Start with a copy of the world and the [original pack](../COMPATIBILITY.md#legacy-origins-packs).
    Check the server log for a missing dependency or a file that failed to parse.
-2. Search `logs/neoorigins-compat.log` for the power ID. A `[SKIP]` in the first
+2. Run `/neoorigins diagnose` and then `/neoorigins diagnose oldpack:example`
+   with your own power ID. Check the [final report](../COMPATIBILITY.md#reading-the-reload-report)
+   and the priority of any correction pack. Search `logs/neoorigins-compat.log` for the power ID. A `[SKIP]` in the first
    translation pass can be followed by a `[PASS]` for the same ID. For example,
    `apugli:action_on_jump` reaches `neoorigins:action_on_event` through the
    legacy alias table. Check the main log for codec errors and missing mods too.

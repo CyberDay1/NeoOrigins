@@ -389,7 +389,30 @@ public final class LegacyFolderPackResources implements PackResources {
 
     private void listData(String namespace, String path, ResourceOutput output) {
         if (directories == null || directories.mayContain(namespace, path)) {
-            delegate.listResources(PackType.SERVER_DATA, namespace, path, output);
+            // 26.x discovers individual modifiers directly. A 1.21 index has no
+            // modifier codec and must never mask a typed definition from another pack.
+            if (originpack && namespace.equals("neoforge") && (path.isEmpty() || path.equals("loot_modifiers"))) {
+                delegate.listResources(PackType.SERVER_DATA, namespace, path, (id, stream) -> {
+                    if (id.getPath().equals("loot_modifiers/global_loot_modifiers.json")
+                            && isLegacyLootIndex(stream)) {
+                        NeoOrigins.LOGGER.debug("OriginsCompat: ignoring obsolete loot index in {}", packId());
+                        return;
+                    }
+                    output.accept(id, stream);
+                });
+            } else {
+                delegate.listResources(PackType.SERVER_DATA, namespace, path, output);
+            }
+        }
+    }
+
+    static boolean isLegacyLootIndex(IoSupplier<InputStream> stream) {
+        try (var reader = new java.io.InputStreamReader(stream.get(), StandardCharsets.UTF_8)) {
+            var json = com.google.gson.JsonParser.parseReader(reader);
+            return json.isJsonObject() && !json.getAsJsonObject().has("type")
+                && json.getAsJsonObject().get("entries") instanceof com.google.gson.JsonArray;
+        } catch (IOException | RuntimeException malformed) {
+            return false; // Leave malformed data to the loader's normal error reporting.
         }
     }
 

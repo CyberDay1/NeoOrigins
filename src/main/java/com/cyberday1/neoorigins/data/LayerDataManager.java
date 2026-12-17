@@ -23,6 +23,7 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
     // NeoOrigins format: data/<ns>/origins/origin_layers/<name>.json
     private static final FileToIdConverter FILE_CONVERTER = FileToIdConverter.json("origins/origin_layers");
     // Origins mod format: data/<ns>/origin_layers/<name>.json
+    private static final FileToIdConverter SINGULAR = FileToIdConverter.json("origins/layer");
     private static final FileToIdConverter COMPAT_CONVERTER = FileToIdConverter.json("origin_layers");
 
     private static final Identifier ORIGINS_ORIGIN = Identifier.fromNamespaceAndPath("origins", "origin");
@@ -48,6 +49,7 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
         scanConverterStacks(FILE_CONVERTER, resourceManager, map);
         // Compat format second — merges into existing layers
         scanConverterStacks(COMPAT_CONVERTER, resourceManager, map);
+        scanConverterStacks(SINGULAR, resourceManager, map);
         // Fold origins:origin (Origins-mod compat packs) into our canonical
         // neoorigins:origin so all origins appear in one layer.
         mergeCompatOriginIntoNeo(map);
@@ -69,12 +71,15 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
         for (var entry : converter.listMatchingResourceStacks(resourceManager).entrySet()) {
             Identifier fileId = entry.getKey();
             Identifier id = converter.fileToId(fileId);
+            if (converter == SINGULAR && map.containsKey(id)) continue;
             List<Resource> resources = entry.getValue();
             for (Resource resource : resources) {
                 try (Reader reader = resource.openAsReader()) {
                     JsonElement parsed = JsonParser.parseReader(reader);
                     if (!parsed.isJsonObject()) continue;
                     JsonObject obj = parsed.getAsJsonObject();
+                    if (converter == SINGULAR && (!obj.has("origins")
+                            || !obj.get("origins").isJsonArray() || obj.has("powers"))) continue;
 
                     if (map.containsKey(id)) {
                         mergeOrigins(map.get(id), obj);
