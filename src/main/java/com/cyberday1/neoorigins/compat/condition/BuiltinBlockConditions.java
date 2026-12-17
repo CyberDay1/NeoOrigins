@@ -40,6 +40,7 @@ import java.util.Map;
  *   <li>{@code light_level} — the light reaching the tested position, compared
  *       numerically; {@code exposed_to_sky} — nothing between it and the sky;
  *       {@code movement_blocking} — the block obstructs movement;
+ *       {@code replaceable} — the state permits replacement;
  *       {@code active_beacon} — a beacon with a pyramid and a clear beam;
  *       {@code bonemealable} — bone meal would be accepted here right now.</li>
  *   <li>{@code and} / {@code or} (Apoli 2.9+ spellings {@code all_of} / {@code any_of},
@@ -132,6 +133,7 @@ public final class BuiltinBlockConditions {
         define("exposed_to_sky", List.of());
         // movement_blocking — the block obstructs movement.
         define("movement_blocking", List.of());
+        define("replaceable", List.of("replacable"), List.of());
         // active_beacon — a lit beacon: pyramid built and beam unobstructed.
         define("active_beacon", List.of());
         // bonemealable — bone meal would be accepted here now (grow's own check).
