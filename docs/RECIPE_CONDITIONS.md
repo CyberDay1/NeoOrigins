@@ -28,13 +28,31 @@ Wrap any vanilla **crafting** recipe (shaped, shapeless, or a third-party
 crafting serializer) by placing it under the `inner` key and listing one or
 more `gates`:
 
+This shapeless bread recipe uses the Human gate. Save it under `data/mypack/recipe/human_bread.json` in a test pack.
+
 ```json
 {
-  "type":  "neoorigins:origin_gated_crafting",
-  "gates": [ /* OriginGate, OriginGate, ... */ ],
-  "inner": { /* any RecipeType.CRAFTING recipe */ }
+  "type": "neoorigins:origin_gated_crafting",
+  "gates": [
+    { "type": "neoorigins:has_origin", "origin": "neoorigins:human" }
+  ],
+  "inner": {
+    "type": "minecraft:crafting_shapeless",
+    "category": "food",
+    "ingredients": [
+      "minecraft:wheat",
+      "minecraft:wheat",
+      "minecraft:wheat"
+    ],
+    "result": {
+      "id": "minecraft:bread",
+      "count": 1
+    }
+  }
 }
 ```
+
+Use the ingredient syntax for your Minecraft version. The bundled `recipe_examples/has_origin_human_bread.json` shows the matching format.
 
 Gates are evaluated with AND semantics: every gate in the list must pass.
 For OR semantics, ship multiple recipes with the same output and one gate

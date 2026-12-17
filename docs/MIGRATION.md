@@ -4,17 +4,18 @@ parent: "Project & Internals"
 nav_order: 3
 ---
 
-# NeoOrigins 2.0 Migration Guide
+<a id="neoorigins-20-migration-guide"></a>
+# Migrating packs to NeoOrigins 3.0.1
 
-Reference for pack authors updating JSON from pre-2.0 types to the 2.0 generic / composable types.
+**Test the original pack first.** Supported 2.2.48 aliases, nested powers and older Origins layouts remain available. For installation, backups and compiled addons, follow the [upgrade guide](guides/upgrade.md). Use the tables below if you want to rewrite a particular power or need to investigate a translation warning.
 
 ## What changed
 
-Pre-2.0 NeoOrigins had **88 hardcoded PowerType classes**, one per behaviour. 2.0 collapses many of these into **generic types** that compose via DSL (condition + action + event). The collapse is partial: the alias table covers 35 legacy `neoorigins:` type IDs, and `PowerTypes.java` still registers 124 power types, including the legacy types that have no DSL equivalent yet.
+The 2.0 rewrite replaced many specialized power classes with combinations of actions, conditions and events. The before-and-after examples describe those conversions. Some entries are still registered as their own power types and bypass the alias entirely.
 
-For **existing packs**: nothing to change. Legacy type IDs still work, either via the alias table or, for the six legacy types that are still registered (see [the deprecation log line](#the-deprecation-log-line)), through their own class. On first load of an aliased legacy type, the log prints a one-time `[2.0-legacy] power type '<old>' is deprecated, remap to '<new>' (first seen on power '<id>')` warning so you know where to migrate when you next touch the pack.
-
-For **new / updated packs**: author against the 2.0 generic types directly. They're more expressive, cheaper to maintain, and won't be deprecated in 3.0.
+- **Existing packs** can keep supported legacy IDs. A warning that names a replacement tells you a translation was used. Confirm the result in game before changing the file.
+- **New powers** can use the [power type reference](POWER_TYPES.md) and [action](ACTIONS.md) and [condition](CONDITIONS.md) indexes. Preserve references to IDs registered by other mods.
+- **Partial conversions** need an effect check. Read the [lossy translations](#lossy-translations-aliases-that-drop-fields) before copying an equivalent. Some older powers have no direct equivalent.
 
 The source of truth for every alias is `src/main/java/com/cyberday1/neoorigins/power/registry/LegacyPowerTypeAliases.java`. Each `register(old, new, remap)` call below corresponds to a row here; if this document drifts from the code, the code wins.
 
@@ -22,15 +23,15 @@ The source of truth for every alias is `src/main/java/com/cyberday1/neoorigins/p
 
 # The deprecation log line
 
-Every aliased legacy type emits exactly one warning per boot:
+The first time a remap runs for a legacy type during a boot, it logs a warning like this.
 
 ```
 [2.0-legacy] power type 'neoorigins:thorns_aura' is deprecated, remap to 'neoorigins:action_on_event' (first seen on power 'examplepack:spiky_skin')
 ```
 
-Grep your logs for `[2.0-legacy]` to get the migration punch list. **Deprecated types will be removed no earlier than NeoOrigins 4.0**. You have time.
+Search the log for `[2.0-legacy]`. A remapped type can work normally in 3.0.1. The [import checklist](guides/testing.md#checking-an-imported-pack) helps distinguish a working alias from a skipped power.
 
-An alias fires only when its legacy type ID is no longer a registered power type: `LegacyPowerTypeAliases.apply` returns the ID unchanged when `PowerTypes.get(typeId)` finds a registration. The `// <type> retired in 2.0` comments in `PowerTypes.java` mark the types that were removed. Six alias sources are still registered, so their alias is dormant: `water_breathing`, `less_item_use_slowdown`, `active_dash`, `active_swap`, `active_fireball` and `active_bolt`. For these the legacy class parses the JSON exactly as written, with no remap and no `[2.0-legacy]` line. Their "After" examples below show what the alias will rewrite to once the class is removed. This lets us stage the collapse without breaking in-flight packs.
+An alias fires only when its legacy type ID is no longer a registered power type: `LegacyPowerTypeAliases.apply` returns the ID unchanged when `PowerTypes.get(typeId)` finds a registration. The `// <type> retired in 2.0` comments in `PowerTypes.java` mark the types that were removed. Six alias sources are still registered, so their alias is dormant: `water_breathing`, `less_item_use_slowdown`, `active_dash`, `active_swap`, `active_fireball` and `active_bolt`. For these the legacy class parses the JSON exactly as written, with no remap and no `[2.0-legacy]` line. Their "After" examples illustrate the optional rewrite. A working pack can keep its current type.
 
 ---
 
@@ -198,14 +199,16 @@ powers can get the same result the other way round, by keeping the plain
 condition and moving `cancel_event` to `else_action`:
 
 ```json
-"entity_action": {
-  "type": "neoorigins:if_else",
-  "condition": {
-    "type": "neoorigins:food_item_in_tag",
-    "tag": "#yourpack:edible_for_me"
-  },
-  "if_action":   { "type": "neoorigins:nothing" },
-  "else_action": { "type": "neoorigins:cancel_event" }
+{
+  "entity_action": {
+    "type": "neoorigins:if_else",
+    "condition": {
+      "type": "neoorigins:food_item_in_tag",
+      "tag": "#yourpack:edible_for_me"
+    },
+    "if_action":   { "type": "neoorigins:nothing" },
+    "else_action": { "type": "neoorigins:cancel_event" }
+  }
 }
 ```
 
@@ -889,7 +892,7 @@ These legacy types kept their standalone classes because the DSL can't express t
 **Active abilities (stateful / specialised):**
 - `neoorigins:active_teleport`: no look-direction teleport verb
 - `neoorigins:active_recall`: stateful saved position
-- `neoorigins:active_place_block`: no raycast-and-place verb
+- `neoorigins:active_place_block`: dedicated placement power with its own configuration. See also [raycast placement](guides/raycasts.md)
 - `neoorigins:shadow_orb`: stateful orb with tick loop
 - `neoorigins:ground_slam`: no alias registered
 - `neoorigins:tidal_wave`: no alias registered
@@ -920,20 +923,13 @@ See the carve-out comments in `LegacyPowerTypeAliases.registerActiveAbilityAlias
 
 # Verb namespace migration: `origins:` / `apace:` → `neoorigins:`
 
-In 2.0.0 the canonical DSL verb namespace is `neoorigins:`. The legacy
-`origins:` and `apace:` prefixes still parse (every verb your pack uses
-today will keep working). The action and condition parsers rewrite any
-prefix other than `neoorigins:` (including `apoli:` and `apugli:`) to
-`neoorigins:<name>`, and emit a one-shot `[2.0-legacy]` warning per
-distinct verb at first use:
+For new built-in actions and conditions, use `neoorigins:`. Existing packs can keep supported `origins:`, `apoli:`, `apace:` and `apugli:` verbs in 3.0.1. In a player action or condition, the parser checks the full registered ID first. With no exact registration, a recognized path can resolve to a built-in. A rewritten namespaced verb can produce a warning such as the following.
 
-```
+```text
 [2.0-legacy] DSL verb 'origins:damage' is deprecated, use 'neoorigins:damage'
 ```
 
-Grep your logs for `[2.0-legacy]` to get the migration punch list. **Verbs
-under the legacy prefixes will be removed no earlier than NeoOrigins 3.0**.
-You have the full 2.x lifecycle to migrate.
+Keep the original prefix in [bientity actions](actions/bientity.md) until you have checked the recipient. A matching path can mean something different in that context. The [lookup rules](COMPATIBILITY.md#legacy-action-and-condition-names) explain how exact addon registrations interact with aliases.
 
 ## Why
 
@@ -968,21 +964,10 @@ verbs all live under the same namespace:
 
 ## How to migrate
 
-For a quick pass, run a find-replace over your pack's JSON:
-
-```bash
-# On every power JSON:
-sed -i 's/"type": *"origins:/"type": "neoorigins:/g' path/to/powers/*.json
-sed -i 's/"type": *"apace:/"type": "neoorigins:/g' path/to/powers/*.json
-```
-
-The verb names are identical. Only the namespace changes. No field
-shapes were changed as part of this canonicalization.
-
-Bare verb names (`"type": "and"`) still work and are auto-prefixed; the
-autoprefix target moved from `origins:` → `neoorigins:` for the 2.0
-release. If your pack relies on bare names and needed them resolved as
-`origins:*` for some reason, write them out explicitly.
+1. Choose a single affected power in a copy of the pack. Record its ID, the trigger, the expected recipient and any costs.
+2. Distinguish the top-level power type from actions and conditions inside it. Check the appropriate reference for each field. Keep IDs in `power`, `resource`, origin lists and set names intact.
+3. For a built-in player action such as `origins:heal`, check for an exact addon registration first. If none exists and you want the built-in, change just that action to `neoorigins:heal`. Bare built-in names still resolve.
+4. Run `/reload`. Repeat the trigger and verify the recipient, amount, cost and cooldown. Check a second time after reconnecting. A global replacement can change powers, nested actions and custom handlers in the same file.
 
 ## Verbs that were already `neoorigins:*`
 

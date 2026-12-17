@@ -222,10 +222,12 @@ Equipment the player crafts or upgrades at a smithing table receives bonus attri
 **Working with modded workstations:** the buff normally rides the vanilla crafting and smithing paths. `intercept_menus` opts additional container screens in by menu-type id, so an item taken out of, say, a mod's own smithing anvil is buffed the same way:
 
 ```json
-"intercept_menus": [
-  "overgeared:smithing_anvil_menu",
-  "overgeared:stone_smithing_anvil_menu"
-]
+{
+  "intercept_menus": [
+    "overgeared:smithing_anvil_menu",
+    "overgeared:stone_smithing_anvil_menu"
+  ]
+}
 ```
 
 Ids that no loaded mod registers simply never match, so listing a menu from a mod the player does not have is harmless: no `required_mods` guard is needed just for this field.
@@ -233,8 +235,10 @@ Ids that no loaded mod registers simply never match, so listing a menu from a mo
 **Adding or removing items:** the four item lists take item ids or `#tag` ids and add to the built-in detection below rather than replacing it. Unknown ids and tags never match, so listing items from an absent mod is harmless:
 
 ```json
-"weapon_items": ["expanded_combat:iron_claymore", "#c:tools/melee_weapon"],
-"excluded_items": ["minecraft:wooden_sword"]
+{
+  "weapon_items": ["expanded_combat:iron_claymore", "#c:tools/melee_weapon"],
+  "excluded_items": ["minecraft:wooden_sword"]
+}
 ```
 
 The same fields can be set for the built-in Blacksmith in `config/neoorigins/power_overrides.toml` under `[power_overrides.class_blacksmith_quality]`, without a datapack.
@@ -242,9 +246,11 @@ The same fields can be set for the built-in Blacksmith in `config/neoorigins/pow
 **Limiting the power to some items:** `item_condition` takes the same item condition as `restrict_items` and `action_on_event` (`ingredient` id or tag, `nbt`, `enchantment`, `and` / `or` / `not`, ...). Only stacks that pass it get any bonus, durability included; a stack that passes is still sorted into tool, weapon and armor as below, and `excluded_items` still wins. This limits the power to pickaxes and swords:
 
 ```json
-"item_condition": {
-  "type": "origins:ingredient",
-  "ingredient": [{ "tag": "minecraft:pickaxes" }, { "tag": "minecraft:swords" }]
+{
+  "item_condition": {
+    "type": "origins:ingredient",
+    "ingredient": [{ "tag": "minecraft:pickaxes" }, { "tag": "minecraft:swords" }]
+  }
 }
 ```
 
