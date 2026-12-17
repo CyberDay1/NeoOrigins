@@ -27,6 +27,8 @@ For [Mythic Origins](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix)
 
 ### Check an addon compiled against 2.2.48
 
+Start with the [read-only dependency scan](docs/JAVA_API.md#scan-addon-ranges) on the actual addon jars. The task works without starting the game. Run the server checks below to exercise compiled API calls.
+
 Run `./gradlew check` for the automated checks. After the baseline run above, keep its compiled classes and run the regular addon fixture against the current mod on the same Minecraft line.
 
 ```sh
