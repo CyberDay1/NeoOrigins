@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.power.builtin;
 
+import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.power.builtin.base.AbstractActivePower;
@@ -14,11 +15,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Lets the player place persistent "shadow orbs" (invisible anchors) that apply Darkness
@@ -26,9 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * placing a new one when at max removes the oldest. Orb positions are stored in PlayerOriginData.
  */
 public class ShadowOrbPower extends AbstractActivePower<ShadowOrbPower.Config> {
+    private static final ResourceLocation DIRECT = ResourceLocation.parse("neoorigins:shadow_orb");
 
-    /** Tracks which dimension each player's orbs were placed in. Cleared on revoke/logout. */
-    private static final Map<UUID, ResourceLocation> ORB_DIMENSIONS = new ConcurrentHashMap<>();
+    private static ResourceLocation owner() {
+        var id = PowerHolder.currentDispatchId();
+        return id == null ? DIRECT : id;
+    }
 
     public record Config(
         int maxOrbs,
@@ -69,20 +70,10 @@ public class ShadowOrbPower extends AbstractActivePower<ShadowOrbPower.Config> {
 
     @Override
     protected boolean execute(ServerPlayer player, Config config) {
-        PlayerOriginData data = player.getData(OriginAttachments.originData());
-        List<BlockPos> orbs = new ArrayList<>(data.getShadowOrbs());
-        if (orbs.size() >= config.maxOrbs()) orbs.remove(0);
-        // If placing in a new dimension, clear existing orbs from the old one
-        ResourceLocation currentDim = player.level().dimension().location();
-        ResourceLocation orbDim = ORB_DIMENSIONS.get(player.getUUID());
-        if (orbDim != null && !orbDim.equals(currentDim)) {
-            orbs.clear();
-        }
-        ORB_DIMENSIONS.put(player.getUUID(), currentDim);
-
+        if (config.maxOrbs() < 1) return false;
         BlockPos pos = player.blockPosition();
-        orbs.add(pos);
-        data.setShadowOrbs(orbs);
+        player.getData(OriginAttachments.originData()).placeShadowOrb(
+            owner(), player.level().dimension().location(), pos, config.maxOrbs());
         // Placement feedback — Darkness is subtle, give the player something
         // tangible on activation. Particles at eye level; a short low-pitched
         // soul-sand cue so the keybind clearly fires.
@@ -98,14 +89,9 @@ public class ShadowOrbPower extends AbstractActivePower<ShadowOrbPower.Config> {
     @Override
     public void onTick(ServerPlayer player, Config config) {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
-        List<BlockPos> orbs = data.getShadowOrbs();
+        List<BlockPos> orbs = data.shadowOrbsFor(owner(), player.level().dimension().location());
         if (orbs.isEmpty()) return;
-
         ServerLevel level = (ServerLevel) player.level();
-
-        // Skip ticking orbs if the player is in a different dimension
-        ResourceLocation orbDim = ORB_DIMENSIONS.get(player.getUUID());
-        if (orbDim != null && !orbDim.equals(level.dimension().location())) return;
 
         // Orb visual — spawn a sculk soul particle at each orb every 3 ticks
         // so the anchor is visible. Previously the orb was invisible after
@@ -146,11 +132,9 @@ public class ShadowOrbPower extends AbstractActivePower<ShadowOrbPower.Config> {
 
     @Override
     public void onRevoked(ServerPlayer player, Config config) {
-        player.getData(OriginAttachments.originData()).setShadowOrbs(List.of());
-        ORB_DIMENSIONS.remove(player.getUUID());
+        player.getData(OriginAttachments.originData()).removeShadowOrbs(owner());
     }
 
-    public static void clearPlayer(UUID uuid) {
-        ORB_DIMENSIONS.remove(uuid);
-    }
+    /** Kept for callers compiled against 2.2.48. Dimension state now lives in the player save. */
+    public static void clearPlayer(UUID uuid) { }
 }

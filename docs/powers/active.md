@@ -401,7 +401,9 @@ Cone-shaped water blast in the player's look direction. Knocks back and damages 
 
 ## `neoorigins:shadow_orb`
 
-Active ability that places a persistent shadow orb at the player's position. Each orb applies Darkness and Blindness to nearby entities at a set interval, skipping the caster and their team allies. Orbs only pulse while their owner is in the same dimension, and placing an orb in a new dimension clears the old ones. The player can maintain up to `max_orbs` orbs at once; placing a new one when at the cap removes the oldest. Orbs are cleared when the origin is revoked.
+Places an orb that periodically applies Darkness and Blindness to nearby entities, excluding the caster and their teammates. Each power ID has its own positions, radius and limit. At the limit the next placement removes that power's oldest orb. Revoking one power leaves the others intact.
+
+Orbs pulse only in the dimension where they were placed. Placing an orb in another dimension replaces that power's previous group. Saves from 2.2.48 contain one list without power IDs or dimensions. The first Shadow Orb power to tick or place an orb adopts those positions in the current dimension. Saves still include the combined `shadow_orbs` list for older readers.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
