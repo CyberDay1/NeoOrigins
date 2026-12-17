@@ -10,16 +10,15 @@ import com.cyberday1.neoorigins.compat.OriginsFormatDetector;
 import com.cyberday1.neoorigins.compat.OriginsOriginTranslator;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.common.NeoForge;
 
-import java.io.Reader;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -32,9 +31,6 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Resour
     private static final FileToIdConverter FILE_CONVERTER = FileToIdConverter.json("origins/origins");
     // Origins mod format: data/<ns>/origins/<name>.json
     private static final FileToIdConverter COMPAT_CONVERTER = FileToIdConverter.json("origins");
-    // Classic-mode variants: data/<ns>/origins/classic_origins/<name>.json, each a full
-    // origin body that replaces <ns>:<name> while content.toml's classic_mode is on.
-    private static final FileToIdConverter CLASSIC_CONVERTER = FileToIdConverter.json("origins/classic_origins");
     /** Prefix that keeps classic variant files apart from the main origin map until apply(). */
     public static final String CLASSIC_KEY_PREFIX = "classic_origins/";
 
@@ -59,50 +55,58 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Resour
 
     @Override
     protected Map<ResourceLocation, JsonElement> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-        Map<ResourceLocation, JsonElement> map = new HashMap<>();
-        scanConverter(FILE_CONVERTER, resourceManager, map);
-        // Also scan Origins-format path (data/<ns>/origins/), skipping IDs already loaded natively
-        scanConverter(COMPAT_CONVERTER, resourceManager, map);
-        for (var entry : CLASSIC_CONVERTER.listMatchingResources(resourceManager).entrySet()) {
-            ResourceLocation id = CLASSIC_CONVERTER.fileToId(entry.getKey());
-            ResourceLocation key = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), CLASSIC_KEY_PREFIX + id.getPath());
-            try (Reader reader = entry.getValue().openAsReader()) {
-                map.put(key, JsonParser.parseReader(reader));
-            } catch (Exception e) {
-                NeoOrigins.LOGGER.error("Error reading classic origin file {}", entry.getKey(), e);
-            }
+        // The recursive listing includes native, flat and classic definitions. Filter before
+        // Minecraft builds Resource objects for unrelated entries such as origins/powers.
+        var files = resourceManager.listResources("origins", OriginDataManager::isOriginFile);
+        var json = new DatapackJsonReader();
+        Map<ResourceLocation, JsonElement> result = new HashMap<>();
+        Map<ResourceLocation, JsonElement> nested = new HashMap<>();
+        for (var entry : files.entrySet()) {
+            var file = entry.getKey();
+            if (!file.getPath().startsWith("origins/origins/")) continue;
+            var body = readOrigin(json, file, entry.getValue());
+            if (body == null) continue;
+            result.put(FILE_CONVERTER.fileToId(file), body);
+            // Old packs can also reference the same file as <ns>:origins/<name>.
+            if (!NeoOrigins.MOD_ID.equals(file.getNamespace())) nested.put(file, body);
         }
-        return map;
+
+        for (var entry : files.entrySet()) {
+            var file = entry.getKey();
+            var id = COMPAT_CONVERTER.fileToId(file);
+            boolean classic = id.getPath().startsWith(CLASSIC_KEY_PREFIX);
+            // Classic definitions override the reserved key. Ordinary flat definitions
+            // only fill missing IDs, including the fallback for an invalid native file.
+            if (!classic && (NeoOrigins.MOD_ID.equals(id.getNamespace()) || result.containsKey(id))) continue;
+            JsonElement body;
+            if (file.getPath().startsWith("origins/origins/")) {
+                var nativeBody = nested.get(file);
+                if (nativeBody == null) continue;
+                body = nativeBody.deepCopy();
+            } else {
+                body = readOrigin(json, file, entry.getValue());
+            }
+            if (body != null) result.put(id, body);
+        }
+        return result;
     }
 
-    private void scanConverter(FileToIdConverter converter, ResourceManager resourceManager, Map<ResourceLocation, JsonElement> map) {
-        for (var entry : converter.listMatchingResources(resourceManager).entrySet()) {
-            ResourceLocation fileId = entry.getKey();
-            ResourceLocation id = converter.fileToId(fileId);
-            if (map.containsKey(id)) continue; // native format wins
-            // Skip neoorigins namespace in the compat converter — FILE_CONVERTER already handles it
-            if (converter == COMPAT_CONVERTER && NeoOrigins.MOD_ID.equals(id.getNamespace())) continue;
-            // Skip files under native data-type sub-folders — the native FILE_CONVERTER handles those.
-            // Without this filter, the compat path tries to parse `data/<ns>/origins/powers/foo.json`
-            // as a flat-layout origin and emits spurious "No key description; No key name" errors.
-            // Verified 2026-05-28 via headless server boot with a class-type datapack.
-            // NOTE: `origins/` is intentionally NOT skipped here. Native neoorigins-namespace ids
-            // are already skipped above (line 61), so this guard only sees third-party compat packs.
-            // Such packs may nest origins at `data/<ns>/origins/origins/<name>.json` and reference
-            // them by their Origins-mod nested id `<ns>:origins/<name>`; skipping the `origins/`
-            // prefix would drop those, making their layers resolve to null and auto-skip in the picker.
-            if (converter == COMPAT_CONVERTER) {
-                String path = id.getPath();
-                if (path.startsWith("powers/") || path.startsWith("origin_layers/")
-                        || path.startsWith("mob_origins/")) {
-                    continue;
-                }
-            }
-            try (Reader reader = entry.getValue().openAsReader()) {
-                map.put(id, JsonParser.parseReader(reader));
-            } catch (Exception e) {
-                NeoOrigins.LOGGER.error("Error reading origin file {}", fileId, e);
-            }
+    static boolean isOriginFile(ResourceLocation file) {
+        String path = file.getPath();
+        if (!path.endsWith(".json")) return false;
+        if (path.startsWith("origins/origins/") || path.startsWith("origins/classic_origins/")) return true;
+        return !NeoOrigins.MOD_ID.equals(file.getNamespace())
+            && !path.startsWith("origins/powers/")
+            && !path.startsWith("origins/origin_layers/")
+            && !path.startsWith("origins/mob_origins/");
+    }
+
+    private static JsonElement readOrigin(DatapackJsonReader json, ResourceLocation file, Resource resource) {
+        try {
+            return json.parse(resource);
+        } catch (Exception e) {
+            NeoOrigins.LOGGER.error("Error reading origin file {}", file, e);
+            return null;
         }
     }
 
