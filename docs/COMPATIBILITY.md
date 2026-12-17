@@ -185,6 +185,26 @@ It merges into the built-in origin list: see
 
 ---
 
+## Classes Ex Gladiator counter
+
+The 1.21.1 NeoOrigins edition of Classes Ex 1.0.1 has a missing comma in `kill_count_two.json`. This also happens on 2.2.48. Check for an updated addon first. If the log names that file, a small world datapack can override it without editing the jar.
+
+Create a [world datapack for your version](guides/upgrade.md#world-datapack-metadata). Add this single file at `data/origins_classes_ex/origins/powers/kill_count_two.json`.
+
+```json
+{
+  "type": "neoorigins:variable",
+  "min": 0,
+  "start": 0,
+  "max": 1000,
+  "hidden": true
+}
+```
+
+The fix needs higher priority than Classes Ex. If the original file still wins after `/reload`, use `/datapack list enabled` to find the fix's exact identifier. Disable just the fix, then enable it again with `last`. Check the counter after a kill and after restarting the server. Remove the override when updating to a corrected addon so the new definition takes effect.
+
+On 26.x this test covered only the data in `config/originpacks/`. The 1.21.1 jar declares Minecraft 1.21.1. Changing an addon's NeoOrigins range cannot change the Minecraft version it targets.
+
 ## Optional Mythic Origins Valkyrie fix
 
 Mythic Origins 1.1.3 defines Divine Wings and Valkyrie's Wrath as separate powers. The slam checks whether the player is airborne, so it can fire on a second jump with wings off. If you want the wings toggle to control the slam, build the optional override from your own addon jar in the NeoOrigins checkout for your Minecraft version.
