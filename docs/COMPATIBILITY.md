@@ -23,6 +23,24 @@ The older game-root `originpacks/` folder is a fallback when `config/originpacks
 
 ---
 
+## Addon placement examples
+
+Use the [scanner](JAVA_API.md#scan-addon-ranges) on your installed versions. The following results come from the 1.21.1 jars tested for 3.0.1. New releases can package different content, and another installed mod may require an addon's ID.
+
+| Addon and file version | Advice | What to verify |
+|---|---|---|
+| Origins Backgrounds 1.0.2 | Can move | Check the Retainer's named sword and enchantments. |
+| Origins Classes Ex 1.0.1 | Can move | The [Gladiator counter fix](#classes-ex-gladiator-counter) must win pack priority. |
+| Origins Fantasy 1.1.2 | Can move | Check conditional bonuses and any optional integrations. |
+| Origins Furries 1.0.0 | Can move | Check layer entries and item conditions. |
+| Origins More Backgrounds 1.0.2 | Can move | Check loot behavior. Older loot declarations produced warnings or errors in testing. |
+| Mythic Origins 1.1.3 | Keep in `mods/` | The jar contains Java flight logic. Importing data alone loses that behavior. |
+| Mermod 3.3.2 | Keep in `mods/` | Its code needs the loader. The importer cannot supply the custom `mermod:tail_style` power. |
+
+We tested these jars in `mods/` on 1.21.1, then moved copies of the five data-only addons into `config/originpacks/`. Moving Classes Ex changed pack priority. Loading the counter fix last restored the Gladiator counter. After restart and reload, the power IDs, types, origin power lists and layers matched the original setup.
+
+On 26.x we tested the five data-only addons and Mythic Origins through the importer. A data import cannot verify Java behavior on a different Minecraft version. Follow the [move and rollback steps](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) on a test copy.
+
 ## Legacy Origins packs
 
 In 3.0.1, review [raycast conditions and placement](guides/raycasts.md#check-an-old-pack) if an imported ability depended on a previously unsupported operation. Check [Shadow Orb ownership](powers/active.md#neooriginsshadow_orb) if an addon gives a player more than one such power.

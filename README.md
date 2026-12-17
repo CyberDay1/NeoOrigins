@@ -257,6 +257,8 @@ tame_scare_entity_blacklist = []
 
 ## Origins Pack Compatibility (`originpacks/`)
 
+**Unsure where an addon goes?** The [read-only scanner](docs/JAVA_API.md#scan-addon-ranges) checks version ranges and explains which jars can move to `config/originpacks/`, which need `mods/` and which deserve a closer look. [Check the result before moving anything](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder). Keep just one active copy.
+
 For shared pack data, put a folder, ZIP or data-bearing JAR in `config/originpacks/` with `data/` at its root. The importer can supply missing pack metadata there. On a client it can also supply local assets. It never runs Java code from this folder. Install any required Java code as a compatible NeoForge addon in `mods/`.
 
 For a single world, use `<world>/datapacks/` with a readable [pack.mcmeta](docs/PACK_FORMAT.md#packmcmeta). Install one copy and use [these checks](docs/guides/testing.md) after `/reload`.

@@ -23,7 +23,7 @@
 - **Check addon version ranges.** The API checks use 2.2.48 as a baseline on each Minecraft line. An addon with an exclusive upper bound of 3.0.0 still needs an updated dependency declaration. [Addon checklist](docs/JAVA_API.md#moving-a-2x-addon-to-30)
 - **Valkyrie is optional.** Mythic Origins defines flight and its airborne slam separately. An [override generator](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) lets servers require Divine Wings for the slam without changing other jump powers.
 - **Starting equipment keeps custom names from older packs.** The [equipment power](docs/powers/items.md#neooriginsstarting_equipment) accepts component objects alongside the existing SNBT strings. This restores the sword name from Origins: Backgrounds.
-- **Check addon jars before upgrading.** The [range checker](docs/JAVA_API.md#scan-addon-ranges) reports declared restrictions without modifying addons or launching the game. See the [Classes Ex counter workaround](docs/COMPATIBILITY.md#classes-ex-gladiator-counter) for a separate pack error.
+- **Check addon jars before upgrading.** The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks version ranges and [recommends a folder](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) for each recognized addon. It leaves all jars untouched. See the [Classes Ex counter workaround](docs/COMPATIBILITY.md#classes-ex-gladiator-counter) for a separate pack error.
 
 ### Reloads and gameplay
 

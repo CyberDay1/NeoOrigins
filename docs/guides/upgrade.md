@@ -46,6 +46,23 @@ If you still use the old game-root `originpacks/` folder, check it **before** ad
 
 A pack installed locally under `config/originpacks/` can also provide client resources from `assets/`. If a pack adds items through automatic item registration, install the same pack on the server and clients and restart them. Item registration happens at startup. Use `/reload` for changes to existing power data.
 
+### Can I move an addon to the compatibility folder?
+
+**Leave a working installation in place.** If an older jar blocks startup, run the [addon scanner](../JAVA_API.md#scan-addon-ranges) on the whole `mods/` folder. A single-jar scan cannot see other mods that require the addon's ID. The scanner leaves the files where they are.
+
+| Scanner advice | What to do |
+|---|---|
+| `CAN MOVE to config/originpacks/` | The jar appears to contain pack data only. Try moving it on a copy of the instance. Keep the jar intact. |
+| `KEEP in mods/` | The importer cannot replace the code, loader hooks or required mod ID. Use a compatible build in `mods/`. |
+| `REVIEW before moving` | The scanner could not establish a supported data-only layout. Check the reason and the addon's requirements first. |
+
+**Why a blocked jar can still be a candidate.** NeoForge checks declared version ranges when loading a jar as a mod. In `config/originpacks/`, NeoOrigins reads supported data and local resources directly. It does not register the addon as a mod or run its Java code. An incompatible Minecraft format, missing custom power type or broken JSON can still prevent a pack from working. See [examples from tested addons](../COMPATIBILITY.md#addon-placement-examples).
+
+1. Stop the test instance and back it up. Keep NeoOrigins itself in `mods/`. Check the old folder fallback above.
+2. Move **one** candidate from `mods/` to `config/originpacks/`. Keep a single active copy. Repeat on clients that need the assets or matching item registrations.
+3. Restart the affected instances. A reload alone cannot unload a mod. Check pack priority, especially if a [world datapack overrides the addon](../COMPATIBILITY.md#classes-ex-gladiator-counter). Check the picker, exercise a power and [verify the imported pack](testing.md#checking-an-imported-pack) after reload and reconnect.
+4. If content disappears or another mod needs the addon's ID, stop the copy and restore the previous installation.
+
 ## World datapack metadata
 
 For a world datapack, save the line for your game as `pack.mcmeta` next to `data/`. In a ZIP, both belong at the top level. These examples target a single data format family. Keep a working range if you already support several versions.
@@ -74,7 +91,7 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 
 Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.1 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.1, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
 
-From a NeoOrigins source checkout you can [scan the jars before launching](../JAVA_API.md#scan-addon-ranges). For a permanent fix the addon author should test the old and new versions and update the addon's declared range.
+Check [where the scanner recommends installing the jar](#can-i-move-an-addon-to-the-compatibility-folder). A data-only candidate can be tested in the compatibility folder without a loader override. For an addon that needs to stay in `mods/`, the author should test both releases before updating the dependency range.
 
 ### Try a single blocked addon on a copy
 

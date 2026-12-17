@@ -15,7 +15,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // Read-only preflight. Keep the scanner and its dependencies out of the mod jar.
 tasks.register('checkAddonRanges', JavaExec) {
     group = 'verification'
-    description = 'Check NeoOrigins ranges in -PaddonPath=<jar or directory> against -PaddonTarget=<version>.'
+    description = 'Check NeoOrigins ranges and jar placement for -PaddonPath=<jar or directory> and -PaddonTarget=<version>.'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.cyberday1.neoorigins.tools.AddonRangeCheck'
     args providers.gradleProperty('addonPath').getOrElse(''), providers.gradleProperty('addonTarget').getOrElse('3.0.1')
