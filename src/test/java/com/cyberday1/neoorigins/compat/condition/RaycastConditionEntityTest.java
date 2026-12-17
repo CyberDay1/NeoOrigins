@@ -15,11 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code neoorigins:raycast} reads block hits only. An imported condition that
- * asks for entities with {@code "entity": true} would otherwise pass on any
- * block in view, so it never matches, like {@code "block": false}.
- */
+/** Old block-only packs must never pass just because a target or wall is nearby. */
 class RaycastConditionEntityTest {
 
     /** A player whose look ray hits a block. */
@@ -46,7 +42,42 @@ class RaycastConditionEntityTest {
     }
 
     @Test
-    void entityTrueNeverMatches() {
+    void ambiguousEntityModeNeverMatches() {
         assertFalse(test("{\"type\": \"neoorigins:raycast\", \"entity\": true}"));
+    }
+
+    @Test
+    void filtersRequireExplicitEntityModeAndParseableChildren() {
+        for (String fields : java.util.List.of(
+                "\"block\":false",
+                "\"bientity_condition\":{\"type\":\"origins:constant\",\"value\":true}",
+                "\"block\":false,\"entity\":true,\"block_condition\":{}",
+                "\"block\":false,\"entity\":true,\"bientity_condition\":\"broken\"",
+                "\"block\":false,\"entity\":true,\"bientity_condition\":{\"type\":\"unknown:test\"}",
+                "\"block\":false,\"entity\":true,\"bientity_condition\":{\"type\":\"origins:in_set\"}",
+                "\"block\":false,\"entity\":true,\"distance\":-1")) {
+            assertFalse(test("{\"type\":\"origins:raycast\"," + fields + "}"), fields);
+        }
+    }
+
+    @Test
+    void actorSetLookupIsScopedToRaycasts() {
+        var filter = JsonParser.parseString("""
+            {"type":"apoli:in_set","set":"marked"}
+            """).getAsJsonObject();
+        org.junit.jupiter.api.Assertions.assertNull(TargetConditionParser.parse(filter, "legacy"));
+        org.junit.jupiter.api.Assertions.assertNull(TargetConditionParser.parseBiEntity(filter, "legacy"));
+        var actor = mock(ServerPlayer.class);
+        when(actor.level()).thenReturn(mock(ServerLevel.class));
+        var target = mock(net.minecraft.world.entity.LivingEntity.class);
+        var data = new com.cyberday1.neoorigins.attachment.PlayerOriginData();
+        when(target.getUUID()).thenReturn(java.util.UUID.randomUUID());
+        when(actor.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData())).thenReturn(data);
+        var gate = TargetConditionParser.parseRaycastFilter(filter, "test");
+        assertFalse(gate.test(actor, target));
+        data.addToEntitySet(actor, "marked", target.getUUID());
+        assertTrue(gate.test(actor, target));
+        data.clearEntitySet("marked");
+        assertFalse(gate.test(actor, target));
     }
 }
