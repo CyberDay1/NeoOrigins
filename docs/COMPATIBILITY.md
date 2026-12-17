@@ -41,7 +41,7 @@ Use the [scanner](JAVA_API.md#scan-addon-ranges) on your installed versions. The
 | Origins Furries 1.0.0 | Can move | Check layer entries and item conditions. |
 | Origins More Backgrounds 1.0.2 | Review | Check the virtual Apoli butcher table. |
 | Mythic Origins 1.1.3 | Keep in `mods/` | The jar contains Java flight logic. Importing data alone loses that behavior. |
-| Mermod 3.3.2 | Keep in `mods/` | Its code needs the loader. The importer cannot supply the custom `mermod:tail_style` power. |
+| Mermod 3.3.2 | Keep in `mods/` | Test [tail styles](#mermod-tail-styles) with a compatible client and server. |
 
 We tested these jars in `mods/` on 1.21.1, then moved copies of the five data-only addons into `config/originpacks/`. Moving Classes Ex changed pack priority. Loading the counter fix last restored the Gladiator counter. After restart and reload, the power IDs, types, origin power lists and layers matched the original setup.
 
@@ -57,7 +57,7 @@ Open `logs/neoorigins-compat.log` on the server. The original `PASS`, `SKIP`, `F
 |---|---|
 | `LOADED AFTER FALLBACK` | The first translation declined or failed and a later handler registered the power. |
 | `REQUIRED MODS ABSENT` | The `required_mods` gate excluded the power. Install the integration only if you want that feature. |
-| `UNLOADED` | Check the type, configuration or missing provider. A custom type such as `mermod:tail_style` needs a real handler. |
+| `UNLOADED` | Check the type, configuration and any required provider. For `mermod:tail_style`, check that Mermod is installed. |
 | `MISSING` | A loaded origin references an unavailable power. Mod-gated references are counted separately. |
 | `SHADOWED` or `LEGACY PATH` | A preferred folder won or a singular file filled a gap. Check pack order with the command below. |
 | `HIDDEN` | The origin fell below the configured minimum fraction of working powers. |
@@ -69,10 +69,11 @@ Try `/neoorigins diagnose origins_classes_ex:kill_count_two`. Within each file p
 ### Compatibility additions in 3.0.1
 
 - Legacy `origins:attribute_modifier` uses the existing attribute parser, including flat `attribute`, `amount` and `operation` fields. The same spelling works under `apace`, `apoli` and `apugli`. The native `neoorigins:attribute_modifier` keeps its own codec.
-- `origins:modify_insomnia_ticks` supports the Fantasy case of one `multiply_base_additive` modifier with `value` equal to `-1`. The holder stops triggering default phantom spawns while the condition passes. Other spawn decisions and the rest statistic stay intact. Fractional, stacked and resource-driven modifiers are reported as unsupported.
+- [Insomnia modifiers](#modifying-insomnia) now combine across active powers and support live resources. The saved rest statistic stays unchanged.
 - Inline recipe powers reuse the ingredient conversion for the current Minecraft version. The Backgrounds book and Fantasy TNT recipes still require their owning powers.
 - More Backgrounds ships a legacy global loot index. Minecraft 1.21.1 can resolve the requested `neoorigins:kill_loot_drops` definition when that index enables it. On 26.x the importer ignores the obsolete index and keeps the individual modifiers.
-- Apoli's `apoli:replaced_loot_table` is a runtime placeholder. The scanner flags it for review. The Backgrounds fishing and butcher tables using it can still be skipped or report errors. Test actual drops before relying on those effects.
+- [Loot replacements](#replacing-loot-tables) support the virtual `apoli:replaced_loot_table` entry. A matching power must select the table.
+- [Mermod tail styles](#mermod-tail-styles) use the installed renderer and respect necklace priority.
 
 In 3.0.1, review [raycast conditions and placement](guides/raycasts.md#check-an-old-pack) if an imported ability depended on a previously unsupported operation. Check [Shadow Orb ownership](powers/active.md#neooriginsshadow_orb) if an addon gives a player more than one such power.
 
@@ -155,6 +156,69 @@ so a `tellraw` payload or a `title` that happens to contain `Item.tag.foo` is le
 alone, and the verbs whose payload is unquoted free text (`say`, `me`, `msg`,
 `tell`, `w`, `teammsg`, `tm`) are excluded outright. In an `execute` chain only the
 tail after `run` is excluded, so the selectors ahead of it are still repaired.
+
+### Mermod tail styles
+
+Keep the Minecraft-compatible Mermod jar and its dependencies in `mods/` on the server and clients. The original `mermod:fabulous_fins` power uses `mermod:tail_style`. NeoOrigins sends the style to the holder and observers through the existing capability sync. Mermod handles its own visibility rules, model and animation. An equipped necklace or another style already supplied by Mermod takes priority.
+
+The bridge understands `texture`, `model`, `tailColor`, `hasBra`, `braColor`, `hasGradient`, `gradientColor`, `hasGlint` and `permanent`. Unless `permanent` is true, Mermod normally shows the tail in water. The 1.21.1 integration was tested against Mermod 3.3.2. On 26.x use a compatible build exposing the same client hooks. A data-only import cannot render a tail.
+
+Run `/neoorigins diagnose mermod:fabulous_fins` and check both the holder and a second player’s view. Try water, dry land, a necklace, invisibility and removing the power.
+
+### Modifying insomnia
+
+The [Origins insomnia power](https://origins.readthedocs.io/en/latest/types/power_types/modify_insomnia_ticks/) changes the rest-time sample used by phantom spawning. It leaves the saved statistic intact. The game still applies its difficulty, sky, random and other spawn checks. NeoForge decisions from other mods retain precedence.
+
+```json
+{
+  "type": "origins:modify_insomnia_ticks",
+  "modifiers": [
+    { "operation": "multiply_base_additive", "value": -0.5 },
+    { "operation": "multiply_total_multiplicative", "value": 0.5 }
+  ]
+}
+```
+
+For a player with 120,000 rest ticks the example produces 60,000 after the base phase and 90,000 after the total phase. Fantasy's single `multiply_base_additive` value of `-1` still prevents default phantom spawns. Use `condition` on the power to limit when its modifiers apply.
+
+Both `modifier` and `modifiers` accept a single object or an array. Active powers combine in [modifier operation order](https://origins.readthedocs.io/en/latest/types/data_types/attribute_modifier_operation/). Base operations run first, followed by total operations. Additive multipliers share the starting value of their phase. Each multiplicative modifier scales the current result by one plus its value. A `resource` ID reads a live counter or backing instead of a fixed `value`. Nested modifiers adjust that amount. Missing counters default to zero. Unsupported operations and invalid conditions are reported on reload.
+
+### Replacing loot tables
+
+The [Origins loot replacement power](https://origins.readthedocs.io/en/latest/types/power_types/replace_loot_table/) chooses a table for the holder's roll. For example, put the following power in `data/example/origins/powers/extra_fishing.json` and grant `example:extra_fishing` to an origin.
+
+```json
+{
+  "type": "origins:replace_loot_table",
+  "replace": {
+    "minecraft:gameplay/fishing": "example:double_fishing"
+  },
+  "priority": 10
+}
+```
+
+Put this table in `data/example/loot_table/double_fishing.json`. Packs installed through `config/originpacks/` can keep the older `loot_tables/` spelling and the old `name` field.
+
+```json
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "rolls": 2,
+      "entries": [
+        { "type": "minecraft:loot_table", "name": "apoli:replaced_loot_table" }
+      ]
+    }
+  ]
+}
+```
+
+The importer recognizes both `name` and `value` for the virtual entry. Each roll runs the original table with the same context, so two rolls can yield different catches. The replacement does not recursively replace itself. Missing targets and direct self-references leave the original loot in place.
+
+- Keys in `replace` are regular expressions matched against the full table ID, namespace or path. Keep patterns specific. The first matching key in a power wins.
+- The highest applicable `priority` wins. Equal priorities use ascending power ID. Use `condition`, `bientity_condition`, `block_condition` or `item_condition` to narrow a replacement. The holder is the player associated with the roll, such as the attacker, angler or player opening a chest.
+- A standalone table with `apoli:replaced_loot_table` needs a matching power. The Backgrounds fishing and butcher tables do not grant themselves. Check the holder's powers before assuming a scanner warning means loot should double.
+- Test the base drop, grant the power, repeat after `/reload`, then revoke it and confirm the original behavior returns.
 
 ### Imported power IDs
 
