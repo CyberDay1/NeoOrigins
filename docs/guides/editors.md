@@ -51,3 +51,5 @@ The target controls the format in `pack.mcmeta`. The shared web forms use the 1.
 ## Edit in game
 
 The in-game origin, class and mob creators offer **Switch to JSON** in **Powers**. Select the type in the picker and edit the configuration object. The picker supplies the exported `type`. A blank configuration still means `{}`. If the text cannot be read as an object, correct it in JSON before returning to the form or saving. The visual Blocks view is available on the web.
+
+Resizing the game window or changing GUI scale keeps the current draft, including unfinished JSON. To reach a field inside a long condition, place the pointer over the form and scroll. You can edit a condition even when the whole group cannot fit on screen at once.

@@ -45,6 +45,11 @@ public final class ScrollPanel {
         return scrollY != prev;
     }
 
+    /** Composite rows can be taller than the panel. Clip their children individually. */
+    public boolean intersectsView(int rowTop, int rowH) {
+        return rowTop < viewBottom() && rowTop + rowH > viewTop();
+    }
+
     /** True when a row at [{@code rowTop}, {@code rowTop+rowH}] fits fully in view. */
     public boolean rowVisible(int rowTop, int rowH) {
         return rowTop >= viewY && rowTop + rowH <= viewY + viewH;

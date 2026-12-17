@@ -7,6 +7,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.server.Bootstrap;
@@ -90,6 +91,19 @@ class OriginCreatorEscapeTest {
         }
 
         @Override public void onClose() { closes++; }
+
+        EditBox field(String value) {
+            return children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                .filter(box -> value.equals(box.getValue())).findFirst().orElseThrow();
+        }
+
+        // The headless screen has no last input device for vanilla focus selection.
+        @Override protected void setInitialFocus() {}
+
+        void resizePanel() {
+            height -= 30;
+            repositionElements();
+        }
 
         boolean escape() { return keyPressed(new KeyEvent(ESCAPE, 0, 0)); }
 
@@ -300,5 +314,49 @@ class OriginCreatorEscapeTest {
         assertFalse(s.hasKey(DISCARD), "a saved, unchanged draft needs no question");
         assertEquals("", s.draft().name);
         assertSame(s.draft(), ClientCreatorState.originDraft().open());
+    }
+
+    @Test
+    void canScrollToAnEffectInsideAnOversizedCondition() {
+        OriginDraft d = new OriginDraft();
+        OriginDraft.PowerDraft power = new OriginDraft.PowerDraft(null, "neoorigins:active_dash");
+        power.rawJson = """
+            {"power":1.8,"power_condition":{"type":"neoorigins:and","conditions":[
+              {"type":"neoorigins:has_effect","effect":"minecraft:speed"},
+              {"type":"neoorigins:fall_flying"}]},"addon_data":{"flag":false,"value":0}}
+            """;
+        d.powers.add(power);
+        Screen s = new Screen(d);
+        for (int i = 0; i < 3; i++) s.resizePanel();
+        s.tab("gui.neoorigins.creator.tab.powers");
+        EditBox effect = s.field("minecraft:speed");
+        assertFalse(effect.active);
+        for (int step = 0; step < 40 && !effect.active; step++) {
+            s.mouseScrolled(320, 235, 0, -1);
+        }
+        assertTrue(effect.active);
+        assertTrue(effect.getY() + effect.getHeight() <= s.height - 48);
+        s.mouseScrolled(320, 235, 0, 100);
+        assertFalse(effect.active);
+    }
+
+    @Test
+    void resizePreservesPendingTextAndInvalidPowerJson() {
+        OriginDraft d = new OriginDraft();
+        d.name = "Old name";
+        OriginDraft.PowerDraft power = new OriginDraft.PowerDraft(null, "neoorigins:active_dash");
+        power.rawJson = "{";
+        d.powers.add(power);
+        Screen s = new Screen(d);
+        s.field("Old name").setValue("New name");
+        s.resizePanel();
+        assertEquals("New name", d.name);
+        assertEquals("New name", s.field("New name").getValue());
+
+        s.tab("gui.neoorigins.creator.tab.powers");
+        s.field("{").setValue("{\"unfinished\":");
+        s.resizePanel();
+        assertEquals("{\"unfinished\":", power.rawJson);
+        assertEquals(power.rawJson, s.field(power.rawJson).getValue());
     }
 }

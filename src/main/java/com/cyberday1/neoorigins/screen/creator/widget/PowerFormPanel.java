@@ -128,7 +128,7 @@ public final class PowerFormPanel {
         JsonObject body = rawMode ? null : target.bodyOrNull();
         this.rawMode = body == null;
         if (this.rawMode) {
-            rawBox = new EditBox(font, x + LABEL_DX, y, w - LABEL_DX - 6, h - 4,
+            rawBox = new EditBox(font, x + LABEL_DX, y + 14, w - LABEL_DX - 6, 20,
                 Component.literal("raw json"));
             // Avoid truncating a previously imported config on the first pull/push.
             rawBox.setMaxLength(Math.max(32767, target.rawJson == null ? 0 : target.rawJson.length()));
@@ -344,9 +344,17 @@ public final class PowerFormPanel {
         for (FieldRow row : rows) {
             int rh = row.height();
             row.reposition(fieldX, rowTop);
-            row.setVisible(!rawMode && scroll.rowVisible(rowTop, rh));
+            row.setVisible(!rawMode && scroll.intersectsView(rowTop, rh));
             rowTop += rh;
             total += rh;
+        }
+        // The scissor only clips drawing. A nested row may have children
+        // outside the panel that would otherwise intercept header/footer clicks.
+        for (AbstractWidget widget : clipped) {
+            if (widget.getY() < scroll.viewTop() || widget.getY() + widget.getHeight() > scroll.viewBottom()) {
+                widget.visible = false;
+                widget.active = false;
+            }
         }
         if (!rawMode && target != null) scroll.setContentHeight(total);
     }
@@ -433,12 +441,12 @@ public final class PowerFormPanel {
         if (rawMode) {
             String err = rawJsonError();
             if (err != null) {
-                g.text(font, "✕ " + err, x + LABEL_DX, y - 10,
+                g.text(font, "✕ " + err, x + LABEL_DX, y + 1,
                     com.cyberday1.neoorigins.screen.creator.CreatorStyle.ERR, false);
             } else {
                 g.text(font,
                     "Editing this power's config as JSON — the \"type\" is added for you on save.",
-                    x + LABEL_DX, y - 10,
+                    x + LABEL_DX, y + 1,
                     com.cyberday1.neoorigins.screen.creator.CreatorStyle.TEXT_DIM, false);
             }
             return;
@@ -468,7 +476,7 @@ public final class PowerFormPanel {
         FieldRow hovered = null;
         for (FieldRow row : rows) {
             int rh = row.height();
-            if (scroll.rowVisible(rowTop, rh)) {
+            if (scroll.intersectsView(rowTop, rh)) {
                 row.drawLabel(g, font, x + LABEL_DX, rowTop + 4);
                 // Recurse the row tree so a nested sub-form field (an item
                 // stack's Item/Count, a REF's body field, …) reports its own
