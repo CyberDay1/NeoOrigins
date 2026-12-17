@@ -49,7 +49,7 @@ public final class LegacyDataShapeRewriter {
     public static String rewrite(String path, String json) {
         boolean alternative = json.contains(ALTERNATIVE);
         boolean table = (path.startsWith("loot_table/") || path.startsWith("loot_tables/"))
-            && json.contains("loot_table") && json.contains("\"name\"");
+            && json.contains("loot_table") && (json.contains("\"name\"") || json.contains("apoli:replaced_loot_table"));
         if (!alternative && !table && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\""))) return null;
         JsonElement root;
         try {
@@ -76,7 +76,7 @@ public final class LegacyDataShapeRewriter {
         boolean changed = false;
         for (JsonElement element : entries) {
             if (!(element instanceof JsonObject entry)) continue;
-            changed |= legacyTableEntry(entry);
+            changed |= virtualTable(entry) || legacyTableEntry(entry);
             changed |= legacyTableEntries(entry.get("children"));
         }
         return changed;
@@ -87,9 +87,20 @@ public final class LegacyDataShapeRewriter {
         String type = stringOrNull(entry.get("type"));
         if (!("minecraft:loot_table".equals(type) || "loot_table".equals(type))
                 || entry.has("value") || stringOrNull(entry.get("name")) == null) return false;
-        // Apoli supplies this virtual table at runtime. It is never a static table ID.
-        if ("apoli:replaced_loot_table".equals(stringOrNull(entry.get("name")))) return false;
         renameKey(entry, "name", "value");
+        return true;
+    }
+
+    // Resolve the placeholder during a replacement roll. Giving the registry a virtual
+    // table ID instead can prevent a dedicated server from starting on newer versions.
+    private static boolean virtualTable(JsonObject entry) {
+        String type = stringOrNull(entry.get("type"));
+        if (!"minecraft:loot_table".equals(type) && !"loot_table".equals(type)) return false;
+        String key = entry.has("value") ? "value" : "name";
+        if (!"apoli:replaced_loot_table".equals(stringOrNull(entry.get(key)))) return false;
+        entry.addProperty("type", "minecraft:dynamic");
+        entry.remove("value");
+        entry.addProperty("name", "neoorigins:apoli_original");
         return true;
     }
 

@@ -26,6 +26,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * pre-refactor behavior.
  */
 public final class CompatWarningCollector {
+    // Capture fail-open leaves without changing compatibility policy for older handlers.
+    private static final ThreadLocal<int[]> PREDICATE_WARNINGS = ThreadLocal.withInitial(() -> new int[1]);
+    static int predicateWarnings() { return PREDICATE_WARNINGS.get()[0]; }
+
 
     private CompatWarningCollector() {}
 
@@ -90,6 +94,7 @@ public final class CompatWarningCollector {
     }
 
     public static void recordUnsupportedCondition(String type, String contextId, String detail) {
+        PREDICATE_WARNINGS.get()[0]++;
         if (SESSION.get()) {
             UNSUPPORTED_CONDITION.computeIfAbsent(type, k -> new AtomicInteger()).incrementAndGet();
             NeoOrigins.LOGGER.debug("[CompatB] condition '{}' in {} failed closed: {}",
@@ -130,6 +135,7 @@ public final class CompatWarningCollector {
     }
 
     public static void recordItemConditionUnsupported(String type) {
+        PREDICATE_WARNINGS.get()[0]++;
         if (SESSION.get()) {
             ITEM_CONDITION_UNSUPPORTED.computeIfAbsent(type, k -> new AtomicInteger()).incrementAndGet();
         }
@@ -141,6 +147,7 @@ public final class CompatWarningCollector {
     }
 
     public static void recordItemConditionParseError(String type, String message) {
+        PREDICATE_WARNINGS.get()[0]++;
         if (SESSION.get()) {
             ITEM_CONDITION_PARSE_ERRORS.incrementAndGet();
             NeoOrigins.LOGGER.debug("[CompatB] item_condition parse error ({}): {}", type, message);
@@ -150,6 +157,7 @@ public final class CompatWarningCollector {
     }
 
     public static void recordSnbtMalformed(String where, String snbt) {
+        PREDICATE_WARNINGS.get()[0]++;
         if (SESSION.get()) {
             SNBT_MALFORMED.incrementAndGet();
             NeoOrigins.LOGGER.debug("[CompatB] {}: malformed SNBT '{}'", where, snbt);

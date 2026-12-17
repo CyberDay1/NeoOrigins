@@ -55,6 +55,7 @@ public final class OriginsPowerTranslator {
         "origins:restrict_armor",        "apace:restrict_armor",
         "origins:prevent_sleep",         "apace:prevent_sleep",
         "origins:modify_insomnia_ticks", "apace:modify_insomnia_ticks",
+        "origins:replace_loot_table",    "apace:replace_loot_table",
         "origins:prevent_block_use",     "apace:prevent_block_use",
         "origins:prevent_entity_use",    "apace:prevent_entity_use",
         "origins:modify_food",           "apace:modify_food",

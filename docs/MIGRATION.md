@@ -5,7 +5,7 @@
 
 ## What changed
 
-For a 3.0.1 upgrade, keep the original pack for the first test. The [legacy power notes](COMPATIBILITY.md#compatibility-additions-in-301) cover flat attribute bonuses, the zero-insomnia case and embedded crafting recipes. Check [singular folders](COMPATIBILITY.md#addons-made-for-origins-neoforge) before renaming any files. Use `/neoorigins diagnose` to separate failed translations from missing optional mods.
+For a 3.0.1 upgrade, keep the original pack for the first test. The [legacy power notes](COMPATIBILITY.md#compatibility-additions-in-301) cover flat attribute bonuses, stacked insomnia modifiers, Mermod tail styles, Apoli loot replacements and embedded crafting recipes. Check [singular folders](COMPATIBILITY.md#addons-made-for-origins-neoforge) before renaming any files. Use `/neoorigins diagnose` to separate failed translations from missing optional mods.
 
 The 2.0 rewrite replaced many specialized power classes with combinations of actions, conditions and events. The before-and-after examples describe those conversions. Some entries are still registered as their own power types and bypass the alias entirely.
 

@@ -58,7 +58,7 @@ record AddonContent(Set<String> ids, List<String> warnings, Set<String> integrat
             }
             if (loot) {
                 if (text.contains("\"apoli:replaced_loot_table\"")) {
-                    warnings.add(path + " references a virtual Apoli loot table, verify drops in game");
+                    warnings.add(path + " uses the Apoli original table, check for a matching replace_loot_table power");
                 }
                 continue;
             }
@@ -99,6 +99,9 @@ record AddonContent(Set<String> ids, List<String> warnings, Set<String> integrat
             name, singular, shadows);
         if (!integrations.isEmpty()) System.out.println("REQUIRED MODS " + name + " | " + integrations);
         if (!providers.isEmpty()) System.out.println("CHECK PROVIDERS " + name + " | " + providers);
+        if (providers.contains("mermod:tail_style")) {
+            System.out.println("TAIL STYLE " + name + " | keep compatible Mermod code in mods/ for rendering");
+        }
         for (String warning : warnings) System.out.println("CHECK DATA " + name + " | " + warning);
     }
 }

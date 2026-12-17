@@ -209,11 +209,15 @@ public final class CompatPlayerState {
     /** Clear all tracked state (called on data reload). */
     public static void clearAll() {
         ACTIVE_POWERS.clear();
+        InsomniaModifiers.ACTIVE.clear();
+        ApoliLoot.ACTIVE.clear();
     }
 
     /** Remove a player entirely (called on disconnect). */
     public static void removePlayer(UUID playerId) {
         ACTIVE_POWERS.remove(playerId);
+        InsomniaModifiers.ACTIVE.remove(playerId);
+        ApoliLoot.ACTIVE.remove(playerId);
         LAST_USE_TICK.remove(playerId);
         LAST_JUMP_TICK.remove(playerId);
         USE_KEY_HELD.remove(playerId);

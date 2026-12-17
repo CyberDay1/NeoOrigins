@@ -97,6 +97,7 @@
         "apace:prevent_sleep",
         "apace:prevent_sprinting",
         "apace:recipe",
+        "apace:replace_loot_table",
         "apace:resource",
         "apace:restrict_armor",
         "apace:self_action_on_hit",
@@ -205,6 +206,7 @@
         "apoli:prevent_sleep",
         "apoli:prevent_sprinting",
         "apoli:recipe",
+        "apoli:replace_loot_table",
         "apoli:resource",
         "apoli:restrict_armor",
         "apoli:self_action_on_hit",
@@ -316,6 +318,7 @@
         "apugli:prevent_sleep",
         "apugli:prevent_sprinting",
         "apugli:recipe",
+        "apugli:replace_loot_table",
         "apugli:resource",
         "apugli:restrict_armor",
         "apugli:self_action_on_hit",
@@ -584,6 +587,7 @@
         "origins:prevent_sleep",
         "origins:prevent_sprinting",
         "origins:recipe",
+        "origins:replace_loot_table",
         "origins:resource",
         "origins:restrict_armor",
         "origins:self_action_on_hit",
@@ -897,84 +901,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -984,84 +945,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -1070,7 +988,7 @@
       "required": [
         "type"
       ],
-      "oneOf": [
+      "anyOf": [
         {
           "required": [
             "modifier"
@@ -1161,6 +1079,32 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apace:replace_loot_table",
+      "properties": {
+        "type": {
+          "const": "apace:replace_loot_table"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "replace": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priority": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "replace"
       ]
     },
     {
@@ -1403,84 +1347,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -1490,84 +1391,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -1576,7 +1434,7 @@
       "required": [
         "type"
       ],
-      "oneOf": [
+      "anyOf": [
         {
           "required": [
             "modifier"
@@ -1667,6 +1525,32 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apoli:replace_loot_table",
+      "properties": {
+        "type": {
+          "const": "apoli:replace_loot_table"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "replace": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priority": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "replace"
       ]
     },
     {
@@ -2007,84 +1891,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -2094,84 +1935,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -2180,7 +1978,7 @@
       "required": [
         "type"
       ],
-      "oneOf": [
+      "anyOf": [
         {
           "required": [
             "modifier"
@@ -2271,6 +2069,32 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apugli:replace_loot_table",
+      "properties": {
+        "type": {
+          "const": "apugli:replace_loot_table"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "replace": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priority": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "replace"
       ]
     },
     {
@@ -9907,84 +9731,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -9994,84 +9775,41 @@
             {
               "type": "object",
               "required": [
-                "operation",
-                "value"
+                "operation"
               ],
-              "properties": {
-                "operation": {
-                  "const": "multiply_base_additive"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
                 },
-                "value": {
-                  "const": -1
+                {
+                  "required": [
+                    "resource"
+                  ]
                 }
-              },
-              "not": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "resource"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "condition"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifier"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "modifiers"
-                    ]
-                  }
-                ]
-              }
+              ]
             },
             {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
               "items": {
                 "type": "object",
                 "required": [
-                  "operation",
-                  "value"
+                  "operation"
                 ],
-                "properties": {
-                  "operation": {
-                    "const": "multiply_base_additive"
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
                   },
-                  "value": {
-                    "const": -1
+                  {
+                    "required": [
+                      "resource"
+                    ]
                   }
-                },
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "resource"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "condition"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "modifiers"
-                      ]
-                    }
-                  ]
-                }
+                ]
               }
             }
           ]
@@ -10080,7 +9818,7 @@
       "required": [
         "type"
       ],
-      "oneOf": [
+      "anyOf": [
         {
           "required": [
             "modifier"
@@ -10174,6 +9912,32 @@
       ]
     },
     {
+      "$comment": "origins:replace_loot_table",
+      "properties": {
+        "type": {
+          "const": "origins:replace_loot_table"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "replace": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "priority": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "replace"
+      ]
+    },
+    {
       "$comment": "Fallback branch — any registered type not exhaustively schema'd yet. Allows extra fields permissively.",
       "properties": {
         "type": {
@@ -10187,6 +9951,7 @@
               "apace:modify_insomnia_ticks",
               "apace:modify_status_effect_duration",
               "apace:modify_xp_gain",
+              "apace:replace_loot_table",
               "apoli:action_on_death",
               "apoli:attribute_modifier",
               "apoli:cooldown",
@@ -10195,6 +9960,7 @@
               "apoli:modify_insomnia_ticks",
               "apoli:modify_status_effect_duration",
               "apoli:modify_xp_gain",
+              "apoli:replace_loot_table",
               "apugli:action_on_death",
               "apugli:action_on_jump",
               "apugli:action_on_target_death",
@@ -10205,6 +9971,7 @@
               "apugli:modify_insomnia_ticks",
               "apugli:modify_status_effect_duration",
               "apugli:modify_xp_gain",
+              "apugli:replace_loot_table",
               "neoorigins:action_on_event",
               "neoorigins:action_on_hit",
               "neoorigins:action_on_hit_taken",
@@ -10368,7 +10135,8 @@
               "origins:modify_healing",
               "origins:modify_insomnia_ticks",
               "origins:modify_status_effect_duration",
-              "origins:modify_xp_gain"
+              "origins:modify_xp_gain",
+              "origins:replace_loot_table"
             ]
           }
         }
