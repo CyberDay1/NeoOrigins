@@ -459,7 +459,8 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
      */
     public static void purgeOriginModifiersExcept(net.minecraft.world.entity.LivingEntity entity,
             java.util.Set<Identifier> activePowerIds) {
-        java.util.Set<String> keepPrefixes = keepPrefixesFor(activePowerIds);
+        java.util.Set<String> keepPrefixes = activePowerIds.isEmpty()
+            ? java.util.Set.of() : keepPrefixesFor(activePowerIds);
         for (var attribute : BuiltInRegistries.ATTRIBUTE) {
             var holder = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute);
             purgeInstanceExcept(entity.getAttribute(holder), keepPrefixes);
@@ -512,11 +513,19 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
     /** Applies {@link #isOrphanId} to a single attribute. */
     static void purgeInstanceExcept(AttributeInstance instance, java.util.Set<String> keepPrefixes) {
         if (instance == null) return;
-        java.util.List<Identifier> stale = new java.util.ArrayList<>();
-        for (AttributeModifier m : instance.getModifiers()) {
-            if (isOrphanId(m.id(), keepPrefixes)) stale.add(m.id());
+        // Most attributes have nothing to purge. Collect only actual removals,
+        // then mutate the instance after iteration so live modifier views are safe.
+        var modifiers = instance.getModifiers();
+        if (modifiers.isEmpty()) return;
+        java.util.List<Identifier> stale = null;
+        for (AttributeModifier m : modifiers) {
+            if (!isOrphanId(m.id(), keepPrefixes)) continue;
+            if (stale == null) stale = new java.util.ArrayList<>();
+            stale.add(m.id());
         }
-        for (Identifier id : stale) instance.removeModifier(id);
+        if (stale != null) {
+            for (Identifier id : stale) instance.removeModifier(id);
+        }
     }
 
     /** Resolves the attribute with prefix tolerance. 26.1 registers attributes

@@ -500,21 +500,23 @@ public final class ActiveOriginService {
 
     private static java.util.Set<Identifier> collectActivePowerIds(PlayerOriginData data,
             Identifier overrideLayer, Identifier overrideOrigin, int tier) {
-        var origins = data.getOrigins();
-        if (overrideLayer != null) {
-            origins = new java.util.HashMap<>(origins);
-            if (overrideOrigin == null) origins.remove(overrideLayer);
-            else origins.put(overrideLayer, overrideOrigin);
-        }
         java.util.Set<Identifier> ids = new java.util.HashSet<>();
-        for (var entry : origins.entrySet()) {
-            Origin origin = OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-            if (origin == null) continue;
-            ids.addAll(layerPowers(entry.getKey(), origin, tier));
+        for (var entry : data.getOrigins().entrySet()) {
+            if (entry.getKey().equals(overrideLayer)) continue;
+            addLayerPowers(ids, entry.getKey(), entry.getValue(), tier);
+        }
+        if (overrideLayer != null && overrideOrigin != null) {
+            addLayerPowers(ids, overrideLayer, overrideOrigin, tier);
         }
         ids.addAll(data.getDynamicGrantedPowers());
         PowerGrantService.addGrantedLeafIds(data, ids);
         return ids;
+    }
+
+    private static void addLayerPowers(java.util.Set<Identifier> ids, Identifier layer,
+                                       Identifier originId, int tier) {
+        Origin origin = OriginDataManager.INSTANCE.getOrigin(originId);
+        if (origin != null) ids.addAll(layerPowers(layer, origin, tier));
     }
 
     /** Every power id the player holds right now: all layers, dynamic grants and API grants. */
@@ -584,8 +586,10 @@ public final class ActiveOriginService {
             // +HP), since this method only re-grants `newOriginId`'s own powers below.
             // Covers size_scaling's modifiers too, which is why that power's own
             // onRevoked can stay scoped to the ids it granted.
-            java.util.Set<Identifier> activePowers =
-                collectActivePowerIds(player, layerId, newOriginId);
+            // On a clear, heldElsewhere already excludes this layer. A revoke hook
+            // can grant or remove powers, so always re-read after firing one.
+            java.util.Set<Identifier> activePowers = newOriginId == null && revokedHere.isEmpty()
+                ? heldElsewhere : collectActivePowerIds(player, layerId, newOriginId);
             com.cyberday1.neoorigins.power.builtin.AttributeModifierPower
                 .purgeOriginModifiersExcept(player, activePowers);
         }
