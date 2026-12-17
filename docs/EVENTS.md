@@ -4,7 +4,8 @@ parent: "DSL Reference"
 nav_order: 5
 ---
 
-# NeoOrigins 2.0 `action_on_event` Event Reference
+<a id="neoorigins-20-action_on_event-event-reference"></a>
+# NeoOrigins `action_on_event` Event Reference
 
 `neoorigins:action_on_event` listens for one of the event keys below. When the
 event fires, the power's `entity_action` (for action-style events) or
@@ -19,24 +20,29 @@ bottom for the two that were dropped (and their replacements).
 
 ## Event shape
 
+A complete power can play a chime on a jump, with a one-second cooldown.
+
 ```json
 {
   "type": "neoorigins:action_on_event",
-  "event": "<KEY>",
-  "condition": { ... },          // optional: entity-side gate (object, or array = all must pass)
-  "entity_action": { ... },      // for action-style events
-  "item_action": { ... },        // optional: item action on the event's stack (item-carrying events only)
-  "modifier": { ... },           // for MOD_* events (object or array); chains with other registered modifiers
-  "block_condition": { ... },    // optional: block-side gate (block events only)
-  "item_condition": { ... },     // optional: item gate (item-carrying events only)
-  "hands": ["main_hand"],        // optional: hand gate (interaction events only); `hand` also accepted
-  "cooldown_ticks": 0,           // optional: re-fire cooldown for the action, in ticks
-  "effect": "...",               // effect_applied only (see that section)
-  "effect_tag": "...",           // effect_applied only
-  "immunity_ticks": 0,           // effect_applied only
-  "power": "..."                 // power_activated only (see that section)
+  "event": "jump",
+  "cooldown_ticks": 20,
+  "entity_action": {
+    "type": "neoorigins:play_sound",
+    "sound": "minecraft:block.note_block.chime"
+  }
 }
 ```
+
+| Optional fields | When to use them |
+|---|---|
+| `condition` | Gate the holder with one condition or an array where all must pass. |
+| `item_action`, `item_condition` | Act on or test an event's item stack when the event supplies one. |
+| `block_condition` | Check the block for a block event. |
+| `hands` or `hand` | Restrict interactions to a hand, for example `"hands": ["main_hand"]`. |
+| `modifier` | Supply an object or array for a `MOD_*` event. Modifiers chain with other registered modifiers. |
+| `effect`, `effect_tag`, `immunity_ticks` | Configure `effect_applied`. |
+| `power` | Limit `power_activated` to a particular power. |
 
 `event` is the enum name, matched case-insensitively (e.g. `"kill"`,
 `"mod_exhaustion"`). If it is not an enum name, the

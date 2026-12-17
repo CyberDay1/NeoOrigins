@@ -121,6 +121,8 @@ additional fields each type requires.
 
 ## Next steps
 
+- [Import an existing pack](upgrade.md#put-each-file-in-one-place) and keep its power IDs.
+- [Aim a skill at a block or a living target](raycasts.md). Add the chosen example's ID alongside `mypack:my_origin_scale` in the origin's `powers` array.
 - [Cookbook](../COOKBOOK.md): working patterns to copy.
 - [Give an ability a cost](costs.md) and [Make a toggle](toggles.md).
 - [Test and debug a pack](testing.md).

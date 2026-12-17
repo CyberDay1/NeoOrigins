@@ -34,7 +34,16 @@ The editor draws and stacks bars exactly as the HUD does. A bar the HUD is hidin
 
 Select the bottom bar in **Edit HUD**, choose **Link**, then click a second bar to put it above the first. Repeat to add more bars. Selecting a bar from another stack adds that whole stack on top. **Cancel** exits linking without moving anything.
 
-For example, link B above C and then A above B. When B disappears, A moves down beside C. When B returns, A moves back up. Hidden bars stay dimmed and selectable in the editor. Each bar keeps its own size, name, count and visibility rules.
+Suppose stamina is always visible, while mana and heat appear only when needed. Link mana above stamina, then heat above mana. The order below reads **from the top of the screen down**.
+
+| Mana visible | Heat visible | Bars during play |
+|---|---|---|
+| Yes | Yes | Heat → Mana → Stamina |
+| No | Yes | Heat → Stamina |
+| Yes | No | Mana → Stamina |
+| No | No | Stamina |
+
+Hidden bars stay dimmed and selectable in the editor. Each bar keeps its own size, name, count and visibility rules.
 
 - Drag any member to position the whole stack. An unpinned stack follows the default HUD until you move it.
 - Select a member and choose **Unlink** to send it back to the automatic layout. If you remove the bottom bar, the next one inherits the stack's position. **Reset All** also clears links.

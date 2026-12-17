@@ -135,43 +135,54 @@ The scrolling styles drift left at a fixed speed per style, in pixels per second
 
 `tint` works on the themed styles too, multiplying over their art in the same way, but those are drawn in color already, so it is mainly useful on `tinted`.
 
-**Example: red bar**
+Each sample below shows one `hud_render` field. Merge it into a resource power and keep the rest of that power’s fields. Players can [link conditional bars](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301) in their HUD editor.
+
+**Red bar**
+
 ```json
-"hud_render": {
-  "label": "Rage",
-  "color": "#FF3030",
-  "animated": "neoorigins:tinted"
+{
+  "hud_render": {
+    "label": "Rage",
+    "color": "#FF3030",
+    "animated": "neoorigins:tinted"
+  }
 }
 ```
 
 **Example: teal bar, with `tint` set separately from `color`**
 ```json
-"hud_render": {
-  "label": "Tide",
-  "color": "#2AA198",
-  "animated": "neoorigins:tinted",
-  "tint": "#30D5C8"
+{
+  "hud_render": {
+    "label": "Tide",
+    "color": "#2AA198",
+    "animated": "neoorigins:tinted",
+    "tint": "#30D5C8"
+  }
 }
 ```
 Here the bar draws in `#30D5C8`. `color` still matters: it is the flat fill shown to a player who does not have the style.
 
 **Example: ice bar, shading from blue to frost white**
 ```json
-"hud_render": {
-  "label": "Stamina",
-  "color": "#3FA9F5",
-  "animated": "neoorigins:tinted",
-  "tint_end": "#BFF0FF"
+{
+  "hud_render": {
+    "label": "Stamina",
+    "color": "#3FA9F5",
+    "animated": "neoorigins:tinted",
+    "tint_end": "#BFF0FF"
+  }
 }
 ```
 This is the Frostborn bar: `#3FA9F5` at the empty end, `#BFF0FF` at the full end.
 
 **Example: fire bar**
 ```json
-"hud_render": {
-  "label": "Heat",
-  "color": "#FF8800",
-  "animated": "neoorigins:fire"
+{
+  "hud_render": {
+    "label": "Heat",
+    "color": "#FF8800",
+    "animated": "neoorigins:fire"
+  }
 }
 ```
 
