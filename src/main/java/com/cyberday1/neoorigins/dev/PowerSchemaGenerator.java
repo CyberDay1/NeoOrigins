@@ -169,6 +169,16 @@ public final class PowerSchemaGenerator {
         }
 
         for (String ns : List.of("origins", "apace", "apoli", "apugli")) {
+            String loot = ns + ":replace_loot_table";
+            JsonObject branch = buildPowerBranch(loot, List.of());
+            JsonObject props = branch.getAsJsonObject("properties");
+            props.add("condition", conditionAlias());
+            props.add("replace", com.google.gson.JsonParser.parseString("""
+                {"type":"object","minProperties":1,"additionalProperties":{"type":"string"}}
+                """));
+            props.add("priority", com.google.gson.JsonParser.parseString("{\"type\":\"integer\"}"));
+            branch.getAsJsonArray("required").add("replace");
+            branches.add(new Branch(loot, branch));
             for (String path : List.of("attribute_modifier", "modify_insomnia_ticks")) {
                 String id = ns + ":" + path;
                 branches.add(new Branch(id, legacyModifier(id, path.equals("modify_insomnia_ticks"))));
@@ -334,24 +344,14 @@ public final class PowerSchemaGenerator {
         JsonObject props = branch.getAsJsonObject("properties");
         props.add("condition", conditionAlias());
         if (insomnia) {
-            JsonObject single = com.google.gson.JsonParser.parseString("""
-                {"type":"object","required":["operation","value"],
-                 "properties":{"operation":{"const":"multiply_base_additive"},"value":{"const":-1}},
-                 "not":{"anyOf":[{"required":["resource"]},{"required":["condition"]},
-                                 {"required":["modifier"]},{"required":["modifiers"]}]}}
+            JsonObject shape = com.google.gson.JsonParser.parseString("""
+                {"oneOf":[{"type":"object","required":["operation"],"anyOf":[{"required":["value"]},{"required":["resource"]}]},
+                          {"type":"array","minItems":1,"items":{"type":"object","required":["operation"],
+                           "anyOf":[{"required":["value"]},{"required":["resource"]}]}}]}
                 """).getAsJsonObject();
-            JsonObject array = com.google.gson.JsonParser.parseString("""
-                {"type":"array","minItems":1,"maxItems":1}
-                """).getAsJsonObject();
-            array.add("items", single);
-            JsonArray options = new JsonArray();
-            options.add(single);
-            options.add(array);
-            JsonObject shape = new JsonObject();
-            shape.add("oneOf", options);
             props.add("modifier", shape);
             props.add("modifiers", shape);
-            branch.add("oneOf", com.google.gson.JsonParser.parseString("""
+            branch.add("anyOf", com.google.gson.JsonParser.parseString("""
                 [{"required":["modifier"]},{"required":["modifiers"]}]
                 """));
         } else {

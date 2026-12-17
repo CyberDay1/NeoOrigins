@@ -166,6 +166,13 @@ public class CompatEventPowers {
     public static void onPhantomSpawn(PlayerSpawnPhantomsEvent event) {
         if (event.getResult() != PlayerSpawnPhantomsEvent.Result.DEFAULT
                 || !(event.getEntity() instanceof ServerPlayer player)) return;
+        // Preserve the original event result for a single zero modifier. Other combinations
+        // are evaluated on the sampled rest time so a later SET_TOTAL can still take effect.
+        if (InsomniaModifiers.denySingleZero(player)) {
+            event.setResult(PlayerSpawnPhantomsEvent.Result.DENY);
+            return;
+        }
+        // Preserve the public event registration path for addons.
         for (var power : CompatPlayerState.getPowers(player, CompatPlayerState.EventType.PREVENT_PHANTOMS)) {
             if (power.entityCondition() == null || power.entityCondition().test(player)) {
                 event.setResult(PlayerSpawnPhantomsEvent.Result.DENY);
