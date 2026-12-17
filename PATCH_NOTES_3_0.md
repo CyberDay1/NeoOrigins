@@ -6,6 +6,8 @@
 
 ### Players
 
+- **Legacy resource bars.** Internal resource counters in legacy multiple powers no longer crowd the HUD. Packs can [opt in to a visible bar](docs/COMPATIBILITY.md#resource-bars-in-legacy-multiple-powers). Legacy power and resource references such as `*:fox/timer` now resolve in the pack namespace.
+
 - **Mermod tails.** A compatible Mermod client can show a tail granted by `mermod:tail_style`. RGB colors now render at full opacity. The equipped necklace keeps priority. [Setup and checks](docs/COMPATIBILITY.md#mermod-tail-styles)
 
 - **Jade mob origins.** Jade shows assigned mob origins when you enter tracking range. Older Jade builds on 26.1.x and 26.2 can use the current loot tables for shears detection. [Tested versions](docs/COMPATIBILITY.md#jade-mob-origins)
@@ -16,7 +18,7 @@
 
 ### Pack authors
 
-- **Power editors.** The player and mob web editors now let you [switch between Form, Blocks and JSON](docs/guides/editors.md). New logical blocks include two condition slots. Both editors keep external power grants on export. In-game creators keep malformed power configurations open for correction.
+- **Power editors.** The player and mob web editors now let you [switch between Form, Blocks and JSON](docs/guides/editors.md). New logical blocks include two condition slots. Both editors keep external power grants on export. In-game creators keep unfinished text and JSON when you resize the window. Scroll inside a long condition to reach nested fields.
 
 - **Apoli drops.** [Loot replacement powers](docs/COMPATIBILITY.md#replacing-loot-tables) can roll the original table through `apoli:replaced_loot_table`. The importer accepts the old `name` and modern `value` spellings.
 - **Insomnia.** [Modifier arrays and live resources](docs/COMPATIBILITY.md#modifying-insomnia) adjust phantom spawn checks without changing the player's stored rest time.
