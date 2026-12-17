@@ -5,7 +5,11 @@ import com.cyberday1.neoorigins.api.power.PowerType;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
@@ -56,6 +60,18 @@ import java.util.List;
  */
 public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Config> {
 
+    // Preserve the existing record fields, SNBT encoding and grant-time registry lookup.
+    // Older addons can also supply a JSON component map instead of an SNBT string.
+    private static final Codec<String> COMPONENTS = Codec.PASSTHROUGH.comapFlatMap(input -> {
+        var value = input.convert(JsonOps.INSTANCE).getValue();
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            return DataResult.success(value.getAsString());
+        }
+        if (!value.isJsonObject()) return DataResult.error(() -> "Expected an SNBT string or component object");
+        JsonObject components = value.getAsJsonObject();
+        return DataResult.success(components.toString());
+    }, snbt -> new Dynamic<>(JsonOps.INSTANCE, JsonOps.INSTANCE.createString(snbt)));
+
     public record EnchantEntry(String id, int level) {
         public static final Codec<EnchantEntry> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             // Optional + default "" so a blank entry left in the in-game editor's
@@ -84,7 +100,7 @@ public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Con
             Codec.INT.optionalFieldOf("count", 1).forGetter(StackEntry::count),
             EnchantEntry.CODEC.listOf().optionalFieldOf("enchantments", List.of()).forGetter(StackEntry::enchantments),
             Codec.STRING.optionalFieldOf("legacy_tag", "").forGetter(StackEntry::legacyTag),
-            Codec.STRING.optionalFieldOf("components", "").forGetter(StackEntry::components)
+            COMPONENTS.optionalFieldOf("components", "").forGetter(StackEntry::components)
         ).apply(inst, StackEntry::new));
     }
 
@@ -120,7 +136,7 @@ public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Con
             // Arbitrary data components as SNBT — allows modded components like
             // irons_spellbooks:spell_container to be set directly on the item.
             // Parsed via DataComponentPatch.CODEC with registry ops at grant time.
-            Codec.STRING.optionalFieldOf("components", "").forGetter(Config::components),
+            COMPONENTS.optionalFieldOf("components", "").forGetter(Config::components),
             StackEntry.CODEC.listOf().optionalFieldOf("stacks", List.of()).forGetter(Config::stacks)
         ).apply(inst, Config::new));
     }
