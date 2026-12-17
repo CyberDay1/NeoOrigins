@@ -37,6 +37,7 @@ final class GameplayBenchmark {
     private static final Path ROOT = Path.of(System.getProperty("neoorigins.bench.root"));
     private static final int SAMPLES = Integer.getInteger("neoorigins.bench.samples", 200);
     private static final int WARMUP = 40;
+    private static final boolean LONG_LIFECYCLE = Boolean.getBoolean("neoorigins.bench.longLifecycle");
     private static final int[] SIZES = {100, 1000, 5000};
     private static final Identifier OWNER = Identifier.parse("api_smoke:benchmark");
     private static final Identifier LAYER = Identifier.parse("neoorigins:origin");
@@ -197,7 +198,9 @@ final class GameplayBenchmark {
         // Exercise new and old lifecycle paths with a non-trivial parent/child grant.
         var managed = Identifier.parse("api_smoke:managed");
         float health = p.getMaxHealth();
-        for (int i = -10; i < 50; i++) {
+        int warmups = LONG_LIFECYCLE ? 2000 : 10;
+        int samples = LONG_LIFECYCLE ? 1000 : 50;
+        for (int i = -warmups; i < samples; i++) {
             timed("grant", i, () -> NeoOriginsAPI.grantPower(p, managed, OWNER));
             require(p.getMaxHealth() == health + 6, "managed child not granted");
             timed("revoke", i, () -> NeoOriginsAPI.revokePower(p, managed, OWNER));
@@ -322,7 +325,8 @@ final class GameplayBenchmark {
         try {
             var result = Map.of("mode", MODE, "ownership", ORIGINS ? "origin" : "grant", "baseline", System.getProperty("neoorigins.bench.baseline"),
                 "java", System.getProperty("java.version"), "warmup", WARMUP, "ticks", ticks,
-                "reloads", reloads, "lifecycle", lifecycle, "lifecycleBytes", lifecycleBytes);
+                "reloads", reloads, "lifecycle", lifecycle, "lifecycleBytes", lifecycleBytes,
+                "longLifecycle", LONG_LIFECYCLE);
             var path = ROOT.resolve("build/gameplay/" + MODE + ".json");
             Files.createDirectories(path.getParent());
             Files.writeString(path, new GsonBuilder().create().toJson(result));
