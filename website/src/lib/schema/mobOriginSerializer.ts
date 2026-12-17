@@ -17,7 +17,7 @@
 //     delegates mob power shaping to the same `CustomPackSerializer.powerJson`).
 
 import type { MobOriginDraft } from '$lib/stores/mobOriginDraft';
-import { serializePower, type SerializedPowerEntry } from '$lib/schema/originSerializer';
+import { powerReferences, serializePower, type SerializedPowerEntry } from '$lib/schema/originSerializer';
 
 // ── public output shape ──────────────────────────────────────────────────
 
@@ -211,11 +211,12 @@ export function serializeMobOrigin(draft: MobOriginDraft): SerializedMobOriginBu
 	const powers = draft.powers.map((p) => serializePower(p, namespace));
 
 	const mobOrigin: SerializedMobOrigin = {
+		...draft.extras,
 		name: { text: draft.name ?? '' },
 		description: { text: draft.description ?? '' },
 		icon: draft.icon,
 		target: targetJson(draft),
-		powers: powers.map((p) => p.fullId)
+		powers: powerReferences(powers, draft)
 	};
 	if (draft.spawnRulesEnabled) mobOrigin.spawn_rules = spawnRulesJson(draft);
 	if (draft.dropsEnabled && draft.dropEntries.length > 0) mobOrigin.drops = dropsJson(draft);

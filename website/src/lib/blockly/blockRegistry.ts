@@ -347,25 +347,39 @@ function layoutFields(
 	extraDefs: object[]
 ): { message: string; statementRows: { label: string; arg: Record<string, unknown> }[] } {
 	const statementRows: { label: string; arg: Record<string, unknown> }[] = [];
+	// Large powers used to place every widget in a single header several
+	// screens wide. Wrap fields and give nested condition sockets their own row.
+	const power = args[0]?.name === POWER_ID_FIELD;
+	const maxFields = 3;
+	let width = args.length;
+	function wrap() {
+		if (!width) return;
+		message += ' %' + (args.length + 1);
+		args.push({ type: 'input_end_row' });
+		width = 0;
+	}
+	function add(label: string, arg: Record<string, unknown>) {
+		if (width >= maxFields) wrap();
+		message += ' ' + label + ' %' + (args.length + 1);
+		args.push(arg);
+		width++;
+	}
+
 	for (const f of fields) {
 		const r = renderOf(f);
 		if (r.kind === 'inline') {
-			message += ` ${f.label} %${args.length + 1}`;
-			args.push(r.arg);
+			add(f.label, r.arg);
 		} else if (r.kind === 'object') {
-			// Flatten the object's leaf children onto this block as inline fields
-			// named `<obj>.<child>`. Non-leaf children (REF/ARRAY_REF/nested OBJECT)
-			// have no flat-field representation — none exist in current shapes.
-			message += ` ${f.label}:`;
+			wrap();
 			for (const child of r.children) {
 				const cr = renderOf(child);
 				if (cr.kind !== 'inline') continue;
-				message += ` ${child.label} %${args.length + 1}`;
-				args.push({ ...cr.arg, name: objChildFieldName(f.name, child.name) });
+				add(f.label + ' / ' + child.label, { ...cr.arg, name: objChildFieldName(f.name, child.name) });
 			}
 		} else if (r.kind === 'value') {
-			message += ` ${f.label} %${args.length + 1}`;
-			args.push({ type: 'input_value', name: f.name, check: r.check });
+			if (power) wrap();
+			add(f.label, { type: 'input_value', name: f.name, check: r.check });
+			if (power) width = maxFields;
 		} else if (r.kind === 'array_object') {
 			const wrapper = objItemBlockType(blockType, f.name);
 			extraDefs.push(objItemDef(wrapper, f, r.children, extraDefs));
@@ -397,7 +411,10 @@ function objItemDef(
 	extraDefs: object[]
 ): object {
 	const args: Record<string, unknown>[] = [];
-	const laid = layoutFields(wrapperType, children, shortName(field.name), args, extraDefs);
+	const owner = wrapperType.split('__item_').slice(0, -1).join(' / ')
+		.replace(/^neo_(?:power|item_action|action|condition|block_condition|item_condition)_([^_]+)_/, '$1:')
+		.replace(/^neoorigins:/, '');
+	const laid = layoutFields(wrapperType, children, owner + ' / ' + field.name, args, extraDefs);
 	const def: Record<string, unknown> = {
 		type: wrapperType,
 		style: STR_ITEM_STYLE,
@@ -466,6 +483,24 @@ function buildDefs(kind: BlockKind, typeId: string, fields: FormFieldSpec[]): ob
 	return [def, ...extraDefs];
 }
 
+// Seed only newly dragged combinators. Loading a draft must never grow its lists.
+function conditionInputs(fields: FormFieldSpec[], typeId: string) {
+	if (!['and', 'or', 'all_of', 'any_of'].includes(shortName(typeId))) return undefined;
+	const list = fields.find((f) => f.name === 'conditions');
+	if (list?.kind !== 'ARRAY_REF') return undefined;
+	const type = conditionRowType(list.refDoc);
+	if (!type) return undefined;
+	return { conditions: { block: { type, next: { block: { type } } } } };
+}
+
+export function conditionRowType(ref: string): string | undefined {
+	switch (ref) {
+		case 'condition': return COND_ITEM_TYPE;
+		case 'block_condition': return BLOCK_COND_ITEM_TYPE;
+		case 'item_condition': return ITEM_COND_ITEM_TYPE;
+	}
+}
+
 /** The fixed wrapper block for condition-list entries. */
 function condItemDef(): object {
 	return {
@@ -474,7 +509,8 @@ function condItemDef(): object {
 		inputsInline: true,
 		previousStatement: 'CondItem',
 		nextStatement: 'CondItem',
-		message0: `${KIND_GLYPH.condition} condition %1`,
+		message0: `${KIND_GLYPH.condition} condition slot %1`,
+		tooltip: 'Stack one row per condition. Drop a round condition into its slot.',
 		args0: [{ type: 'input_value', name: 'ITEM', check: 'Condition' }]
 	};
 }
@@ -487,7 +523,8 @@ function blockCondItemDef(): object {
 		inputsInline: true,
 		previousStatement: 'BlockCondItem',
 		nextStatement: 'BlockCondItem',
-		message0: `${KIND_GLYPH.block_condition} block condition %1`,
+		message0: `${KIND_GLYPH.block_condition} block condition slot %1`,
+		tooltip: 'Stack one row per block condition. Drop a round block condition into its slot.',
 		args0: [{ type: 'input_value', name: 'ITEM', check: 'BlockCondition' }]
 	};
 }
@@ -500,7 +537,8 @@ function itemCondItemDef(): object {
 		inputsInline: true,
 		previousStatement: 'ItemCondItem',
 		nextStatement: 'ItemCondItem',
-		message0: `${KIND_GLYPH.item_condition} item condition %1`,
+		message0: `${KIND_GLYPH.item_condition} item condition slot %1`,
+		tooltip: 'Stack one row per item condition. Drop a round item condition into its slot.',
 		args0: [{ type: 'input_value', name: 'ITEM', check: 'ItemCondition' }]
 	};
 }
@@ -514,7 +552,7 @@ function strItemDef(): object {
 		inputsInline: true,
 		previousStatement: 'StrItem',
 		nextStatement: 'StrItem',
-		message0: 'entry %1',
+		message0: 'text entry %1',
 		args0: [{ type: 'field_input', name: 'ITEM', text: '' }]
 	};
 }
@@ -548,6 +586,14 @@ export function buildBlockRegistry(
 		{ kind: 'category', name: `${KIND_GLYPH.item_action} Item Actions`, colour: colours.item_action, contents: [] }
 	];
 
+	// Every list socket needs a matching row in the flyout, including fields that
+	// are empty in the imported draft. Object rows have field-specific checks.
+	const listRows: object[] = [{ kind: 'block', type: STR_ITEM_TYPE }];
+	toolboxCats.push({ kind: 'category', name: 'List entries', colour: STR_ITEM_COLOUR, contents: listRows });
+	toolboxCats[1].contents.push({ kind: 'block', type: COND_ITEM_TYPE });
+	toolboxCats[3].contents.push({ kind: 'block', type: BLOCK_COND_ITEM_TYPE });
+	toolboxCats[4].contents.push({ kind: 'block', type: ITEM_COND_ITEM_TYPE });
+
 	const register = (
 		kind: BlockKind,
 		typeId: string,
@@ -559,12 +605,19 @@ export function buildBlockRegistry(
 		blockTypeForId.set(key, bt);
 		idForBlockType.set(bt, { typeId, kind });
 		fieldsByTypeId.set(key, fields);
-		defs.push(...buildDefs(kind, typeId, fields));
+		const [def, ...entries] = buildDefs(kind, typeId, fields);
+		defs.push(def, ...entries);
 		// Keep the palette readable: only surface neoorigins-namespaced ids
 		// (the `apace:` aliases share a branch and would just be noise), but
 		// still register every id above so any saved draft loads.
 		if (typeId.startsWith('neoorigins:')) {
-			toolboxCats[catIndex].contents.push({ kind: 'block', type: bt });
+			const inputs = conditionInputs(fields, typeId);
+			toolboxCats[catIndex].contents.push({ kind: 'block', type: bt, ...(inputs && { inputs }) });
+		}
+		// An imported alias still has its own field-specific connection check.
+		// Expose its rows even when the parent is hidden from the native palette.
+		for (const entry of entries) {
+			if ('type' in entry) listRows.push({ kind: 'block', type: entry.type });
 		}
 	};
 

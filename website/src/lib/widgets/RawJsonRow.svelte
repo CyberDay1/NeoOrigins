@@ -14,7 +14,7 @@
 		value = $bindable('')
 	}: { field: RawJsonFieldSpec; value: unknown } = $props();
 
-	const id = $derived(`f-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	const descId = $derived(`${id}-desc`);
 	const errId = $derived(`${id}-err`);
 

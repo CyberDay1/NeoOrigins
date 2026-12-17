@@ -32,7 +32,7 @@
 	// would read back "scalar" and the original shape would be lost.
 	let scalarShaped = !Array.isArray(value);
 
-	const id = $derived(`arr-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 
 	function elemField(i: number): RefFieldSpec {
 		return {

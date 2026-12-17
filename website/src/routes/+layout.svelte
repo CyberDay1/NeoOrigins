@@ -44,6 +44,7 @@
 	// Active-nav highlighting — compare against the current pathname.
 	const homeHref = `${base}/`;
 	const editorHref = `${base}/editor/origin/`;
+	const mobHref = `${base}/editor/mob_origin/`;
 
 	function isActive(href: string): boolean {
 		// page.url is set both client- and server-side under SvelteKit.
@@ -83,6 +84,7 @@
 		<nav aria-label="Primary">
 			<a class="nav-link" class:active={isActive(homeHref)} href={homeHref}>Home</a>
 			<a class="nav-link" class:active={isActive(editorHref)} href={editorHref}>Origin Editor</a>
+			<a class="nav-link" class:active={isActive(mobHref)} href={mobHref}>Mob Editor</a>
 			<a
 				class="nav-link external"
 				href={docsHref}
@@ -167,6 +169,7 @@
 	}
 	.nav-inner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
@@ -210,6 +213,7 @@
 	}
 	nav {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
 	}

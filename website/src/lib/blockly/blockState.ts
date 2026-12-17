@@ -15,12 +15,10 @@ import {
 } from '$lib/schema/FormFieldSpec';
 import type { PowerDraft } from '$lib/stores/originDraft';
 import {
-	BLOCK_COND_ITEM_TYPE,
-	COND_ITEM_TYPE,
-	ITEM_COND_ITEM_TYPE,
 	STR_ITEM_TYPE,
 	objChildFieldName,
 	objItemBlockType,
+	conditionRowType,
 	POWER_ID_FIELD,
 	regKey,
 	renderOf,
@@ -45,6 +43,9 @@ interface BlockState {
  * can't drop it (`inverted`, a type-less item condition, an unknown nested type).
  */
 interface Carry {
+	/** Shape metadata for explicit arrays in reference slots and explicit JSON blanks. */
+	refLists?: string[];
+	literalFields?: string[];
 	/** Restored verbatim when the block reads back nothing for the key. */
 	keys?: Record<string, unknown>;
 	/** A value no widget option holds; restored while the widget still shows `shown`. */
@@ -188,13 +189,14 @@ function fillNode(
 	ctx: BuildCtx,
 	state: BlockState,
 	fields: FormFieldSpec[],
-	value: Record<string, unknown>
+	value: Record<string, unknown>,
+	literalFields: string[] = []
 ): void {
 	const fieldsOut: Record<string, unknown> = state.fields ?? {};
 	const inputsOut: Record<string, { block: BlockState }> = {};
 	// Keys that were really in the source JSON — see AuthoredFields.
 	const authored = ctx.authored && state.id ? new Set<string>() : null;
-	const carry: Required<Carry> = { keys: {}, leaves: {}, objs: {} };
+	const carry: Required<Carry> = { keys: {}, leaves: {}, objs: {}, refLists: [], literalFields };
 	const modelled = new Set(fields.map((f) => f.name));
 	for (const k of Object.keys(value)) {
 		if (k !== 'type' && !modelled.has(k) && present(value, k)) carry.keys[k] = value[k];
@@ -211,6 +213,9 @@ function fillNode(
 		const v = value[f.name];
 		const has = present(value, f.name);
 		if (authored && has) authored.add(f.name);
+		if (Array.isArray(v) && (f.kind === 'REF' || (f.kind === 'ARRAY_REF' && f.scalarOrArray))) {
+			carry.refLists.push(f.name);
+		}
 		// A value no block can show stays verbatim rather than half-rendered.
 		const keep = (built: BlockState | null): void => {
 			if (built) inputsOut[f.name] = { block: built };
@@ -262,7 +267,7 @@ function fillNode(
 				const nodes = buildAll(ctx, childKind, v);
 				const head = nodes ? chain(nodes) : null;
 				if (head) inputsOut[f.name] = { block: head };
-				else if (!nodes) carry.keys[f.name] = v;
+				if (!nodes || !v.length) carry.keys[f.name] = v;
 			} else {
 				keep(isRecord(v) ? buildNode(ctx, childKind, v) : null);
 			}
@@ -288,12 +293,8 @@ function fillNode(
 			if (has && (!built || (condList.length === 0 && !isEmptyList(v)))) {
 				carry.keys[f.name] = v;
 			} else if (built && built.length > 0) {
-				const wrapperType =
-					r.kind === 'statement' && r.check === 'BlockCondItem'
-						? BLOCK_COND_ITEM_TYPE
-						: r.kind === 'statement' && r.check === 'ItemCondItem'
-							? ITEM_COND_ITEM_TYPE
-							: COND_ITEM_TYPE;
+				const wrapperType = conditionRowType((f as ArrayRefFieldSpec).refDoc);
+				if (!wrapperType) continue;
 				const head = chain(
 					built.map((child) => ({
 						type: wrapperType,
@@ -348,6 +349,8 @@ function holdsAsWritten(field: FormFieldSpec, raw: unknown, shown: unknown): boo
 
 function packCarry(c: Required<Carry>): string | undefined {
 	const out: Carry = {};
+	if (c.refLists.length) out.refLists = c.refLists;
+	if (c.literalFields.length) out.literalFields = c.literalFields;
 	if (Object.keys(c.keys).length > 0) out.keys = c.keys;
 	if (Object.keys(c.leaves).length > 0) out.leaves = c.leaves;
 	if (Object.keys(c.objs).length > 0) out.objs = c.objs;
@@ -390,14 +393,15 @@ export function draftToState(
 			type: blockType,
 			id: powerBlockId(i),
 			x: 40,
-			y: 40 + i * 240,
+			// Keep draft order until Blockly lays out the rendered heights.
+			y: 40 + blocks.length * 240,
 			fields: { [POWER_ID_FIELD]: power.id }
 		};
 		// Render every field the schema models. Fields the schema does NOT model
 		// (legacy-alias power types carry runtime fields with no schema branch)
 		// aren't drawn here — they're carried forward on save via the per-block
 		// preserve map keyed by `state.id` (see stateToDraft).
-		fillNode(ctx, state, fields, power.fields ?? {});
+		fillNode(ctx, state, fields, power.fields ?? {}, power.literalFields);
 		blocks.push(state);
 	});
 	return { blocks: { languageVersion: 0, blocks } };
@@ -556,20 +560,20 @@ function readInto(
 			}
 			if (arr.length > 0 || keepEmpty(ctx, state, f)) out[f.name] = arr;
 		} else if (r.kind === 'statement' && (r.check === 'Action' || r.check === 'ItemAction')) {
-			const head = state.inputs?.[f.name]?.block;
+			// Both scalar and list action sockets accept a stack. Keep all nodes
+			// in order and preserve an explicitly authored single-element array.
+			const nodes = [];
+			let cur: BlockState | undefined = state.inputs?.[f.name]?.block;
+			while (cur) {
+				const node = readNode(ctx, cur);
+				if (node) nodes.push(node);
+				cur = cur.next?.block;
+			}
+			const scalar = !carry.refLists?.includes(f.name);
 			if (f.kind === 'ARRAY_REF') {
-				const arr: unknown[] = [];
-				let cur: BlockState | undefined = head;
-				while (cur) {
-					const node = readNode(ctx, cur);
-					if (node) arr.push(node);
-					cur = cur.next?.block;
-				}
-				if (arr.length > 0 || keepEmpty(ctx, state, f)) out[f.name] = fromRefList(f, arr);
-			} else if (head) {
-				// single action ref — take the first block only
-				const node = readNode(ctx, head);
-				if (node) out[f.name] = node;
+				if (nodes.length || keepEmpty(ctx, state, f)) out[f.name] = fromRefList(f, nodes, scalar);
+			} else if (nodes.length) {
+				out[f.name] = nodes.length === 1 && scalar ? nodes[0] : nodes;
 			}
 		} else if (f.kind === 'ARRAY_STRING') {
 			// scalar-string array -> walk the str_item stack, pull each ITEM field.
@@ -596,7 +600,7 @@ function readInto(
 			// Only ARRAY_REF fields render as a wrapper stack (a single condition
 			// REF is a `value` input), so collapsing via the spec is safe here.
 			if (arr.length > 0 || keepEmpty(ctx, state, f)) {
-				out[f.name] = f.kind === 'ARRAY_REF' ? fromRefList(f as ArrayRefFieldSpec, arr) : arr;
+				out[f.name] = f.kind === 'ARRAY_REF' ? fromRefList(f as ArrayRefFieldSpec, arr, !carry.refLists?.includes(f.name)) : arr;
 			}
 		}
 	}
@@ -641,8 +645,16 @@ export function stateToDraft(
 			? (block.fields[POWER_ID_FIELD] as string)
 			: '';
 		const preserved = block.id ? preserveByBlockId?.get(block.id) : undefined;
-		const merged = preserved ? { ...preserved, ...valueObj } : valueObj;
-		powers.push({ id, type: entry.typeId, fields: merged });
+		// fillNode carries unrenderable values on the block itself. A modeled
+		// socket that the author disconnected must stay cleared after a save.
+		const merged = { ...preserved, ...valueObj };
+		for (const field of fields) {
+			if (!Object.hasOwn(valueObj, field.name)) delete merged[field.name];
+		}
+		const power: PowerDraft = { id, type: entry.typeId, fields: merged };
+		const literal = carryOf(block).literalFields;
+		if (literal?.length) power.literalFields = literal;
+		powers.push(power);
 	}
 	return powers;
 }

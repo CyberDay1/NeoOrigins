@@ -5,8 +5,8 @@
 <section class="hero">
 	<h1>NeoOrigins datapack editor</h1>
 	<p class="lede">
-		Edit, validate, and download a ready-to-drop <code>.zip</code> — no install,
-		no Gradle, no JSON hand-rolling.
+		Build an origin, class or mob origin. Edit powers in Form, Blocks or JSON,
+		then download your datapack as a <code>.zip</code>.
 	</p>
 
 	<div class="cta">
@@ -21,10 +21,10 @@
 			<span class="idx">01</span>
 			<span class="card-rule"></span>
 		</div>
-		<h3>Schema-driven</h3>
+		<h3>Three ways to edit</h3>
 		<p>
-			Power forms are generated from the same JSON schema the mod loads at
-			runtime. If the form lets you set it, the loader accepts it.
+			Fill in a form, connect actions and conditions in Blocks, or paste a power
+			into JSON. Switch views to keep working on the same power.
 		</p>
 	</article>
 	<article class="card">
@@ -34,8 +34,8 @@
 		</div>
 		<h3>Live JSON preview</h3>
 		<p>
-			Every edit re-serialises immediately, with AJV validation against the
-			origin and power schemas. Spot errors before you export.
+			Check the files that will go into your pack. The shared schemas cover
+			built-in types, so addon powers may need a check in game.
 		</p>
 	</article>
 	<article class="card">

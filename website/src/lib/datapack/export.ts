@@ -111,6 +111,10 @@ export function validateDraftIds(draft: OriginDraft): DraftIssue[] {
 	draft.powers.forEach((p, i) => {
 		const id = p.id ?? '';
 		const label = `Power ${i + 1}`;
+		if (p.unfinishedJson !== undefined) {
+			issues.push({ scope: 'power', powerIndex: i, field: 'json',
+				message: label + ' has unfinished JSON. Fix or restore it in Powers → JSON.' });
+		}
 		const idErr = pathError(id);
 		if (idErr) {
 			issues.push({

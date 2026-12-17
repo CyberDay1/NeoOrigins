@@ -42,7 +42,7 @@
 
 	let collapsed = $state(false);
 
-	const id = $derived(`ref-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	const descId = $derived(`${id}-desc`);
 	const errId = $derived(`${id}-err`);
 	const hasErr = $derived(!schemas || !!nested.error);

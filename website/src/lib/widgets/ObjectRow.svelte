@@ -21,7 +21,7 @@
 
 	let collapsed = $state(false);
 
-	const id = $derived(`obj-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 
 	function childValue(name: string): unknown {
 		return value ? value[name] : undefined;

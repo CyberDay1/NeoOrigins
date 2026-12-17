@@ -6,8 +6,7 @@
 	// Unlike ArrayRefRow there is no type to pick: every entry has the SAME
 	// children, so each element renders through FieldRowAdapter with a synthesized
 	// per-index OBJECT spec and FieldRow → ObjectRow does the inline editing. Every
-	// edit bubbles up as a NEW array reference (the adapter only re-fires on
-	// reference change). The bound value is an array of plain objects, so it
+	// edit bubbles up as a new array. The bound value contains plain objects and
 	// serializes straight into the wire JSON.
 
 	import type { ArrayObjectFieldSpec, ObjectFieldSpec } from '$lib/schema/FormFieldSpec';
@@ -20,7 +19,7 @@
 
 	const items = $derived(Array.isArray(value) ? (value as unknown[]) : []);
 
-	const id = $derived(`arrobj-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 
 	function elemField(i: number): ObjectFieldSpec {
 		return {

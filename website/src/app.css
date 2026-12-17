@@ -465,6 +465,10 @@ select:focus-visible,
 .blocklyToolboxCategory.blocklyToolboxSelected .blocklyToolboxCategoryLabel {
 	color: var(--color-accent) !important;
 }
+html:not([data-theme='light']) .blocklyZoom image,
+html:not([data-theme='light']) .blocklyTrash image {
+	filter: invert(1);
+}
 .blocklyFlyoutBackground {
 	fill: var(--color-surface) !important;
 	fill-opacity: 1 !important;

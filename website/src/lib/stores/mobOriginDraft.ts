@@ -1,3 +1,5 @@
+import { DEFAULT_TARGET_VERSION, TARGET_VERSIONS, type TargetMcVersion } from '../datapack/versions';
+import { autosave } from './autosave';
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import type { PowerDraft } from '$lib/stores/originDraft';
@@ -40,6 +42,9 @@ export interface MobOriginDraft {
 	targetEntityTypes: string[];
 
 	powers: PowerDraft[];
+	externalPowers?: string[];
+	externalPowerPositions?: number[];
+	extras?: Record<string, unknown>;
 
 	// ── spawn rules ────────────────────────────────────────────────────────
 	spawnRulesEnabled: boolean;
@@ -186,18 +191,11 @@ export function fullId(draft: Pick<MobOriginDraft, 'namespace' | 'path'>): strin
 	return `${draft.namespace}:${draft.path}`;
 }
 
-// ── target Minecraft version (shared with the player editor) ──────────────
-//
-// Re-exported from originDraft so the mob editor's Identity tab can reuse the
-// same toggle + pack_format mapping without duplicating the table.
-export {
-	targetVersion,
-	TARGET_VERSIONS,
-	DEFAULT_TARGET_VERSION,
-	packFormatFor,
-	type TargetMcVersion,
-	type TargetVersionOption
-} from '$lib/stores/originDraft';
+// Both editors use the same version table. Keep the selected format with
+// its own draft so importing a mob pack cannot change the player export.
+export { DEFAULT_TARGET_VERSION, TARGET_VERSIONS, type TargetMcVersion };
+export { packFormatFor, type TargetVersionOption } from '../datapack/versions';
+export const targetVersion = writable<TargetMcVersion>(DEFAULT_TARGET_VERSION);
 
 // ── persisted UI state (active tab) ──────────────────────────────────────
 
@@ -212,10 +210,10 @@ export const KNOWN_TABS: readonly MobEditorTab[] = [
 
 export const activeTab = writable<MobEditorTab>('identity');
 
-// ── Powers tab view mode (form ⇄ blocks) ──────────────────────────────────
+// ── Powers tab view mode (Form / Blocks / JSON) ──────────────────────────────────
 //
 // Reuses the shared `powersView` store from the player editor so the
-// form/blocks choice is consistent across both editors within a session.
+// view choice is consistent across both editors within a session.
 export { powersView, type PowersView } from '$lib/stores/originDraft';
 
 // ── draft store ────────────────────────────────────────────────────────────
@@ -224,6 +222,7 @@ export const draft = writable<MobOriginDraft>(createMobDraft());
 
 export function resetDraft(): void {
 	draft.set(createMobDraft());
+	targetVersion.set(DEFAULT_TARGET_VERSION);
 	activeTab.set('identity');
 }
 
@@ -237,6 +236,7 @@ const DEBOUNCE_MS = 300;
 interface PersistedShape {
 	draft: MobOriginDraft;
 	activeTab: MobEditorTab;
+	targetVersion: TargetMcVersion;
 }
 
 function isMobEditorTab(v: unknown): v is MobEditorTab {
@@ -260,21 +260,7 @@ function looksLikeDraft(d: unknown): d is MobOriginDraft {
 }
 
 let persistenceInitialized = false;
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let suppressWrites = false;
-
-function scheduleSave(snapshot: PersistedShape): void {
-	if (!browser || suppressWrites) return;
-	if (saveTimer) clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		saveTimer = null;
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-		} catch {
-			// QuotaExceeded / disabled storage — silently drop.
-		}
-	}, DEBOUNCE_MS);
-}
+const save = autosave<PersistedShape>(STORAGE_KEY, DEBOUNCE_MS);
 
 /**
  * Restore the persisted draft / active tab from localStorage if a valid
@@ -285,7 +271,7 @@ export function initPersistence(): void {
 	if (!browser || persistenceInitialized) return;
 	persistenceInitialized = true;
 
-	suppressWrites = true;
+	window.addEventListener('pagehide', save.flush);
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) {
@@ -297,6 +283,9 @@ export function initPersistence(): void {
 					// was written gets its default rather than `undefined`.
 					draft.set({ ...createMobDraft(), ...(p.draft as MobOriginDraft) });
 				}
+				if (TARGET_VERSIONS.some((opt) => opt.id === p.targetVersion)) {
+					targetVersion.set(p.targetVersion as TargetMcVersion);
+				}
 				if (isMobEditorTab(p.activeTab)) {
 					activeTab.set(p.activeTab);
 				}
@@ -304,20 +293,23 @@ export function initPersistence(): void {
 		}
 	} catch {
 		// Corrupt / older payload — discard silently and start fresh.
-	} finally {
-		suppressWrites = false;
 	}
 
 	let currentDraft = createMobDraft();
+	let currentVersion = DEFAULT_TARGET_VERSION;
 	let currentTab: MobEditorTab = 'identity';
 
 	draft.subscribe((v) => {
 		currentDraft = v;
-		scheduleSave({ draft: currentDraft, activeTab: currentTab });
+		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
+	});
+	targetVersion.subscribe((v) => {
+		currentVersion = v;
+		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
 	});
 	activeTab.subscribe((v) => {
 		currentTab = v;
-		scheduleSave({ draft: currentDraft, activeTab: currentTab });
+		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
 	});
 }
 
@@ -327,10 +319,7 @@ export function initPersistence(): void {
  */
 export function clearPersistedDraft(): void {
 	if (!browser) return;
-	if (saveTimer) {
-		clearTimeout(saveTimer);
-		saveTimer = null;
-	}
+	save.cancel();
 	try {
 		localStorage.removeItem(STORAGE_KEY);
 	} catch {

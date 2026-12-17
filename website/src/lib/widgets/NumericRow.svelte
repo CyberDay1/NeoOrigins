@@ -6,7 +6,7 @@
 		value = $bindable(null)
 	}: { field: IntegerFieldSpec | NumberFieldSpec; value: number | null } = $props();
 
-	const id = $derived(`f-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	const step = $derived(field.kind === 'INTEGER' ? '1' : 'any');
 	const descId = $derived(`${id}-desc`);
 	const rangeId = $derived(`${id}-range`);

@@ -35,11 +35,12 @@
 //
 // Fatal problems (not a zip, or no origin file at all) throw `ImportError`.
 
+import { importPowerFiles, isSingularPower } from './powerFiles';
 import { unzipSync, strFromU8 } from 'fflate';
 import { targetVersionForPackFormat } from './versions';
 
 import { MAPPED_ORIGIN_KEYS } from '$lib/schema/originSerializer';
-import type { OriginDraft, PowerDraft, TargetMcVersion } from '$lib/stores/originDraft';
+import type { OriginDraft, TargetMcVersion } from '$lib/stores/originDraft';
 
 /** Thrown when the zip can't be parsed into a draft at all. */
 export class ImportError extends Error {
@@ -188,7 +189,10 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 	const warnings: string[] = [];
 
 	// ── locate the origin file ───────────────────────────────────────────
-	const originEntries = keysMatching(files, ORIGIN_RE, ORIGIN_COMPAT_RE);
+	const originEntries = keysMatching(files, ORIGIN_RE, ORIGIN_COMPAT_RE).filter(({ key, match }) =>
+		match[1] === 'neoorigins' || !key.startsWith(`data/${match[1]}/origins/power/`) ||
+		!isSingularPower(parseJson(files, key))
+	);
 	if (originEntries.length === 0) {
 		throw new ImportError(
 			'No origin file found (expected data/<namespace>/origins/origins/<id>.json ' +
@@ -302,58 +306,7 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 
 	// ── powers ───────────────────────────────────────────────────────────
 	const powerRefs = Array.isArray(originJson.powers) ? originJson.powers : [];
-	const powers: PowerDraft[] = [];
-	// Refs with no file in the zip. These are legitimate — a pack may grant a
-	// power that ships in the mod (`neoorigins:*`) or in another datapack — so
-	// they are carried through to the export rather than dropped, or the round
-	// trip would quietly strip grants and leave a weaker origin that still loads.
-	const externalPowers: string[] = [];
-	for (const ref of powerRefs) {
-		if (typeof ref !== 'string' || !ref.includes(':')) {
-			warnings.push(`Skipped malformed power reference ${JSON.stringify(ref)}.`);
-			continue;
-		}
-		const colon = ref.indexOf(':');
-		const powerNs = ref.slice(0, colon);
-		const powerLocalId = ref.slice(colon + 1);
-		const powerKey = [
-			`data/${powerNs}/origins/powers/${powerLocalId}.json`,
-			`data/${powerNs}/powers/${powerLocalId}.json`
-		].find((k) => k in files);
-		if (!powerKey) {
-			externalPowers.push(ref);
-			continue;
-		}
-		const powerJson = parseJson(files, powerKey) as Record<string, unknown>;
-		const type = typeof powerJson.type === 'string' ? powerJson.type : '';
-		if (!type) {
-			warnings.push(`Power "${ref}" has no "type" field — skipped.`);
-			continue;
-		}
-		if (powerNs !== namespace) {
-			warnings.push(
-				`Power "${ref}" lives in a different namespace than the origin; ` +
-					`it will be re-exported under "${namespace}:${powerLocalId}".`
-			);
-		}
-		const fields: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(powerJson)) {
-			if (k === 'type') continue;
-			fields[k] = v;
-		}
-		powers.push({ id: powerLocalId, type, fields });
-	}
-	draft.powers = powers;
-	if (externalPowers.length > 0) {
-		draft.externalPowers = externalPowers;
-		warnings.push(
-			`${externalPowers.length} power reference` +
-				`${externalPowers.length === 1 ? ' has' : 's have'} no power file in this ` +
-				`datapack (${externalPowers.join(', ')}) — most likely built into the mod ` +
-				`or another pack. They stay in the origin's power list on export, but you ` +
-				`can't edit them here.`
-		);
-	}
+	importPowerFiles(draft, files, namespace, powerRefs, parseJson, warnings);
 
 	// `tier_powers` rides through in `extras`, but the powers it names are not
 	// in the origin's own `powers` list, so nothing above loaded their files
@@ -372,7 +325,7 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 				for (const ref of list) if (typeof ref === 'string') tierRefs.add(ref);
 			}
 		}
-		for (const p of powers) tierRefs.delete(`${namespace}:${p.id}`);
+		for (const p of draft.powers) tierRefs.delete(`${namespace}:${p.id}`);
 		if (tierRefs.size > 0) {
 			warnings.push(
 				`tier_powers references ${tierRefs.size} power` +

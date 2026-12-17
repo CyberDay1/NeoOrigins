@@ -8,6 +8,7 @@
 	// the store on mount and is the source of truth while this view is shown.
 
 	import { onMount } from 'svelte';
+	import { base } from '$app/paths';
 	import { get, type Writable } from 'svelte/store';
 	import { draft as originDraftStore, type PowerDraft } from '$lib/stores/originDraft';
 	import { palette } from '$lib/stores/themeStore';
@@ -49,12 +50,13 @@
 	// Hoisted so the palette `$effect` below can recolour the live canvas.
 	// Blockly is loaded dynamically; `blocklyMod` holds the resolved module and
 	// `workspace` the injected instance once `onMount` finishes wiring them.
+	let appliedPalette: string | undefined;
 	let blocklyMod: typeof import('blockly') | null = null;
 	let workspace: import('blockly').WorkspaceSvg | null = null;
 
 	onMount(() => {
 		let disposed = false;
-		let saveTimer: ReturnType<typeof setTimeout> | null = null;
+		let flush: (() => void) | undefined;
 		let loading = false;
 
 		(async () => {
@@ -65,14 +67,19 @@
 
 				// Build the registry with the CURRENT palette so the first paint
 				// matches the persisted choice; the `$effect` keeps it in sync after.
-				const reg: BlockRegistry = buildBlockRegistry(powerSchema, refSchemas, get(palette));
+				const current = get(palette);
+				appliedPalette = current;
+				const reg: BlockRegistry = buildBlockRegistry(powerSchema, refSchemas, current);
 				// Definitions are static per session — register once globally.
-				Blockly.common.defineBlocksWithJsonArray(reg.defs);
+				Blockly.common.defineBlocksWithJsonArray(
+					reg.defs.filter((def) => !Blockly.Blocks[(def as { type: string }).type])
+				);
 
 				workspace = Blockly.inject(host, {
 					toolbox: reg.toolbox as import('blockly').utils.toolbox.ToolboxDefinition,
 					renderer: 'zelos',
-					theme: buildBlocklyTheme(Blockly, get(palette)),
+					media: base + '/blockly-media/',
+					theme: buildBlocklyTheme(Blockly, current),
 					trashcan: true,
 					zoom: { controls: true, wheel: true, startScale: 0.85, minScale: 0.4, maxScale: 1.5 },
 					move: { scrollbars: true, drag: true, wheel: false },
@@ -114,11 +121,29 @@
 					draftToState(reg, get(powersStore).powers, authored) as object,
 					workspace
 				);
+				// The draft positions are only an ordering hint. Nested lists can
+				// make a block much taller than the initial step between powers.
+				// Arrange once after rendering, without recording a user edit.
+				await Blockly.renderManagement.finishQueuedRenders();
+				if (disposed) return;
+				Blockly.Events.disable();
+				try {
+					let y = 32;
+					for (const block of workspace.getTopBlocks(true)) {
+						const position = block.getRelativeToSurfaceXY();
+						block.moveBy(32 - position.x, y - position.y);
+						y += block.getHeightWidth().height + 48;
+					}
+				} finally {
+					Blockly.Events.enable();
+				}
 				loading = false;
 				status = 'ready';
 
+				let lastPowers = initialPowers;
 				const pushToStore = () => {
-					if (!workspace) return;
+					// A reset or ZIP import may already have replaced the entire draft.
+					if (!workspace || get(powersStore).powers !== lastPowers) return;
 					const ws = Blockly.serialization.workspaces.save(workspace) as Parameters<
 						typeof stateToDraft
 					>[1];
@@ -128,13 +153,19 @@
 					// original interleaving; the clamp covers blocks added/removed.
 					const merged = [...powers];
 					for (const { p, at } of preserved) merged.splice(Math.min(at, merged.length), 0, p);
+					lastPowers = merged;
 					powersStore.update((d) => ({ ...d, powers: merged }));
 				};
 
 				workspace.addChangeListener((event: import('blockly').Events.Abstract) => {
-					if (loading || event.isUiEvent) return;
-					if (saveTimer) clearTimeout(saveTimer);
-					saveTimer = setTimeout(pushToStore, 250);
+					if (disposed || loading || event.isUiEvent || event.type === Blockly.Events.FINISHED_LOADING || flush) return;
+					// Batch synchronous Blockly events without the old 250ms window
+					// where a view switch or export silently lost the last edit.
+					flush = pushToStore;
+					queueMicrotask(() => {
+						flush?.();
+						flush = undefined;
+					});
 				});
 			} catch (e) {
 				errorMsg = e instanceof Error ? e.message : String(e);
@@ -144,7 +175,8 @@
 
 		return () => {
 			disposed = true;
-			if (saveTimer) clearTimeout(saveTimer);
+			flush?.();
+			flush = undefined;
 			workspace?.dispose();
 			workspace = null;
 			blocklyMod = null;
@@ -162,7 +194,8 @@
 	// until the workspace is ready.
 	$effect(() => {
 		const active = $palette;
-		if (!workspace || !blocklyMod) return;
+		if (status !== 'ready' || !workspace || !blocklyMod || active === appliedPalette) return;
+		appliedPalette = active;
 		workspace.setTheme(buildBlocklyTheme(blocklyMod, active));
 		const reg = buildBlockRegistry(powerSchema, refSchemas, active);
 		workspace.updateToolbox(reg.toolbox as import('blockly').utils.toolbox.ToolboxDefinition);
@@ -177,8 +210,7 @@
 		<p class="warn">
 			{unsupported.length}
 			{unsupported.length === 1 ? 'power uses' : 'powers use'} a type this editor has no form for and
-			can't be shown as blocks ({unsupported.join(', ')}). They're kept unchanged; the Form view
-			edits their common fields.
+			can't be shown as blocks ({unsupported.join(', ')}). They're kept unchanged. Use JSON to edit them.
 		</p>
 	{/if}
 	<div
@@ -189,8 +221,9 @@
 	></div>
 	{#if status === 'ready'}
 		<p class="hint">
-			Drag blocks from the palette. Powers are standalone stacks; conditions plug into
-			hexagon slots; actions snap into the C-shaped mouths. Edits sync to the JSON Preview tab.
+			Drop round conditions into matching slots. For more than two checks, drag another
+			condition slot from the same category. Stack actions directly. Find text and equipment
+			rows under List entries. Only blocks connected to a power are saved.
 		</p>
 	{/if}
 </div>
@@ -209,6 +242,9 @@
 		border-radius: var(--radius-md);
 		overflow: hidden;
 		background: var(--color-bg);
+	}
+	.canvas :global(.blocklySvg) {
+		background-color: var(--color-bg);
 	}
 	.hint {
 		margin: 0;

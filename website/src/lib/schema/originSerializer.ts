@@ -161,15 +161,15 @@ export function serializePower(
 	const fullId = `${namespace}:${localId}`;
 
 	// Spread the form-driven fields under `type`, pruning unset values. Empty
-	// strings, `null`, `undefined`, and empty arrays/objects are dropped (a
+	// strings, `null`, `undefined`, and empty objects are dropped by default (a
 	// blank field is "not authored", not a meaningful value); `0` and `false`
 	// are kept. The prune recurses into the nested action/condition OBJECTs that
 	// the D4 RefRow / ArrayRefRow produce so e.g. an unfilled optional sub-field
-	// or an unpicked array slot doesn't leak into the wire JSON. RawJson values
-	// are plain strings and pass through atomically.
+	// or an unpicked array slot doesn't leak into the wire JSON. File imports
+	// and JSON edits mark explicit blanks so they survive this cleanup.
 	const json: SerializedPower = { type: power.type };
 	for (const [k, v] of Object.entries(power.fields)) {
-		const pruned = pruneForWire(v);
+		const pruned = power.literalFields?.includes(k) ? v : pruneForWire(v);
 		if (pruned === undefined) continue;
 		json[k] = pruned;
 	}
@@ -180,6 +180,18 @@ export function serializePower(
 		json,
 		path: `data/${namespace}/origins/powers/${localId}.json`
 	};
+}
+
+/** Preserve the relative grant order, including powers supplied by other packs. */
+export function powerReferences(
+	powers: SerializedPowerEntry[],
+	draft: Pick<OriginDraft, 'externalPowers' | 'externalPowerPositions'>
+): string[] {
+	const refs = powers.map((p) => p.fullId);
+	draft.externalPowers?.forEach((ref, i) => {
+		refs.splice(draft.externalPowerPositions?.[i] ?? refs.length, 0, ref);
+	});
+	return refs;
 }
 
 /**
@@ -219,10 +231,7 @@ export function serializeOrigin(draft: OriginDraft): SerializedDatapackBundle {
 	// `externalPowers` are grants the importer could not find a file for
 	// (mod built-ins, other packs); re-emitting them keeps the round trip from
 	// silently revoking abilities on a pack that still loads without them.
-	origin.powers = [
-		...powers.map((p) => p.fullId),
-		...(draft.externalPowers ?? [])
-	];
+	origin.powers = powerReferences(powers, draft);
 
 	// `upgrades` is optional in the schema — emit only when authored.
 	if (draft.upgrades && draft.upgrades.length > 0) {

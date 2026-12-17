@@ -6,7 +6,7 @@
 		value = $bindable('')
 	}: { field: EnumFieldSpec; value: string } = $props();
 
-	const id = $derived(`f-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	const descId = $derived(`${id}-desc`);
 </script>
 

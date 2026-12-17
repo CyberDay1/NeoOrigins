@@ -16,7 +16,9 @@ import { dirname, resolve } from 'node:path';
 
 import * as Blockly from 'blockly';
 
-import { buildBlockRegistry, regKey, renderOf } from '../blockRegistry.js';
+import { serializePower } from '../../schema/originSerializer.js';
+import { filePower } from '../../schema/powerJson.js';
+import { buildBlockRegistry, regKey, renderOf, POWER_ID_FIELD, conditionRowType, type BlockKind } from '../blockRegistry.js';
 import { draftToState, stateToDraft, powerBlockId, type AuthoredFields } from '../blockState.js';
 import { choiceOption, isBooleanStringChoice, type FormFieldSpec } from '../../schema/FormFieldSpec.js';
 import type { PowerDraft } from '../../stores/originDraft.js';
@@ -468,6 +470,107 @@ check('picking an option replaces a carried off-list value', () => {
 		after.operation === 'add_multiplied_base',
 		`the author's pick was overridden by the carried value: ${JSON.stringify(after.operation)}`
 	);
+});
+
+// Use the actual toolbox payload. Loading a pre-built draft alone can't catch
+// a missing connector in a flyout or an invalid template for a new block.
+type Template = Parameters<typeof Blockly.serialization.blocks.append>[0];
+const palette = (reg.toolbox as { contents: { contents: Template[] }[] }).contents.flatMap((c) => c.contents);
+function addFromToolbox(ws: Blockly.Workspace, type: string | undefined) {
+	const item = palette.find((i) => i.type === type);
+	assert(item, 'No palette entry for ' + type);
+	return Blockly.serialization.blocks.append(item, ws);
+}
+
+check('every statement socket including imported aliases has a matching row or action', () => {
+	const visible = new Set(palette.map((item) => item.type));
+	const defs = reg.defs as { type: string; previousStatement?: string }[];
+	const offered = new Set(defs.filter((def) => visible.has(def.type)).map((def) => def.previousStatement).filter(Boolean));
+	let count = 0;
+	for (const def of defs) {
+		for (const arg of Object.values<unknown>(def).filter(Array.isArray).flat()) {
+			if (arg.type !== 'input_statement') continue;
+			assert(offered.has(arg.check), def.type + ' has no compatible block for ' + arg.name);
+			count++;
+		}
+	}
+	assert(count > 100, 'Unexpectedly few sockets checked');
+});
+
+check('new logical blocks start with two typed slots and accept another row', () => {
+	const ws = new Blockly.Workspace();
+	try {
+		for (const kind of ['condition', 'block_condition', 'item_condition'] as const) {
+			for (const op of ['and', 'or', 'all_of', 'any_of']) {
+				const group = addFromToolbox(ws, reg.blockTypeForId.get(regKey(kind, 'neoorigins:' + op)));
+				const first = group.getInputTargetBlock('conditions');
+				const second = first?.getNextBlock();
+				const row = conditionRowType(kind);
+				assert(first && second && first.type === row && second.type === row, kind + ' ' + op);
+				assert(!second.getNextBlock(), 'Unexpected extra condition');
+				const third = addFromToolbox(ws, row);
+				assert(second.nextConnection!.connect(third.previousConnection!), 'Cannot extend ' + op);
+				const child = addFromToolbox(ws, group.type);
+				assert(third.getInput('ITEM')!.connection!.connect(child.outputConnection!), 'Cannot nest ' + op);
+			}
+		}
+	} finally {
+		ws.dispose();
+	}
+});
+
+check('round has_effect and fall_flying snap into and and export in order', () => {
+	const ws = new Blockly.Workspace();
+	const add = (kind: BlockKind, name: string) =>
+		addFromToolbox(ws, reg.blockTypeForId.get(regKey(kind, 'neoorigins:' + name)));
+	try {
+		const root = add('power', 'active_dash');
+		root.setFieldValue('flight', POWER_ID_FIELD);
+		const and = add('condition', 'and');
+		const effect = add('condition', 'has_effect');
+		effect.setFieldValue('minecraft:speed', 'effect');
+		const flying = add('condition', 'fall_flying');
+		const first = and.getInputTargetBlock('conditions')!;
+		const second = first.getNextBlock()!;
+		const wrong = add('block_condition', 'or');
+		assert(!ws.connectionChecker.canConnect(first.getInput('ITEM')!.connection!, wrong.outputConnection!, false),
+			'entity slot accepted a block condition');
+		first.getInput('ITEM')!.connection!.connect(effect.outputConnection!);
+		second.getInput('ITEM')!.connection!.connect(flying.outputConnection!);
+		root.getInput('power_condition')!.connection!.connect(and.outputConnection!);
+		const save = () => Blockly.serialization.workspaces.save(ws) as Parameters<typeof stateToDraft>[1];
+		const [draft] = stateToDraft(reg, save());
+		const expected = { type: 'neoorigins:and', conditions: [
+			{ type: 'neoorigins:has_effect', effect: 'minecraft:speed' }, { type: 'neoorigins:fall_flying' }
+		] };
+		assert(JSON.stringify(serializePower(draft, 'demo').json.power_condition) === JSON.stringify(expected),
+			JSON.stringify(draft));
+		and.outputConnection!.disconnect();
+		const [edited] = stateToDraft(reg, save(), new Map([[root.id, draft.fields]]));
+		assert(!('power_condition' in edited.fields), 'A disconnected condition came back');
+	} finally {
+		ws.dispose();
+	}
+});
+
+check('one or several actions on a single-action input keep their original shape and order', () => {
+	const heal = { type: 'neoorigins:heal', amount: 1 };
+	for (const entity_action of [heal, [heal], [heal, { ...heal, amount: 2 }]]) {
+		sameAfter('neoorigins:active_ability', { entity_action });
+		sameAfter('neoorigins:active_ability', {
+			entity_action: { type: 'neoorigins:actor_action', action: entity_action }
+		});
+	}
+});
+
+check('one-element condition arrays stay arrays', () => {
+	sameAfter('neoorigins:active_dash', { condition: [{ type: 'neoorigins:sneaking' }] });
+});
+
+check('JSON fields containing explicit blanks and addon data survive a canvas edit', () => {
+	const data = { extension: { mode: '', extra: [null, {}, false, 0] }, cooldown: 0 };
+	const [after] = blocklyTrip([filePower('test', 'neoorigins:active_dash', data)]);
+	assert(JSON.stringify(serializePower(after, 'demo').json.extension) === JSON.stringify(data.extension), 'Lost addon data');
 });
 
 // The shipped corpus through real Blockly. A legacy boolean on a boolean|string

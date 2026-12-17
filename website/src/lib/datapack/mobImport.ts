@@ -8,6 +8,7 @@
 //
 // Fatal problems (not a zip, or no mob-origin file) throw `MobImportError`.
 
+import { importPowerFiles } from './powerFiles';
 import { unzipSync, strFromU8 } from 'fflate';
 import { targetVersionForPackFormat } from './versions';
 
@@ -178,6 +179,9 @@ export function importMobDatapack(bytes: Uint8Array): MobImportResult {
 	const draft = blankDraft();
 	draft.namespace = namespace;
 	draft.path = localId;
+	const known = ['name', 'description', 'icon', 'target', 'spawn_rules', 'drops', 'powers'];
+	const extras = Object.fromEntries(Object.entries(json).filter(([k]) => !known.includes(k)));
+	if (Object.keys(extras).length) draft.extras = extras;
 
 	const name = flattenText(json.name);
 	const description = flattenText(json.description);
@@ -290,41 +294,7 @@ export function importMobDatapack(bytes: Uint8Array): MobImportResult {
 
 	// ── powers ────────────────────────────────────────────────────────────
 	const powerRefs = Array.isArray(json.powers) ? json.powers : [];
-	for (const ref of powerRefs) {
-		if (typeof ref !== 'string' || !ref.includes(':')) {
-			warnings.push(`Skipped malformed power reference ${JSON.stringify(ref)}.`);
-			continue;
-		}
-		const colon = ref.indexOf(':');
-		const powerNs = ref.slice(0, colon);
-		const powerLocalId = ref.slice(colon + 1);
-		const powerKey = `data/${powerNs}/origins/powers/${powerLocalId}.json`;
-		if (!(powerKey in files)) {
-			warnings.push(
-				`Power "${ref}" has no power file in the datapack — skipped ` +
-					`(likely a built-in or external power the editor can't reconstruct).`
-			);
-			continue;
-		}
-		const powerJson = parseJson(files, powerKey) as Record<string, unknown>;
-		const type = typeof powerJson.type === 'string' ? powerJson.type : '';
-		if (!type) {
-			warnings.push(`Power "${ref}" has no "type" field — skipped.`);
-			continue;
-		}
-		if (powerNs !== namespace) {
-			warnings.push(
-				`Power "${ref}" lives in a different namespace than the mob origin; ` +
-					`it will be re-exported under "${namespace}:${powerLocalId}".`
-			);
-		}
-		const fields: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(powerJson)) {
-			if (k === 'type') continue;
-			fields[k] = v;
-		}
-		draft.powers.push({ id: powerLocalId, type, fields });
-	}
+	importPowerFiles(draft, files, namespace, powerRefs, parseJson, warnings);
 
 	return { draft, targetVersion, warnings };
 }

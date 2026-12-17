@@ -1,18 +1,34 @@
-<script lang="ts">
-	// Powers tab — schema-driven power editor. See planning/web_editor_scope.md §3.
-	//
-	// Responsibilities:
-	//   - Fetch `power.schema.json` and `field_docs.json` once on mount and
-	//     cache them in a module-level promise so the second tab switch
-	//     doesn't refetch.
-	//   - Render the list of powers from the `originDraft` store.
-	//   - Add / remove powers and propagate id / type / per-field edits via
-	//     `draft.update(...)`. Bind:value against the store is intentionally
-	//     avoided — matches the IdentityTab idiom.
-	//   - On type change, WIPE the `fields` object (clean slate). The
-	//     PowerEditor child surfaces a "(form fields reset)" inline toast.
-
+<script module lang="ts">
 	import { base } from '$app/paths';
+
+	// Share immutable documents between editor routes and tab remounts.
+	async function fetchSchema(file: string): Promise<object> {
+		const response = await fetch(base + '/schemas/' + file + '.json');
+		if (!response.ok) throw new Error(file + '.json: ' + response.status);
+		return response.json();
+	}
+
+	async function fetchSchemas() {
+		const [schema, fieldDocs, actionSchema, conditionSchema, blockConditionSchema, itemConditionSchema, itemActionSchema] =
+			await Promise.all([
+				'power.schema', 'field_docs', 'action.schema', 'condition.schema',
+				'block_condition.schema', 'item_condition.schema', 'item_action.schema'
+			].map(fetchSchema));
+		const types = (schema as { properties?: { type?: { enum?: unknown } } }).properties?.type?.enum;
+		const typeOptions = Array.isArray(types) ? types.filter((v): v is string => typeof v === 'string') : [];
+		return { schema, fieldDocs, typeOptions, actionSchema, conditionSchema, blockConditionSchema, itemConditionSchema, itemActionSchema };
+	}
+
+	let schemaPromise: ReturnType<typeof fetchSchemas> | undefined;
+	function loadSchemas() {
+		return schemaPromise ??= fetchSchemas().catch((error) => {
+			schemaPromise = undefined;
+			throw error;
+		});
+	}
+</script>
+
+<script lang="ts">
 	import type { Writable } from 'svelte/store';
 	import { draft as originDraftStore, powersView, type PowerDraft } from '$lib/stores/originDraft';
 	import { originValidation } from '$lib/stores/originValidation';
@@ -22,6 +38,7 @@
 		type BuiltinPowerEntry
 	} from '$lib/datapack/builtinPowers';
 	import PowerEditor from './power/PowerEditor.svelte';
+	import PowerJsonEditor from './power/PowerJsonEditor.svelte';
 	import BlockCanvas from './power/block/BlockCanvas.svelte';
 	import BuiltinPowerPicker from './BuiltinPowerPicker.svelte';
 
@@ -43,91 +60,21 @@
 		(powersStore as unknown) === (originDraftStore as unknown)
 	);
 
-	// ── module-level schema cache ──────────────────────────────────────────────
-	// A single in-flight promise shared across tab mounts so we don't refetch
-	// when the user toggles tabs. Lives at module scope intentionally.
-	let schemaPromise: Promise<{
-		schema: object;
-		fieldDocs: object;
-		typeOptions: string[];
-		actionSchema: object;
-		conditionSchema: object;
-		blockConditionSchema: object;
-		itemConditionSchema: object;
-		itemActionSchema: object;
-	}> | null = null;
-
-	function loadSchemas() {
-		if (schemaPromise) return schemaPromise;
-		schemaPromise = (async () => {
-			const [
-				schemaRes,
-				docsRes,
-				actionRes,
-				conditionRes,
-				blockConditionRes,
-				itemConditionRes,
-				itemActionRes
-			] = await Promise.all([
-					fetch(`${base}/schemas/power.schema.json`),
-					fetch(`${base}/schemas/field_docs.json`),
-					fetch(`${base}/schemas/action.schema.json`),
-					fetch(`${base}/schemas/condition.schema.json`),
-					fetch(`${base}/schemas/block_condition.schema.json`),
-					fetch(`${base}/schemas/item_condition.schema.json`),
-					fetch(`${base}/schemas/item_action.schema.json`)
-				]);
-			if (!schemaRes.ok) throw new Error(`power.schema.json: ${schemaRes.status}`);
-			if (!docsRes.ok) throw new Error(`field_docs.json: ${docsRes.status}`);
-			if (!actionRes.ok) throw new Error(`action.schema.json: ${actionRes.status}`);
-			if (!conditionRes.ok) throw new Error(`condition.schema.json: ${conditionRes.status}`);
-			if (!blockConditionRes.ok)
-				throw new Error(`block_condition.schema.json: ${blockConditionRes.status}`);
-			if (!itemConditionRes.ok)
-				throw new Error(`item_condition.schema.json: ${itemConditionRes.status}`);
-			if (!itemActionRes.ok)
-				throw new Error(`item_action.schema.json: ${itemActionRes.status}`);
-			const schema = (await schemaRes.json()) as Record<string, unknown>;
-			const fieldDocs = (await docsRes.json()) as object;
-			const actionSchema = (await actionRes.json()) as object;
-			const conditionSchema = (await conditionRes.json()) as object;
-			const blockConditionSchema = (await blockConditionRes.json()) as object;
-			const itemConditionSchema = (await itemConditionRes.json()) as object;
-			const itemActionSchema = (await itemActionRes.json()) as object;
-			const typeProp = (schema.properties as Record<string, unknown> | undefined)?.type as
-				| Record<string, unknown>
-				| undefined;
-			const en = typeProp?.enum;
-			const typeOptions = Array.isArray(en) ? en.filter((v): v is string => typeof v === 'string') : [];
-			return {
-				schema,
-				fieldDocs,
-				typeOptions,
-				actionSchema,
-				conditionSchema,
-				blockConditionSchema,
-				itemConditionSchema,
-				itemActionSchema
-			};
-		})();
-		return schemaPromise;
-	}
-
-	// Reactive holder published to the recursive RefRow / ArrayRefRow sub-forms.
+	// Schema holder published to the recursive RefRow / ArrayRefRow sub-forms.
 	// `setContext` must run during init (before any child mounts), so we publish
 	// an empty holder now and fill it when the async fetch resolves — the rows
 	// only mount once `schemaState.status === 'ready'`, by which point it's set.
-	const refSchemas = $state<RefSchemas>({
+	const refSchemas: RefSchemas = {
 		action: {},
 		condition: {},
 		blockCondition: {},
 		itemCondition: {},
 		itemAction: {},
 		fieldDocs: {}
-	});
+	};
 	setRefSchemas(refSchemas);
 
-	let schemaState = $state<{
+	let schemaState = $state.raw<{
 		status: 'loading' | 'ready' | 'error';
 		schema: object | null;
 		fieldDocs: object | null;
@@ -241,7 +188,26 @@
 		importPickerOpen = false;
 	}
 
+	// An unfinished edit can be restored from autosave even if the session
+	// preference was Form. Never rebuild the other views over invalid JSON.
+	const unfinished = $derived($powersStore.powers.some((p) => p.unfinishedJson !== undefined));
+	const view = $derived(unfinished ? 'json' : $powersView);
+	let listRevision = $state(0);
+
+	function replacePower(index: number, next: PowerDraft) {
+		powersView.set('json');
+		powersStore.update((d) => ({ ...d, powers: d.powers.map((p, i) => i === index ? next : p) }));
+	}
+
+	function duplicate(power: PowerDraft) {
+		powersStore.update((d) => ({
+			...d,
+			powers: [...d.powers, { ...structuredClone($state.snapshot(power)), id: nextPowerId(d.powers) }]
+		}));
+	}
+
 	function removePower(index: number) {
+		listRevision++;
 		powersStore.update((d) => ({
 			...d,
 			powers: d.powers.filter((_, i) => i !== index)
@@ -269,7 +235,7 @@
 		// invalid JSON downstream. The PowerEditor surfaces the inline toast.
 		powersStore.update((d) => ({
 			...d,
-			powers: d.powers.map((p, i) => (i === index ? { ...p, type, fields: {} } : p))
+			powers: d.powers.map((p, i) => (i === index ? { id: p.id, type, fields: {} } : p))
 		}));
 	}
 
@@ -277,7 +243,10 @@
 		powersStore.update((d) => ({
 			...d,
 			powers: d.powers.map((p, i) =>
-				i === index ? { ...p, fields: { ...p.fields, [fieldName]: value } } : p
+				i === index ? {
+					...p, fields: { ...p.fields, [fieldName]: value },
+					literalFields: p.literalFields?.filter((name) => name !== fieldName)
+				} : p
 			)
 		}));
 	}
@@ -290,22 +259,32 @@
 			<div class="viewtoggle" role="group" aria-label="Powers editing view">
 				<button
 					type="button"
-					class:active={$powersView === 'form'}
-					aria-pressed={$powersView === 'form'}
+					class:active={view === 'form'}
+					aria-pressed={view === 'form'}
+					disabled={unfinished}
 					onclick={() => powersView.set('form')}
 				>
 					Form
 				</button>
 				<button
 					type="button"
-					class:active={$powersView === 'blocks'}
-					aria-pressed={$powersView === 'blocks'}
+					class:active={view === 'blocks'}
+					aria-pressed={view === 'blocks'}
+					disabled={unfinished}
 					onclick={() => powersView.set('blocks')}
 				>
 					Blocks
 				</button>
+				<button
+					type="button"
+					class:active={view === 'json'}
+					aria-pressed={view === 'json'}
+					onclick={() => powersView.set('json')}
+				>
+					JSON
+				</button>
 			</div>
-			{#if $powersView === 'form'}
+			{#if view !== 'blocks'}
 				<button
 					type="button"
 					class="import"
@@ -318,7 +297,7 @@
 					type="button"
 					class="add"
 					onclick={addPower}
-					disabled={schemaState.status !== 'ready'}
+					disabled={schemaState.status !== 'ready' && view !== 'json'}
 				>
 					Add Power
 				</button>
@@ -326,20 +305,35 @@
 		</div>
 	</header>
 
-	{#if schemaState.status === 'loading'}
+	{#if view === 'json'}
+		<p class="status">Edit one power file per card. Its local id sets the filename. Valid edits sync to Form, Blocks and JSON Preview.</p>
+		{#if unfinished}
+			<p class="status err" role="alert">Fix or restore unfinished JSON to switch views or export. Preview uses the last valid version.</p>
+		{/if}
+		<div class="list">
+			{#each $powersStore.powers as power, i (listRevision + '-' + i)}
+				<PowerJsonEditor {power} index={i}
+					onChange={(next) => replacePower(i, next)}
+					onRemove={() => removePower(i)}
+					onDuplicate={() => duplicate(power)} />
+			{:else}
+				<p class="empty">Add a power to write or paste its JSON.</p>
+			{/each}
+		</div>
+	{:else if schemaState.status === 'loading'}
 		<p class="status">Loading power schema…</p>
 	{:else if schemaState.status === 'error'}
 		<p class="status err">
 			Failed to load power schema: {schemaState.error}.<br />
 			Confirm <code>static/schemas/power.schema.json</code> is present.
 		</p>
-	{:else if $powersView === 'blocks'}
+	{:else if view === 'blocks'}
 		<BlockCanvas powerSchema={schemaState.schema!} {refSchemas} {powersStore} />
 	{:else if $powersStore.powers.length === 0}
 		<p class="empty">No powers yet. Click <strong>Add Power</strong> to add your first one.</p>
 	{:else}
 		<div class="list">
-			{#each $powersStore.powers as power, i (i)}
+			{#each $powersStore.powers as power, i (listRevision + '-' + i)}
 				<PowerEditor
 					{power}
 					index={i}
@@ -373,6 +367,7 @@
 	}
 	.head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
@@ -403,7 +398,11 @@
 		font-weight: 500;
 		transition: background 120ms ease, color 120ms ease;
 	}
-	.viewtoggle button:hover {
+	.viewtoggle button:disabled {
+		opacity: 0.52;
+		cursor: default;
+	}
+	.viewtoggle button:enabled:hover {
 		color: var(--color-text);
 	}
 	.viewtoggle button.active {

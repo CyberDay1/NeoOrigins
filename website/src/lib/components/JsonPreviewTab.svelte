@@ -138,6 +138,9 @@
 
 <section aria-labelledby="json-heading" class="tab">
 	<h2 id="json-heading">JSON Preview</h2>
+	{#if $draft.powers.some((p) => p.unfinishedJson !== undefined)}
+		<p role="alert">Showing the last valid powers. Fix or restore unfinished JSON in Powers before exporting.</p>
+	{/if}
 
 	{#await validationPromise}
 		<div class="status status-loading">Validating...</div>

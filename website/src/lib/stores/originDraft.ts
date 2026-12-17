@@ -1,3 +1,4 @@
+import { autosave } from './autosave';
 import { TARGET_VERSIONS, DEFAULT_TARGET_VERSION, type TargetMcVersion } from '../datapack/versions';
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
@@ -92,13 +93,14 @@ export interface OriginDraft {
 	 * Fully-qualified power ids the origin grants that have no power file in the
 	 * imported datapack — powers built into the mod (`neoorigins:*`) or supplied
 	 * by another pack. The editor cannot show or edit them, but the serializer
-	 * appends them to `origin.powers` so a round trip does not silently revoke
+	 * restores them in `origin.powers` so a round trip does not silently revoke
 	 * grants, which loads fine and is therefore the hardest loss to notice.
 	 *
 	 * Only ever populated by the importer (see `$lib/datapack/import.ts`);
 	 * `undefined` for a draft authored from scratch.
 	 */
 	externalPowers?: string[];
+	externalPowerPositions?: number[];
 }
 
 export interface PowerDraft {
@@ -108,6 +110,10 @@ export interface PowerDraft {
 	type: string;
 	/** Field values keyed by schema field name. */
 	fields: Record<string, unknown>;
+	/** Invalid text stays in the local draft. Exports wait for correction or restore. */
+	unfinishedJson?: string;
+	/** Explicit JSON fields containing values a form would treat as blank. */
+	literalFields?: string[];
 }
 
 /**
@@ -192,13 +198,8 @@ export const activeTab = writable<EditorTab>('identity');
 
 // ── Powers tab view mode ─────────────────────────────────────────────────
 //
-// The Powers tab offers two interchangeable editing surfaces over the SAME
-// `draft.powers` data: the classic stacked form ('form') and a colour-coded
-// nested-block view ('blocks'). Module-level so the choice survives tab
-// switches within a session. Deliberately NOT persisted to localStorage — it's
-// a transient UI preference, not part of the saved draft.
-
-export type PowersView = 'form' | 'blocks';
+// All three views edit the same draft. The selection is a session preference.
+export type PowersView = 'form' | 'blocks' | 'json';
 export const powersView = writable<PowersView>('form');
 
 // ── draft store ──────────────────────────────────────────────────────────
@@ -220,9 +221,7 @@ export function resetDraft(): void {
 // editor route's `onMount`). A corrupt or older payload is discarded
 // silently — the editor falls back to a fresh draft.
 //
-// We do NOT autosave anything sensitive: the draft is only namespace,
-// id, display strings, icon glyph, layer choice, and form-driven power
-// fields. No credentials, no PII.
+// Include unfinished JSON so a refresh does not destroy an in-progress edit.
 
 export const STORAGE_KEY = 'neoorigins.editor.draft.v1';
 const DEBOUNCE_MS = 300;
@@ -265,22 +264,7 @@ function looksLikeDraft(d: unknown): d is OriginDraft {
 }
 
 let persistenceInitialized = false;
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let suppressWrites = false;
-
-function scheduleSave(snapshot: PersistedShape): void {
-	if (!browser || suppressWrites) return;
-	if (saveTimer) clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		saveTimer = null;
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-		} catch {
-			// QuotaExceeded / disabled storage — silently drop. The editor
-			// continues to work; the user just loses cross-session restore.
-		}
-	}, DEBOUNCE_MS);
-}
+const save = autosave<PersistedShape>(STORAGE_KEY, DEBOUNCE_MS);
 
 /**
  * Restore the persisted draft / target version / active tab from
@@ -294,7 +278,7 @@ export function initPersistence(): void {
 	if (!browser || persistenceInitialized) return;
 	persistenceInitialized = true;
 
-	suppressWrites = true;
+	window.addEventListener('pagehide', save.flush);
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) {
@@ -315,8 +299,6 @@ export function initPersistence(): void {
 	} catch {
 		// Corrupt / older / non-JSON payload — discard silently and start
 		// fresh. The next write will overwrite the bad blob.
-	} finally {
-		suppressWrites = false;
 	}
 
 	// Snapshot reader — assembled from the three live store values so we
@@ -328,15 +310,15 @@ export function initPersistence(): void {
 
 	draft.subscribe((v) => {
 		currentDraft = v;
-		scheduleSave({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
+		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
 	});
 	targetVersion.subscribe((v) => {
 		currentVersion = v;
-		scheduleSave({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
+		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
 	});
 	activeTab.subscribe((v) => {
 		currentTab = v;
-		scheduleSave({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
+		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
 	});
 }
 
@@ -347,10 +329,7 @@ export function initPersistence(): void {
  */
 export function clearPersistedDraft(): void {
 	if (!browser) return;
-	if (saveTimer) {
-		clearTimeout(saveTimer);
-		saveTimer = null;
-	}
+	save.cancel();
 	try {
 		localStorage.removeItem(STORAGE_KEY);
 	} catch {

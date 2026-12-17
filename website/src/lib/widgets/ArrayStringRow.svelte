@@ -17,7 +17,7 @@
 		value = $bindable()
 	}: { field: ArrayStringFieldSpec; value: string[] | null } = $props();
 
-	const id = $derived(`arr-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	const patId = $derived(`${id}-pat`);
 	const items = $derived(Array.isArray(value) ? value : []);
 

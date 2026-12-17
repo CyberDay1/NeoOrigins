@@ -41,6 +41,9 @@ export function validateMobDraftIds(draft: MobOriginDraft): string[] {
 	if (pathErr) issues.push(`Path (id) ${pathErr}.`);
 	const seen = new Set<string>();
 	draft.powers.forEach((p, i) => {
+		if (p.unfinishedJson !== undefined) {
+			issues.push('Power ' + (i + 1) + ' has unfinished JSON. Fix or restore it in Powers → JSON.');
+		}
 		const err = pathError(p.id ?? '');
 		if (err) issues.push(`Power ${i + 1} id "${p.id ?? ''}" ${err}.`);
 		else if (seen.has(p.id)) issues.push(`Power ${i + 1} reuses the id "${p.id}" — both would write powers/${p.id}.json.`);

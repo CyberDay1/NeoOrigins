@@ -186,7 +186,7 @@
 
 			{#if formSpec.error}
 				<p class="warn">
-					Power type not recognised by the schema, so this editor has no form for it.
+					This type is outside the shared schema. Use JSON to edit its full power file.
 					<span class="warn-detail">{formSpec.error}</span>
 				</p>
 			{/if}

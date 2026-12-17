@@ -2,6 +2,8 @@
 
 The [web editor](https://cyberday1.github.io/NeoOrigins/editor/) lives on the `1.21.1` branch. The [shared documentation](../docs/START_HERE.md) and the editor have separate build steps. GitHub Pages combines both in the workflow on `master`.
 
+See [Edit powers](../docs/guides/editors.md) for Form, Blocks, editable JSON and ZIP import behavior. Vite copies Blockly's media from the installed dependency into the ignored `static/blockly-media/` directory for local development and deployment.
+
 ## Local dev
 
 Use Node.js 20 to match the editor workflow. From this directory, install the locked dependencies and start Vite.

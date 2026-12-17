@@ -10,7 +10,7 @@
 		value = $bindable('')
 	}: { field: StringFieldSpec; value: string } = $props();
 
-	const id = $derived(`f-${field.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`);
+	const id = $props.id();
 	let invalid = $derived(
 		!!(field.pattern && value !== '' && !new RegExp(field.pattern).test(value))
 	);
