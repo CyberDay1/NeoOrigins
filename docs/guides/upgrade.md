@@ -58,6 +58,8 @@ After a test restart, use `/neoorigins diagnose` to check the [final registratio
 | `KEEP in mods/` | The importer cannot replace the code, loader hooks or required mod ID. Use a compatible build in `mods/`. |
 | `REVIEW before moving` | Check the reported data problems, dependencies or layout before moving a copy. Check the reason and the addon's requirements first. |
 
+The scanner flags the [Classes Ex 1.0.1 counter](../COMPATIBILITY.md#classes-ex-gladiator-counter) for review because earlier releases need a workaround. Version 3.0.1 handles the published file automatically. Check for custom overrides before moving a copy.
+
 **Why a blocked jar can still be a candidate.** NeoForge checks declared version ranges when loading a jar as a mod. In `config/originpacks/`, NeoOrigins reads supported data and local resources directly. It does not register the addon as a mod or run its Java code. An incompatible Minecraft format, missing custom power type or broken JSON can still prevent a pack from working. See [examples from tested addons](../COMPATIBILITY.md#addon-placement-examples).
 
 1. Stop the test instance and back it up. Keep NeoOrigins itself in `mods/`. Check the old folder fallback above.

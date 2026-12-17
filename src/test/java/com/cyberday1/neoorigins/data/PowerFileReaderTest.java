@@ -201,6 +201,41 @@ class PowerFileReaderTest {
         }
     }
 
+    @Test
+    void onlyThePublishedClassesExCounterIsRepairedAndValidOverridesWin() {
+        String broken = """
+            {
+              "type": "neoorigins:variable",
+              "start": 0,
+              "min": 0,
+              "max": 1000
+              "hidden": true
+            }""";
+        var file = Identifier.parse("origins_classes_ex:origins/powers/kill_count_two.json");
+        var id = Identifier.parse("origins_classes_ex:kill_count_two");
+        for (var reader : PowerFileReader.values()) {
+            var resources = mock(ResourceManager.class);
+            when(resources.listResources(eq("origins/powers"), any())).thenReturn(Map.of(
+                file, raw(broken.replace("\n", "\r\n")),
+                Identifier.parse("other:origins/powers/kill_count_two.json"), raw(broken)));
+            var powers = reader.read(resources);
+            assertEquals(1, powers.size());
+            assertEquals(com.google.gson.JsonParser.parseString(broken.replace("1000", "1000,")), powers.get(id));
+
+            when(resources.listResources(eq("origins/powers"), any())).thenReturn(Map.of(
+                file, raw(broken.replace("1000", "2000"))));
+            assertFalse(reader.read(resources).containsKey(id));
+            when(resources.listResources(eq("origins/powers"), any())).thenReturn(Map.of(
+                file, raw(" ".repeat(512) + broken.replace("1000", "2000,"))));
+            assertEquals(2000, reader.read(resources).get(id).getAsJsonObject().get("max").getAsInt());
+        }
+    }
+
+    private static Resource raw(String text) {
+        return new Resource(mock(PackResources.class), () ->
+            new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
     private static Resource file(String type) {
         byte[] json = ("{\"type\":\"" + type + "\"}").getBytes(StandardCharsets.UTF_8);
         return new Resource(mock(PackResources.class), () -> new ByteArrayInputStream(json));
