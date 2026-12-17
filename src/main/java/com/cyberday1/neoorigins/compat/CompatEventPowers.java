@@ -15,6 +15,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerSpawnPhantomsEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
@@ -157,6 +158,18 @@ public class CompatEventPowers {
                     }
                     sp.setItemSlot(slot, ItemStack.EMPTY);
                 }
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onPhantomSpawn(PlayerSpawnPhantomsEvent event) {
+        if (event.getResult() != PlayerSpawnPhantomsEvent.Result.DEFAULT
+                || !(event.getEntity() instanceof ServerPlayer player)) return;
+        for (var power : CompatPlayerState.getPowers(player, CompatPlayerState.EventType.PREVENT_PHANTOMS)) {
+            if (power.entityCondition() == null || power.entityCondition().test(player)) {
+                event.setResult(PlayerSpawnPhantomsEvent.Result.DENY);
+                return;
             }
         }
     }

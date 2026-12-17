@@ -51,7 +51,7 @@ record AddonPlacement(String label, String reason) {
         if (config != null && (config.contains("mixins") || config.contains("accessTransformers"))) {
             return new AddonPlacement(KEEP, "declares loader hooks");
         }
-        if (singular) return new AddonPlacement(REVIEW, "unsupported singular Origins-NeoForge paths");
+        if (singular) return new AddonPlacement(REVIEW, "singular fallback paths, verify power shapes and layer references");
         if (!data) return new AddonPlacement(REVIEW, "no recognized Origins data at the archive root");
         if (!jar.getName().endsWith(".jar") && !jar.getName().endsWith(".zip")) {
             return new AddonPlacement(REVIEW, "the importer expects a lowercase .jar or .zip extension");

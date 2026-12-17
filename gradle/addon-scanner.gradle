@@ -1,0 +1,28 @@
+// Package a command-line preflight with its own class path. Never put these tools in the mod.
+def scannerLibs = configurations.testRuntimeClasspath.filter { f ->
+    f.name ==~ /(?:core-3\..*|(?:toml|gson|maven-artifact|plexus-utils|commons-lang3)-[0-9].*)\.jar/
+}
+def scannerJar = tasks.register('addonScannerJar', Jar) {
+    archiveFileName = 'NeoOrigins-Addon-Scanner.jar'
+    destinationDirectory = layout.buildDirectory.dir('addon-scanner')
+    from(sourceSets.test.output.classesDirs) {
+        include 'com/cyberday1/neoorigins/tools/AddonRangeCheck.class'
+        include 'com/cyberday1/neoorigins/tools/AddonRangeCheck$*.class'
+        include 'com/cyberday1/neoorigins/tools/AddonPlacement.class'
+        include 'com/cyberday1/neoorigins/tools/AddonContent.class'
+        include 'com/cyberday1/neoorigins/tools/AddonScanner.class'
+    }
+    inputs.files(scannerLibs)
+    doFirst {
+        manifest.attributes('Main-Class': 'com.cyberday1.neoorigins.tools.AddonScanner',
+            'Class-Path': scannerLibs.files.collect { "lib/$it.name" }.sort().join(' '))
+    }
+}
+tasks.register('addonScannerZip', Zip) {
+    group = 'distribution'
+    description = 'Build a standalone read-only scanner. Extract the zip and run java -jar NeoOrigins-Addon-Scanner.jar <path>.'
+    archiveFileName = 'NeoOrigins-Addon-Scanner.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(scannerJar)
+    into('lib') { from(scannerLibs) }
+}

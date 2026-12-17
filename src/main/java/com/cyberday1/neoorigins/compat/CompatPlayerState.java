@@ -28,7 +28,8 @@ public final class CompatPlayerState {
         PREVENT_SLEEP,
         PREVENT_BLOCK_USE,
         PREVENT_ENTITY_USE,
-        MODIFY_HARVEST
+        MODIFY_HARVEST,
+        PREVENT_PHANTOMS
     }
 
     /**

@@ -74,7 +74,15 @@ addon depends on NeoOrigins. For an optional integration, check
 
 ### Scan addon ranges
 
-Run this read-only check from a NeoOrigins source checkout. Point `addonPath` at the full `mods` directory so the scanner can check whether another mod requires an addon's ID. It reads jars directly in that folder. A single jar also works, with no information about its neighbors. Quote the entire property when the path contains spaces.
+**Standalone scanner.** Extract the entire `NeoOrigins-Addon-Scanner.zip` into a separate folder, keeping `lib/` next to the scanner jar. Run from that folder with Java 25 or newer. The optional final argument sets the NeoOrigins target and defaults to 3.0.1.
+
+```sh
+java -jar NeoOrigins-Addon-Scanner.jar "/path/to/instance/mods" 3.0.1
+```
+
+Build the archive with `./gradlew addonScannerZip` in a source checkout. The result is in `build/distributions/`. The scanner accepts a single jar or ZIP and checks top-level archives in a directory.
+
+**Gradle check.** Run this read-only check from a NeoOrigins source checkout. Point `addonPath` at the full `mods` directory so the scanner can check whether another mod requires an addon's ID. It reads jars directly in that folder. A single jar also works, with no information about its neighbors. Quote the entire property when the path contains spaces.
 
 ```sh
 ./gradlew checkAddonRanges "-PaddonPath=/path/to/instance/mods" -PaddonTarget=3.0.1
@@ -96,7 +104,17 @@ CAN MOVE to config/originpacks/ | old-pack.jar | recognized pack data, no loader
 KEEP in mods/ | flight.jar | requires loader support for example/Flight.class
 ```
 
-The scanner looks for [supported data paths](PACK_FORMAT.md#directory-layout), compiled classes, embedded jars, native libraries and loader hooks. It also checks required dependencies across the scanned NeoForge descriptors. It does not inspect nested jar contents, parse power JSON, resolve every loader's dependencies or apply local overrides. A successful scan cannot establish runtime compatibility.
+The scanner looks for [supported data paths](PACK_FORMAT.md#directory-layout), compiled classes, embedded jars, native libraries and loader hooks. It also checks required dependencies across the scanned NeoForge descriptors. It reads top-level power definitions and checks for virtual Apoli loot references. It skips nested archives and cannot resolve the live registry or local dependency overrides.
+
+| Output | What to check |
+|---|---|
+| `CHECK DATA` | A power file is malformed, exceeds the inspection limits of 1 MiB per file or 32 MiB per archive, or uses a virtual loot reference. |
+| `CHECK PROVIDERS` | Confirm which mod registers the listed custom power types. |
+| `REQUIRED MODS` | These are declared gates. The scanner cannot determine whether a mod is active. |
+| `PATHS`, `OVERLAP` | The same ID may have multiple sources. Check [runtime priority](COMPATIBILITY.md#reading-the-reload-report). |
+| `DUPLICATE` | A file with the same name exists in both `mods/` and `config/originpacks/`. Compare the two before changing anything. |
+
+A successful range check can still show placement or content warnings. Test the pack in a copy of the world.
 
 Follow the [placement checklist](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) before moving anything. For a restrictive upper bound on a code addon, see the [temporary test procedure](guides/upgrade.md#try-a-single-blocked-addon-on-a-copy).
 

@@ -112,7 +112,8 @@ public final class LegacyDataShapeRewriter {
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
 
-    private static boolean rewriteRecipe(JsonObject recipe) {
+    /** Normalize a vanilla recipe in place for this lane, including embedded recipe powers. */
+    public static boolean rewriteRecipe(JsonObject recipe) {
         String type = stringOrNull(recipe.get("type"));
         if (type == null) return false;
         if (type.startsWith("minecraft:")) type = type.substring("minecraft:".length());
@@ -247,6 +248,8 @@ public final class LegacyDataShapeRewriter {
             if (!(list instanceof JsonArray arr)) return;
             for (JsonElement el : arr) {
                 if (!(el instanceof JsonObject entry)) continue;
+                // A legacy loot_table "name" can be a virtual Apoli table. Promoting it
+                // to a registry key here can abort startup after the pack guard runs.
                 tagEntry(entry);
                 entries(entry.get("children"));
                 conditionsToCondition(entry);

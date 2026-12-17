@@ -35,7 +35,7 @@ public final class ModifierParser {
         float value = json.has("value") ? json.get("value").getAsFloat() : 0f;
         try {
             return switch (op) {
-                case "add_base_early", "add_base", "addition",
+                case "add_base_early", "add_base", "addition", "add_value",
                      "add_total_early", "add_total"              -> base -> base + value;
                 case "multiply_base_additive"                    -> base -> base + (base * value);
                 case "multiply_base_multiplicative",

@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.data;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.compat.CompatTranslationLog;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -17,12 +18,46 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 
-/** Read the two power folders once when the native and compatibility listeners overlap. */
+/** Read the power folders once when the native and compatibility listeners overlap. */
 public enum PowerFileReader {
     NATIVE, COMPAT;
 
     private static final FileToIdConverter CURRENT = FileToIdConverter.json("origins/powers");
     private static final FileToIdConverter LEGACY = FileToIdConverter.json("powers");
+
+    private static final FileToIdConverter SINGULAR = FileToIdConverter.json("origins/power");
+
+    // Preparation runs in parallel before the apply-time log is open. Carry issues with
+    // their own batch, including the shared reader's copy, and publish only from NATIVE.
+    private static final class Definitions extends HashMap<Identifier, JsonElement> {
+        final Issues issues = new Issues();
+    }
+
+    private static final class Issues {
+        final ArrayList<String> notes = new ArrayList<>();
+        final Map<Identifier, String> errors = new HashMap<>();
+    }
+
+    static void reportIssues(Map<Identifier, JsonElement> files) {
+        if (files instanceof Definitions defs) {
+            defs.issues.notes.forEach(CompatTranslationLog::note);
+            defs.issues.errors.forEach(CompatTranslationLog::fail);
+        }
+    }
+
+    /** Query only the requested ID. Resource stacks are ordered low to high by Minecraft. */
+    public static java.util.List<String> sources(ResourceManager resources, Identifier id) {
+        var lines = new ArrayList<String>();
+        for (var converter : java.util.List.of(CURRENT, LEGACY, SINGULAR)) {
+            if (converter == SINGULAR && NeoOrigins.MOD_ID.equals(id.getNamespace())) continue;
+            var path = converter.idToFile(id);
+            var stack = resources.getResourceStack(path);
+            if (stack.isEmpty()) continue;
+            var packs = stack.stream().map(Resource::sourcePackId).toList();
+            lines.add(path + " (low to high) " + String.join(" -> ", packs));
+        }
+        return lines;
+    }
 
     // Only a running scan can be joined. No completed data survives for another reload,
     // even on a failed reload or when the same ResourceManager instance is reused.
@@ -51,7 +86,7 @@ public enum PowerFileReader {
         if (this == NATIVE && !files.nativeOnly.isEmpty()) {
             var json = new DatapackJsonReader();
             files.nativeOnly.forEach((file, resource) ->
-                readFile(file, LEGACY.fileToId(file), resource, files.powers, json));
+                readFile(file, LEGACY.fileToId(file), resource, files, json));
         }
         return files.powers;
     }
@@ -91,19 +126,27 @@ public enum PowerFileReader {
 
     static final class Batch {
         final Map<Identifier, JsonElement> powers;
+        final Issues issues;
         final Map<Identifier, Resource> nativeOnly = new HashMap<>();
 
         Batch() {
-            this(new HashMap<>());
+            this(new Definitions());
         }
 
         Batch(Map<Identifier, JsonElement> powers) {
             this.powers = powers;
+            this.issues = powers instanceof Definitions defs ? defs.issues : new Issues();
+        }
+
+        void copyIssues(Batch from) {
+            issues.notes.addAll(from.issues.notes);
+            issues.errors.putAll(from.issues.errors);
         }
 
         Batch copy() {
             Batch other = new Batch();
             powers.forEach((id, json) -> other.powers.put(id, json.deepCopy()));
+            other.copyIssues(this);
             other.nativeOnly.putAll(nativeOnly);
             return other;
         }
@@ -126,12 +169,14 @@ public enum PowerFileReader {
             } finally {
                 finish(task);
             }
+            result.copyIssues(tail);
             result.powers.putAll(tail.powers);
         } else {
             if (peer != null) peer.work.complete(null);
             scan(current, CURRENT, result);
         }
         scan(LEGACY.listMatchingResources(resources).entrySet(), LEGACY, result);
+        scan(SINGULAR.listMatchingResources(resources).entrySet(), SINGULAR, result);
         return result;
     }
 
@@ -152,22 +197,39 @@ public enum PowerFileReader {
         for (var entry : entries) {
             var file = entry.getKey();
             var id = files.fileToId(file);
-            if (result.powers.containsKey(id)) continue;
+            if (files == SINGULAR && NeoOrigins.MOD_ID.equals(id.getNamespace())) continue;
+            if (result.powers.containsKey(id)) {
+                result.issues.notes.add("[SHADOWED] " + id + " ignored " + file + " from "
+                    + entry.getValue().sourcePackId() + " because a preferred path already supplied the ID");
+                continue;
+            }
             // Route B excludes only the mod's own short path. Keep a long-path definition
             // even when a short-path file exists, and allow fallback after a parse error.
             if (files == LEGACY && NeoOrigins.MOD_ID.equals(id.getNamespace())) {
                 result.nativeOnly.put(file, entry.getValue());
             } else {
-                readFile(file, id, entry.getValue(), result.powers, json);
+                readFile(file, id, entry.getValue(), result, json);
             }
         }
     }
 
+    static boolean isSingularPower(JsonElement body) {
+        return body.isJsonObject() && body.getAsJsonObject().has("type")
+            && !body.getAsJsonObject().has("powers");
+    }
+
     private void readFile(Identifier file, Identifier id, Resource resource,
-                          Map<Identifier, JsonElement> powers, DatapackJsonReader json) {
+                          Batch batch, DatapackJsonReader json) {
         try {
-            powers.put(id, json.parse(resource));
+            JsonElement body = json.parse(resource);
+            if (file.getPath().startsWith("origins/power/")) {
+                if (!isSingularPower(body)) return;
+                batch.issues.notes.add("[LEGACY PATH] " + id + " from " + file);
+            }
+            if (!body.isJsonObject()) batch.issues.errors.put(id, file + " expected a power object");
+            batch.powers.put(id, body);
         } catch (Exception e) {
+            batch.issues.errors.put(id, file + " from " + resource.sourcePackId() + " " + e);
             if (this == COMPAT) NeoOrigins.LOGGER.error("[CompatB] Error reading {}", file, e);
             else NeoOrigins.LOGGER.error("Error reading power file {}", file, e);
         }

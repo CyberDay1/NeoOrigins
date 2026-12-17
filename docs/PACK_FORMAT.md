@@ -14,6 +14,8 @@ For a 3.0.1 upgrade, start with [where each file belongs](guides/upgrade.md#put-
 
 ## Directory Layout
 
+For older packs, [singular folder fallbacks](COMPATIBILITY.md#addons-made-for-origins-neoforge) can fill missing IDs. Power lookup checks `origins/powers/`, then `powers/`, then `origins/power/` for addon namespaces. Within a single path, Minecraft selects the highest-priority resource.
+
 ```
 your-pack/
   pack.mcmeta                                       # see pack.mcmeta below

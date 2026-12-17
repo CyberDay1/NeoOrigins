@@ -127,6 +127,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         // Before anything is replaced: what online players hold, under which definitions.
         com.cyberday1.neoorigins.service.PowerReloadReconciler.captureBeforeReload();
         CompatTranslationLog.open();
+        PowerFileReader.reportIssues(pObject);
         OriginsMultipleExpander.reset();
         com.cyberday1.neoorigins.command.CommandPowerGuard.clearParseMemory();
         // Toggle upkeep is re-read from every toggle below (and by Route B after us).
@@ -141,7 +142,9 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             // Inspect containers without erasing the authored alias before resolvePowerType.
             String typeStr = OriginsFormatDetector.getType(json);
             // Only multi-modifier attributes need a second container check. Most powers are leaves.
-            if (typeStr.endsWith(":attribute")) typeStr = OriginsFormatDetector.canonicalPowerType(typeStr);
+            if (typeStr.endsWith(":attribute") || typeStr.endsWith(":attribute_modifier")) {
+                typeStr = OriginsFormatDetector.canonicalPowerType(typeStr);
+            }
             if (OriginsMultipleExpander.isMultipleType(typeStr)) {
                 working.remove(id);
                 try {
@@ -163,7 +166,8 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                     NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand origins:multiple {}: {}", id, reason);
                     CompatTranslationLog.fail(id, "origins:multiple expansion error: " + reason);
                 }
-            } else if (("origins:attribute".equals(typeStr) || "apace:attribute".equals(typeStr))
+            } else if (("origins:attribute".equals(typeStr) || "apace:attribute".equals(typeStr)
+                || "origins:attribute_modifier".equals(typeStr) || "apace:attribute_modifier".equals(typeStr))
                 && json.has("modifiers")
                 && json.get("modifiers").isJsonArray()
                 && json.getAsJsonArray("modifiers").size() > 1) {
@@ -198,13 +202,17 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                 if (!entry.getValue().isJsonObject()) continue;
                 JsonObject json = entry.getValue().getAsJsonObject();
                 if (OriginsFormatDetector.getType(json).isBlank()) {
+                    CompatTranslationLog.fail(id, "missing or invalid type");
                     NeoOrigins.LOGGER.warn("Power {} missing or invalid 'type' field", id);
                     continue;
                 }
 
                 // Top-level required_mods gate — skip powers whose target mod(s)
                 // are absent so they never load, sync, or appear (see ModGate).
-                if (!ModGate.satisfied(json.get("required_mods"))) continue;
+                if (!ModGate.satisfied(json.get("required_mods"))) {
+                    CompatTranslationLog.gated(id, json.get("required_mods"));
+                    continue;
+                }
 
                 Resolved resolved = resolvePowerType(id, json);
                 if (resolved == null) continue; // dropped; every drop path logs
@@ -216,6 +224,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                     // be picked up by OriginsCompatPowerLoader after us.
                     String rawType = json.get("type").getAsString();
                     if (!com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.isRouteBType(rawType)) {
+                        CompatTranslationLog.skip(id, rawType, "no registered power handler" + unknownTypeHint(typeId));
                         NeoOrigins.LOGGER.warn("Unknown power type '{}' for power {}{}",
                             typeId, id, unknownTypeHint(typeId));
                     }
@@ -243,6 +252,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                     captured.scope().rollback();
                 }
             } catch (Exception e) {
+                CompatTranslationLog.fail(id, e.toString());
                 NeoOrigins.LOGGER.error("Error loading power {}", id, e);
             }
         }
@@ -443,7 +453,10 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         configJson.addProperty("_power_id", id.toString());
 
         ApiConditions.withContext(id.toString(), () -> type.codec().parse(JsonOps.INSTANCE, configJson))
-            .resultOrPartial(err -> NeoOrigins.LOGGER.error("Failed to parse power config {}: {}", id, err))
+            .resultOrPartial(err -> {
+                CompatTranslationLog.fail(id, "config error " + err);
+                NeoOrigins.LOGGER.error("Failed to parse power config {}: {}", id, err);
+            })
             .ifPresent(config -> {
                 target.put(id, new PowerHolder<>(id, type, config, name, desc, hidden, finalCondition, finalConditionMode));
                 registerUpkeep(id, type, configJson);
