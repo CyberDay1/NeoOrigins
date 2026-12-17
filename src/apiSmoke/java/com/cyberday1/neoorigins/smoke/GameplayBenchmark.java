@@ -80,6 +80,12 @@ final class GameplayBenchmark {
                 require(in != null && Arrays.equals(in.readAllBytes(), Files.readAllBytes(expected.resolve(resource))),
                     "wrong runtime classes, expected " + expected);
             }
+            if (Boolean.getBoolean("neoorigins.issueChecks")) {
+                // A synchronously loaded chunk may still lack a queryable entity section.
+                server.overworld().setChunkForced(0, 0, true);
+                waitingForChecks = true;
+                return;
+            }
             require(SAMPLES >= 20 && SAMPLES <= 10000, "benchTicks must be 20..10000");
             require(threads.isThreadAllocatedMemorySupported() && threads.isCurrentThreadCpuTimeSupported(),
                 "JDK must support allocation and CPU counters");
@@ -290,7 +296,24 @@ final class GameplayBenchmark {
     private final List<Sample> rows = new ArrayList<>();
     private final List<Long> spans = new ArrayList<>();
 
+    private boolean waitingForChecks;
+
     private void post(ServerTickEvent.Post event) {
+        if (waitingForChecks) {
+            try {
+                if (!server.overworld().isPositionEntityTicking(new net.minecraft.core.BlockPos(2, 70, 2))) {
+                    require(++tick < 200, "test chunk never became active");
+                    return;
+                }
+                waitingForChecks = false;
+                ReportChecks.run(server.overworld(), MODE.equals("baseline"));
+                ApiSmokeMod.finish(server, null);
+            } catch (Throwable e) {
+                waitingForChecks = false;
+                fail(e);
+            }
+            return;
+        }
         if (!measuring || tickStart == 0) return;
         try {
             if (tick >= 0) spans.add(System.nanoTime() - tickStart);

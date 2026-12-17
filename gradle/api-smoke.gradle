@@ -17,6 +17,10 @@ if (baseline != null) {
 
 sourceSets {
     apiSmoke {
+        if (gameplay && project.hasProperty('issueChecks')) {
+            resources.srcDir 'src/issueChecks/resources'
+            if (project.hasProperty('mythicChecks')) resources.srcDir 'build/mythic-checks'
+        }
         compileClasspath += compileApi + sourceSets.main.compileClasspath
         runtimeClasspath += gameplay ? project.gameplayMod.runtimeClasspath :
             sourceSets.main.output + sourceSets.main.runtimeClasspath
@@ -53,6 +57,8 @@ neoForge {
             gameDirectory = file('runs/api-smoke')
             if (gameplay) {
                 systemProperty 'neoorigins.bench', gameplay
+                systemProperty 'neoorigins.issueChecks', project.hasProperty('issueChecks').toString()
+                systemProperty 'neoorigins.checkMythic', project.hasProperty('mythicChecks').toString()
                 systemProperty 'neoorigins.bench.origin', (ownership == 'origin').toString()
                 systemProperty 'neoorigins.bench.world', project.gameplayWorld
                 systemProperty 'neoorigins.bench.root', project.projectDir.absolutePath
