@@ -171,7 +171,8 @@ public final class ConditionParser {
             EntityCondition.alwaysTrue(),
             ConditionParser::parse,
             list -> player -> {
-                for (EntityCondition c : list) if (!c.test(player)) return false;
+                // JsonHelpers builds an ArrayList once. Avoid a new iterator at every nesting level.
+                for (int i = 0; i < list.size(); i++) if (!list.get(i).test(player)) return false;
                 return true;
             });
     }
@@ -252,7 +253,7 @@ public final class ConditionParser {
     static EntityCondition parseOr(JsonObject json, String ctx) {
         return JsonHelpers.parseArrayOrSingle(json, "conditions", ctx, EntityCondition.alwaysFalse(),
             ConditionParser::parse, list -> player -> {
-                for (var condition : list) if (condition.test(player)) return true;
+                for (int i = 0; i < list.size(); i++) if (list.get(i).test(player)) return true;
                 return false;
             });
     }

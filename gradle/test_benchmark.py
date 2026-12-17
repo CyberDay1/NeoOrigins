@@ -31,6 +31,22 @@ class ReloadScheduleTest(unittest.TestCase):
         self.assertEqual(results["100", "reloadMedianMs"], 2)
         self.assertNotIn(("100-after-5000", "reloadMedianMs"), results)
 
+    def test_tick_tail_splits_landings_and_subtracts_the_matching_window(self):
+        data = capture(False)
+        samples = [dict(hookNs=10_000_000 if i % 10 == 0 else 1_000_000, cpuNs=0,
+                        bytes=80 if i % 10 == 0 else 10, actions=8 if i % 10 == 0 else 0,
+                        conditions=40 if i % 10 == 0 else 0) for i in range(20)]
+        windows = [s["hookNs"] + (1 if s["actions"] else 4) * 1_000_000 for s in samples]
+        data["ticks"].append(dict(players=1, powers=8, samples=samples, preToPostNs=windows, payloadBytes=1))
+        values = metrics(data)
+        for key, expected in (("hookP95Ms", 10), ("landingSamples", 2), ("noLandingSamples", 18),
+                              ("landingP50Ms", 10), ("noLandingP95Ms", 1), ("landingBytesPerTick", 80),
+                              ("noLandingBytesPerTick", 10), ("outsideHookP95Ms", 4)):
+            self.assertEqual(values["1p-8powers", key], expected)
+        windows[0] = 1
+        with self.assertRaisesRegex(ValueError, "hook exceeds server window"):
+            metrics(data)
+
     def test_each_visit_discards_its_own_warmup(self):
         results = metrics(capture(True))
         self.assertEqual(results["100", "reloadMedianMs"], 2)
@@ -84,6 +100,10 @@ class ReloadScheduleTest(unittest.TestCase):
                               if r["scenario"] == "100" and r["metric"] == "reloadMedianMs"],
                              [("01", 100), ("02", -10)])
             self.assertNotIn("reloadAllocatedMiB", {r["metric"] for r in rows})
+            with (path / "tick-pairs.csv").open(encoding="utf8") as stream:
+                ticks = list(csv.DictReader(stream))
+            self.assertEqual([r["pair"] for r in ticks if r["metric"] == "landingP95Ms"], ["01", "02"])
+            self.assertTrue(all(r["scenario"].endswith("powers") for r in ticks))
 
             for mode in ("candidate", "baseline"):
                 f = path / f"{mode}-02.json"

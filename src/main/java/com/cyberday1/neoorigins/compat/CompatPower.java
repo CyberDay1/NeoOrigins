@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.api.power.PowerConfiguration;
+import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.api.power.PowerType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -24,6 +25,16 @@ import java.util.function.Predicate;
 public class CompatPower extends PowerType<CompatPower.Config> {
 
     public static final CompatPower INSTANCE = new CompatPower();
+
+    /**
+     * A legacy action with no tags has no work for movement queries or the sync
+     * gate. Only the loader's own instance is known to behave this way. Addons
+     * can override capabilities, supply a mutable set or observe a holder gate.
+     */
+    public static boolean canSkipCapabilityCheck(PowerHolder<?> holder) {
+        return holder.type() == INSTANCE && holder.condition() == null
+            && holder.config() instanceof Config config && config.capabilities() == null;
+    }
 
     public record Config(
         Consumer<ServerPlayer> onGranted,

@@ -3,6 +3,7 @@ package com.cyberday1.neoorigins.network;
 import com.cyberday1.neoorigins.api.NeoOriginsAPI;
 import com.cyberday1.neoorigins.api.power.CodePowerOptions;
 import com.cyberday1.neoorigins.api.power.PowerDisplay;
+import com.cyberday1.neoorigins.compat.CompatPower;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
@@ -104,6 +105,45 @@ class GatedClientTagResyncTest {
         CLIMB_OPEN.set(true);
         WEB_OPEN.set(true);
         HOLD_OPEN.set(true);
+    }
+
+    @Test
+    void legacyActionsStayInTheRosterAndAddonTagsRemainLive() {
+        var action = ResourceLocation.fromNamespaceAndPath("testmod", "legacy_action");
+        var addon = ResourceLocation.fromNamespaceAndPath("testmod", "addon_tags");
+        var config = CompatPower.Config.builder().onTick(p -> {}).build();
+        var display = PowerDisplay.of(Component.literal("Action"), Component.literal("test"));
+        var enabled = new AtomicBoolean(false);
+        var override = new CompatPower() {
+            @Override public java.util.Set<String> capabilities(ServerPlayer player, Config config) {
+                return enabled.get() ? java.util.Set.of("wall_climb") : java.util.Set.of();
+            }
+        };
+        NeoOriginsAPI.registerPower(action, CompatPower.INSTANCE, config, display);
+        try {
+            NeoOriginsAPI.registerPower(addon, override, config, display);
+            try {
+                ServerPlayer player = join();
+                NeoOriginsAPI.grantPower(player, action, SOURCE);
+                NeoOriginsAPI.grantPower(player, addon, SOURCE);
+                var initial = ActivePowerSyncCapture.syncs(player).getLast();
+                assertEquals(Boolean.TRUE, initial.powers().get(action));
+                assertEquals(Boolean.TRUE, initial.powers().get(addon));
+                assertFalse(initial.capabilities().contains("wall_climb"));
+
+                enabled.set(true);
+                NeoOriginsNetwork.resyncIfPhaseGateFlipped(player);
+                assertTrue(lastCaps(player).contains("wall_climb"));
+                assertEquals(Boolean.TRUE, ActivePowerSyncCapture.syncs(player).getLast().powers().get(action));
+                enabled.set(false);
+                NeoOriginsNetwork.resyncIfPhaseGateFlipped(player);
+                assertFalse(lastCaps(player).contains("wall_climb"));
+            } finally {
+                PowerDataManager.INSTANCE.unregisterCodePower(addon);
+            }
+        } finally {
+            PowerDataManager.INSTANCE.unregisterCodePower(action);
+        }
     }
 
     @Test

@@ -52,7 +52,9 @@ public final class BlockPlacementGuard {
     }
 
     public static void restoreHolder(ServerPlayer prior) {
-        if (prior == null) HOLDER.remove(); else HOLDER.set(prior);
+        // The next dispatch immediately reads this slot again. Reuse the entry
+        // with a null value on outermost exit so it retains no player.
+        HOLDER.set(prior);
     }
 
     /** Runs {@code body}, an action about to run on another player, with {@code actor}'s holder recorded. */
