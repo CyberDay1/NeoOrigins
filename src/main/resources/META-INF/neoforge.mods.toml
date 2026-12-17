@@ -98,3 +98,7 @@ license = "${mod_license}"
 
 [[mixins]]
     config = "neoorigins-compat.mixins.json"
+
+[[mixins]]
+    config = "neoorigins-jade.mixins.json"
+    requiredMods = ["jade"]

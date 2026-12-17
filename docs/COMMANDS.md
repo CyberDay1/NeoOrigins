@@ -89,7 +89,7 @@ Use `eval condition` to test a condition against your player.
 | `diagnose` | Show final registration counts for the last completed reload and the server log location. |
 | `diagnose <power>` | Show the status of one power ID and its source packs in priority order, lowest first. |
 
-Use `/neoorigins diagnose origins_classes_ex:kill_count_two` to check a counter override. See [reading the reload report](COMPATIBILITY.md#reading-the-reload-report) for examples.
+Use `/neoorigins diagnose origins_classes_ex:kill_count_two` to check the [Classes Ex counter](COMPATIBILITY.md#classes-ex-gladiator-counter) and any higher-priority override. See [reading the reload report](COMPATIBILITY.md#reading-the-reload-report) for examples.
 
 Run **`/reload`** after editing a datapack. The command
 `/neoorigins reload` only prints a reminder to use it.

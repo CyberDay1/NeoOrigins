@@ -24,6 +24,11 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(value = Dist.CLIENT, modid = NeoOrigins.MOD_ID)
 public class NeoOriginsClientEvents {
 
+    @SubscribeEvent
+    public static void onEntityLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide()) ClientMobOriginCache.remove(event.getEntity().getId());
+    }
+
     private static boolean wasJumping = false;
     private static boolean wasUseDown = false;
     private static boolean wasAttackDown = false;
@@ -216,6 +221,7 @@ public class NeoOriginsClientEvents {
         // Drop the per-player Figura-facing state so a prior server's players
         // can't leak into the next session.
         com.cyberday1.neoorigins.client.ClientPlayerPowers.clear();
+        ClientMobOriginCache.clear();
         // Movement can run in the next world before its first powers packet.
         ClientActivePowers.clear();
         // Drop named-hotkey assignments so a stale map can't fire the previous

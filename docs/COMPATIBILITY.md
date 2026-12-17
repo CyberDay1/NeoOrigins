@@ -36,14 +36,14 @@ Use the [scanner](JAVA_API.md#scan-addon-ranges) on your installed versions. The
 | Addon and file version | Advice | What to verify |
 |---|---|---|
 | Origins Backgrounds 1.0.2 | Review | Check the virtual Apoli fishing table and the Retainer's sword. |
-| Origins Classes Ex 1.0.1 | Review | The [Gladiator counter fix](#classes-ex-gladiator-counter) must win pack priority. |
+| Origins Classes Ex 1.0.1 | Review | 3.0.1 recognizes the [Gladiator counter](#classes-ex-gladiator-counter) and repairs the missing comma in memory. |
 | Origins Fantasy 1.1.2 | Can move | Check conditional bonuses and any optional integrations. |
 | Origins Furries 1.0.0 | Can move | Check layer entries and item conditions. |
 | Origins More Backgrounds 1.0.2 | Review | Check the virtual Apoli butcher table. |
 | Mythic Origins 1.1.3 | Keep in `mods/` | The jar contains Java flight logic. Importing data alone loses that behavior. |
 | Mermod 3.3.2 | Keep in `mods/` | Test [tail styles](#mermod-tail-styles) with a compatible client and server. |
 
-We tested these jars in `mods/` on 1.21.1, then moved copies of the five data-only addons into `config/originpacks/`. Moving Classes Ex changed pack priority. Loading the counter fix last restored the Gladiator counter. After restart and reload, the power IDs, types, origin power lists and layers matched the original setup.
+We tested these jars in `mods/` on 1.21.1 and checked copies of the five data-only addons in `config/originpacks/`. Pack priority can change when a jar moves. With 3.0.1, the original Classes Ex counter worked at startup and after `/reload` without a corrective pack, both as a 1.21.1 mod and as imported data on 26.x.
 
 On 26.x we tested the five data-only addons and Mythic Origins through the importer. A data import cannot verify Java behavior on a different Minecraft version. Follow the [move and rollback steps](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) on a test copy.
 
@@ -59,10 +59,11 @@ Open `logs/neoorigins-compat.log` on the server. The original `PASS`, `SKIP`, `F
 | `REQUIRED MODS ABSENT` | The `required_mods` gate excluded the power. Install the integration only if you want that feature. |
 | `UNLOADED` | Check the type, configuration and any required provider. For `mermod:tail_style`, check that Mermod is installed. |
 | `MISSING` | A loaded origin references an unavailable power. Mod-gated references are counted separately. |
+| `REPAIRED` | The reader recognized the published Classes Ex counter and fixed it in memory. The line identifies the source pack. |
 | `SHADOWED` or `LEGACY PATH` | A preferred folder won or a singular file filled a gap. Check pack order with the command below. |
 | `HIDDEN` | The origin fell below the configured minimum fraction of working powers. |
 
-Try `/neoorigins diagnose origins_classes_ex:kill_count_two`. Within each file path, the last pack listed has the highest priority. The corrective datapack should appear after Classes Ex. A generated child can lack a direct file. Look up its parent for the source pack. Check the server log for action, recipe and loot warnings too. Power registration alone cannot verify those behaviors.
+Try `/neoorigins diagnose origins_classes_ex:kill_count_two`. Within each file path, the last pack listed has the highest priority. If you use a custom override, check that it appears after Classes Ex. A generated child can lack a direct file. Look up its parent for the source pack. Check the server log for action, recipe and loot warnings too. Power registration alone cannot verify those behaviors.
 
 ## Legacy Origins packs
 
@@ -161,7 +162,9 @@ tail after `run` is excluded, so the selectors ahead of it are still repaired.
 
 Keep the Minecraft-compatible Mermod jar and its dependencies in `mods/` on the server and clients. The original `mermod:fabulous_fins` power uses `mermod:tail_style`. NeoOrigins sends the style to the holder and observers through the existing capability sync. Mermod handles its own visibility rules, model and animation. An equipped necklace or another style already supplied by Mermod takes priority.
 
-The bridge understands `texture`, `model`, `tailColor`, `hasBra`, `braColor`, `hasGradient`, `gradientColor`, `hasGlint` and `permanent`. Unless `permanent` is true, Mermod normally shows the tail in water. The 1.21.1 integration was tested against Mermod 3.3.2. On 26.x use a compatible build exposing the same client hooks. A data-only import cannot render a tail.
+The bridge understands `texture`, `model`, `tailColor`, `hasBra`, `braColor`, `hasGradient`, `gradientColor`, `hasGlint` and `permanent`. Unless `permanent` is true, Mermod normally shows the tail in water. Colors use RGB integers. NeoOrigins adds full opacity when passing them to Mermod so the tail, gradient and bra remain visible.
+
+We verified Mermod 3.3.2 in a 1.21.1 client. The tail appeared underwater, disappeared on power removal and returned after granting the power again. On 26.x the bridge requires a matching Mermod build with the same hooks. Rendering on those versions remains unverified. A data-only import cannot supply the renderer.
 
 Run `/neoorigins diagnose mermod:fabulous_fins` and check both the holder and a second player’s view. Try water, dry land, a necklace, invisibility and removing the power.
 
@@ -278,7 +281,11 @@ It merges into the built-in origin list: see
 
 ## Classes Ex Gladiator counter
 
-The 1.21.1 NeoOrigins edition of Classes Ex 1.0.1 has a missing comma in `kill_count_two.json`. This also happens on 2.2.48. Check for an updated addon first. If the log names that file, a small world datapack can override it without editing the jar.
+Classes Ex 1.0.1 for NeoOrigins 1.21.1 shipped a missing comma in `kill_count_two.json`. In 3.0.1 the reader recognizes that specific file and contents, inserts the comma in memory and reports `[REPAIRED]` in `logs/neoorigins-compat.log`. The source jar stays untouched. Normal pack priority applies and all other malformed definitions still produce errors.
+
+Check `/neoorigins diagnose origins_classes_ex:kill_count_two` and confirm the Gladiator counter advances after a kill. If you already use a custom override, it keeps working. A higher-priority override hides any replacement shipped by a future addon update.
+
+**For earlier versions such as 2.2.48**, use a corrected addon or the override below.
 
 Create a [world datapack for your version](guides/upgrade.md#world-datapack-metadata). Add this single file at `data/origins_classes_ex/origins/powers/kill_count_two.json`.
 
@@ -617,7 +624,7 @@ Minecraft version.
 
 | Mod | Mod id | What it adds |
 |---|---|---|
-| **Jade** | `jade` | Meant to show the mob origin (from the Mob Origin System) of a looked-at living entity. Player origins are not shown. See the caveat below: the line does not currently appear. |
+| **Jade** | `jade` | Shows the server-synced [mob origin](#jade-mob-origins) when looking at a non-player living entity. |
 | **The One Probe** | `theoneprobe` | Shows the mob origin (from the Mob Origin System) of a looked-at living entity in the probe overlay. Player origins are not shown. |
 | **AppleSkin** | `appleskin` | Makes the food tooltip and the held-food HUD preview show what a `modify_food_nutrition` power will actually give, rather than the item's vanilla value. |
 
@@ -635,6 +642,16 @@ sync. Nothing here classloads when AppleSkin is absent.
 
 ---
 
+### Jade mob origins
+
+With Jade enabled, look at a mob with an assigned origin. The tooltip shows `Origin: namespace:id`, including for mobs you first see after they spawned. Players and unassigned mobs have no origin line. The [mob commands](COMMANDS.md) update nearby observers when an operator applies or clears an origin. Leaving tracking range or disconnecting clears the cached origin. The One Probe reads the server attachment directly.
+
+Use a Jade build for your Minecraft version in `mods/`. On 26.1.x and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
+
+On Minecraft 26.4 we tested Jade 26.4.1. The 26.3.5 jar references an obsolete permission field and can stop a 26.4 server from starting.
+
+---
+
 ## Caveats and known gaps
 
 - **Pehkui's scale and origin scale are separate.** With Pehkui installed,
@@ -645,10 +662,6 @@ sync. Nothing here classloads when AppleSkin is absent.
   `minecraft:scale` on top of the origin's, so it is lost on relog.
 - **GeckoLib covers morph animations only.** Custom projectiles still render
   as items; NeoOrigins ships no GeckoLib projectile renderer.
-- **The Jade origin line does not currently appear.** The Jade provider runs
-  on the client and reads the mob origin from the entity's own data, but that
-  data is only kept on the server (clients receive mob origins through a
-  separate cache). The One Probe reads it on the server and is unaffected.
 - **Dragon Survival binds reflectively.** DS exposes no public addon API, so
   the bridge resolves its internal classes and methods by name at runtime. If a
   future DS release renames them, `become_dragon` logs one warning and stops

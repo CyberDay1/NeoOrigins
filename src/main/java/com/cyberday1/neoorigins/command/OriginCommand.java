@@ -599,6 +599,7 @@ public class OriginCommand {
             Identifier old = data.getOriginId().orElse(null);
             data.setOriginId(originId);
             MobOriginService.applyMobOriginPowers(mob, old, originId);
+            NeoOriginsNetwork.syncMobOriginToTrackers(mob, data.getOriginId());
             count++;
         }
         final int n = count;
@@ -615,6 +616,7 @@ public class OriginCommand {
             if (!data.hasOrigin()) continue;
             MobOriginService.applyMobOriginPowers(mob, data.getOriginId().orElse(null), null);
             data.clear();
+            NeoOriginsNetwork.syncMobOriginToTrackers(mob, data.getOriginId());
             count++;
         }
         final int n = count;

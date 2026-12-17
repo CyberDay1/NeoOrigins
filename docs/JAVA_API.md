@@ -108,7 +108,7 @@ The scanner looks for [supported data paths](PACK_FORMAT.md#directory-layout), c
 
 | Output | What to check |
 |---|---|
-| `CHECK DATA` | A power file is malformed, exceeds the inspection limits of 1 MiB per file or 32 MiB per archive, or uses a [virtual loot reference](COMPATIBILITY.md#replacing-loot-tables) that needs a matching power. |
+| `CHECK DATA` | The scanner calls out the [Classes Ex counter](COMPATIBILITY.md#classes-ex-gladiator-counter) that 3.0.1 can repair in memory. Otherwise a power file is malformed, exceeds the inspection limits of 1 MiB per file or 32 MiB per archive, or uses a [virtual loot reference](COMPATIBILITY.md#replacing-loot-tables) that needs a matching power. |
 | `CHECK PROVIDERS` | Confirm which mod registers the listed custom power types. |
 | `TAIL STYLE` | Keep compatible Mermod code in `mods/` and verify the [client renderer](COMPATIBILITY.md#mermod-tail-styles). |
 | `REQUIRED MODS` | These are declared gates. The scanner cannot determine whether a mod is active. |
