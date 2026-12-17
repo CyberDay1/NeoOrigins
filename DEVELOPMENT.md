@@ -97,6 +97,33 @@ Classic variants retain their reserved keys. All reads use fresh resources
 on each reload. Run `./gradlew test --tests '*OriginFileReaderTest'` for these
 cases.
 
+### Reading small-pack results
+
+Use `--repeat-small --pairs 4` to check whether a slowdown follows a build
+or a particular launch. Keep other builds and servers idle during the run.
+The driver alternates run order. In `reload-pairs.csv`, match each baseline
+with its candidate before reading the aggregate in `comparison.csv`. The
+summary flags mixed directions. A single slow launch can dominate two pairs.
+
+- `reloadFirstMs` measures iteration zero when the server switches to that
+  ZIP. The first `100` visit starts after the server has started and the
+  packs have been generated. It excludes server startup and world creation.
+- `reloadMedianMs` keeps the original median of iterations one through three.
+  Each pair compares two such medians. The aggregate reports the median
+  across launches for each build.
+- `reloadAllocatedMiB` counts Java allocations across JVM threads during
+  the reload. `reloadGcMs` sums collector time reported by the JVM. The
+  explicit GC after validation is outside both measurements.
+- `reloadProcessCpuMs` covers the whole process, including worker and compiler
+  threads. `reloadServerCpuMs` covers the server thread alone. CPU time can
+  exceed elapsed time across cores. These are whole-reload figures covering
+  vanilla, NeoForge and other mods. Profile the specific listener before
+  attributing a change to it.
+
+The counter rows use the same three iterations as `reloadMedianMs`. The
+raw JSON retains each observation, including the first. Missing or unsupported
+counters are omitted from comparisons. Older captures remain readable.
+
 ### Investigating power reloads
 
 Use `reloadMedianMs` for the wait a server experiences. For a change to the
@@ -112,9 +139,11 @@ worker allocations does not imply the same reduction in heap size or reload time
   including on a single-thread executor. Both halves finish before `powers`
   fallback. Each listener receives a separate mutable JSON tree.
   Serial calls, retries and later reloads read the files again.
-- For an ordinary vanilla ZIP, the legacy folder wrapper records which top-level
-  data folders exist on the open ZIP handle. Each spelling is checked separately,
-  so a missing `recipe` folder still allows `recipes`. Entries need no explicit
+- For an ordinary vanilla ZIP, the legacy folder wrapper records top-level
+  data folders and their immediate children under `tags/` and `origins/` on
+  the open ZIP handle. This avoids scanning an entire archive for each missing
+  tag registry. Each spelling is checked separately, so a missing `tags/item`
+  folder still allows `tags/items`. Entries need no explicit
   directory records. The wrapper delegates all matching listings and file reads.
   Directory packs, composite packs and custom pack implementations keep their
   normal listing behavior. Test with `./gradlew test --tests '*ZipPackDirectoriesTest'`.
