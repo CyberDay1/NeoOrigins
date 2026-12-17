@@ -10,7 +10,7 @@ Install a folder, ZIP or data-bearing JAR under `config/originpacks/`. NeoOrigin
 
 ---
 
-For a 3.0.1 upgrade, start with [where each file belongs](guides/upgrade.md#put-each-file-in-one-place). An imported pack can keep its supported paths and IDs. Use the layout below for new content.
+For a 3.0.1 upgrade, start with [where each file belongs](guides/upgrade.md#put-each-file-in-one-place). For a JAR, [check whether it needs the mod loader](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) before moving it. An imported pack can keep its supported paths and IDs. Use the layout below for new content.
 
 ## Directory Layout
 

@@ -74,19 +74,31 @@ addon depends on NeoOrigins. For an optional integration, check
 
 ### Scan addon ranges
 
-Run this read-only check from a source checkout. Set `addonPath` to a single jar or the instance's `mods` directory. Quote the whole property if the path contains spaces.
+Run this read-only check from a NeoOrigins source checkout. Point `addonPath` at the full `mods` directory so the scanner can check whether another mod requires an addon's ID. It reads jars directly in that folder. A single jar also works, with no information about its neighbors. Quote the entire property when the path contains spaces.
 
 ```sh
 ./gradlew checkAddonRanges "-PaddonPath=/path/to/instance/mods" -PaddonTarget=3.0.1
 ```
 
-On Windows use `.\gradlew.bat`. Run with `-PaddonTarget=2.2.48` to compare. The task reads top-level `META-INF/neoforge.mods.toml` declarations and uses Maven version ranges. It never adds the inspected jars to the classpath or edits them.
+On Windows use `.\gradlew.bat`. Run with `-PaddonTarget=2.2.48` to compare. The scanner reads archive entries and top-level `META-INF/neoforge.mods.toml` metadata without loading, editing or moving the inspected jars.
+
+**Range results** use Maven version ranges and apply when NeoForge loads the jar from `mods/`.
 
 - `ALLOWS` means this NeoOrigins range accepts the proposed version. Check the printed Minecraft range, side, loader and remaining dependencies separately.
 - `BLOCKS` means a required or present optional dependency rejects the version, or an incompatible range matches it. A restriction can apply only to a particular side.
 - `WARNS` is a matching discouraged range. `REVIEW` means metadata needs inspection. Blockers and review items fail the task after all jars are scanned.
 
-A jar with no NeoOrigins declaration gets no row. Nested jars, other loaders, local overrides, API behavior and mixins are outside this check. The [temporary test procedure](guides/upgrade.md#try-a-single-blocked-addon-on-a-copy) covers a restrictive upper bound. Avoid publishing a range based on the scanner alone.
+**Placement advice** applies to the whole jar. A jar with recognized Origins data can receive advice even without a NeoOrigins range. Unrelated jars are omitted. A placement review is advisory and does not change the range check's exit status. A `BLOCKS` result still fails the task when the same jar is a move candidate.
+
+```text
+BLOCKS old-pack.jar old_pack BOTH required [2.0.0,3.0.0) (Minecraft [1.21.1])
+CAN MOVE to config/originpacks/ | old-pack.jar | recognized pack data, no loader code detected
+KEEP in mods/ | flight.jar | requires loader support for example/Flight.class
+```
+
+The scanner looks for [supported data paths](PACK_FORMAT.md#directory-layout), compiled classes, embedded jars, native libraries and loader hooks. It also checks required dependencies across the scanned NeoForge descriptors. It does not inspect nested jar contents, parse power JSON, resolve every loader's dependencies or apply local overrides. A successful scan cannot establish runtime compatibility.
+
+Follow the [placement checklist](guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder) before moving anything. For a restrictive upper bound on a code addon, see the [temporary test procedure](guides/upgrade.md#try-a-single-blocked-addon-on-a-copy).
 
 ### Moving a 2.x addon to 3.0
 

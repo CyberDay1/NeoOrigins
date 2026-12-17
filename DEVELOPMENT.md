@@ -27,7 +27,9 @@ For [Mythic Origins](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix)
 
 ### Check an addon compiled against 2.2.48
 
-Start with the [read-only dependency scan](docs/JAVA_API.md#scan-addon-ranges) on the actual addon jars. The task works without starting the game. Run the server checks below to exercise compiled API calls.
+Start with the [read-only range and placement scan](docs/JAVA_API.md#scan-addon-ranges) on the full test instance's `mods/` directory. It can detect when one mod requires another jar's mod ID. `AddonRangeCheckTest` covers data-only layouts, loader hooks, conflicts and multiple mod IDs. The scanner lives in the test source set and runs without starting Minecraft.
+
+For a move candidate, compare its original installation with a second copy that loads it from `config/originpacks/`. Keep pack priority consistent and verify the same effects after reload and restart. Run the server checks below to exercise compiled API calls.
 
 Run `./gradlew check` for the automated checks. After the baseline run above, keep its compiled classes and run the regular addon fixture against the current mod on the same Minecraft line.
 
