@@ -16,6 +16,8 @@
 
 ### Pack authors
 
+- **Power editors.** The player and mob web editors now let you [switch between Form, Blocks and JSON](docs/guides/editors.md). New logical blocks include two condition slots. Both editors keep external power grants on export. In-game creators keep malformed power configurations open for correction.
+
 - **Apoli drops.** [Loot replacement powers](docs/COMPATIBILITY.md#replacing-loot-tables) can roll the original table through `apoli:replaced_loot_table`. The importer accepts the old `name` and modern `value` spellings.
 - **Insomnia.** [Modifier arrays and live resources](docs/COMPATIBILITY.md#modifying-insomnia) adjust phantom spawn checks without changing the player's stored rest time.
 

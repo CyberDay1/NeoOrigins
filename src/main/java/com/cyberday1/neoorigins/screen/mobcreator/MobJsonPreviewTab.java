@@ -63,7 +63,8 @@ public final class MobJsonPreviewTab implements MobCreatorTab {
                 String path = p.powerId != null ? p.powerId.getPath() : "(unsaved)";
                 section("data/" + OriginDraft.CUSTOM_NAMESPACE
                     + "/origins/powers/" + path + ".json");
-                emit(MobCustomPackSerializer.powerJson(p));
+                if (p.bodyOrNull() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
+                else emit(MobCustomPackSerializer.powerJson(p));
             }
         } catch (RuntimeException e) {
             section("(preview unavailable — check the Identity tab)");

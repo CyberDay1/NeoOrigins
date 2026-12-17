@@ -51,6 +51,9 @@ public final class MobCreatorValidator {
             if (p.typeId == null || p.typeId.isBlank()) {
                 errors.add("a power has no type set");
             }
+            if (p.bodyOrNull() == null) {
+                errors.add("Power " + p.powerId + " needs a JSON object. Fix it in Powers before saving.");
+            }
         }
 
         boolean hasTarget = (draft.targetEntityType != null && !draft.targetEntityType.isBlank())
