@@ -47,6 +47,8 @@ class BlockConditionGapTest {
         bodies.put("light_level", "{\"comparison\": \">=\", \"compare_to\": 8}");
         bodies.put("exposed_to_sky", "{}");
         bodies.put("movement_blocking", "{}");
+        bodies.put("replaceable", "{}");
+        bodies.put("replacable", "{}");
         bodies.put("active_beacon", "{}");
         bodies.put("bonemealable", "{}");
         bodies.put("and", "{\"conditions\": [{\"type\": \"origins:movement_blocking\"}]}");
