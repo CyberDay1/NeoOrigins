@@ -603,16 +603,43 @@ Numeric comparison against a block's destroy hardness. **Context-dependent:** in
 
 ## `neoorigins:raycast`
 
-True when a ray from the entity's eyes along its look direction hits a block within `distance`, and that block matches `block_condition` if one is given. It traces exactly as the [`raycast` action](../actions/targeted.md#neooriginsraycast) does, with the same trace fields and defaults, so an ability can check its target before it fires. Use it as an `active_ability` `condition` and a miss costs nothing: no hunger, no resource, no cooldown.
+By default, this checks the first block in view against an optional `block_condition`. A miss fails the condition, so an `active_ability` gated by it can skip the cost and cooldown.
 
-Only block hits are read. A condition with `"block": false`, `"entity": true` or a `bientity_condition` (Apoli's entity half) never matches, and is reported in the `[CompatB] Compatibility summary`. So does a `block_condition` this version cannot read.
+To test a living target, set **both** `"entity": true` and `"block": false`. The nearest living target must pass the optional `bientity_condition`. The player casting the ray and spectators are excluded. A closer mob blocks the ray even if it fails the filter. Blocks and fluids still obstruct the ray according to `shape_type` and `fluid_handling`. The default block check does no entity search.
+
+A lone `"entity": true`, a lone `"block": false`, a filter for the wrong mode or an unsupported target filter fails the check. The [raycast action](../actions/targeted.md#neooriginsraycast) retains its own hit and trail settings.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `block` | boolean | no | `true` | Set to `false` for an entity check |
+| `entity` | boolean | no | `false` | Enable together with `"block": false` |
+| `bientity_condition` | condition | no | any living target | Tests the caster and the nearest target in entity mode |
 | `distance` | double | no | `10.0` | How far to trace, in blocks |
 | `shape_type` | enum | no | `visual` | Block shape for the trace: `visual`, `outline` or `collider`. `visual` and `collider` pass through crops, saplings, short grass and flowers, and `visual` also through glass, glass panes and iron bars; use `outline` to hit them |
 | `fluid_handling` | enum | no | `none` | How fluids are treated: `none` / `source_only` / `any` |
 | `block_condition` | [block condition](block.md) | no | any block | Condition on the block the ray hits. Nothing hit within `distance` always fails |
+
+**Check for a marked zombie**
+
+Here `in_set` checks the hit entity's UUID in the caster's `marked` set, including membership expiry. A target can also be checked with `in_set` directly under `bientity_condition`.
+
+```json
+{
+  "type": "neoorigins:raycast",
+  "block": false,
+  "entity": true,
+  "bientity_condition": {
+    "type": "neoorigins:target_condition",
+    "condition": {
+      "type": "neoorigins:and",
+      "conditions": [
+        { "type": "neoorigins:in_set", "set": "marked" },
+        { "type": "neoorigins:entity_type", "entity_type": "minecraft:zombie" }
+      ]
+    }
+  }
+}
+```
 
 **Example: bonemeal only something that can grow, and charge only then**
 ```json

@@ -237,22 +237,31 @@ public final class BuiltinConditions {
         // raycast action traces it (same fields, same defaults), so an ability can
         // test its target before it fires. Gating active_ability's condition on
         // this is what keeps a raycast grow from charging for a miss (issue #148).
-        // Blocks only: Apoli's entity half of this condition is not read.
+        // Entity-only mode is explicit. In particular a bare block:false or
+        // bientity_condition must not silently turn into an unfiltered hit.
         define("raycast",
             (json, ctx) -> {
-                // An imported Apoli condition aimed at an entity would otherwise
-                // read as "any block in view" and pass almost everywhere: fail
-                // closed and say so instead.
                 boolean blockOff = json.has("block") && json.get("block").isJsonPrimitive()
                     && !json.get("block").getAsBoolean();
                 boolean entityOn = json.has("entity") && json.get("entity").isJsonPrimitive()
                     && json.get("entity").getAsBoolean();
-                if (blockOff || entityOn || json.has("bientity_condition")) {
+                boolean entities = blockOff && entityOn;
+                if (entities ? json.has("block_condition")
+                        : blockOff || entityOn || json.has("bientity_condition")) {
                     com.cyberday1.neoorigins.compat.CompatWarningCollector.recordUnsupportedCondition(
-                        "raycast", ctx, "entity raycasts are not supported; only block hits are read — never matches");
+                        "raycast", ctx, "use entity:true and block:false together for entity conditions");
+                    return p -> false;
+                }
+                var filter = entities && json.has("bientity_condition") && json.get("bientity_condition").isJsonObject()
+                    ? TargetConditionParser.parseRaycastFilter(json.getAsJsonObject("bientity_condition"), ctx)
+                    : null;
+                if (json.has("bientity_condition") && filter == null) {
+                    com.cyberday1.neoorigins.compat.CompatWarningCollector.recordUnsupportedCondition(
+                        "raycast", ctx, "unreadable bientity_condition — never matches");
                     return p -> false;
                 }
                 final double distance = json.has("distance") ? json.get("distance").getAsDouble() : 10.0;
+                if (entities && (!(distance > 0) || !Double.isFinite(distance))) return p -> false;
                 final String shapeType = json.has("shape_type")
                     ? json.get("shape_type").getAsString().toLowerCase() : "visual";
                 final String fluidHandling = json.has("fluid_handling")
@@ -283,11 +292,29 @@ public final class BuiltinConditions {
                     var to = from.add(p.getLookAngle().scale(distance));
                     var hit = p.level().clip(new net.minecraft.world.level.ClipContext(
                         from, to, blockShape, fluidMode, p));
+                    if (entities) {
+                        // A wall or a nearer non-matching mob occludes the requested target.
+                        // Trace first, then run the predicate once, outside the world query.
+                        var end = hit.getLocation();
+                        var bounds = p.getBoundingBox().expandTowards(end.subtract(from)).inflate(1.0);
+                        var found = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                            p, from, end, bounds,
+                            e -> e != p && e instanceof net.minecraft.world.entity.LivingEntity
+                                && e.isAlive() && !e.isSpectator(),
+                            from.distanceToSqr(end));
+                        return found != null && (filter == null || filter.test(p, found.getEntity()));
+                    }
                     if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return false;
                     return blockCond == null || blockCond.test(p.level(), hit.getBlockPos());
                 };
             },
             List.of(
+                new FieldSpec("block", FormFieldSpec.Kind.BOOLEAN, false).def(true)
+                    .doc("Set false together with entity true to check living targets instead of blocks."),
+                new FieldSpec("entity", FormFieldSpec.Kind.BOOLEAN, false).def(false)
+                    .doc("With block false, test the nearest visible living target."),
+                new FieldSpec("bientity_condition", FormFieldSpec.Kind.REF, false).ref("condition.schema.json")
+                    .doc("Optional test on the player and the traced entity. Unsupported filters never match."),
                 new FieldSpec("distance", FormFieldSpec.Kind.NUMBER, false).def(10.0)
                     .doc("How far to trace, in blocks (default 10, as on the raycast action)."),
                 new FieldSpec("shape_type", FormFieldSpec.Kind.ENUM, false).def("visual")

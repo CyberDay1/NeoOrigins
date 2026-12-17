@@ -2535,6 +2535,20 @@
             "apugli:raycast"
           ]
         },
+        "block": {
+          "description": "Set false together with entity true to check living targets instead of blocks.",
+          "type": "boolean",
+          "default": true
+        },
+        "entity": {
+          "description": "With block false, test the nearest visible living target.",
+          "type": "boolean",
+          "default": false
+        },
+        "bientity_condition": {
+          "description": "Optional test on the player and the traced entity. Unsupported filters never match.",
+          "$ref": "condition.schema.json"
+        },
         "distance": {
           "description": "How far to trace, in blocks (default 10, as on the raycast action).",
           "type": "number",

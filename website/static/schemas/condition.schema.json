@@ -1,0 +1,3959 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neoorigins.example/schema/condition.schema.json",
+  "title": "NeoOrigins Condition",
+  "description": "A condition (predicate) used in power fields like `condition` and `entity_action.condition`. The `type` field discriminates.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+    }
+  },
+  "oneOf": [
+    {
+      "$comment": "neoorigins:actor_condition",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:actor_condition",
+            "apace:actor_condition",
+            "origins:actor_condition",
+            "apoli:actor_condition",
+            "apugli:actor_condition"
+          ]
+        },
+        "condition": {
+          "description": "Inner condition evaluated on the actor (the player).",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ]
+    },
+    {
+      "$comment": "neoorigins:advancement",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:advancement",
+            "apace:advancement",
+            "origins:advancement",
+            "apoli:advancement",
+            "apugli:advancement"
+          ]
+        },
+        "advancement": {
+          "description": "Advancement id the player must have completed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "advancement"
+      ]
+    },
+    {
+      "$comment": "neoorigins:air",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:air",
+            "apace:air",
+            "origins:air",
+            "apoli:air",
+            "apugli:air"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Air-supply threshold 0..300 (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:always_active",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:always_active",
+            "apace:always_active",
+            "origins:always_active",
+            "apoli:always_active",
+            "apugli:always_active"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:amount",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:amount",
+            "apace:amount",
+            "origins:amount",
+            "apoli:amount",
+            "apugli:amount"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Threshold (standalone: compared against health; default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:and",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:and",
+            "neoorigins:all_of",
+            "apace:and",
+            "apace:all_of",
+            "origins:and",
+            "origins:all_of",
+            "apoli:and",
+            "apoli:all_of",
+            "apugli:and",
+            "apugli:all_of"
+          ]
+        },
+        "conditions": {
+          "description": "List of sub-conditions; all must pass (absent/empty → true).",
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:armor_value",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:armor_value",
+            "apace:armor_value",
+            "origins:armor_value",
+            "apoli:armor_value",
+            "apugli:armor_value"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Armor-value threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:biome",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:biome",
+            "apace:biome",
+            "origins:biome",
+            "apoli:biome",
+            "apugli:biome"
+          ]
+        },
+        "biome": {
+          "description": "Exact biome id at the player's position (shape 1; highest precedence).",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Biome tag the player's biome must be in (shape 2).",
+          "type": "string"
+        },
+        "biome_tag": {
+          "description": "Synonym for `tag` used by several built-in JSONs (shape 2).",
+          "type": "string"
+        },
+        "condition": {
+          "description": "Nested biome sub-condition (shape 3). Its own small grammar, separate from the entity conditions: `in_tag` (biome tag), `temperature` (comparison/compare_to on base temperature), `precipitation` (none/rain/snow at the player's block), `high_humidity` (downfall above 0.85), `biome` (nested exact-id or tag form), `constant`, and the `and`/`all_of`, `or`/`any_of`, `not` combinators. Each honours `inverted`. Anything else fails closed. Absent all of biome/tag/biome_tag/condition → always true.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:block",
+            "apace:block",
+            "origins:block",
+            "apoli:block",
+            "apugli:block"
+          ]
+        },
+        "block_condition": {
+          "description": "Optional nested block condition wrapper; otherwise the fields are read off the root.",
+          "$ref": "block_condition.schema.json"
+        },
+        "block": {
+          "description": "Block id the block at the player's position must match (also accepts `id`).",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Block tag the block at the player's position must be in (absent block+tag → always true).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:block_collision",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:block_collision",
+            "apace:block_collision",
+            "origins:block_collision",
+            "apoli:block_collision",
+            "apugli:block_collision"
+          ]
+        },
+        "offset_x": {
+          "description": "Bounding-box X shift as a multiple of the entity's width (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "offset_y": {
+          "description": "Bounding-box Y shift as a multiple of the entity's height (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "offset_z": {
+          "description": "Bounding-box Z shift as a multiple of the entity's width (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "block_condition": {
+          "description": "Optional block filter; when present, at least one intersected block must match.",
+          "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:body_temperature",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:body_temperature",
+            "apace:body_temperature",
+            "origins:body_temperature",
+            "apoli:body_temperature",
+            "apugli:body_temperature"
+          ]
+        },
+        "trait": {
+          "description": "Which Cold Sweat temperature trait to read (default `core`). `core` is the player's body temp on a roughly -100 (freezing death) … +100 (burning death) scale, 0 = neutral. `base`/`world` use the ambient scale. `heat_resistance`/`cold_resistance`/`heat_dampening`/`cold_dampening` are 0..1-ish resistances. `freezing_point`/`burning_point` are the body-temp thresholds; `rate` is the change-rate multiplier.",
+          "type": "string",
+          "enum": [
+            "core",
+            "base",
+            "world",
+            "heat_resistance",
+            "cold_resistance",
+            "heat_dampening",
+            "cold_dampening",
+            "freezing_point",
+            "burning_point",
+            "rate"
+          ],
+          "default": "core"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "The threshold the reading is compared against. For `core`, e.g. `compare_to: 50, comparison: \">=\"` is true once the player is getting dangerously hot; `compare_to: -50, comparison: \"<=\"` catches dangerous cold.",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:brightness",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:brightness",
+            "apace:brightness",
+            "origins:brightness",
+            "apoli:brightness",
+            "apugli:brightness"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Light-level threshold 0..15 (default 0).",
+          "type": "integer",
+          "default": 0
+        },
+        "light_type": {
+          "description": "Which light layer to sample (default any/max local brightness).",
+          "type": "string",
+          "enum": [
+            "sky",
+            "block",
+            "any"
+          ],
+          "default": "any"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:can_see",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:can_see",
+            "apace:can_see",
+            "origins:can_see",
+            "apoli:can_see",
+            "apugli:can_see"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:climbing",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:climbing",
+            "apace:climbing",
+            "origins:climbing",
+            "apoli:climbing",
+            "apugli:climbing"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:climbing_gate",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:climbing_gate",
+            "apace:climbing_gate",
+            "origins:climbing_gate",
+            "apoli:climbing_gate",
+            "apugli:climbing_gate"
+          ]
+        },
+        "condition": {
+          "description": "Entity condition that activates climbing; absent → always active.",
+          "$ref": "condition.schema.json"
+        },
+        "hold_condition": {
+          "description": "Entity condition that must also pass for the climb to continue during the 5-tick grace after `condition` fails (evaluated while airborne); absent → the grace runs its full 5 ticks.",
+          "$ref": "condition.schema.json"
+        },
+        "allow_holding": {
+          "description": "Whether an active climb gets the 5-tick grace after `condition` fails (default true). The climb continues for up to 5 ticks (a quarter second), which smooths conditions that flicker such as collided_horizontally; Apoli stops at once.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:close_to_ground",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:close_to_ground",
+            "apace:close_to_ground",
+            "origins:close_to_ground",
+            "apoli:close_to_ground",
+            "apugli:close_to_ground"
+          ]
+        },
+        "distance": {
+          "description": "How many blocks below the player's feet to scan for ground (default 8, min 1). The block the feet are in also counts.",
+          "type": "integer",
+          "default": 8
+        },
+        "include_fluid": {
+          "description": "When true, any fluid (water, lava, modded fluids, waterlogged blocks) also counts as ground.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:collided_horizontally",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:collided_horizontally",
+            "apace:collided_horizontally",
+            "origins:collided_horizontally",
+            "apoli:collided_horizontally",
+            "apugli:collided_horizontally"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:command",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:command",
+            "apace:command",
+            "origins:command",
+            "apoli:command",
+            "apugli:command"
+          ]
+        },
+        "command": {
+          "description": "Command to run; compared against its return value (blank → false).",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Threshold for the command's return value (default 1).",
+          "type": "integer",
+          "default": 1
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:config_flag",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:config_flag",
+            "apace:config_flag",
+            "origins:config_flag",
+            "apoli:config_flag",
+            "apugli:config_flag"
+          ]
+        },
+        "key": {
+          "description": "Config-flag key whose live boolean to return (unknown key → true, with a warning).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:constant",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:constant",
+            "apace:constant",
+            "origins:constant",
+            "apoli:constant",
+            "apugli:constant"
+          ]
+        },
+        "value": {
+          "description": "Constant result this condition always returns (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:cooldown",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:cooldown",
+            "apace:cooldown",
+            "origins:cooldown",
+            "apoli:cooldown",
+            "apugli:cooldown"
+          ]
+        },
+        "power": {
+          "description": "Power id whose cooldown to test (absent → always true).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:cover",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:cover",
+            "neoorigins:covered_by_block",
+            "apace:cover",
+            "apace:covered_by_block",
+            "origins:cover",
+            "origins:covered_by_block",
+            "apoli:cover",
+            "apoli:covered_by_block",
+            "apugli:cover",
+            "apugli:covered_by_block"
+          ]
+        },
+        "distance": {
+          "description": "How many blocks above the player to scan for a non-air block (default 8, min 1).",
+          "type": "integer",
+          "default": 8
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:creative_flying",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:creative_flying",
+            "apace:creative_flying",
+            "origins:creative_flying",
+            "apoli:creative_flying",
+            "apugli:creative_flying"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:creative_mode",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:creative_mode",
+            "apace:creative_mode",
+            "origins:creative_mode",
+            "apoli:creative_mode",
+            "apugli:creative_mode"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:damage_name",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:damage_name",
+            "neoorigins:name",
+            "apace:damage_name",
+            "apace:name",
+            "origins:damage_name",
+            "origins:name",
+            "apoli:damage_name",
+            "apoli:name",
+            "apugli:damage_name",
+            "apugli:name"
+          ]
+        },
+        "name": {
+          "description": "Damage-source message id to match, case-insensitive (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:damage_tag",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:damage_tag",
+            "apace:damage_tag",
+            "origins:damage_tag",
+            "apoli:damage_tag",
+            "apugli:damage_tag"
+          ]
+        },
+        "tag": {
+          "description": "Damage-type tag the incoming damage must be in (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:damage_type",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:damage_type",
+            "apace:damage_type",
+            "origins:damage_type",
+            "apoli:damage_type",
+            "apugli:damage_type"
+          ]
+        },
+        "damage_type": {
+          "description": "Damage-type id the incoming damage must match (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:daytime",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:daytime",
+            "apace:daytime",
+            "origins:daytime",
+            "apoli:daytime",
+            "apugli:daytime"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:delay",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:delay",
+            "apace:delay",
+            "origins:delay",
+            "apoli:delay",
+            "apugli:delay"
+          ]
+        },
+        "condition": {
+          "description": "Nested condition to debounce.",
+          "$ref": "#"
+        },
+        "delay_true_ticks": {
+          "description": "Ticks the nested condition must pass before this turns true (default 0: at once).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "delay_false_ticks": {
+          "description": "Ticks this stays true after the nested condition stops passing (default 0: drops at once).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ]
+    },
+    {
+      "$comment": "neoorigins:dimension",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:dimension",
+            "apace:dimension",
+            "origins:dimension",
+            "apoli:dimension",
+            "apugli:dimension"
+          ]
+        },
+        "dimension": {
+          "description": "Dimension id the player must be in (absent → always true).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:distance",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:distance",
+            "apace:distance",
+            "origins:distance",
+            "apoli:distance",
+            "apugli:distance"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default <=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": "<="
+        },
+        "compare_to": {
+          "description": "Distance threshold to the target (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:distance_from_coordinates",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:distance_from_coordinates",
+            "apace:distance_from_coordinates",
+            "origins:distance_from_coordinates",
+            "apoli:distance_from_coordinates",
+            "apugli:distance_from_coordinates"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default ==).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": "=="
+        },
+        "compare_to": {
+          "description": "Distance threshold (required in practice).",
+          "type": "number",
+          "default": 0.0
+        },
+        "reference": {
+          "description": "Reference point: world_origin (0,0,0) or world_spawn (default world_origin).",
+          "type": "string",
+          "enum": [
+            "world_origin",
+            "world_spawn"
+          ],
+          "default": "world_origin"
+        },
+        "offset": {
+          "description": "Per-axis {x,y,z} offset added to the reference point.",
+          "type": "string"
+        },
+        "shape": {
+          "description": "Distance metric: cube (Chebyshev), star (Manhattan), sphere (Euclidean). Default cube.",
+          "type": "string",
+          "enum": [
+            "cube",
+            "star",
+            "sphere"
+          ],
+          "default": "cube"
+        },
+        "ignore_x": {
+          "description": "Exclude the X axis from the distance (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "ignore_y": {
+          "description": "Exclude the Y axis from the distance (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "ignore_z": {
+          "description": "Exclude the Z axis from the distance (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "result_on_the_wrong_dimension": {
+          "description": "Distance value substituted when off the reference's dimension (absent → use real distance).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:enchantment",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:enchantment",
+            "apace:enchantment",
+            "origins:enchantment",
+            "apoli:enchantment",
+            "apugli:enchantment"
+          ]
+        },
+        "enchantment": {
+          "description": "Enchantment id to look for across equipped items (absent → always true).",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Enchantment-level threshold (default 1).",
+          "type": "integer",
+          "default": 1
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:entity_type",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:entity_type",
+            "apace:entity_type",
+            "origins:entity_type",
+            "apoli:entity_type",
+            "apugli:entity_type"
+          ]
+        },
+        "entity_type": {
+          "description": "Entity-type id or #tag. A bare id means minecraft:. The holder is always minecraft:player. Absent: always true.",
+          "type": "string"
+        },
+        "type_id": {
+          "description": "Alias for entity_type, read when entity_type is absent.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:equal",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:equal",
+            "apace:equal",
+            "origins:equal",
+            "apoli:equal",
+            "apugli:equal"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:equipped_item",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:equipped_item",
+            "apace:equipped_item",
+            "origins:equipped_item",
+            "apoli:equipped_item",
+            "apugli:equipped_item"
+          ]
+        },
+        "equipment_slot": {
+          "description": "Equipment slot to inspect (default mainhand). `accessory` inspects equipped trinket slots from Curios (soft dep); the Accessories mod has no build for this version.",
+          "type": "string",
+          "enum": [
+            "head",
+            "chest",
+            "legs",
+            "feet",
+            "mainhand",
+            "offhand",
+            "accessory"
+          ],
+          "default": "mainhand"
+        },
+        "slot_type": {
+          "description": "Only used when equipment_slot is `accessory`: narrows to a named accessory/curio slot type (e.g. ring, belt, hands); absent → any accessory slot.",
+          "type": "string"
+        },
+        "item_condition": {
+          "description": "Nested item condition; absent → slot-presence check (any item present).",
+          "$ref": "item_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:exists",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:exists",
+            "apace:exists",
+            "origins:exists",
+            "apoli:exists",
+            "apugli:exists"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:exposed_to_sky",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:exposed_to_sky",
+            "apace:exposed_to_sky",
+            "origins:exposed_to_sky",
+            "apoli:exposed_to_sky",
+            "apugli:exposed_to_sky"
+          ]
+        },
+        "at": {
+          "description": "Which block to test: feet (default) or eyes. Eye height follows pose (sneaking, swimming) and size changes (size_scaling, Pehkui); a very small entity's eyes can sit in its feet block, and then eyes answers the same as feet. Any other value reads feet.",
+          "type": "string",
+          "enum": [
+            "feet",
+            "eyes"
+          ],
+          "default": "feet"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:exposed_to_sun",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:exposed_to_sun",
+            "apace:exposed_to_sun",
+            "origins:exposed_to_sun",
+            "apoli:exposed_to_sun",
+            "apugli:exposed_to_sun"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:fall_distance",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:fall_distance",
+            "apace:fall_distance",
+            "origins:fall_distance",
+            "apoli:fall_distance",
+            "apugli:fall_distance"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Fall-distance threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:fall_flying",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:fall_flying",
+            "apace:fall_flying",
+            "origins:fall_flying",
+            "apoli:fall_flying",
+            "apugli:fall_flying"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:fluid_height",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:fluid_height",
+            "apace:fluid_height",
+            "origins:fluid_height",
+            "apoli:fluid_height",
+            "apugli:fluid_height"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Fluid-height threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "fluid": {
+          "description": "Fluid to measure: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: the tallest fluid of any kind.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:food_item_id",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:food_item_id",
+            "apace:food_item_id",
+            "origins:food_item_id",
+            "apoli:food_item_id",
+            "apugli:food_item_id"
+          ]
+        },
+        "id": {
+          "description": "Item id the eaten stack must match exactly (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:food_item_in_config_list",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:food_item_in_config_list",
+            "apace:food_item_in_config_list",
+            "origins:food_item_in_config_list",
+            "apoli:food_item_in_config_list",
+            "apugli:food_item_in_config_list"
+          ]
+        },
+        "key": {
+          "description": "Config list key whose id/#tag entries the eaten stack must match (e.g. ocean_origins.extra_fish_foods); unknown key → false.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key"
+      ]
+    },
+    {
+      "$comment": "neoorigins:food_item_in_tag",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:food_item_in_tag",
+            "apace:food_item_in_tag",
+            "origins:food_item_in_tag",
+            "apoli:food_item_in_tag",
+            "apugli:food_item_in_tag"
+          ]
+        },
+        "tag": {
+          "description": "Item tag (#-prefixed) the eaten stack must be in, or a bare item id to match exactly (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:food_level",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:food_level",
+            "neoorigins:food",
+            "apace:food_level",
+            "apace:food",
+            "origins:food_level",
+            "origins:food",
+            "apoli:food_level",
+            "apoli:food",
+            "apugli:food_level",
+            "apugli:food"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Food-level threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:from_explosion",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:from_explosion",
+            "apace:from_explosion",
+            "origins:from_explosion",
+            "apoli:from_explosion",
+            "apugli:from_explosion"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:from_fire",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:from_fire",
+            "apace:from_fire",
+            "origins:from_fire",
+            "apoli:from_fire",
+            "apugli:from_fire"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:from_projectile",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:from_projectile",
+            "apace:from_projectile",
+            "origins:from_projectile",
+            "apoli:from_projectile",
+            "apugli:from_projectile"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:hardness",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:hardness",
+            "apace:hardness",
+            "origins:hardness",
+            "apoli:hardness",
+            "apugli:hardness"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Block hardness threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:has_effect",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:has_effect",
+            "apace:has_effect",
+            "origins:has_effect",
+            "apoli:has_effect",
+            "apugli:has_effect"
+          ]
+        },
+        "effect": {
+          "description": "Mob-effect id the player must currently have (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:has_ingredient",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:has_ingredient",
+            "apace:has_ingredient",
+            "origins:has_ingredient",
+            "apoli:has_ingredient",
+            "apugli:has_ingredient"
+          ]
+        },
+        "item": {
+          "description": "Item id to look for among recipe inputs. Set exactly one of item or tag; neither or both never matches (logged).",
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+        },
+        "tag": {
+          "description": "Item tag to look for among recipe inputs (an input accepting any item in the tag counts). Leading # optional.",
+          "type": "string",
+          "pattern": "^#?[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+        },
+        "slot": {
+          "description": "Which stacks to check: `held` (main hand or offhand, default), `hotbar` (the 9 hotbar slots) or `inventory` (every main slot including the hotbar, plus the offhand). An unknown value is logged and reads held.",
+          "type": "string",
+          "enum": [
+            "held",
+            "hotbar",
+            "inventory"
+          ],
+          "default": "held"
+        },
+        "depth": {
+          "description": "Recipe levels to follow: 1 (default) checks a stack's own recipe inputs; higher values also follow those inputs' recipes. Clamped to 1 to 8; recipe cycles are safe.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 8
+        },
+        "recipe_types": {
+          "description": "Recipe type ids whose recipes count (default `[\"minecraft:crafting\"]`: shaped, shapeless and every other crafting-table recipe). Unknown ids are logged and skipped.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:health",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:health",
+            "apace:health",
+            "origins:health",
+            "apoli:health",
+            "apugli:health"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Health value threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:height",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:height",
+            "apace:height",
+            "origins:height",
+            "apoli:height",
+            "apugli:height"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "World Y-position threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:hit_dealt_amount",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:hit_dealt_amount",
+            "apace:hit_dealt_amount",
+            "origins:hit_dealt_amount",
+            "apoli:hit_dealt_amount",
+            "apugli:hit_dealt_amount"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Dealt-damage threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:hit_taken_amount",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:hit_taken_amount",
+            "apace:hit_taken_amount",
+            "origins:hit_taken_amount",
+            "apoli:hit_taken_amount",
+            "apugli:hit_taken_amount"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Incoming-damage threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_block",
+            "apace:in_block",
+            "origins:in_block",
+            "apoli:in_block",
+            "apugli:in_block"
+          ]
+        },
+        "block_condition": {
+          "description": "Nested block condition with `block`/`id`; absent → always true.",
+          "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_block_anywhere",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_block_anywhere",
+            "apace:in_block_anywhere",
+            "origins:in_block_anywhere",
+            "apoli:in_block_anywhere",
+            "apugli:in_block_anywhere"
+          ]
+        },
+        "block_condition": {
+          "description": "Nested block condition tested against every block the player's hitbox overlaps; absent → always true.",
+          "$ref": "block_condition.schema.json"
+        },
+        "comparison": {
+          "description": "Comparison operator against the overlap count (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Overlap-count threshold (default 1).",
+          "type": "integer",
+          "default": 1
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_rain",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_rain",
+            "apace:in_rain",
+            "origins:in_rain",
+            "apoli:in_rain",
+            "apugli:in_rain"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_set",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_set",
+            "apace:in_set",
+            "origins:in_set",
+            "apoli:in_set",
+            "apugli:in_set"
+          ]
+        },
+        "set": {
+          "description": "Entity-set key on the actor; true iff the target's UUID is in it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "set"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_tag",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_tag",
+            "apace:in_tag",
+            "origins:in_tag",
+            "apoli:in_tag",
+            "apugli:in_tag"
+          ]
+        },
+        "tag": {
+          "description": "Biome tag the player's biome must be in (absent → always true).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:in_water",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_water",
+            "apace:in_water",
+            "origins:in_water",
+            "apoli:in_water",
+            "apugli:in_water"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:inventory",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:inventory",
+            "apace:inventory",
+            "origins:inventory",
+            "apoli:inventory",
+            "apugli:inventory"
+          ]
+        },
+        "inventory_types": {
+          "description": "Inventories to scan: `inventory` (main inventory incl. hotbar, armor, offhand) and/or `ender_chest`. Default: inventory only.",
+          "type": "array",
+          "items": {}
+        },
+        "process_mode": {
+          "description": "`stacks` counts matching stacks; `items` sums their stack counts.",
+          "type": "string",
+          "enum": [
+            "stacks",
+            "items"
+          ],
+          "default": "stacks"
+        },
+        "item_condition": {
+          "description": "Per-stack predicate; absent → any non-empty stack counts.",
+          "$ref": "item_condition.schema.json"
+        },
+        "comparison": {
+          "description": "Comparison operator against the count (default >).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">"
+        },
+        "compare_to": {
+          "description": "Count threshold (default 0 — i.e. \"has at least one match\").",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:invisible",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:invisible",
+            "apace:invisible",
+            "origins:invisible",
+            "apoli:invisible",
+            "apugli:invisible"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:light_level",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:light_level",
+            "apace:light_level",
+            "origins:light_level",
+            "apoli:light_level",
+            "apugli:light_level"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Light-level threshold 0..15 (default 0).",
+          "type": "integer",
+          "default": 0
+        },
+        "light_type": {
+          "description": "Which light layer to sample (default any/max local brightness).",
+          "type": "string",
+          "enum": [
+            "sky",
+            "block",
+            "any"
+          ],
+          "default": "any"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:living",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:living",
+            "apace:living",
+            "origins:living",
+            "apoli:living",
+            "apugli:living"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:moon_phase",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:moon_phase",
+            "apace:moon_phase",
+            "origins:moon_phase",
+            "apoli:moon_phase",
+            "apugli:moon_phase"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default ==).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": "=="
+        },
+        "compare_to": {
+          "description": "Moon phase 0..7 (0 = full moon, 4 = new moon; default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:moving",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:moving",
+            "apace:moving",
+            "origins:moving",
+            "apoli:moving",
+            "apugli:moving"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:nbt",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:nbt",
+            "apace:nbt",
+            "origins:nbt",
+            "apoli:nbt",
+            "apugli:nbt"
+          ]
+        },
+        "nbt": {
+          "description": "Key the player's persistent data must contain (absent → always true).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:near_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:near_block",
+            "neoorigins:block_in_radius",
+            "apace:near_block",
+            "apace:block_in_radius",
+            "origins:near_block",
+            "origins:block_in_radius",
+            "apoli:near_block",
+            "apoli:block_in_radius",
+            "apugli:near_block",
+            "apugli:block_in_radius"
+          ]
+        },
+        "radius": {
+          "description": "Scan radius in blocks (default 4, clamped 1..16).",
+          "type": "integer",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 16
+        },
+        "shape": {
+          "description": "Scan volume shape (default cube).",
+          "type": "string",
+          "enum": [
+            "cube",
+            "star",
+            "sphere"
+          ],
+          "default": "cube"
+        },
+        "block": {
+          "description": "Single block id to match.",
+          "type": "string"
+        },
+        "blocks": {
+          "description": "List of block ids to match (any → counts).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+          }
+        },
+        "tag": {
+          "description": "Single block tag to match (#-prefix optional).",
+          "type": "string"
+        },
+        "tags": {
+          "description": "List of block tags to match (any → counts).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#?[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+          }
+        },
+        "block_condition": {
+          "description": "Origins block_in_radius shape: nested block condition (block/in_tag/combinators/inverted). Requires at least one of block/blocks/tag/tags/block_condition.",
+          "$ref": "block_condition.schema.json"
+        },
+        "comparison": {
+          "description": "Comparison operator against the matching-block count (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Count threshold (default 1 — i.e. \"any matching block nearby\").",
+          "type": "integer",
+          "default": 1
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:near_entity",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:near_entity",
+            "apace:near_entity",
+            "origins:near_entity",
+            "apoli:near_entity",
+            "apugli:near_entity"
+          ]
+        },
+        "entity_type": {
+          "description": "Entity-type id, or #tag, to look for nearby.",
+          "type": "string"
+        },
+        "distance": {
+          "description": "Search distance in blocks (default 8, clamped 1..64).",
+          "type": "number",
+          "default": 8.0,
+          "minimum": 1.0,
+          "maximum": 64.0
+        }
+      },
+      "required": [
+        "type",
+        "entity_type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:near_villager",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:near_villager",
+            "apace:near_villager",
+            "origins:near_villager",
+            "apoli:near_villager",
+            "apugli:near_villager"
+          ]
+        },
+        "distance": {
+          "description": "Search distance in blocks (default 16, clamped 1..64).",
+          "type": "number",
+          "default": 16.0,
+          "minimum": 1.0,
+          "maximum": 64.0
+        },
+        "comparison": {
+          "description": "Comparison operator against the villager count (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Villager-count threshold (default 1).",
+          "type": "number",
+          "default": 1.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:nearby_entities",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:nearby_entities",
+            "apace:nearby_entities",
+            "origins:nearby_entities",
+            "apoli:nearby_entities",
+            "apugli:nearby_entities"
+          ]
+        },
+        "entity_type": {
+          "description": "Entity-type id, or #tag, to count.",
+          "type": "string"
+        },
+        "entity_types": {
+          "description": "List of entity-type ids or #tags to count (any → counts).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#?[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+          }
+        },
+        "bientity_condition": {
+          "description": "Condition evaluated as (player, nearby entity); only matching entities count. A verb that cannot apply to a non-player entity fails the condition closed.",
+          "$ref": "#"
+        },
+        "distance": {
+          "description": "Search distance in blocks (default 16, clamped 1..64).",
+          "type": "number",
+          "default": 16.0,
+          "minimum": 1.0,
+          "maximum": 64.0
+        },
+        "radius": {
+          "description": "Apoli spelling of distance; takes precedence when both are present.",
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 64.0
+        },
+        "comparison": {
+          "description": "Comparison operator against the matching-entity count (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Count threshold (default 1 — i.e. \"any matching entity nearby\").",
+          "type": "number",
+          "default": 1.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:night",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:night",
+            "apace:night",
+            "origins:night",
+            "apoli:night",
+            "apugli:night"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:no_minions_alive",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:no_minions_alive",
+            "apace:no_minions_alive",
+            "origins:no_minions_alive",
+            "apoli:no_minions_alive",
+            "apugli:no_minions_alive"
+          ]
+        },
+        "key": {
+          "description": "Minion-tracker key to count (default tamer:tamed).",
+          "type": "string",
+          "default": "tamer:tamed"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:not",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:not",
+            "apace:not",
+            "origins:not",
+            "apoli:not",
+            "apugli:not"
+          ]
+        },
+        "condition": {
+          "description": "Nested condition whose result is negated.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ]
+    },
+    {
+      "$comment": "neoorigins:on_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:on_block",
+            "apace:on_block",
+            "origins:on_block",
+            "apoli:on_block",
+            "apugli:on_block"
+          ]
+        },
+        "block_condition": {
+          "description": "Nested block condition (block id / in_tag / and / or) tested against the block below; absent → on any ground.",
+          "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:on_fire",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:on_fire",
+            "neoorigins:fire",
+            "apace:on_fire",
+            "apace:fire",
+            "origins:on_fire",
+            "origins:fire",
+            "apoli:on_fire",
+            "apoli:fire",
+            "apugli:on_fire",
+            "apugli:fire"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:on_ground",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:on_ground",
+            "apace:on_ground",
+            "origins:on_ground",
+            "apoli:on_ground",
+            "apugli:on_ground"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:or",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:or",
+            "neoorigins:any_of",
+            "apace:or",
+            "apace:any_of",
+            "origins:or",
+            "origins:any_of",
+            "apoli:or",
+            "apoli:any_of",
+            "apugli:or",
+            "apugli:any_of"
+          ]
+        },
+        "conditions": {
+          "description": "List of sub-conditions; at least one must pass (absent/empty → false).",
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:origin",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:origin",
+            "apace:origin",
+            "origins:origin",
+            "apoli:origin",
+            "apugli:origin"
+          ]
+        },
+        "origin": {
+          "description": "Origin id the player must currently have.",
+          "type": "string"
+        },
+        "layer": {
+          "description": "Restrict the match to a single origin layer (absent → any layer).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "origin"
+      ]
+    },
+    {
+      "$comment": "neoorigins:out_of_combat",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:out_of_combat",
+            "apace:out_of_combat",
+            "origins:out_of_combat",
+            "apoli:out_of_combat",
+            "apugli:out_of_combat"
+          ]
+        },
+        "ticks": {
+          "description": "Ticks since last damage required (default 100 = 5 s).",
+          "type": "integer",
+          "default": 100,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:owner",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:owner",
+            "apace:owner",
+            "origins:owner",
+            "apoli:owner",
+            "apugli:owner"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:passenger",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:passenger",
+            "neoorigins:riding",
+            "apace:passenger",
+            "apace:riding",
+            "origins:passenger",
+            "origins:riding",
+            "apoli:passenger",
+            "apoli:riding",
+            "apugli:passenger",
+            "apugli:riding"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:power",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:power",
+            "apace:power",
+            "origins:power",
+            "apoli:power",
+            "apugli:power"
+          ]
+        },
+        "power": {
+          "description": "Power id the player must have been granted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
+      "$comment": "neoorigins:power_active",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:power_active",
+            "apace:power_active",
+            "origins:power_active",
+            "apoli:power_active",
+            "apugli:power_active"
+          ]
+        },
+        "power": {
+          "description": "Power id to test: true while the player has the power, it is switched on (for a toggle) and its conditions pass; a `*` wildcard suffix-matches toggle keys.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
+      "$comment": "neoorigins:power_type",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:power_type",
+            "apace:power_type",
+            "origins:power_type",
+            "apoli:power_type",
+            "apugli:power_type"
+          ]
+        },
+        "power_type": {
+          "description": "Power-type id to match across granted powers (also accepts `id`; bare → origins: prefixed).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Alias for power_type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:predicate",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:predicate",
+            "apace:predicate",
+            "origins:predicate",
+            "apoli:predicate",
+            "apugli:predicate"
+          ]
+        },
+        "predicate_type": {
+          "description": "Which vanilla predicate to compile (damage fails closed; needs hit-context).",
+          "type": "string",
+          "enum": [
+            "biome",
+            "block_state",
+            "entity_properties",
+            "fluid_state",
+            "item",
+            "location",
+            "damage"
+          ]
+        },
+        "predicate": {
+          "description": "The predicate JSON, parsed against the matching vanilla codec.",
+          "type": "object"
+        },
+        "offsetX": {
+          "description": "Whole-block shift of the tested spot (default 0), as on vanilla location_check. Applies to location, block_state, fluid_state and biome; ignored by entity_properties and item. A value that is not a whole number makes the condition never match.",
+          "type": "integer",
+          "default": 0
+        },
+        "offsetY": {
+          "description": "Whole-block shift of the tested spot (default 0), as on vanilla location_check. Applies to location, block_state, fluid_state and biome; ignored by entity_properties and item. A value that is not a whole number makes the condition never match.",
+          "type": "integer",
+          "default": 0
+        },
+        "offsetZ": {
+          "description": "Whole-block shift of the tested spot (default 0), as on vanilla location_check. Applies to location, block_state, fluid_state and biome; ignored by entity_properties and item. A value that is not a whole number makes the condition never match.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type",
+        "predicate_type",
+        "predicate"
+      ]
+    },
+    {
+      "$comment": "neoorigins:raycast",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:raycast",
+            "apace:raycast",
+            "origins:raycast",
+            "apoli:raycast",
+            "apugli:raycast"
+          ]
+        },
+        "block": {
+          "description": "Set false together with entity true to check living targets instead of blocks.",
+          "type": "boolean",
+          "default": true
+        },
+        "entity": {
+          "description": "With block false, test the nearest visible living target.",
+          "type": "boolean",
+          "default": false
+        },
+        "bientity_condition": {
+          "description": "Optional test on the player and the traced entity. Unsupported filters never match.",
+          "$ref": "condition.schema.json"
+        },
+        "distance": {
+          "description": "How far to trace, in blocks (default 10, as on the raycast action).",
+          "type": "number",
+          "default": 10.0
+        },
+        "shape_type": {
+          "description": "Block shape for the trace: visual (default), outline or collider. visual and collider pass through crops, saplings, short grass and flowers; use outline to hit them.",
+          "type": "string",
+          "enum": [
+            "visual",
+            "outline",
+            "collider"
+          ],
+          "default": "visual"
+        },
+        "fluid_handling": {
+          "description": "How fluids are treated (default none).",
+          "type": "string",
+          "enum": [
+            "none",
+            "source_only",
+            "any"
+          ],
+          "default": "none"
+        },
+        "block_condition": {
+          "description": "Condition on the block the trace hits. Without one, any block hit passes. Nothing hit within distance always fails.",
+          "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:relative_health",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:relative_health",
+            "apace:relative_health",
+            "origins:relative_health",
+            "apoli:relative_health",
+            "apugli:relative_health"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Health ratio threshold 0..1 (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:replacable",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:replacable",
+            "neoorigins:replaceable",
+            "apace:replacable",
+            "apace:replaceable",
+            "origins:replacable",
+            "origins:replaceable",
+            "apoli:replacable",
+            "apoli:replaceable",
+            "apugli:replacable",
+            "apugli:replaceable"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:resource",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:resource",
+            "neoorigins:resource_level",
+            "apace:resource",
+            "apace:resource_level",
+            "origins:resource",
+            "origins:resource_level",
+            "apoli:resource",
+            "apoli:resource_level",
+            "apugli:resource",
+            "apugli:resource_level"
+          ]
+        },
+        "resource": {
+          "description": "Resource power id whose stored value to read.",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Resource-value threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type",
+        "resource"
+      ]
+    },
+    {
+      "$comment": "neoorigins:saturation_level",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:saturation_level",
+            "apace:saturation_level",
+            "origins:saturation_level",
+            "apoli:saturation_level",
+            "apugli:saturation_level"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Saturation threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:scoreboard",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:scoreboard",
+            "apace:scoreboard",
+            "origins:scoreboard",
+            "apoli:scoreboard",
+            "apugli:scoreboard"
+          ]
+        },
+        "objective": {
+          "description": "Scoreboard objective to read the player's score from (absent → false).",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Score threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:sneaking",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:sneaking",
+            "apace:sneaking",
+            "origins:sneaking",
+            "apoli:sneaking",
+            "apugli:sneaking"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:sprinting",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:sprinting",
+            "apace:sprinting",
+            "origins:sprinting",
+            "apoli:sprinting",
+            "apugli:sprinting"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:statistic",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:statistic",
+            "apace:statistic",
+            "origins:statistic",
+            "apoli:statistic",
+            "apugli:statistic"
+          ]
+        },
+        "statistic": {
+          "description": "Stat to read. Either a plain id — `minecraft:time_since_rest`, which implies the `minecraft:custom` category — or an object `{ \"type\": \"minecraft:killed\", \"stat\": \"minecraft:zombie\" }`. Categories: custom, mined, crafted, used, broken, picked_up, dropped, killed, killed_by. Absent or unresolvable → false.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "stat": {
+          "description": "Alias for statistic (the Apoli field name); same plain-id or object shape.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Statistic threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:status_effect",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:status_effect",
+            "apace:status_effect",
+            "origins:status_effect",
+            "apoli:status_effect",
+            "apugli:status_effect"
+          ]
+        },
+        "effect": {
+          "description": "Mob-effect id the player must have (absent → false).",
+          "type": "string"
+        },
+        "amplifier": {
+          "description": "Exact amplifier to require (sets both min and max).",
+          "type": "integer"
+        },
+        "min_amplifier": {
+          "description": "Lowest acceptable amplifier (default -1 = any).",
+          "type": "integer"
+        },
+        "max_amplifier": {
+          "description": "Highest acceptable amplifier (default unbounded).",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:submerged_in",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:submerged_in",
+            "apace:submerged_in",
+            "origins:submerged_in",
+            "apoli:submerged_in",
+            "apugli:submerged_in"
+          ]
+        },
+        "fluid": {
+          "description": "Fluid to test: a fluid id or fluid tag (#tag), modded ones included; a pre-26.4 flowing_ id names its fluid. Absent: any fluid.",
+          "type": "string"
+        },
+        "at": {
+          "description": "Where the fluid must be: eyes (default) or feet, where any fluid in the hitbox counts, so wading in 1-deep fluid passes. Any other value reads eyes.",
+          "type": "string",
+          "enum": [
+            "eyes",
+            "feet"
+          ],
+          "default": "eyes"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:submerged_in_water",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:submerged_in_water",
+            "apace:submerged_in_water",
+            "origins:submerged_in_water",
+            "apoli:submerged_in_water",
+            "apugli:submerged_in_water"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:swimming",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:swimming",
+            "apace:swimming",
+            "origins:swimming",
+            "apoli:swimming",
+            "apugli:swimming"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:tamed",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:tamed",
+            "apace:tamed",
+            "origins:tamed",
+            "apoli:tamed",
+            "apugli:tamed"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:target_condition",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:target_condition",
+            "apace:target_condition",
+            "origins:target_condition",
+            "apoli:target_condition",
+            "apugli:target_condition"
+          ]
+        },
+        "condition": {
+          "description": "Inner condition evaluated on the context target (the entity hit, struck, killed or interacted with). False when no target resolves.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ]
+    },
+    {
+      "$comment": "neoorigins:target_group",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:target_group",
+            "apace:target_group",
+            "origins:target_group",
+            "apoli:target_group",
+            "apugli:target_group"
+          ]
+        },
+        "group": {
+          "description": "Vanilla mob category/group the target must be in (absent → false).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:target_type",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:target_type",
+            "apace:target_type",
+            "origins:target_type",
+            "apoli:target_type",
+            "apugli:target_type"
+          ]
+        },
+        "entity_type": {
+          "description": "Target entity-type id, or #tag (absent → false).",
+          "type": "string"
+        },
+        "type_id": {
+          "description": "Alias for entity_type, read when entity_type is absent.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:temperature",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:temperature",
+            "apace:temperature",
+            "origins:temperature",
+            "apoli:temperature",
+            "apugli:temperature"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Biome base-temperature threshold (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:thundering",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:thundering",
+            "apace:thundering",
+            "origins:thundering",
+            "apoli:thundering",
+            "apugli:thundering"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:ticking",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:ticking",
+            "apace:ticking",
+            "origins:ticking",
+            "apoli:ticking",
+            "apugli:ticking"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:time_of_day",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:time_of_day",
+            "apace:time_of_day",
+            "origins:time_of_day",
+            "apoli:time_of_day",
+            "apugli:time_of_day"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Day-time tick threshold 0..23999 (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:using_effective_tool",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:using_effective_tool",
+            "apace:using_effective_tool",
+            "origins:using_effective_tool",
+            "apoli:using_effective_tool",
+            "apugli:using_effective_tool"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:using_item",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:using_item",
+            "apace:using_item",
+            "origins:using_item",
+            "apoli:using_item",
+            "apugli:using_item"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:weather",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:weather",
+            "apace:weather",
+            "origins:weather",
+            "apoli:weather",
+            "apugli:weather"
+          ]
+        },
+        "state": {
+          "description": "Weather state to match — rain/raining and thunder/thundering are synonyms (also accepts the `value` field; default clear).",
+          "type": "string",
+          "enum": [
+            "clear",
+            "rain",
+            "raining",
+            "thunder",
+            "thundering"
+          ],
+          "default": "clear"
+        },
+        "value": {
+          "description": "Alias for state.",
+          "type": "string",
+          "enum": [
+            "clear",
+            "rain",
+            "raining",
+            "thunder",
+            "thundering"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:xp_level",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:xp_level",
+            "apace:xp_level",
+            "origins:xp_level",
+            "apoli:xp_level",
+            "apugli:xp_level"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Experience-level threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:xp_levels",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:xp_levels",
+            "apace:xp_levels",
+            "origins:xp_levels",
+            "apoli:xp_levels",
+            "apugli:xp_levels"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Experience-level threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:xp_points",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:xp_points",
+            "apace:xp_points",
+            "origins:xp_points",
+            "apoli:xp_points",
+            "apugli:xp_points"
+          ]
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Total-experience threshold (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "Fallback branch — any registered type not exhaustively schema'd yet. Allows extra fields permissively.",
+      "properties": {
+        "type": {
+          "not": {
+            "enum": [
+              "apace:actor_condition",
+              "apace:advancement",
+              "apace:air",
+              "apace:all_of",
+              "apace:always_active",
+              "apace:amount",
+              "apace:and",
+              "apace:any_of",
+              "apace:armor_value",
+              "apace:biome",
+              "apace:block",
+              "apace:block_collision",
+              "apace:block_in_radius",
+              "apace:body_temperature",
+              "apace:brightness",
+              "apace:can_see",
+              "apace:climbing",
+              "apace:climbing_gate",
+              "apace:close_to_ground",
+              "apace:collided_horizontally",
+              "apace:command",
+              "apace:config_flag",
+              "apace:constant",
+              "apace:cooldown",
+              "apace:cover",
+              "apace:covered_by_block",
+              "apace:creative_flying",
+              "apace:creative_mode",
+              "apace:damage_name",
+              "apace:damage_tag",
+              "apace:damage_type",
+              "apace:daytime",
+              "apace:delay",
+              "apace:dimension",
+              "apace:distance",
+              "apace:distance_from_coordinates",
+              "apace:enchantment",
+              "apace:entity_type",
+              "apace:equal",
+              "apace:equipped_item",
+              "apace:exists",
+              "apace:exposed_to_sky",
+              "apace:exposed_to_sun",
+              "apace:fall_distance",
+              "apace:fall_flying",
+              "apace:fire",
+              "apace:fluid_height",
+              "apace:food",
+              "apace:food_item_id",
+              "apace:food_item_in_config_list",
+              "apace:food_item_in_tag",
+              "apace:food_level",
+              "apace:from_explosion",
+              "apace:from_fire",
+              "apace:from_projectile",
+              "apace:hardness",
+              "apace:has_effect",
+              "apace:has_ingredient",
+              "apace:health",
+              "apace:height",
+              "apace:hit_dealt_amount",
+              "apace:hit_taken_amount",
+              "apace:in_block",
+              "apace:in_block_anywhere",
+              "apace:in_rain",
+              "apace:in_set",
+              "apace:in_tag",
+              "apace:in_water",
+              "apace:inventory",
+              "apace:invisible",
+              "apace:light_level",
+              "apace:living",
+              "apace:moon_phase",
+              "apace:moving",
+              "apace:name",
+              "apace:nbt",
+              "apace:near_block",
+              "apace:near_entity",
+              "apace:near_villager",
+              "apace:nearby_entities",
+              "apace:night",
+              "apace:no_minions_alive",
+              "apace:not",
+              "apace:on_block",
+              "apace:on_fire",
+              "apace:on_ground",
+              "apace:or",
+              "apace:origin",
+              "apace:out_of_combat",
+              "apace:owner",
+              "apace:passenger",
+              "apace:power",
+              "apace:power_active",
+              "apace:power_type",
+              "apace:predicate",
+              "apace:raycast",
+              "apace:relative_health",
+              "apace:replacable",
+              "apace:replaceable",
+              "apace:resource",
+              "apace:resource_level",
+              "apace:riding",
+              "apace:saturation_level",
+              "apace:scoreboard",
+              "apace:sneaking",
+              "apace:sprinting",
+              "apace:statistic",
+              "apace:status_effect",
+              "apace:submerged_in",
+              "apace:submerged_in_water",
+              "apace:swimming",
+              "apace:tamed",
+              "apace:target_condition",
+              "apace:target_group",
+              "apace:target_type",
+              "apace:temperature",
+              "apace:thundering",
+              "apace:ticking",
+              "apace:time_of_day",
+              "apace:using_effective_tool",
+              "apace:using_item",
+              "apace:weather",
+              "apace:xp_level",
+              "apace:xp_levels",
+              "apace:xp_points",
+              "apoli:actor_condition",
+              "apoli:advancement",
+              "apoli:air",
+              "apoli:all_of",
+              "apoli:always_active",
+              "apoli:amount",
+              "apoli:and",
+              "apoli:any_of",
+              "apoli:armor_value",
+              "apoli:biome",
+              "apoli:block",
+              "apoli:block_collision",
+              "apoli:block_in_radius",
+              "apoli:body_temperature",
+              "apoli:brightness",
+              "apoli:can_see",
+              "apoli:climbing",
+              "apoli:climbing_gate",
+              "apoli:close_to_ground",
+              "apoli:collided_horizontally",
+              "apoli:command",
+              "apoli:config_flag",
+              "apoli:constant",
+              "apoli:cooldown",
+              "apoli:cover",
+              "apoli:covered_by_block",
+              "apoli:creative_flying",
+              "apoli:creative_mode",
+              "apoli:damage_name",
+              "apoli:damage_tag",
+              "apoli:damage_type",
+              "apoli:daytime",
+              "apoli:delay",
+              "apoli:dimension",
+              "apoli:distance",
+              "apoli:distance_from_coordinates",
+              "apoli:enchantment",
+              "apoli:entity_type",
+              "apoli:equal",
+              "apoli:equipped_item",
+              "apoli:exists",
+              "apoli:exposed_to_sky",
+              "apoli:exposed_to_sun",
+              "apoli:fall_distance",
+              "apoli:fall_flying",
+              "apoli:fire",
+              "apoli:fluid_height",
+              "apoli:food",
+              "apoli:food_item_id",
+              "apoli:food_item_in_config_list",
+              "apoli:food_item_in_tag",
+              "apoli:food_level",
+              "apoli:from_explosion",
+              "apoli:from_fire",
+              "apoli:from_projectile",
+              "apoli:hardness",
+              "apoli:has_effect",
+              "apoli:has_ingredient",
+              "apoli:health",
+              "apoli:height",
+              "apoli:hit_dealt_amount",
+              "apoli:hit_taken_amount",
+              "apoli:in_block",
+              "apoli:in_block_anywhere",
+              "apoli:in_rain",
+              "apoli:in_set",
+              "apoli:in_tag",
+              "apoli:in_water",
+              "apoli:inventory",
+              "apoli:invisible",
+              "apoli:light_level",
+              "apoli:living",
+              "apoli:moon_phase",
+              "apoli:moving",
+              "apoli:name",
+              "apoli:nbt",
+              "apoli:near_block",
+              "apoli:near_entity",
+              "apoli:near_villager",
+              "apoli:nearby_entities",
+              "apoli:night",
+              "apoli:no_minions_alive",
+              "apoli:not",
+              "apoli:on_block",
+              "apoli:on_fire",
+              "apoli:on_ground",
+              "apoli:or",
+              "apoli:origin",
+              "apoli:out_of_combat",
+              "apoli:owner",
+              "apoli:passenger",
+              "apoli:power",
+              "apoli:power_active",
+              "apoli:power_type",
+              "apoli:predicate",
+              "apoli:raycast",
+              "apoli:relative_health",
+              "apoli:replacable",
+              "apoli:replaceable",
+              "apoli:resource",
+              "apoli:resource_level",
+              "apoli:riding",
+              "apoli:saturation_level",
+              "apoli:scoreboard",
+              "apoli:sneaking",
+              "apoli:sprinting",
+              "apoli:statistic",
+              "apoli:status_effect",
+              "apoli:submerged_in",
+              "apoli:submerged_in_water",
+              "apoli:swimming",
+              "apoli:tamed",
+              "apoli:target_condition",
+              "apoli:target_group",
+              "apoli:target_type",
+              "apoli:temperature",
+              "apoli:thundering",
+              "apoli:ticking",
+              "apoli:time_of_day",
+              "apoli:using_effective_tool",
+              "apoli:using_item",
+              "apoli:weather",
+              "apoli:xp_level",
+              "apoli:xp_levels",
+              "apoli:xp_points",
+              "apugli:actor_condition",
+              "apugli:advancement",
+              "apugli:air",
+              "apugli:all_of",
+              "apugli:always_active",
+              "apugli:amount",
+              "apugli:and",
+              "apugli:any_of",
+              "apugli:armor_value",
+              "apugli:biome",
+              "apugli:block",
+              "apugli:block_collision",
+              "apugli:block_in_radius",
+              "apugli:body_temperature",
+              "apugli:brightness",
+              "apugli:can_see",
+              "apugli:climbing",
+              "apugli:climbing_gate",
+              "apugli:close_to_ground",
+              "apugli:collided_horizontally",
+              "apugli:command",
+              "apugli:config_flag",
+              "apugli:constant",
+              "apugli:cooldown",
+              "apugli:cover",
+              "apugli:covered_by_block",
+              "apugli:creative_flying",
+              "apugli:creative_mode",
+              "apugli:damage_name",
+              "apugli:damage_tag",
+              "apugli:damage_type",
+              "apugli:daytime",
+              "apugli:delay",
+              "apugli:dimension",
+              "apugli:distance",
+              "apugli:distance_from_coordinates",
+              "apugli:enchantment",
+              "apugli:entity_type",
+              "apugli:equal",
+              "apugli:equipped_item",
+              "apugli:exists",
+              "apugli:exposed_to_sky",
+              "apugli:exposed_to_sun",
+              "apugli:fall_distance",
+              "apugli:fall_flying",
+              "apugli:fire",
+              "apugli:fluid_height",
+              "apugli:food",
+              "apugli:food_item_id",
+              "apugli:food_item_in_config_list",
+              "apugli:food_item_in_tag",
+              "apugli:food_level",
+              "apugli:from_explosion",
+              "apugli:from_fire",
+              "apugli:from_projectile",
+              "apugli:hardness",
+              "apugli:has_effect",
+              "apugli:has_ingredient",
+              "apugli:health",
+              "apugli:height",
+              "apugli:hit_dealt_amount",
+              "apugli:hit_taken_amount",
+              "apugli:in_block",
+              "apugli:in_block_anywhere",
+              "apugli:in_rain",
+              "apugli:in_set",
+              "apugli:in_tag",
+              "apugli:in_water",
+              "apugli:inventory",
+              "apugli:invisible",
+              "apugli:light_level",
+              "apugli:living",
+              "apugli:moon_phase",
+              "apugli:moving",
+              "apugli:name",
+              "apugli:nbt",
+              "apugli:near_block",
+              "apugli:near_entity",
+              "apugli:near_villager",
+              "apugli:nearby_entities",
+              "apugli:night",
+              "apugli:no_minions_alive",
+              "apugli:not",
+              "apugli:on_block",
+              "apugli:on_fire",
+              "apugli:on_ground",
+              "apugli:or",
+              "apugli:origin",
+              "apugli:out_of_combat",
+              "apugli:owner",
+              "apugli:passenger",
+              "apugli:power",
+              "apugli:power_active",
+              "apugli:power_type",
+              "apugli:predicate",
+              "apugli:raycast",
+              "apugli:relative_health",
+              "apugli:replacable",
+              "apugli:replaceable",
+              "apugli:resource",
+              "apugli:resource_level",
+              "apugli:riding",
+              "apugli:saturation_level",
+              "apugli:scoreboard",
+              "apugli:sneaking",
+              "apugli:sprinting",
+              "apugli:statistic",
+              "apugli:status_effect",
+              "apugli:submerged_in",
+              "apugli:submerged_in_water",
+              "apugli:swimming",
+              "apugli:tamed",
+              "apugli:target_condition",
+              "apugli:target_group",
+              "apugli:target_type",
+              "apugli:temperature",
+              "apugli:thundering",
+              "apugli:ticking",
+              "apugli:time_of_day",
+              "apugli:using_effective_tool",
+              "apugli:using_item",
+              "apugli:weather",
+              "apugli:xp_level",
+              "apugli:xp_levels",
+              "apugli:xp_points",
+              "neoorigins:actor_condition",
+              "neoorigins:advancement",
+              "neoorigins:air",
+              "neoorigins:all_of",
+              "neoorigins:always_active",
+              "neoorigins:amount",
+              "neoorigins:and",
+              "neoorigins:any_of",
+              "neoorigins:armor_value",
+              "neoorigins:biome",
+              "neoorigins:block",
+              "neoorigins:block_collision",
+              "neoorigins:block_in_radius",
+              "neoorigins:body_temperature",
+              "neoorigins:brightness",
+              "neoorigins:can_see",
+              "neoorigins:climbing",
+              "neoorigins:climbing_gate",
+              "neoorigins:close_to_ground",
+              "neoorigins:collided_horizontally",
+              "neoorigins:command",
+              "neoorigins:config_flag",
+              "neoorigins:constant",
+              "neoorigins:cooldown",
+              "neoorigins:cover",
+              "neoorigins:covered_by_block",
+              "neoorigins:creative_flying",
+              "neoorigins:creative_mode",
+              "neoorigins:damage_name",
+              "neoorigins:damage_tag",
+              "neoorigins:damage_type",
+              "neoorigins:daytime",
+              "neoorigins:delay",
+              "neoorigins:dimension",
+              "neoorigins:distance",
+              "neoorigins:distance_from_coordinates",
+              "neoorigins:enchantment",
+              "neoorigins:entity_type",
+              "neoorigins:equal",
+              "neoorigins:equipped_item",
+              "neoorigins:exists",
+              "neoorigins:exposed_to_sky",
+              "neoorigins:exposed_to_sun",
+              "neoorigins:fall_distance",
+              "neoorigins:fall_flying",
+              "neoorigins:fire",
+              "neoorigins:fluid_height",
+              "neoorigins:food",
+              "neoorigins:food_item_id",
+              "neoorigins:food_item_in_config_list",
+              "neoorigins:food_item_in_tag",
+              "neoorigins:food_level",
+              "neoorigins:from_explosion",
+              "neoorigins:from_fire",
+              "neoorigins:from_projectile",
+              "neoorigins:hardness",
+              "neoorigins:has_effect",
+              "neoorigins:has_ingredient",
+              "neoorigins:health",
+              "neoorigins:height",
+              "neoorigins:hit_dealt_amount",
+              "neoorigins:hit_taken_amount",
+              "neoorigins:in_block",
+              "neoorigins:in_block_anywhere",
+              "neoorigins:in_rain",
+              "neoorigins:in_set",
+              "neoorigins:in_tag",
+              "neoorigins:in_water",
+              "neoorigins:inventory",
+              "neoorigins:invisible",
+              "neoorigins:light_level",
+              "neoorigins:living",
+              "neoorigins:moon_phase",
+              "neoorigins:moving",
+              "neoorigins:name",
+              "neoorigins:nbt",
+              "neoorigins:near_block",
+              "neoorigins:near_entity",
+              "neoorigins:near_villager",
+              "neoorigins:nearby_entities",
+              "neoorigins:night",
+              "neoorigins:no_minions_alive",
+              "neoorigins:not",
+              "neoorigins:on_block",
+              "neoorigins:on_fire",
+              "neoorigins:on_ground",
+              "neoorigins:or",
+              "neoorigins:origin",
+              "neoorigins:out_of_combat",
+              "neoorigins:owner",
+              "neoorigins:passenger",
+              "neoorigins:power",
+              "neoorigins:power_active",
+              "neoorigins:power_type",
+              "neoorigins:predicate",
+              "neoorigins:raycast",
+              "neoorigins:relative_health",
+              "neoorigins:replacable",
+              "neoorigins:replaceable",
+              "neoorigins:resource",
+              "neoorigins:resource_level",
+              "neoorigins:riding",
+              "neoorigins:saturation_level",
+              "neoorigins:scoreboard",
+              "neoorigins:sneaking",
+              "neoorigins:sprinting",
+              "neoorigins:statistic",
+              "neoorigins:status_effect",
+              "neoorigins:submerged_in",
+              "neoorigins:submerged_in_water",
+              "neoorigins:swimming",
+              "neoorigins:tamed",
+              "neoorigins:target_condition",
+              "neoorigins:target_group",
+              "neoorigins:target_type",
+              "neoorigins:temperature",
+              "neoorigins:thundering",
+              "neoorigins:ticking",
+              "neoorigins:time_of_day",
+              "neoorigins:using_effective_tool",
+              "neoorigins:using_item",
+              "neoorigins:weather",
+              "neoorigins:xp_level",
+              "neoorigins:xp_levels",
+              "neoorigins:xp_points",
+              "origins:actor_condition",
+              "origins:advancement",
+              "origins:air",
+              "origins:all_of",
+              "origins:always_active",
+              "origins:amount",
+              "origins:and",
+              "origins:any_of",
+              "origins:armor_value",
+              "origins:biome",
+              "origins:block",
+              "origins:block_collision",
+              "origins:block_in_radius",
+              "origins:body_temperature",
+              "origins:brightness",
+              "origins:can_see",
+              "origins:climbing",
+              "origins:climbing_gate",
+              "origins:close_to_ground",
+              "origins:collided_horizontally",
+              "origins:command",
+              "origins:config_flag",
+              "origins:constant",
+              "origins:cooldown",
+              "origins:cover",
+              "origins:covered_by_block",
+              "origins:creative_flying",
+              "origins:creative_mode",
+              "origins:damage_name",
+              "origins:damage_tag",
+              "origins:damage_type",
+              "origins:daytime",
+              "origins:delay",
+              "origins:dimension",
+              "origins:distance",
+              "origins:distance_from_coordinates",
+              "origins:enchantment",
+              "origins:entity_type",
+              "origins:equal",
+              "origins:equipped_item",
+              "origins:exists",
+              "origins:exposed_to_sky",
+              "origins:exposed_to_sun",
+              "origins:fall_distance",
+              "origins:fall_flying",
+              "origins:fire",
+              "origins:fluid_height",
+              "origins:food",
+              "origins:food_item_id",
+              "origins:food_item_in_config_list",
+              "origins:food_item_in_tag",
+              "origins:food_level",
+              "origins:from_explosion",
+              "origins:from_fire",
+              "origins:from_projectile",
+              "origins:hardness",
+              "origins:has_effect",
+              "origins:has_ingredient",
+              "origins:health",
+              "origins:height",
+              "origins:hit_dealt_amount",
+              "origins:hit_taken_amount",
+              "origins:in_block",
+              "origins:in_block_anywhere",
+              "origins:in_rain",
+              "origins:in_set",
+              "origins:in_tag",
+              "origins:in_water",
+              "origins:inventory",
+              "origins:invisible",
+              "origins:light_level",
+              "origins:living",
+              "origins:moon_phase",
+              "origins:moving",
+              "origins:name",
+              "origins:nbt",
+              "origins:near_block",
+              "origins:near_entity",
+              "origins:near_villager",
+              "origins:nearby_entities",
+              "origins:night",
+              "origins:no_minions_alive",
+              "origins:not",
+              "origins:on_block",
+              "origins:on_fire",
+              "origins:on_ground",
+              "origins:or",
+              "origins:origin",
+              "origins:out_of_combat",
+              "origins:owner",
+              "origins:passenger",
+              "origins:power",
+              "origins:power_active",
+              "origins:power_type",
+              "origins:predicate",
+              "origins:raycast",
+              "origins:relative_health",
+              "origins:replacable",
+              "origins:replaceable",
+              "origins:resource",
+              "origins:resource_level",
+              "origins:riding",
+              "origins:saturation_level",
+              "origins:scoreboard",
+              "origins:sneaking",
+              "origins:sprinting",
+              "origins:statistic",
+              "origins:status_effect",
+              "origins:submerged_in",
+              "origins:submerged_in_water",
+              "origins:swimming",
+              "origins:tamed",
+              "origins:target_condition",
+              "origins:target_group",
+              "origins:target_type",
+              "origins:temperature",
+              "origins:thundering",
+              "origins:ticking",
+              "origins:time_of_day",
+              "origins:using_effective_tool",
+              "origins:using_item",
+              "origins:weather",
+              "origins:xp_level",
+              "origins:xp_levels",
+              "origins:xp_points"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    }
+  ]
+}
