@@ -128,7 +128,8 @@ final class GameplayBenchmark {
     }
 
     private void reload(int index, int repetition) {
-        int size = SIZES[index];
+        boolean afterLarge = index == SIZES.length;
+        int size = afterLarge ? SIZES[0] : SIZES[index];
         var packs = new ArrayList<>(server.getPackRepository().getSelectedIds());
         packs.removeIf(p -> p.startsWith("file/bench"));
         packs.add("file/bench" + size + ".zip");
@@ -143,10 +144,12 @@ final class GameplayBenchmark {
                 for (int i = 0; i < size; i++) require(powers.containsKey(power(i)), "missing power " + i);
                 // GC and validation are outside the reload timer. Heap is a trend, not a leak detector.
                 System.gc();
-                reloads.add(Map.of("files", size, "iteration", repetition, "ns", elapsed,
+                reloads.add(Map.of("files", size, "iteration", repetition, "afterLarge", afterLarge, "ns", elapsed,
                     "heapBytes", ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed()));
                 if (repetition < 3) reload(index, repetition + 1);
-                else if (index + 1 < SIZES.length) reload(index + 1, 0);
+                else if (index + 1 < SIZES.length || (!afterLarge && Boolean.getBoolean("neoorigins.bench.repeatSmall"))) {
+                    reload(index + 1, 0);
+                }
                 else beginGameplay();
             } catch (Throwable e) { fail(e); }
         }, server);

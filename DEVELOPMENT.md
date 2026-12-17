@@ -77,6 +77,26 @@ including powers that 2.2.48 skipped.
   Check raw samples and both run orders before claiming a speedup. P99 at 200 ticks
   depends on only a few slow ticks.
 
+### Checking small-pack reloads
+
+Use `python gradle/benchmark.py --offline --repeat-small` to load the same
+100-file ZIP again after the 5,000-file pack. The Gradle equivalent is
+`-PbenchRepeatSmall=true` on both arms. The second visit has its own warmup
+and three measured reloads under `100-after-5000`. Compare it with `100`
+within each build to see how much the position in the run matters. Both
+include all listeners. The repeat also changes which pack is active during
+the later gameplay scenarios, so keep the two schedules in separate result
+folders. Old captures still work. Test the summarizer with
+`python -B gradle/test_benchmark.py`.
+
+The origin loader asks the resource manager for a recursive `origins` listing.
+It filters out unrelated power, layer and mob-origin folders during selection.
+Native definitions take precedence over flat ones, with a fallback if a native
+file cannot be read. Third-party nested IDs receive independent JSON trees.
+Classic variants retain their reserved keys. All reads use fresh resources
+on each reload. Run `./gradlew test --tests '*OriginFileReaderTest'` for these
+cases.
+
 ### Investigating power reloads
 
 Use `reloadMedianMs` for the wait a server experiences. For a change to the
