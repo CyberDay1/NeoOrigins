@@ -85,6 +85,18 @@ class ReloadScheduleTest(unittest.TestCase):
                              [("01", 100), ("02", -10)])
             self.assertNotIn("reloadAllocatedMiB", {r["metric"] for r in rows})
 
+    def test_optional_lifecycle_allocations_track_the_same_operations(self):
+        data = capture(False)
+        data["lifecycle"] = {"grant": [1500, 2700, 6000]}
+        key = ("grant", "allocatedBytesPerOperation")
+        self.assertIsNone(metrics(data)[key])
+        data["lifecycleBytes"] = {"grant": [1800, 1600, 3000]}
+        self.assertEqual(metrics(data)[key], 1800)
+        for invalid in ({}, {"grant": [100]}, {"grant": [100, -1, 300]}):
+            data["lifecycleBytes"] = invalid
+            with self.assertRaises(ValueError):
+                metrics(data)
+
     def test_incomplete_or_unlabelled_repeats_are_rejected(self):
         for change in ("truncated", "unlabelled", "duplicate"):
             data = capture(True)
