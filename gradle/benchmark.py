@@ -79,6 +79,17 @@ def metrics(data):
     return results
 
 
+def lifecycle_schedule(data):
+    extended = data.get("longLifecycle", False)
+    if not isinstance(extended, bool):
+        raise ValueError("invalid lifecycle schedule")
+    samples = 1000 if extended else 50
+    for operation in ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook"):
+        if len(data["lifecycle"][operation]) != samples:
+            raise ValueError(f"incomplete {operation} samples")
+    return samples
+
+
 def validate(data):
     # Reject truncated outputs and check equivalent work independently of the Java assertions.
     expected = [(0, 0), (1, 8), (10, 8), (25, 8), (50, 8), (50, 1), (50, 32)]
@@ -93,9 +104,7 @@ def validate(data):
             if sample["actions"] != count or sample["conditions"] != 5 * count:
                 raise ValueError("unequal work in tick sample")
     reload_groups(data)
-    for operation in ("grant", "revoke", "selectOrigin", "clearOrigin", "respawnHook"):
-        if len(data["lifecycle"][operation]) != 50:
-            raise ValueError(f"incomplete {operation} samples")
+    lifecycle_schedule(data)
     return length
 
 
@@ -117,11 +126,14 @@ def compare(directory):
         length = validate(a)
         if validate(b) != length:
             raise ValueError("sample count changed between arms")
+        if a.get("longLifecycle", False) != b.get("longLifecycle", False):
+            raise ValueError("mismatched lifecycle schedules")
         if reload_groups(a) != reload_groups(b):
             raise ValueError("mismatched reload schedules")
-        current = a["baseline"], a["java"], a["warmup"], length, a.get("ownership", "grant"), reload_groups(a)
+        current = (a["baseline"], a["java"], a["warmup"], length, a.get("ownership", "grant"),
+                   reload_groups(a), a.get("longLifecycle", False))
         if pairs and current != identity:
-            raise ValueError("different baseline, JVM, ownership, tick count or reload schedule between pairs")
+            raise ValueError("different baseline, JVM, ownership, tick count or measurement schedule between pairs")
         identity = current
         pairs.append((metrics(a), metrics(b)))
         pair_ids.append(path.stem.removeprefix("baseline-"))
@@ -166,7 +178,7 @@ def run(args):
         return subprocess.check_output(["git", *options], cwd=ROOT, text=True).strip()
     metadata = {"commit": git("rev-parse", "HEAD"), "status": git("status", "--porcelain"),
                 "pairs": args.pairs, "ticks": args.ticks, "ownership": args.ownership,
-                "repeatSmall": args.repeat_small}
+                "repeatSmall": args.repeat_small, "longLifecycle": args.long_lifecycle}
     (output / "checkout.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
     wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
     for i in range(args.pairs):
@@ -177,6 +189,8 @@ def run(args):
             print(f"Running {filename} in {output}", flush=True)
             cmd = [str(wrapper), "--console=plain", f"-Pgameplay={mode}", f"-PbenchTicks={args.ticks}",
                    f"-PbenchOwnership={args.ownership}", "runApiSmoke"]
+            if args.long_lifecycle:
+                cmd.append("-PbenchLongLifecycle=true")
             if args.repeat_small:
                 cmd.append("-PbenchRepeatSmall=true")
             if args.offline:
@@ -194,6 +208,8 @@ if __name__ == "__main__":
     parser.add_argument("--ticks", type=int, default=200)
     parser.add_argument("--repeat-small", action="store_true",
                         help="repeat the 100-file pack after 5000 and report it separately")
+    parser.add_argument("--long-lifecycle", action="store_true",
+                        help="warm up for 2000 iterations per operation and measure 1000")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--summarize", type=Path)
     opts = parser.parse_args()
