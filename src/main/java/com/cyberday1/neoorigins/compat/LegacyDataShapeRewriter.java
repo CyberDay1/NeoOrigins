@@ -57,7 +57,12 @@ public final class LegacyDataShapeRewriter {
         boolean alternative = json.contains(ALTERNATIVE);
         boolean table = (path.startsWith("loot_table/") || path.startsWith("loot_tables/"))
             && json.contains("loot_table") && (json.contains("\"name\"") || json.contains("apoli:replaced_loot_table"));
-        if (!alternative && !table && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\"") && !json.contains("\"tag\""))) {
+        boolean originAdvancement = startsWithAny(path, ADVANCEMENT_DIRS)
+            && (json.contains("origins:chose_origin") || json.contains("origins:choose_origin")
+                || json.contains("origins:orb_of_origin"));
+        boolean entityFilters = startsWithAny(path, ADVANCEMENT_DIRS)
+            && (json.contains("\"type_specific\"") || json.contains("\"type\"") && json.contains("\"conditions\""));
+        if (!entityFilters && !originAdvancement && !alternative && !table && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\"") && !json.contains("\"tag\""))) {
             return null;
         }
         JsonElement root;
@@ -74,7 +79,11 @@ public final class LegacyDataShapeRewriter {
                 }
             }
             if (startsWithAny(path, RECIPE_DIRS)) changed = rewriteRecipe(obj);
-            else if (startsWithAny(path, ADVANCEMENT_DIRS)) changed = rewriteAdvancement(obj);
+            else if (startsWithAny(path, ADVANCEMENT_DIRS)) {
+                changed = rewriteAdvancement(obj);
+                if (originAdvancement) changed |= rewriteOriginChoice(obj);
+                if (entityFilters) changed |= rewriteEntityFilters(obj);
+            }
         }
         if (alternative && !startsWithAny(path, RECIPE_DIRS)) changed |= alternativeToAnyOf(root);
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
@@ -175,6 +184,85 @@ public final class LegacyDataShapeRewriter {
             return legacy ? ids : null;
         }
         return null;
+    }
+
+    private static boolean rewriteOriginChoice(JsonObject adv) {
+        boolean changed = false;
+        if (adv.get("criteria") instanceof JsonObject criteria) {
+            for (var entry : criteria.entrySet()) {
+                if (!(entry.getValue() instanceof JsonObject criterion)) continue;
+                String trigger = stringOrNull(criterion.get("trigger"));
+                if ("origins:chose_origin".equals(trigger) || "origins:choose_origin".equals(trigger)) {
+                    criterion.addProperty("trigger", "neoorigins:chose_origin");
+                    changed = true;
+                }
+            }
+        }
+        if (adv.get("display") instanceof JsonObject display && display.get("icon") instanceof JsonObject icon
+                && "origins:orb_of_origin".equals(stringOrNull(icon.get("id")))) {
+            icon.addProperty("id", "neoorigins:orb_of_origin");
+            changed = true;
+        }
+        return changed;
+    }
+
+    // 26.2 still accepts the old criterion layout, but each entity predicate key is
+    // now a registered sub-predicate. Only touch known entity slots in this layout.
+    private static boolean rewriteEntityFilters(JsonObject advancement) {
+        if (!(advancement.get("criteria") instanceof JsonObject criteria)) return false;
+        boolean changed = false;
+        for (var entry : criteria.entrySet()) {
+            if (!(entry.getValue() instanceof JsonObject criterion)
+                    || !(criterion.get("conditions") instanceof JsonObject conditions)) continue;
+            String trigger = stringOrNull(criterion.get("trigger"));
+            if (trigger == null || (trigger.contains(":") && !trigger.startsWith("minecraft:")
+                    && !trigger.equals("neoorigins:chose_origin"))) continue;
+            changed |= entitySlot(conditions.get("player"));
+            changed |= entitySlot(conditions.get("entity"));
+        }
+        return changed;
+    }
+
+    private static boolean entitySlot(JsonElement slot) {
+        if (slot instanceof JsonObject predicate) return upgradeEntity(predicate);
+        if (!(slot instanceof JsonArray conditions)) return false;
+        boolean changed = false;
+        for (var condition : conditions) changed |= entityInLootCondition(condition);
+        return changed;
+    }
+
+    private static boolean entityInLootCondition(JsonElement element) {
+        if (!(element instanceof JsonObject condition)) return false;
+        String type = stringOrNull(condition.get("condition"));
+        if (type == null) return false;
+        return switch (type) {
+            case "minecraft:entity_properties", "entity_properties" -> upgradeEntity(condition.get("predicate"));
+            case "minecraft:inverted", "inverted" -> entityInLootCondition(condition.get("term"));
+            case "minecraft:any_of", "any_of", "minecraft:all_of", "all_of" ->
+                condition.get("terms") instanceof JsonArray terms && entitySlot(terms);
+            default -> false;
+        };
+    }
+
+    private static boolean upgradeEntity(JsonElement element) {
+        if (!(element instanceof JsonObject predicate)) return false;
+        boolean changed = false;
+        if (predicate.has("type") && !predicate.has("entity_type") && !predicate.has("minecraft:entity_type")) {
+            renameKey(predicate, "type", "entity_type");
+            changed = true;
+        }
+        if (predicate.get("type_specific") instanceof JsonObject specific
+                && !predicate.has("type_specific/player") && !predicate.has("minecraft:type_specific/player")) {
+            String type = stringOrNull(specific.get("type"));
+            if ("player".equals(type) || "minecraft:player".equals(type)) {
+                specific.remove("type");
+                renameKey(predicate, "type_specific", "type_specific/player");
+                changed = true;
+            }
+        }
+        changed |= upgradeEntity(predicate.get("vehicle"));
+        changed |= upgradeEntity(predicate.get("passenger"));
+        return changed;
     }
 
     private static boolean rewriteAdvancement(JsonObject adv) {

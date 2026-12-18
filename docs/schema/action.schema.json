@@ -2430,8 +2430,15 @@
           ]
         },
         "particle": {
-          "description": "Particle id to spawn (simple/data-less particles only; dust/block/item no-op).",
-          "type": "string",
+          "description": "Simple particle id or a block particle object with a block id or block_state in params.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
           "default": "minecraft:poof"
         },
         "count": {

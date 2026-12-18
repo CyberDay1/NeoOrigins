@@ -103,7 +103,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (115)
+[condition] (119)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -111,6 +111,7 @@
   neoorigins:amount
   neoorigins:and
   neoorigins:armor_value
+  neoorigins:attribute
   neoorigins:biome
   neoorigins:block
   neoorigins:block_collision
@@ -136,6 +137,7 @@
   neoorigins:dimension
   neoorigins:distance
   neoorigins:distance_from_coordinates
+  neoorigins:elytra_flight_possible
   neoorigins:enchantment
   neoorigins:entity_type
   neoorigins:equal
@@ -153,6 +155,7 @@
   neoorigins:from_explosion
   neoorigins:from_fire
   neoorigins:from_projectile
+  neoorigins:gamemode
   neoorigins:hardness
   neoorigins:has_effect
   neoorigins:has_ingredient
@@ -164,6 +167,7 @@
   neoorigins:in_block_anywhere
   neoorigins:in_rain
   neoorigins:in_set
+  neoorigins:in_snow
   neoorigins:in_tag
   neoorigins:in_water
   neoorigins:inventory
@@ -229,7 +233,7 @@
   neoorigins:merge_nbt
   neoorigins:remove_enchantment
   neoorigins:set_count
-[item_condition] (18)
+[item_condition] (19)
   neoorigins:all_of
   neoorigins:amount
   neoorigins:and
@@ -242,6 +246,7 @@
   neoorigins:enchantment
   neoorigins:food
   neoorigins:harvest_level
+  neoorigins:has_power
   neoorigins:ingredient
   neoorigins:meat
   neoorigins:name

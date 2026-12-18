@@ -1709,7 +1709,13 @@ public final class OriginsPowerTranslator {
     private static Optional<JsonObject> translateOverlay(JsonObject src) {
         JsonObject out = new JsonObject();
         out.addProperty("type", "neoorigins:overlay");
-        if (src.has("texture"))  out.add("texture", src.get("texture"));
+        if (src.has("texture")) {
+            out.add("texture", src.get("texture"));
+        } else if (src.has("sprite") && src.get("sprite").isJsonPrimitive()) {
+            var sprite = Identifier.tryParse(src.get("sprite").getAsString());
+            if (sprite == null || sprite.getPath().isEmpty()) return Optional.empty();
+            out.addProperty("texture", sprite.getNamespace() + ":textures/overlay/sprites/" + sprite.getPath() + ".png");
+        }
         if (src.has("strength")) out.add("strength", src.get("strength"));
         return Optional.of(out);
     }

@@ -181,6 +181,25 @@ public final class ApiSmokeMod {
 
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */
     private static void checkImportedPowers(ServerPlayer player) {
+        var predicate = NeoOriginsAPI.parseCondition(JsonParser.parseString("""
+            {"type":"origins:predicate","predicate":"api_smoke:legacy_predicate"}
+            """).getAsJsonObject(), "api_smoke:legacy_predicate");
+        require(predicate.test(player), "named predicates must see the current player");
+        var missing = NeoOriginsAPI.parseCondition(JsonParser.parseString("""
+            {"type":"origins:predicate","predicate":"api_smoke:missing"}
+            """).getAsJsonObject(), "api_smoke:missing");
+        require(!missing.test(player), "missing named predicates must fail closed");
+
+        var snow = id("legacy_snow");
+        require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
+            "an unequipped player starts without powder snow walking");
+        NeoOriginsAPI.grantPower(player, snow, SOURCE);
+        require(net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
+            "the imported hidden type tag must change vanilla's walking check");
+        NeoOriginsAPI.revokePower(player, snow, SOURCE);
+        require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
+            "removing the last grant must restore normal snow behavior");
+
         int before = actionTotal;
         NeoOriginsAPI.grantPower(player, id("legacy_leap"), SOURCE);
         NeoOriginsAPI.grantPower(player, id("legacy_bundle"), SOURCE);

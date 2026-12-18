@@ -7,8 +7,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "description": "Item-condition verb (all_of / amount / and / any_of / armor_value / constant / custom_data / durability / empty / enchantment / food / harvest_level / ingredient / meat / name / nbt / not / or). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf. Omit `type` entirely to use the id / item / tag shorthand.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:all_of|amount|and|any_of|armor_value|constant|custom_data|durability|empty|enchantment|food|harvest_level|ingredient|meat|name|nbt|not|or)$"
+      "description": "Item-condition verb (all_of / amount / and / any_of / armor_value / constant / custom_data / durability / empty / enchantment / food / harvest_level / has_power / ingredient / meat / name / nbt / not / or). The namespace is optional and any namespace is accepted: the parser strips it and matches the leaf. Omit `type` entirely to use the id / item / tag shorthand.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:all_of|amount|and|any_of|armor_value|constant|custom_data|durability|empty|enchantment|food|harvest_level|has_power|ingredient|meat|name|nbt|not|or)$"
     }
   },
   "oneOf": [
@@ -278,6 +278,28 @@
       ]
     },
     {
+      "$comment": "neoorigins:has_power",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:has_power",
+            "apace:has_power",
+            "origins:has_power",
+            "apoli:has_power",
+            "apugli:has_power"
+          ]
+        },
+        "power": {
+          "description": "Power ID carried by an imported Apoli item.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
       "$comment": "neoorigins:ingredient",
       "properties": {
         "type": {
@@ -483,6 +505,7 @@
               "apace:enchantment",
               "apace:food",
               "apace:harvest_level",
+              "apace:has_power",
               "apace:ingredient",
               "apace:meat",
               "apace:name",
@@ -501,6 +524,7 @@
               "apoli:enchantment",
               "apoli:food",
               "apoli:harvest_level",
+              "apoli:has_power",
               "apoli:ingredient",
               "apoli:meat",
               "apoli:name",
@@ -519,6 +543,7 @@
               "apugli:enchantment",
               "apugli:food",
               "apugli:harvest_level",
+              "apugli:has_power",
               "apugli:ingredient",
               "apugli:meat",
               "apugli:name",
@@ -537,6 +562,7 @@
               "neoorigins:enchantment",
               "neoorigins:food",
               "neoorigins:harvest_level",
+              "neoorigins:has_power",
               "neoorigins:ingredient",
               "neoorigins:meat",
               "neoorigins:name",
@@ -555,6 +581,7 @@
               "origins:enchantment",
               "origins:food",
               "origins:harvest_level",
+              "origins:has_power",
               "origins:ingredient",
               "origins:meat",
               "origins:name",

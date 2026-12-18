@@ -532,7 +532,16 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
      *  without the generic./player. prefix; 1.21.1 registers them with. Try
      *  both directions so pack JSON is portable. */
     private ResolvedAttribute resolveAttribute(Config config) {
-        Identifier raw = config.attribute();
+        return resolveAttribute(config.attribute());
+    }
+
+    /** Apply the same cross-version attribute lookup to legacy conditions as to modifiers. */
+    public static net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> conditionAttribute(Identifier id) {
+        var resolved = resolveAttribute(id);
+        return resolved == null ? null : resolved.holder();
+    }
+
+    private static ResolvedAttribute resolveAttribute(Identifier raw) {
         var holder = BuiltInRegistries.ATTRIBUTE.get(raw);
         if (holder.isPresent()) return new ResolvedAttribute(raw, holder.get());
 

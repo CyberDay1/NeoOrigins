@@ -41,7 +41,7 @@ public final class ModifierParser {
                 case "multiply_base_multiplicative",
                      "multiply_total_multiplicative",
                      "multiplication"                            -> base -> base * value;
-                case "multiply_total_additive"                   -> base -> base + (base * value);
+                case "multiply_total", "multiply_total_additive" -> base -> base + (base * value);
                 case "set_total", "set"                          -> base -> value;
                 case "min_total"                                 -> base -> Math.min(base, value);
                 case "max_total"                                 -> base -> Math.max(base, value);
