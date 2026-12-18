@@ -266,6 +266,8 @@ public final class LegacyPowerTypeAliases {
                     json.add("condition", andConditions(inSun, notWet));
 
                     com.google.gson.JsonArray actions = new com.google.gson.JsonArray();
+                    // Use a no-op at zero. Even a zero-damage hurt call can play
+                    // sounds, start an animation or break invisibility.
                     if (dps > 0) {
                         actions.add(damageAction("in_fire", dps));
                     }
@@ -298,8 +300,8 @@ public final class LegacyPowerTypeAliases {
 
         // damage_in_water: damage while in water, or while exposed to rain
         // (when include_rain is true). Compose via origins:or + origins:and.
-        // "multiplier" is a scalar applied to damage_per_second (default 1.0);
-        // set multiplier 0 to disable the damage.
+        // Both damage_per_second and multiplier default to 1.0. Multiply the two
+        // so legacy power_overrides can adjust the damage without replacing its base.
         register(Identifier.fromNamespaceAndPath("neoorigins", "damage_in_water"),
                  ID_CONDITION_PASSIVE, (json, powerId) -> {
                     float base = json.has("damage_per_second") ? json.get("damage_per_second").getAsFloat() : 1.0f;
@@ -762,7 +764,8 @@ public final class LegacyPowerTypeAliases {
 
         // food_restriction → action_on_event { event: food_eaten, entity_action: if_else(...) }
         // mode=blacklist: cancel if held item is in item_tag.
-        // mode=whitelist: cancel if held item is NOT in item_tag.
+        // In whitelist mode, cancel when the held item is outside item_tag.
+        // item_tag accepts a single string or an array of tags and item IDs.
         // Uses neoorigins:food_item_in_tag — a context-aware condition that
         // reads FoodContext.stack from the ActionContextHolder.
         register(Identifier.fromNamespaceAndPath("neoorigins", "food_restriction"),
