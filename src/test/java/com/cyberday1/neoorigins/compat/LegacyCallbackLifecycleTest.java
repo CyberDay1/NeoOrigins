@@ -159,4 +159,49 @@ class LegacyCallbackLifecycleTest {
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath("test", path);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"origins", "apace"})
+    void landingReadsSavedStateAndRunsNestedActionsBeforeReset(String namespace) {
+        var key = id("landing");
+        String marker = key + "/_airborne";
+        var state = new CompatAttachments.ResourceState();
+        state.set(marker, 1);
+        when(player.getData(CompatAttachments.resourceState())).thenReturn(state);
+        when(player.onGround()).thenReturn(true, true, false, false, true, true);
+        doAnswer(call -> {
+            assertEquals(1, state.get(marker, -1));
+            return null;
+        }).when(player).heal(2f);
+        var json = JsonParser.parseString("""
+            {"entity_action":{"type":"origins:and","actions":[
+              {"type":"origins:heal","amount":2},{"type":"origins:heal","amount":3}
+            ]}}
+            """).getAsJsonObject();
+        var config = OriginsCompatPowerLoader.compileForTest(key, namespace + ":action_on_land", json);
+        assertNotNull(config);
+        for (int expected : new int[]{0, 0, 1, 1, 0, 0}) {
+            config.onTick().accept(player);
+            assertEquals(expected, state.get(marker, -1));
+        }
+        var order = inOrder(player);
+        order.verify(player).heal(2f);
+        order.verify(player).heal(3f);
+        order.verify(player).heal(2f);
+        order.verify(player).heal(3f);
+        verify(player, times(2)).heal(2f);
+        verify(player, times(2)).heal(3f);
+    }
+
+    @Test
+    void builtInFallbacksReturnFreshDefinitionsAcrossReloads() {
+        var defaults = OriginsCompatPowerLoader.WELL_KNOWN;
+        assertNotNull(defaults.get("origins:fresh_air"));
+        defaults.forEach((name, create) -> {
+            var first = create.get();
+            var expected = first.deepCopy();
+            first.addProperty("type", "test:replacement");
+            assertEquals(expected, create.get(), name);
+        });
+    }
 }
