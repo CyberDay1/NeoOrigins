@@ -1,8 +1,11 @@
 package com.cyberday1.neoorigins.network.payload;
 
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamDecoder;
+import net.minecraft.network.codec.StreamEncoder;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -43,5 +46,19 @@ public final class NetworkCodecs {
             set.add(buf.readUtf());
         }
         return set;
+    }
+
+    /** Keep the map format shared with 26.3+ while using this version's native writer. */
+    public static <K, V> void writeMap(FriendlyByteBuf buf, Map<K, V> map,
+                                       StreamEncoder<? super FriendlyByteBuf, K> key,
+                                       StreamEncoder<? super FriendlyByteBuf, V> value) {
+        buf.writeMap(map, key, value);
+    }
+
+    /** Use the matching native reader, including its size and allocation checks. */
+    public static <K, V> Map<K, V> readMap(FriendlyByteBuf buf,
+                                           StreamDecoder<? super FriendlyByteBuf, K> key,
+                                           StreamDecoder<? super FriendlyByteBuf, V> value) {
+        return buf.readMap(key, value);
     }
 }
