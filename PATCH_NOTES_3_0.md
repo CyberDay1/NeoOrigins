@@ -63,6 +63,8 @@
 
 ### Reloads and gameplay
 
+Player ticks reuse the resolved power list across callbacks while checking for revocations. Changing origins scans registered attribute holders directly. The [legacy parser entry points](docs/ARCHITECTURE.md#legacy-parser-entry-points), aliases and saved landing state are preserved.
+
 Overlapping power loaders can share an in-progress scan while processing separate JSON trees. The loaders skip absent ZIP paths and avoid repeated origin listings. Power updates also avoid unnecessary allocations during ticks and synchronization. The [benchmark guide](DEVELOPMENT.md#gameplay-benchmarks-against-2248) separates initial loads, repeated reloads and gameplay measurements. Results depend on pack size and the Minecraft build.
 
 [Earlier 2.2 releases](PATCH_NOTES_2_2.md) · [2.0 history](PATCH_NOTES_2_0.md)
