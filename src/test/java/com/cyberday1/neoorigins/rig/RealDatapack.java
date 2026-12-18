@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 public final class RealDatapack {
 
     private static final String DATA_ROOT = "data/neoorigins/origins";
+    private static final Map<String, Map<ResourceLocation, JsonElement>> SHIPPED = new HashMap<>();
     private static boolean loaded;
 
     private RealDatapack() {}
@@ -37,7 +38,7 @@ public final class RealDatapack {
     /** Idempotent: the managers are singletons, so a second load would only churn. */
     public static synchronized void load() {
         if (loaded) return;
-        apply(PowerDataManager.INSTANCE, read(locate("powers")));
+        apply(PowerDataManager.INSTANCE, shipped("powers"));
         apply(OriginDataManager.INSTANCE, originsWithClassic());
         loaded = true;
     }
@@ -46,7 +47,7 @@ public final class RealDatapack {
     public static com.cyberday1.neoorigins.data.LayerDataManager layers() {
         var manager = new com.cyberday1.neoorigins.data.LayerDataManager();
         Map<ResourceLocation, com.google.gson.JsonObject> json = new HashMap<>();
-        read(locate("origin_layers")).forEach((id, el) -> json.put(id, el.getAsJsonObject()));
+        shipped("origin_layers").forEach((id, el) -> json.put(id, el.getAsJsonObject()));
         apply(manager, json);
         return manager;
     }
@@ -57,7 +58,7 @@ public final class RealDatapack {
      * after, since other tests enumerate every loaded origin and power.
      */
     public static synchronized void loadWith(Path packRoot) {
-        Map<ResourceLocation, JsonElement> powers = read(locate("powers"));
+        Map<ResourceLocation, JsonElement> powers = shipped("powers");
         Map<ResourceLocation, JsonElement> origins = originsWithClassic();
         try (Stream<Path> namespaces = Files.list(packRoot.resolve("data"))) {
             for (Path ns : namespaces.toList()) {
@@ -81,8 +82,8 @@ public final class RealDatapack {
      * variant under the origin it replaces.
      */
     private static Map<ResourceLocation, JsonElement> originsWithClassic() {
-        Map<ResourceLocation, JsonElement> origins = read(locate("origins"));
-        read(locate("classic_origins")).forEach((id, el) -> origins.put(
+        Map<ResourceLocation, JsonElement> origins = shipped("origins");
+        shipped("classic_origins").forEach((id, el) -> origins.put(
             ResourceLocation.fromNamespaceAndPath(id.getNamespace(),
                 OriginDataManager.CLASSIC_KEY_PREFIX + id.getPath()), el));
         return origins;
@@ -128,8 +129,13 @@ public final class RealDatapack {
             + " on the classpath or above " + Path.of("").toAbsolutePath());
     }
 
-    private static Map<ResourceLocation, JsonElement> read(Path dir) {
-        return read(dir, "neoorigins");
+    // Only the built-in fixture is fixed for a test worker. Managers can edit
+    // their JSON, so give every apply fresh trees. Test packs always hit disk.
+    static synchronized Map<ResourceLocation, JsonElement> shipped(String kind) {
+        var originals = SHIPPED.computeIfAbsent(kind, key -> read(locate(key), "neoorigins"));
+        Map<ResourceLocation, JsonElement> copy = new HashMap<>();
+        originals.forEach((key, value) -> copy.put(key, value.deepCopy()));
+        return copy;
     }
 
     private static Map<ResourceLocation, JsonElement> read(Path dir, String namespace) {

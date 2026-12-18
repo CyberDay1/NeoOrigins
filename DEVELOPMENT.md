@@ -12,9 +12,15 @@ Technical reference for working with the NeoOrigins codebase.
 
 Use Java 21 for `1.21.1` and Java 25 for the four 26.x branches. See the [build matrix](docs/guides/upgrade.md#choose-the-right-build) for each branch's NeoForge target. On Windows use `.\gradlew.bat` in place of `./gradlew`. To try the packaged mod, copy the matching jar from `build/libs/` into a test instance's `mods/` folder and remove any older copy from that instance.
 
+## Incremental builds
+
+Each checkout uses a Gradle daemon with a 3 GiB heap limit and a 30-minute idle timeout. Gradle can reuse compiled classes and test results from its build cache. A repeat `./gradlew check` also reuses successful local checks when their inputs and outputs match. Source scanners, example data, the Fox fixture and the command examples in the docs are tracked explicitly. The schema and parser comparisons and branch contract run on every check.
+
+Run a check directly, for example `./gradlew compatTest --args="/path/to/pack"`, to see its full output. Local success markers under `build/verification` never stand in for an external pack scan or a CI run. To reproduce a complete run without reuse, use `./gradlew check --rerun-tasks --no-build-cache --no-daemon`. The live Git tag check at release time is unchanged.
+
 ## Cross-branch compatibility
 
-`./gradlew check` runs `branchCompatibilityVerify` on one checkout. It reads that lane's compiled classes and fresh parser and schema outputs, and checks them against [the shared contract](compat-golden/branch-contract.properties). No sibling checkout or network access is needed for the comparison. The existing API compatibility test still rejects removed 2.2.48 symbols and new abstract requirements.
+`./gradlew check` runs `branchCompatibilityVerify` on one checkout. It reads that lane's compiled classes and current parser and schema outputs, and checks them against [the shared contract](compat-golden/branch-contract.properties). No sibling checkout or network access is needed for the comparison. The existing API compatibility test still rejects removed 2.2.48 symbols and new abstract requirements.
 
 For a change that spans versions, collect fresh reports from the five revisions you intend to ship. Use one new, empty, absolute directory for each comparison. In each checkout, run the following with the lane's JDK. Replace the example path throughout.
 
