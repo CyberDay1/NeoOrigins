@@ -47,15 +47,19 @@ class AddonApiCompatibilityTest {
         return symbol.substring(0, symbol.indexOf(' '));
     }
 
-    private static Set<String> symbols(Path classes) throws IOException {
+    static Set<String> symbols(Path classes) throws IOException {
+        return symbols(classes, API);
+    }
+
+    static Set<String> symbols(Path classes, String prefix) throws IOException {
         var result = new TreeSet<String>();
-        try (var files = Files.walk(classes.resolve(API))) {
+        try (var files = Files.walk(classes.resolve(prefix))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".class")).toList()) {
                 var type = new ClassNode();
                 new ClassReader(Files.readAllBytes(file)).accept(type,
                     ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
                 if ((type.access & VISIBLE) == 0) continue;
-                String owner = type.name.substring(API.length()) + " ";
+                String owner = type.name.substring(prefix.length()) + " ";
                 result.add(owner + flags(type.access) + ((type.access & Opcodes.ACC_INTERFACE) != 0
                     ? "interface " : "class ") + type.superName);
                 for (String parent : type.interfaces) result.add(owner + "implements " + parent);

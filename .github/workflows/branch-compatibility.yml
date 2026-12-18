@@ -1,0 +1,59 @@
+name: Cross-branch compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      prefix:
+        description: "Common branch prefix (leave empty for release branches)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ['1.21.1', master, '26.2', '26.3', '26.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ inputs.prefix }}${{ matrix.branch }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.branch == '1.21.1' && '21' || '25' }}
+      - name: Generate report from this branch
+        run: bash ./gradlew branchCompatibilityReport
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compat-${{ matrix.branch }}
+          path: build/reports/branch-compatibility/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: reports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compat-*
+          path: build/collected-reports
+          merge-multiple: true
+      - name: Compare all five lanes using the dispatch branch's contract
+        run: bash ./gradlew crossBranchCheck -PcompatReports=build/collected-reports
