@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test;
 import java.util.function.ToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * B1: {@code onLogin} and {@code onRespawn} both re-run {@code onGranted}, so a grant
@@ -77,6 +79,97 @@ class ModifierReentryLifecycleTest {
             "{\"recipe\":\"minecraft:bread\",\"result\":{\"item\":\"minecraft:cake\"}}");
         assertStable("apoli:modify_crafting", holder, PlayerLifecycle.player(),
             sp -> ModifyCraftingRegistry.getEntries(sp).size());
+    }
+
+    @Test
+    void logoutDropsOnlyTheDepartingPlayersModifiersAndTokens() throws Exception {
+        var holders = java.util.List.of(
+            compat("xp", "origins:modify_xp_gain", "{\"modifier\":{\"operation\":\"multiply_base\",\"value\":0.5}}"),
+            compat("food", "origins:modify_food", "{\"food_modifier\":{\"operation\":\"multiply_base\",\"value\":0.5}}"),
+            compat("craft", "origins:modify_crafting", "{\"recipe\":\"minecraft:bread\",\"result\":{\"item\":\"minecraft:cake\"}}"),
+            compat("fall", "origins:modify_fall_damage", "{\"modifier\":{\"operation\":\"multiply_base_additive\",\"value\":-0.5}}"),
+            compat("death", "origins:action_on_death", "{\"entity_action\":{\"type\":\"neoorigins:heal\",\"amount\":1}}"),
+            compat("regen", "origins:modify_healing", "{\"modifier\":{\"operation\":\"multiply_base\",\"value\":0.5}}"),
+            compat("use", "origins:action_on_being_used", "{\"bientity_action\":{\"type\":\"origins:target_action\",\"action\":{\"type\":\"neoorigins:heal\"}}}"));
+        ServerPlayer departing = PlayerLifecycle.player();
+        ServerPlayer other = PlayerLifecycle.player();
+        ServerPlayer replacement = PlayerLifecycle.player();
+        var uuid = departing.getUUID();
+        org.mockito.Mockito.when(replacement.getUUID()).thenReturn(uuid);
+        try {
+            for (var holder : holders) {
+                PlayerLifecycle.grant(holder, departing);
+                PlayerLifecycle.grant(holder, other);
+            }
+            assertSession(departing, true);
+            PlayerLifecycle.logout(departing);
+            PlayerLifecycle.logout(departing);
+            assertSession(replacement, false);
+            assertSession(other, true);
+            for (var holder : holders) PlayerLifecycle.login(holder, replacement);
+            assertSession(replacement, true);
+        } finally {
+            PlayerLifecycle.logout(replacement);
+            PlayerLifecycle.logout(other);
+        }
+    }
+
+    private static void assertSession(ServerPlayer player, boolean active) throws ReflectiveOperationException {
+        int count = active ? 1 : 0;
+        assertEquals(active ? 15.0 : 10.0, NumericModifierRegistry.apply(player, NumericModifierRegistry.Kind.XP_GAIN, 10));
+        assertEquals(count, ModifyFoodRegistry.getEntries(player).size());
+        assertEquals(count, ModifyCraftingRegistry.getEntries(player).size());
+        assertEquals(count, OriginsCompatPowerLoader.getBeingUsedEntries(player.getUUID()).size());
+        // EventPowerIndex has its own cleanup. Its emptiness alone cannot reveal
+        // a stale reverse lookup held by the loader.
+        for (String name : java.util.List.of("FALL_DAMAGE_TOKENS", "LEGACY_MODIFIER_TOKENS", "DEATH_ACTION_TOKENS")) {
+            var field = OriginsCompatPowerLoader.class.getDeclaredField(name);
+            field.setAccessible(true);
+            assertEquals(active, ((java.util.Map<?, ?>) field.get(null)).containsKey(player.getUUID()), name);
+        }
+    }
+
+    @Test
+    void reconnectPreservesCooldownButStartsWithFreshHudHistory() {
+        var old = new CompatAttachments.ResourceState();
+        String power = "test:cooldown";
+        old.set(power, 17);
+        assertTrue(old.barValueChanged(power, 17));
+        assertFalse(old.barValueChanged(power, 17));
+        assertTrue(old.barVisibilityChanged(power, true));
+        assertFalse(old.barVisibilityChanged(power, true));
+
+        var codec = CompatAttachments.ResourceState.CODEC;
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var restored = codec.parse(ops, codec.encodeStart(ops, old).getOrThrow()).getOrThrow();
+        assertEquals(17, restored.get(power, 0));
+        assertTrue(restored.barValueChanged(power, 17));
+        assertTrue(restored.barVisibilityChanged(power, true));
+        restored.remove(power);
+        assertTrue(restored.barValueChanged(power, 17));
+        assertTrue(restored.barVisibilityChanged(power, true));
+    }
+
+    @Test
+    void armorRestrictionIsRegisteredOnceAgainAfterLogout() {
+        var armor = compat("armor", "origins:conditioned_restrict_armor", "{}");
+        var sp = PlayerLifecycle.player();
+        var type = CompatPlayerState.EventType.RESTRICT_ARMOR;
+        try {
+            PlayerLifecycle.grant(armor, sp);
+            armor.onTick(sp);
+            armor.onTick(sp);
+            assertEquals(1, CompatPlayerState.getPowers(sp, type).size());
+            PlayerLifecycle.logout(sp);
+            assertEquals(0, CompatPlayerState.getPowers(sp, type).size());
+            PlayerLifecycle.login(armor, sp);
+            armor.onTick(sp);
+            assertEquals(1, CompatPlayerState.getPowers(sp, type).size());
+            PlayerLifecycle.revoke(armor, sp);
+            assertEquals(0, CompatPlayerState.getPowers(sp, type).size());
+        } finally {
+            PlayerLifecycle.logout(sp);
+        }
     }
 
     private static void assertStable(String route, PowerHolder<?> holder, ServerPlayer sp,

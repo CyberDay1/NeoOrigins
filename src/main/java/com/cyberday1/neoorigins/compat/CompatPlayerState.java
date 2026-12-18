@@ -100,6 +100,16 @@ public final class CompatPlayerState {
             .add(data);
     }
 
+    // Use the live registration as the edge detector. A per-power UUID cache would
+    // survive logout or reload and suppress the first registration on the next tick.
+    static void setActive(ServerPlayer player, EventPowerData data, boolean active) {
+        var list = ACTIVE_POWERS.get(player.getUUID());
+        boolean registered = list != null && list.contains(data);
+        if (registered == active) return;
+        if (active) register(player, data);
+        else unregister(player, data);
+    }
+
     public static void unregister(ServerPlayer player, EventPowerData data) {
         var list = ACTIVE_POWERS.get(player.getUUID());
         if (list != null) {
@@ -222,5 +232,14 @@ public final class CompatPlayerState {
         LAST_JUMP_TICK.remove(playerId);
         USE_KEY_HELD.remove(playerId);
         ATTACK_KEY_HELD.remove(playerId);
+
+        // Only discard transient registrations. Revoking powers here would fire
+        // pack actions and could remove items or persistent player data.
+        ModifyFoodRegistry.removePlayer(playerId);
+        ModifyCraftingRegistry.removePlayer(playerId);
+        NumericModifierRegistry.removePlayer(playerId);
+        CompatEventPowers.removePlayer(playerId);
+        OriginsCompatPowerLoader.removePlayer(playerId);
+        com.cyberday1.neoorigins.compat.action.BuiltinActions.clearPlayer(playerId);
     }
 }

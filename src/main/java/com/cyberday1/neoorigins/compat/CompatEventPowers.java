@@ -494,6 +494,11 @@ public class CompatEventPowers {
     private static final Map<java.util.UUID, List<net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block>>> HARVEST_TAGS =
         new java.util.concurrent.ConcurrentHashMap<>();
 
+    static void removePlayer(UUID playerId) {
+        HARVEST_TAGS.remove(playerId);
+        BLOCKED_GAME_EVENTS.remove(playerId);
+    }
+
     public static void registerHarvestTag(ServerPlayer player, net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> tag) {
         HARVEST_TAGS.computeIfAbsent(player.getUUID(), k -> Collections.synchronizedList(new java.util.ArrayList<>())).add(tag);
     }

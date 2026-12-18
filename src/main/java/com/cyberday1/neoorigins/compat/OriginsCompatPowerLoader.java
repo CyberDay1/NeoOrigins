@@ -55,13 +55,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
     /** Edge-detection tracker for action_over_time rising/falling_action transitions.
      *  Key: {@code <playerUUID>:<powerId>}. Value: previous tick's condition result. */
     private static final java.util.Map<String, Boolean> PREV_AOT_CONDITIONS = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Edge-detection tracker for resource hud_render.condition show/hide transitions.
-     *  Key: {@code <playerUUID>:rcond:<resourceKey>}. Value: previous tick's condition result. */
-    private static final java.util.Map<String, Boolean> PREV_RENDER_CONDITIONS = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Last value sent for each cooldown bar, so a bar syncs on the tick it changes.
-     *  Key: {@code <playerUUID>:cdbar:<powerId>} (active_self hud_render) or
-     *  {@code <playerUUID>:cd:<powerId>} (origins:cooldown). */
-    private static final java.util.Map<String, Integer> PREV_COOLDOWN_BAR = new java.util.concurrent.ConcurrentHashMap<>();
     /**
      * Safety-net tracker for the gamemode auto-revert (see {@link #parseActionOverTime}).
      * Records the player's gamemode at the moment a gamemode-forcing, condition-gated
@@ -1153,11 +1146,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 var state = player.getData(CompatAttachments.resourceState());
                 int rem = player.getData(OriginAttachments.originData()).remainingCooldown(idStr, player.tickCount);
                 int val = inverted ? rem : (barMax - rem);
-                String pk = player.getUUID() + ":cdbar:" + idStr;
-                Integer prev = PREV_COOLDOWN_BAR.put(pk, val);
                 // Sent on every change, not on a 10-tick cadence, so the bar fills
                 // smoothly as Apoli's client-side progress does.
-                if (prev == null || prev != val) {
+                if (state.barValueChanged(idStr, val)) {
                     state.set(idStr, val);
                     state.clearDirty();
                     CompatAttachments.syncResourceValuesToClient(player);
@@ -1165,7 +1156,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             };
             barRevoked = player -> {
                 player.getData(CompatAttachments.resourceState()).remove(idStr);
-                PREV_COOLDOWN_BAR.remove(player.getUUID() + ":cdbar:" + idStr);
                 CompatAttachments.syncResourcesToClient(player);
             };
         } else {
@@ -1961,7 +1951,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             .onRevoked(player -> {
                 // Meta, render condition and backing are shared by every holder; a reload clears them.
                 player.getData(CompatAttachments.resourceState()).remove(key);
-                PREV_RENDER_CONDITIONS.remove(player.getUUID() + ":rcond:" + key);
                 CompatAttachments.syncResourcesToClient(player);
             })
             .onTick(player -> {
@@ -2003,9 +1992,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 // value-only payload can neither create nor drop entries).
                 if (fRenderCondition != null) {
                     boolean show = fRenderCondition.test(player);
-                    String showKey = player.getUUID() + ":rcond:" + key;
-                    Boolean prevShow = PREV_RENDER_CONDITIONS.put(showKey, show);
-                    if (prevShow == null || prevShow.booleanValue() != show) {
+                    if (state.barVisibilityChanged(key, show)) {
                         CompatAttachments.syncResourcesToClient(player);
                     }
                 }
@@ -2101,8 +2088,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             })
             .onRevoked(player -> {
                 player.getData(CompatAttachments.resourceState()).remove(key);
-                PREV_RENDER_CONDITIONS.remove(player.getUUID() + ":rcond:" + key);
-                PREV_COOLDOWN_BAR.remove(player.getUUID() + ":cd:" + key);
                 CompatAttachments.syncResourcesToClient(player);
             })
             .onTick(player -> {
@@ -2110,16 +2095,13 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 int cur = state.get(key, 0);
                 if (cur > 0) state.set(key, --cur);
                 // Value-only sync whenever the countdown moved, so the bar runs smoothly.
-                Integer prev = PREV_COOLDOWN_BAR.put(player.getUUID() + ":cd:" + key, cur);
-                if (prev == null || prev != cur) {
+                if (state.barValueChanged(key, cur)) {
                     state.clearDirty();
                     CompatAttachments.syncResourceValuesToClient(player);
                 }
                 if (fRenderCondition != null) {
                     boolean show = fRenderCondition.test(player);
-                    String showKey = player.getUUID() + ":rcond:" + key;
-                    Boolean prevShow = PREV_RENDER_CONDITIONS.put(showKey, show);
-                    if (prevShow == null || prevShow.booleanValue() != show) {
+                    if (state.barVisibilityChanged(key, show)) {
                         CompatAttachments.syncResourcesToClient(player);
                     }
                 }
@@ -2613,6 +2595,17 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         map.merge(effectId, -delta, Integer::sum);
         if (map.getOrDefault(effectId, 0) == 0) map.remove(effectId);
         if (map.isEmpty()) EFFECT_AMP_MODIFIERS.remove(playerId);
+    }
+
+    // PlayerLifecycleEvents also invalidates the event index on logout. These
+    // per-power handles and interaction predicates belong to that same session.
+    static void removePlayer(UUID playerId) {
+        clearAmplifierModifiers(playerId);
+        BEING_USED.remove(playerId);
+        FALL_DAMAGE_TOKENS.remove(playerId);
+        LEGACY_MODIFIER_TOKENS.remove(playerId);
+        DEATH_ACTION_TOKENS.remove(playerId);
+        CHOSEN_ACTION_TOKENS.remove(playerId);
     }
 
     public static void clearAmplifierModifiers(java.util.UUID playerId) {
@@ -4245,26 +4238,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         var data = buildRestrictArmorData(idStr, json);
         if (data == null) return null;
 
-        // Track active state per-player to edge-trigger register/unregister
-        Map<UUID, Boolean> activeState = new java.util.concurrent.ConcurrentHashMap<>();
-
         return CompatPower.Config.builder()
-            .onTick(player -> {
-                boolean shouldBeActive = condition.test(player);
-                boolean wasActive = activeState.getOrDefault(player.getUUID(), false);
-                if (shouldBeActive && !wasActive) {
-                    CompatPlayerState.register(player, data);
-                    activeState.put(player.getUUID(), true);
-                } else if (!shouldBeActive && wasActive) {
-                    CompatPlayerState.unregister(player, data);
-                    activeState.put(player.getUUID(), false);
-                }
-            })
-            .onRevoked(player -> {
-                if (activeState.remove(player.getUUID()) == Boolean.TRUE) {
-                    CompatPlayerState.unregister(player, data);
-                }
-            })
+            .onTick(player -> CompatPlayerState.setActive(player, data, condition.test(player)))
+            .onRevoked(player -> CompatPlayerState.unregister(player, data))
             .build();
     }
 
