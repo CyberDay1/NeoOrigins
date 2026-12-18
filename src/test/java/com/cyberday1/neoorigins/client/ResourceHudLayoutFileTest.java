@@ -165,4 +165,29 @@ class ResourceHudLayoutFileTest {
     void somethingOtherThanAnObjectIsIgnored() {
         assertNull(ResourceHudPositions.decode(JsonParser.parseString("[]")));
     }
+
+    @Test
+    void customGapsFollowTheBaseAndOnlyValidOverridesAreSaved() {
+        var layout = ResourceHudPositions.decode(JsonParser.parseString("""
+            {"positions":{}, "bar_stacks":[["base","low","top"],["x","y"],["a","b"],["c","d"]],
+             "bar_stack_gaps":{"base":0,"top":24,"x":2.5,"a":"8","c":33,"gone":3}}
+            """));
+        var links = roundTrip(layout).links();
+        assertEquals(Map.of("base", 0), links.gaps());
+        links.setGap("low", 3);
+        links.unlink("base");
+        assertEquals(Map.of("low", 3), links.gaps());
+        links.link("x", "low");
+        assertTrue(links.gaps().isEmpty(), "the lower stack keeps its automatic spacing");
+        links.setGap("top", 11);
+        links.link("base", "x");
+        assertEquals(Map.of("base", 11), links.gaps());
+        links.setGap("top", ResourceBarLinks.AUTO);
+        assertTrue(links.gaps().isEmpty());
+        layout.links().setGap("base", ResourceBarLinks.AUTO);
+        assertFalse(ResourceHudPositions.encode(layout).has("bar_stack_gaps"));
+        links.setGap("a", 2);
+        links.unlink("b");
+        assertEquals(ResourceBarLinks.AUTO, links.gap("a"));
+    }
 }

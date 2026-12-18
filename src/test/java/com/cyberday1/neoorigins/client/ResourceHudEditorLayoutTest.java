@@ -105,6 +105,9 @@ class ResourceHudEditorLayoutTest {
         }
 
         /** Clicks a bar without moving it, which selects it. */
+        boolean shift;
+        @Override boolean aligning() { return shift; }
+
         void select(String id) {
             int[] a = barAnchor(id);
             mouseClicked(left(a[0] + 5, a[1]), false);
@@ -164,7 +167,7 @@ class ResourceHudEditorLayoutTest {
     }
 
     @Test
-    void hiddenAndScaledMembersNearTheEdgeLeaveTheVisibleStackIntact() {
+    void hiddenAndScaledMembersNearTheEdgeStayInOrderAndOnScreen() {
         threeBarsMiddleHidden();
         ResourceHudPositions.set(LOW, 0.2f, 0.01f);
         ResourceHudPositions.setBarScale(TOP, 2.0f);
@@ -172,11 +175,10 @@ class ResourceHudEditorLayoutTest {
         links.link(LOW, MID);
         links.link(LOW, TOP);
         Editor e = new Editor();
-        for (var p : hud()) {
-            assertArrayEquals(at(p), e.barAnchor(p.key()));
-            assertTrue(p.y() >= p.bar().scaledTop());
-        }
-        assertTrue(e.barAnchor(MID)[1] > e.barAnchor(LOW)[1], "dim preview fits below a stack at the top");
+        for (var p : hud()) assertTrue(p.y() >= p.bar().scaledTop());
+        assertTrue(e.barAnchor(TOP)[1] < e.barAnchor(MID)[1]);
+        assertTrue(e.barAnchor(MID)[1] < e.barAnchor(LOW)[1]);
+        assertArrayEquals(at(hud().getLast()), e.barAnchor(TOP), "top edge clamps the whole preview");
     }
 
     @Test
@@ -210,16 +212,20 @@ class ResourceHudEditorLayoutTest {
         assertArrayEquals(new int[]{base[0] + 50, base[1] - 30}, e.barAnchor(LOW));
         assertArrayEquals(new int[]{a[0] + 50, a[1] - 30}, e.barAnchor(TOP));
         assertNull(ResourceHudPositions.get(TOP), "one shared anchor");
-        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()));
+        assertArrayEquals(at(hud().getFirst()), e.barAnchor(LOW));
+        assertTrue(e.barAnchor(TOP)[1] < e.barAnchor(MID)[1]);
+        assertTrue(e.barAnchor(MID)[1] < e.barAnchor(LOW)[1]);
+        assertTrue(hud().getLast().y() > e.barAnchor(TOP)[1], "hidden middle collapses during play");
         Editor reopened = new Editor();
         reopened.pressSplit();
-        for (var p : hud()) assertArrayEquals(at(p), reopened.barAnchor(p.key()));
+        for (String id : List.of(LOW, MID, TOP)) assertArrayEquals(e.barAnchor(id), reopened.barAnchor(id));
         reopened.select(LOW);
         reopened.button("screen.neoorigins.hud_editor.unlink").onPress(left(0, 0));
         assertNull(ResourceHudPositions.get(LOW));
         assertEquals(List.of(MID, TOP), ResourceHudPositions.links().members(TOP));
-        assertArrayEquals(new int[]{base[0] + 50, base[1] - 30}, reopened.barAnchor(TOP),
-            "a hidden new base cannot leave a gap");
+        assertArrayEquals(new int[]{base[0] + 50, base[1] - 30}, reopened.barAnchor(MID));
+        assertArrayEquals(reopened.barAnchor(MID), at(hud().stream().filter(p -> p.key().equals(TOP)).findFirst().orElseThrow()),
+            "a hidden new base cannot leave a gameplay gap");
         ResourceHudPositions.setSplitCooldown(false);
     }
 
@@ -242,6 +248,9 @@ class ResourceHudEditorLayoutTest {
             var shown = hud();
             assertEquals(Integer.bitCount(mask), shown.size());
             Editor e = new Editor();
+            assertEquals(H / 2, e.barAnchor(LOW)[1]);
+            assertTrue(e.barAnchor(LOW)[1] > e.barAnchor(TOP)[1]);
+            assertTrue(e.barAnchor(TOP)[1] > e.barAnchor(MID)[1]);
             ResourceBarStacking.Bar previous = null;
             int y = H / 2;
             for (String id : order) {
@@ -250,7 +259,7 @@ class ResourceHudEditorLayoutTest {
                 var bar = row.get().bar();
                 if (previous != null) y -= ResourceBarStacking.stride(previous, bar);
                 assertArrayEquals(new int[]{W / 4, y}, at(row.get()));
-                assertArrayEquals(at(row.get()), e.barAnchor(id));
+                if (mask == 7) assertArrayEquals(at(row.get()), e.barAnchor(id));
                 previous = bar;
             }
         }
@@ -508,10 +517,126 @@ class ResourceHudEditorLayoutTest {
         link(e, LOW, TOP);
         assertEquals(List.of(LOW, MID, TOP), ResourceHudPositions.links().members(MID));
         assertEquals(List.of(LOW, TOP), hud().stream().map(ResourceHudOverlay.Placed::key).toList());
+        assertTrue(e.barAnchor(LOW)[1] > e.barAnchor(MID)[1]);
+        assertTrue(e.barAnchor(MID)[1] > e.barAnchor(TOP)[1]);
         ClientResourceState.apply(Map.of(LOW, sprite(20, "Low"), MID, sprite(73, "Focus"), TOP, sprite(30, "Top")));
         assertEquals(3, hud().size());
         assertEquals(73, ClientResourceState.getResources().get(MID).value());
         ClientResourceState.apply(Map.of(LOW, sprite(20, "Low"), TOP, sprite(30, "Top")));
         assertNull(new Editor().barAnchor(MID), "no stale preview after a full sync");
+    }
+
+    @Test
+    void readyCooldownCanBeTheBottomOrTheTopAndStillCollapsesInPlay() {
+        var ready = new SyncResourcePayload.Entry(0, 0, 100, "Cooldown", 0xFF55AAFF,
+            0, 0, "", "", 0, 0, false, false, 0xFFFFFFFF, false, ResourceBarVisibility.READY_AT_MIN);
+        ClientResourceState.apply(Map.of(LOW, sprite(40, "Focus"), MID, ready));
+        var e = new Editor();
+        link(e, MID, LOW);
+        assertTrue(e.barAnchor(MID)[1] > e.barAnchor(LOW)[1], "first selected stays below");
+        assertEquals(1, hud().size());
+        assertArrayEquals(e.barAnchor(MID), at(hud().getFirst()));
+        ClientResourceState.applyValues(Map.of(MID, 50));
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()));
+        ClientResourceState.applyValues(Map.of(MID, 0));
+        ResourceHudPositions.resetLinks();
+        e = new Editor();
+        link(e, LOW, MID);
+        assertTrue(e.barAnchor(MID)[1] < e.barAnchor(LOW)[1], "second selected stays above");
+    }
+
+    @Test
+    void stackGapCanShrinkBelowLegacyStrideAndResetWithoutPinning() {
+        ClientResourceState.apply(Map.of(LOW, sprite(40, "Low"), MID, sprite(60, "Mid")));
+        for (String id : List.of(LOW, MID)) {
+            ResourceHudPositions.setBarLabel(id, false);
+            ResourceHudPositions.setBarValue(id, false);
+        }
+        var e = new Editor();
+        link(e, LOW, MID);
+        int auto = e.barAnchor(LOW)[1] - e.barAnchor(MID)[1];
+        assertEquals(16, auto);
+        e.adjustGap(-1);
+        assertEquals(15, e.barAnchor(LOW)[1] - e.barAnchor(MID)[1]);
+        for (int i = 0; i < 12; i++) e.adjustGap(-1);
+        assertEquals(0, ResourceHudPositions.links().gap(MID));
+        assertEquals(8, e.barAnchor(LOW)[1] - e.barAnchor(MID)[1]);
+        e.select(LOW);
+        e.adjustGap(1);
+        assertEquals(9, e.barAnchor(LOW)[1] - e.barAnchor(MID)[1]);
+        for (var p : hud()) assertArrayEquals(at(p), e.barAnchor(p.key()));
+        e.button("screen.neoorigins.hud_editor.gap").onPress(left(0, 0));
+        assertEquals(auto, e.barAnchor(LOW)[1] - e.barAnchor(MID)[1]);
+        e.commitLayout();
+        assertNull(ResourceHudPositions.get(LOW));
+    }
+
+    @Test
+    void customGapsRespectScaledTextAndStopAtTheStackBoundary() {
+        threeBarsMiddleHidden();
+        ResourceHudPositions.setBarScale(LOW, 1.25f);
+        ResourceHudPositions.setBarScale(TOP, 1.5f);
+        var links = ResourceHudPositions.links();
+        links.link(LOW, MID);
+        links.link(MID, TOP);
+        links.setGap(MID, 3);
+        var live = hud();
+        assertEquals(2, live.size());
+        var lower = live.getFirst();
+        var upper = live.getLast();
+        assertEquals(3, lower.y() - lower.bar().scaledTop() - upper.y() - upper.bar().scaledBottom());
+        ResourceHudPositions.unlink(TOP);
+        ClientResourceState.applyValues(Map.of(MID, 50));
+        live = hud();
+        assertEquals(ResourceBarStacking.stride(live.get(1).bar(), live.getLast().bar()),
+            live.get(1).y() - live.getLast().y());
+    }
+
+    @Test
+    void shiftDragAlignsIndependentBarsWithoutLinkingOrChangingFreeDrag() {
+        ClientResourceState.apply(Map.of(LOW, sprite(40, "Low"), TOP, sprite(25, "Top")));
+        ResourceHudPositions.set(LOW, 0.25f, 0.50f);
+        ResourceHudPositions.set(TOP, 0.65f, 0.30f);
+        Editor e = new Editor();
+        int[] top = e.barAnchor(TOP);
+        int[] low = e.barAnchor(LOW);
+        int mx = low[0] + 5 + 3, my = low[1] - 50;
+        e.mouseClicked(left(top[0] + 5, top[1]), false);
+        e.shift = true;
+        e.mouseDragged(left(mx, my), 0, 0);
+        assertArrayEquals(new int[]{low[0], my}, e.barAnchor(TOP));
+        e.shift = false;
+        e.mouseDragged(left(mx, my), 0, 0);
+        assertArrayEquals(new int[]{low[0] + 3, my}, e.barAnchor(TOP));
+        e.shift = true;
+        mx = low[0] + 5 + 180;
+        my = low[1] + 2;
+        e.mouseDragged(left(mx, my), 0, 0);
+        assertArrayEquals(new int[]{low[0] + 180, low[1]}, e.barAnchor(TOP));
+        assertTrue(ResourceHudPositions.links().stacks().isEmpty());
+    }
+
+    @Test
+    void shiftDraggingAnUpperMemberSnapsTheOutsideEdgeOfTheWholeStack() {
+        ClientResourceState.apply(Map.of(LOW, sprite(45, "Low"), MID, sprite(30, "Mid"), TOP, sprite(40, "Top")));
+        ResourceHudPositions.set(LOW, 0.25f, 0.70f);
+        ResourceHudPositions.set(MID, 0.65f, 0.45f);
+        var links = ResourceHudPositions.links();
+        links.link(MID, TOP);
+        links.setGap(MID, 2);
+        Editor e = new Editor();
+        int[] top = e.barAnchor(TOP);
+        int[] low = e.barAnchor(LOW);
+        var live = hud();
+        int separation = e.barAnchor(MID)[1] - top[1];
+        int edge = low[1] - live.get(0).bar().scaledTop() - live.get(1).bar().scaledBottom() - 1;
+        int mx = low[0] + 5 - 2, my = edge - separation + 3;
+        e.shift = true;
+        e.mouseClicked(left(top[0] + 5, top[1]), false);
+        e.mouseDragged(left(mx, my), 0, 0);
+        assertArrayEquals(new int[]{low[0], edge}, e.barAnchor(MID));
+        assertArrayEquals(new int[]{low[0], edge - separation}, e.barAnchor(TOP));
+        assertTrue(links.members(LOW).isEmpty());
+        assertEquals(List.of(MID, TOP), links.members(MID));
     }
 }
