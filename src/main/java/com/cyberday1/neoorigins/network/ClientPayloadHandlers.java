@@ -30,6 +30,7 @@ import com.cyberday1.neoorigins.network.payload.SyncOriginsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerMorphPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePreviewsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourceValuesPayload;
 import com.cyberday1.neoorigins.network.payload.TriggerMorphAnimationPayload;
 
@@ -131,6 +132,12 @@ final class ClientPayloadHandlers {
     static void handleSyncResource(SyncResourcePayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() ->
             com.cyberday1.neoorigins.client.ClientResourceState.apply(payload.resources())
+        );
+    }
+
+    static void handleSyncResourcePreviews(SyncResourcePreviewsPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() ->
+            com.cyberday1.neoorigins.client.ClientResourceState.applyEditorPreviews(payload.bars().resources())
         );
     }
 

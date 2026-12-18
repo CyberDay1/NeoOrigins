@@ -1,6 +1,8 @@
 package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.client.ClientResourceState;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePreviewsPayload;
 import com.cyberday1.neoorigins.client.NeoOriginsClientConfig;
 import com.cyberday1.neoorigins.client.ResourceBarVisibility;
 import com.cyberday1.neoorigins.client.ResourceHudOverlay;
@@ -8,6 +10,7 @@ import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
@@ -185,5 +188,109 @@ class CompatResourceBarTest {
     void noLabelFallsBackToTheFileName() {
         var entry = grantAndSync(MAIN, MAIN_JSON.replace("\"label\": \"\", ", ""));
         assertEquals("Brilliance Main", entry.label());
+    }
+
+    private static final String GATED = """
+        {"type":"origins:resource","min":0,"max":100,"start_value":73,
+         "hud_render":{"should_render":true,"label":"Focus","bar_index":7,
+           "condition":{"type":"origins:constant","value":false}}}
+        """;
+
+    @Test
+    void aBarHiddenAtLoginIsOnlyInTheOptionalEditorSnapshot() {
+        var cfg = CompatCooldownBarTest.compile(MAIN, GATED);
+        ServerPlayer player = PlayerLifecycle.realPlayerHolding(MAIN);
+        cfg.onLogin().accept(player);
+        assertTrue(CompatAttachments.fullSyncEntries(player).isEmpty());
+        var previews = new HashMap<String, SyncResourcePayload.Entry>();
+        assertTrue(CompatAttachments.fullSyncEntries(player, previews).isEmpty());
+        var sample = previews.get(MAIN);
+        assertNotNull(sample);
+        assertEquals("Focus", sample.label());
+        assertEquals(7, sample.barIndex());
+        assertEquals(50, sample.value());
+        assertEquals(73, player.getData(CompatAttachments.resourceState()).get(MAIN, -1));
+
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            var packet = new SyncResourcePreviewsPayload(new SyncResourcePayload(previews));
+            SyncResourcePreviewsPayload.STREAM_CODEC.encode(buf, packet);
+            assertEquals(packet, SyncResourcePreviewsPayload.STREAM_CODEC.decode(buf));
+            assertFalse(buf.isReadable());
+        } finally {
+            buf.release();
+        }
+
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        CompatAttachments.registerResourceRenderCondition(MAIN, p -> calls.incrementAndGet() == 1);
+        previews.clear();
+        assertEquals(73, CompatAttachments.fullSyncEntries(player, previews).get(MAIN).value());
+        assertTrue(previews.isEmpty());
+        assertEquals(1, calls.get(), "stateful condition must be checked only once");
+        cfg.onRevoked().accept(player);
+        assertTrue(CompatAttachments.fullSyncEntries(player, previews).isEmpty());
+        assertTrue(previews.isEmpty());
+    }
+
+    @Test
+    void theOptionalChannelMustBeNegotiatedToSendPreviews() {
+        var cfg = CompatCooldownBarTest.compile(MAIN, GATED);
+        ServerPlayer player = PlayerLifecycle.realPlayerHolding(MAIN);
+        player.connection = org.mockito.Mockito.mock(net.minecraft.server.network.ServerGamePacketListenerImpl.class);
+        cfg.onGranted().accept(player);
+        packets.clearInvocations();
+        CompatAttachments.syncResourcesToClient(player);
+        packets.verify(() -> PacketDistributor.sendToPlayer(org.mockito.ArgumentMatchers.same(player),
+            any(SyncResourcePayload.class)));
+        packets.verifyNoMoreInteractions();
+        org.mockito.Mockito.when(player.connection.hasChannel(SyncResourcePreviewsPayload.TYPE)).thenReturn(true);
+        packets.clearInvocations();
+        CompatAttachments.syncResourcesToClient(player);
+        packets.verify(() -> PacketDistributor.sendToPlayer(org.mockito.ArgumentMatchers.same(player),
+            any(SyncResourcePayload.class), any(SyncResourcePreviewsPayload.class)));
+        packets.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void previewsExcludeDisabledAndUnownedBars() {
+        var cfg = CompatCooldownBarTest.compile(MAIN, GATED.replace("\"should_render\":true", "\"should_render\":false"));
+        ServerPlayer player = PlayerLifecycle.realPlayerHolding(MAIN);
+        cfg.onGranted().accept(player);
+        var previews = new HashMap<String, SyncResourcePayload.Entry>();
+        assertTrue(CompatAttachments.fullSyncEntries(player, previews).isEmpty());
+        assertTrue(previews.isEmpty());
+        CompatCooldownBarTest.compile(MAIN, GATED);
+        ServerPlayer other = PlayerLifecycle.realPlayerHolding("test:other");
+        other.getData(CompatAttachments.resourceState()).set(MAIN, 73);
+        assertTrue(CompatAttachments.fullSyncEntries(other, previews).isEmpty());
+        assertTrue(previews.isEmpty());
+    }
+
+    @Test
+    void aGatedAddonBarNeedsNoLivePoolReadOrDuplicateCheck() {
+        var holder = StaleResourceBarTest.power(MAIN, GATED);
+        ServerPlayer player = PlayerLifecycle.realPlayerHolding(MAIN);
+        CompatAttachments.registerResourceBacking(MAIN, "test:external");
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        CompatAttachments.registerResourceRenderCondition(MAIN, p -> {
+            calls.incrementAndGet();
+            return false;
+        });
+        try (var powers = mockStatic(ActiveOriginService.class);
+             var backing = mockStatic(ResourceBackingRouter.class)) {
+            powers.when(() -> ActiveOriginService.activePowerIds(player)).thenReturn(java.util.Set.of(holder.id()));
+            powers.when(() -> ActiveOriginService.allPowers(player)).thenReturn(java.util.List.of(holder));
+            var previews = new HashMap<String, SyncResourcePayload.Entry>();
+            assertTrue(CompatAttachments.fullSyncEntries(player, previews).isEmpty());
+            assertEquals(50, previews.get(MAIN).value());
+            assertEquals(1, calls.get());
+            // Reload can leave an internal value beside a newly declared backing.
+            player.getData(CompatAttachments.resourceState()).set(MAIN, 73);
+            previews.clear();
+            assertTrue(CompatAttachments.fullSyncEntries(player, previews).isEmpty());
+            assertEquals(50, previews.get(MAIN).value());
+            assertEquals(2, calls.get());
+            backing.verifyNoInteractions();
+        }
     }
 }

@@ -266,7 +266,7 @@ public class ResourceHudEditorScreen extends Screen {
         }
         widgets.clear();
         // Bars with no saved spot get theirs from relayoutBars, as the HUD stacks them.
-        for (var entry : ClientResourceState.getResources().entrySet()) {
+        for (var entry : ClientResourceState.editorResources().entrySet()) {
             Widget prev = current.get(entry.getKey());
             ResourceHudPositions.Pos saved = ResourceHudPositions.get(entry.getKey());
             if (prev != null) {
@@ -311,9 +311,13 @@ public class ResourceHudEditorScreen extends Screen {
         return touched.contains(w.id()) || ResourceHudPositions.get(w.id()) != null;
     }
 
+    private static boolean drawnInGame(Widget w) {
+        return !ClientResourceState.isEditorPreview(w.id()) && ResourceHudOverlay.drawnInGame(w.id(), w.data());
+    }
+
     /** The stacking entry for a bar widget, at its current size and placement. */
     private ResourceBarStacking.Bar barOf(Widget w) {
-        return ResourceHudOverlay.stackBar(w.id(), w.data(), ResourceHudOverlay.drawnInGame(w.id(), w.data()),
+        return ResourceHudOverlay.stackBar(w.id(), w.data(), drawnInGame(w),
             pinned(w), w.scale());
     }
 
@@ -611,7 +615,7 @@ public class ResourceHudEditorScreen extends Screen {
             right = Math.max(right, box[2]);
             bottom = Math.max(bottom, box[3]);
             int y = Math.round(member.yPct() * height);
-            if (ResourceHudOverlay.drawnInGame(member.id(), member.data())) baseY = Math.max(baseY, y);
+            if (drawnInGame(member)) baseY = Math.max(baseY, y);
             else parkedY = Math.max(parkedY, y);
         }
         if (baseY == Integer.MIN_VALUE) baseY = parkedY;

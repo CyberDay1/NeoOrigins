@@ -20,6 +20,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -464,5 +465,46 @@ class ResourceHudEditorLayoutTest {
             ResourceHudPositions.removeByPrefix(CooldownClusterLayout.SLOT_KEY_PREFIX);
             ResourceHudPositions.remove(CooldownHudOverlay.POSITION_KEY);
         }
+    }
+
+    @Test
+    void editorOnlyBarCanOpenTheEditorAndDoesNotCountAsSpent() {
+        ClientResourceState.apply(Map.of());
+        ClientResourceState.applyEditorPreviews(Map.of(MID, sprite(50, "Focus")));
+        assertTrue(ClientResourceState.hasEditorResources());
+        assertTrue(ClientResourceState.getResources().isEmpty());
+        assertFalse(ResourceBarVisibility.hasBeenSpent(MID));
+        assertNotNull(new Editor().barAnchor(MID));
+        ClientResourceState.applyValues(Map.of(MID, 92));
+        assertEquals(50, ClientResourceState.editorResources().get(MID).value());
+        ClientResourceState.apply(Map.of(MID, sprite(100, "Focus")));
+        assertFalse(ClientResourceState.isEditorPreview(MID));
+        assertFalse(ResourceBarVisibility.hasBeenSpent(MID));
+        assertEquals(100, ClientResourceState.editorResources().get(MID).value());
+        ClientResourceState.apply(Map.of());
+        assertFalse(ClientResourceState.hasEditorResources());
+        ClientResourceState.applyEditorPreviews(Map.of(MID, sprite(50, "Focus")));
+        ClientResourceState.clear();
+        assertFalse(ClientResourceState.hasEditorResources());
+    }
+
+    @Test
+    void aConditionalPreviewCanBeLinkedWithoutMovingLiveBars() {
+        ClientResourceState.apply(Map.of(LOW, sprite(20, "Low"), TOP, sprite(30, "Top")));
+        ClientResourceState.applyEditorPreviews(Map.of(MID, sprite(50, "Focus")));
+        var live = hud();
+        Editor e = new Editor();
+        assertArrayEquals(at(live.get(0)), e.barAnchor(LOW));
+        assertArrayEquals(at(live.get(1)), e.barAnchor(TOP));
+        assertTrue(e.barAnchor(MID)[1] < e.barAnchor(TOP)[1]);
+        link(e, LOW, MID);
+        link(e, LOW, TOP);
+        assertEquals(List.of(LOW, MID, TOP), ResourceHudPositions.links().members(MID));
+        assertEquals(List.of(LOW, TOP), hud().stream().map(ResourceHudOverlay.Placed::key).toList());
+        ClientResourceState.apply(Map.of(LOW, sprite(20, "Low"), MID, sprite(73, "Focus"), TOP, sprite(30, "Top")));
+        assertEquals(3, hud().size());
+        assertEquals(73, ClientResourceState.getResources().get(MID).value());
+        ClientResourceState.apply(Map.of(LOW, sprite(20, "Low"), TOP, sprite(30, "Top")));
+        assertNull(new Editor().barAnchor(MID), "no stale preview after a full sync");
     }
 }
