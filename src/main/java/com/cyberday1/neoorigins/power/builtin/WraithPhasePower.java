@@ -107,6 +107,10 @@ public class WraithPhasePower extends AbstractTogglePower<WraithPhasePower.Confi
      */
     private static final Set<java.util.UUID> IN_BLOCKED_BLOCK = ConcurrentHashMap.newKeySet();
 
+    public static void clearPlayer(java.util.UUID playerId) {
+        IN_BLOCKED_BLOCK.remove(playerId);
+    }
+
     /** True if {@code player}'s last phase tick found them overlapping a blacklisted block. */
     public static boolean isInBlockedBlock(net.minecraft.world.entity.player.Player player) {
         return IN_BLOCKED_BLOCK.contains(player.getUUID());
