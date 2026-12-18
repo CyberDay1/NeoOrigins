@@ -1,18 +1,11 @@
 package com.cyberday1.neoorigins.mixin;
 
-import com.cyberday1.neoorigins.client.ClientActivePowers;
-import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.power.capability.FluidWalkingSurface;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
@@ -46,53 +39,7 @@ public abstract class LiquidBlockWalkOnFluidMixin {
     private void neoorigins$walkOnFluidCollision(BlockState state, BlockGetter level, BlockPos pos,
                                                  CollisionContext context,
                                                  CallbackInfoReturnable<VoxelShape> cir) {
-        if (!(context instanceof EntityCollisionContext ecc)) return;
-        Entity entity = ecc.getEntity();
-        if (!(entity instanceof Player player)) return;
-
-        FluidState fluid = state.getFluidState();
-        if (fluid.isEmpty()) return;
-
-        // Only the topmost block of a fluid column is a walkable surface — if the
-        // block above holds the same fluid, this one is submerged.
-        if (level.getFluidState(pos.above()).getType().isSame(fluid.getType())) return;
-
-        // The walk shape ends at y + 1, not at the bottom of this block.
-        // Only add it from above, including vanilla's collision tolerance.
-        if (!context.isAbove(Shapes.block(), pos, false)) return;
-
-        boolean walk;
-        if (player.level().isClientSide()) {
-            // Only the local player predicts its own movement; other players'
-            // collision contexts must not inherit the local capabilities.
-            // Routed through ClientActivePowers (client-only) so this common
-            // mixin never names LocalPlayer directly — a direct reference fails
-            // the mixin apply on a dedicated server.
-            if (!ClientActivePowers.isLocalPlayer(player)) return;
-            if (fluid.is(FluidTags.LAVA)) {
-                walk = ClientActivePowers.hasCapability("walk_on_lava")
-                    && !player.isEyeInFluid(FluidTags.LAVA);
-            } else if (fluid.is(FluidTags.WATER)) {
-                walk = ClientActivePowers.hasCapability("walk_on_water")
-                    && !player.isUnderWater();
-            } else {
-                return;
-            }
-        } else if (player instanceof ServerPlayer sp) {
-            if (fluid.is(FluidTags.LAVA)) {
-                walk = ActiveOriginService.hasCapability(sp, "walk_on_lava")
-                    && !player.isEyeInFluid(FluidTags.LAVA);
-            } else if (fluid.is(FluidTags.WATER)) {
-                walk = ActiveOriginService.hasCapability(sp, "walk_on_water")
-                    && !player.isUnderWater();
-            } else {
-                return;
-            }
-        } else {
-            return;
-        }
-
-        if (walk) {
+        if (FluidWalkingSurface.supports(level, pos, context, state.getFluidState())) {
             cir.setReturnValue(Shapes.block());
         }
     }

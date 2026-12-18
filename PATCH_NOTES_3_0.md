@@ -6,6 +6,8 @@
 
 ### Players
 
+- **Waterlogged blocks [#183](https://github.com/CyberDay1/NeoOrigins/issues/183).** Water walkers can cross surface seagrass, kelp and waterlogged trapdoors. Fences and walls still block movement.
+
 - **Fluid walking [#184](https://github.com/CyberDay1/NeoOrigins/issues/184).** Players who enter water from the side or teleport into it can swim and rise through the surface again.
 
 - **Powder snow.** Imported [`origins:modify_type_tag` powers](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow) can let individual players walk on powder snow. Origins that previously fell below the loading threshold because of this power can appear in the picker again.
