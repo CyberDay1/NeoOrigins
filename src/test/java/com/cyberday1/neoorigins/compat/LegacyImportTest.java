@@ -33,6 +33,40 @@ class LegacyImportTest {
     }
 
     @Test
+    void foxBrushResourceAndTargetOriginAreValidPlayerChecks() {
+        var actor = mock(ServerPlayer.class);
+        var mob = mock(net.minecraft.world.entity.LivingEntity.class);
+        var previous = com.cyberday1.neoorigins.service.ActionContextHolder.set(
+            new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(mob));
+        try {
+            int warnings = CompatWarningCollector.predicateWarnings();
+            for (String leaf : new String[]{
+                    """
+                    {"type":"origins:resource","resource":"*:*_drop_fur_limit","comparison":"==","compare_to":0}
+                    """,
+                    """
+                    {"type":"neoorigins:origin","origin":"pack:fox","inverted":true}
+                    """}) {
+                var wrapper = json("""
+                    {"type":"origins:target_condition","condition":%s}
+                    """.formatted(leaf));
+                assertFalse(ConditionParser.parse(wrapper, "pack:brush").test(actor));
+                var pair = com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parseBiEntity(wrapper, "pack:brush");
+                assertNotNull(pair);
+                assertFalse(pair.test(actor, mob));
+            }
+            assertEquals(warnings, CompatWarningCollector.predicateWarnings());
+            var bad = ConditionParser.parse(json("""
+                {"type":"origins:target_condition","condition":{"type":"origins:resource"}}
+                """), "pack:invalid");
+            assertFalse(bad.test(actor));
+            assertTrue(CompatWarningCollector.predicateWarnings() > warnings);
+        } finally {
+            com.cyberday1.neoorigins.service.ActionContextHolder.restore(previous);
+        }
+    }
+
+    @Test
     void hiddenWalkingPowerUsesTheDefaultNamespaceAndStillGrantsItsTag() {
         var body = """
             {"hidden":true,"type":"origins:modify_type_tag","tag":"powder_snow_walkable_mobs"}

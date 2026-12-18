@@ -2817,6 +2817,12 @@ public final class ConditionParser {
         }
         JsonObject inner = json.getAsJsonObject("condition");
         EntityCondition playerCond = ConditionParser.parse(inner, contextId);
+        // A typed player-state check is complete without a mob implementation.
+        // Preserve the whole inner condition (including inversion) inside that guard.
+        if (TargetConditionParser.readsPlayerState(inner)) {
+            return actor -> extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get())
+                instanceof ServerPlayer target && testPlayerTarget(playerCond, actor, target);
+        }
         TargetCondition mobCond = TargetConditionParser.parse(inner, contextId);
         if (mobCond == null) {
             // Advisory only: no recordFailClosed, which parseBiEntity counts to refuse compiling.
@@ -2827,14 +2833,16 @@ public final class ConditionParser {
         return actor -> {
             var target = extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
             if (target == null) return false;
-            if (target instanceof ServerPlayer tp) {
-                Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
-                    new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(actor));
-                try { return playerCond.test(tp); }
-                finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
-            }
+            if (target instanceof ServerPlayer tp) return testPlayerTarget(playerCond, actor, tp);
             return mobCond != null && mobCond.test(target, actor);
         };
+    }
+
+    private static boolean testPlayerTarget(EntityCondition condition, ServerPlayer actor, ServerPlayer target) {
+        Object previous = com.cyberday1.neoorigins.service.ActionContextHolder.set(
+            new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(actor));
+        try { return condition.test(target); }
+        finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(previous); }
     }
 
     /** origins:advancement — true when the player has completed a specific advancement. */
