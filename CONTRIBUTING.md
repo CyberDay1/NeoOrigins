@@ -19,6 +19,10 @@ build/libs/neoorigins-<version>+<mc>.jar  →  <curseforge-instance>/mods/
 
 ---
 
+## Porting compatibility changes
+
+Run the [cross-branch checks](DEVELOPMENT.md#cross-branch-compatibility) before shipping a shared change. Compare the same five candidate revisions and keep the 2.2.48 baselines frozen.
+
 ## Updating the documentation
 
 The published guides come from `docs/` on `master`. The web editor comes from `website/` on `1.21.1`. For a change shared by all five [Minecraft versions](docs/guides/upgrade.md#choose-the-right-build), check the branch copies for differences in pack metadata, Java types and loader versions.
