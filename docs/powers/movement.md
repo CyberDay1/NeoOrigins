@@ -538,6 +538,8 @@ Two `pose` powers active at once resolve smallest-first (`swimming`, then `crouc
 
 Supports the player on top of water, lava or both. If the player's feet are already inside the fluid, normal swimming and movement apply. The player can rise through the surface and stand on it again. Existing power conditions still control when the ability is active.
 
+Water walking also covers surface seagrass, kelp and waterlogged blocks. Solid parts such as fences keep their collision shapes. A plant below another water block does not create a second floor. Dry blocks, other players and mobs keep their usual movement rules.
+
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `fluid` | string | no | `both` | Which fluid to walk on: `water`, `lava`, or `both` |
