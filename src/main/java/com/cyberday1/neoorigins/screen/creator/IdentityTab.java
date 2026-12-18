@@ -8,6 +8,7 @@ import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import com.cyberday1.neoorigins.screen.creator.widget.CycleSelector;
 import com.cyberday1.neoorigins.screen.creator.widget.ItemPickerOverlay;
 import com.cyberday1.neoorigins.screen.creator.widget.LabeledField;
+import com.cyberday1.neoorigins.util.CreatorIds;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -263,20 +264,14 @@ public final class IdentityTab implements CreatorTab {
         }
     }
 
-    /** Strict datapack-path grammar — mirrors CreatorValidator.SAFE_ID_PATH so
-     *  the inline hint and the server gate agree. */
-    private static final java.util.regex.Pattern SAFE_ID_PATH =
-        java.util.regex.Pattern.compile("[a-z0-9_-]+(?:/[a-z0-9_-]+)*");
-
     /** Live error for the id field's raw text ("ns:path" or bare path), or null. */
     private static String idFieldError(String raw) {
         int colon = raw.indexOf(':');
         String ns = colon < 0 ? OriginDraft.CUSTOM_NAMESPACE : raw.substring(0, colon).trim();
         String path = (colon < 0 ? raw : raw.substring(colon + 1)).trim();
-        if (path.isEmpty()) return "required";
-        if (!SAFE_ID_PATH.matcher(path).matches()) return "a-z 0-9 _ - / only";
-        if (!ns.matches("[a-z0-9_.-]+")) return "bad namespace";
-        return null;
+        String error = CreatorIds.pathError(path);
+        if (error != null) return error;
+        return CreatorIds.isNamespace(ns) ? null : "bad namespace";
     }
 
     @Override

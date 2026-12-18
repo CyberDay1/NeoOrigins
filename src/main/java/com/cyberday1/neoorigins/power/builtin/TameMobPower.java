@@ -23,13 +23,9 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Active power that tames a hostile mob the player is looking at.
@@ -187,7 +183,7 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
      * found nothing (the caller sends the no_target message).
      */
     private static Mob validateRaycastTarget(ServerPlayer player, Config config) {
-        Entity target = getTargetEntity(player, config.range());
+        Entity target = PackTargeting.find(player, config.range());
         if (target == null) {
             NeoOrigins.LOGGER.debug("[tame_mob] {}: raycast within {} blocks found no LivingEntity",
                 player.getName().getString(), config.range());
@@ -397,29 +393,6 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
         }
     }
 
-    private static Entity getTargetEntity(ServerPlayer player, double range) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getLookAngle();
-        Vec3 end = eye.add(look.scale(range));
-        AABB searchBox = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
-
-        double closestDist = range * range;
-        Entity closest = null;
-
-        for (Entity entity : player.level().getEntities(player, searchBox, e -> e instanceof LivingEntity && e.isAlive())) {
-            AABB entityBB = entity.getBoundingBox().inflate(entity.getPickRadius());
-            Optional<Vec3> hitVec = entityBB.clip(eye, end);
-            if (hitVec.isPresent()) {
-                double dist = eye.distanceToSqr(hitVec.get());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    closest = entity;
-                }
-            }
-        }
-        return closest;
-    }
-
     @Override
     public void onRevoked(ServerPlayer player, Config config) {
         MinionTracker.clearAll(player.getUUID());
@@ -468,7 +441,7 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
 
     /** Crosshair look-target mob within {@code range}, or {@code null}. Public for the tame_target action. */
     public static Mob lookTargetMob(ServerPlayer player, double range) {
-        return getTargetEntity(player, range) instanceof Mob mob ? mob : null;
+        return PackTargeting.find(player, range) instanceof Mob mob ? mob : null;
     }
 
     /**
