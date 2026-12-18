@@ -77,7 +77,7 @@ public final class ItemConditionParser {
      * {@code CompatRegistries.itemConditionKeys()} once the switch retires.)
      */
     public static final java.util.Set<String> KNOWN_TYPES = java.util.Set.of(
-        "neoorigins:and", "neoorigins:or", "neoorigins:not", "neoorigins:empty",
+        "neoorigins:and", "neoorigins:or", "neoorigins:not", "neoorigins:empty", "neoorigins:has_power",
         "neoorigins:all_of", "neoorigins:any_of",
         "neoorigins:nbt", "neoorigins:custom_data", "neoorigins:enchantment",
         "neoorigins:ingredient", "neoorigins:amount", "neoorigins:name",
@@ -105,6 +105,12 @@ public final class ItemConditionParser {
                      "neoorigins:any_of"       -> parseOr(json);
                 case "neoorigins:not"          -> parseNot(json);
                 case "neoorigins:empty"        -> ItemStack::isEmpty;
+            case "neoorigins:has_power" -> {
+                var power = ResourceLocation.tryParse(json.has("power") && json.get("power").isJsonPrimitive()
+                    ? json.get("power").getAsString() : "");
+                yield stack -> power != null && !power.getPath().isEmpty()
+                    && com.cyberday1.neoorigins.compat.LegacyStackPowers.has(stack, power);
+            }
                 case "neoorigins:nbt",
                      "neoorigins:custom_data"  -> parseNbt(json);
                 case "neoorigins:enchantment"  -> parseEnchantment(json);

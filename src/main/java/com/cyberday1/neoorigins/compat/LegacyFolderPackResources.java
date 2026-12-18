@@ -212,6 +212,7 @@ public final class LegacyFolderPackResources implements PackResources {
             // Blank lines and mcfunction comments are not commands.
             if (trimmed.isEmpty() || trimmed.charAt(0) == '#') continue;
             String rewritten = LegacyCommandRewriter.rewriteForCompile(body);
+            if (originpack) rewritten = LegacyPowerCommand.rewrite(rewritten);
             // Tier three, separately: a dead item→tag path compiles and runs
             // fine, so nothing downstream can catch it. Tracked apart from the
             // compile tier only so the two get their own announce line.

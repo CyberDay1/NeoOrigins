@@ -592,7 +592,8 @@ public final class BuiltinActions {
         define("give",
             (json, ctx) -> {
                 var stack = json.has("stack") ? json.getAsJsonObject("stack") : json;
-                String itemId = stack.has("item") ? stack.get("item").getAsString() : null;
+                String itemId = stack.has("item") ? stack.get("item").getAsString()
+                    : stack != json && stack.has("id") ? stack.get("id").getAsString() : null;
                 if (itemId == null) return EntityAction.noop();
                 // Apoli/Origins item-stack objects use `amount`; accept that first,
                 // then vanilla `count`, else default 1. Reading only `count` made
@@ -1840,7 +1841,8 @@ public final class BuiltinActions {
         // (the server unconditionally broadcasts).
         define("spawn_particles",
             (json, ctx) -> {
-                String particleId = ActionParser.simpleParticleId(json);
+                var block = ActionParser.blockParticle(json);
+                String particleId = block == null ? ActionParser.simpleParticleId(json) : "minecraft:block";
                 int count = json.has("count") ? json.get("count").getAsInt() : 1;
                 double speed = json.has("speed") ? json.get("speed").getAsDouble() : 0.0;
                 double offsetY = json.has("offset_y") ? json.get("offset_y").getAsDouble() : 0.0;
@@ -1851,7 +1853,7 @@ public final class BuiltinActions {
                     sy = sp.has("y") ? sp.get("y").getAsDouble() : 0.0;
                     sz = sp.has("z") ? sp.get("z").getAsDouble() : 0.0;
                 }
-                var options = ActionParser.actionParticle(particleId);
+                var options = block != null ? block : ActionParser.actionParticle(particleId);
                 if (options == null) {
                     NeoOrigins.LOGGER.warn("[CompatB] spawn_particles: unsupported/unknown particle '{}' — no-op", particleId);
                     return EntityAction.noop();
@@ -1866,8 +1868,8 @@ public final class BuiltinActions {
                 };
             },
             List.of(
-                new FieldSpec("particle", FormFieldSpec.Kind.STRING, false).def("minecraft:poof")
-                    .doc("Particle id to spawn (simple/data-less particles only; dust/block/item no-op)."),
+                new FieldSpec("particle", FormFieldSpec.Kind.MIXED, false).def("minecraft:poof")
+                    .doc("Simple particle id or a block particle object with a block id or block_state in params."),
                 new FieldSpec("count", FormFieldSpec.Kind.INTEGER, false).def(1).range(0.0, null)
                     .doc("Number of particles (default 1)."),
                 new FieldSpec("speed", FormFieldSpec.Kind.NUMBER, false).def(0.0).range(0.0, null)

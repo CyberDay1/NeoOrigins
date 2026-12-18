@@ -418,11 +418,11 @@ Spawns a vanilla area-effect cloud at the target that applies a mob effect to en
 
 ## `neoorigins:spawn_particles`
 
-Broadcasts particles from the target's position via the server, so all nearby clients see them. Simple (data-less) particle types only: data-bearing particles (`dust`/`block`/`item`) can't be reached from a plain id and no-op with a warning.
+Broadcasts particles from the target's position via the server, so all nearby clients see them. Simple particles take a plain ID. A block particle also needs a block. Use `"particle": {"type":"minecraft:block","params":"snow_block"}` or supply a state with `"params":{"block_state":{"Name":"minecraft:snow_block"}}`. A plain `minecraft:block`, `minecraft:dust` or `minecraft:item` ID provides no particle data and produces a warning.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `particle` | resource id | no | `minecraft:poof` | Particle id (simple particles only) |
+| `particle` | resource id or object | no | `minecraft:poof` | Simple particle ID or block particle with parameters |
 | `count` | int | no | `1` | Number of particles |
 | `speed` | float | no | `0.0` | Particle speed / extra-data scalar |
 | `offset_y` | float | no | `0.0` | Vertical offset from the player's feet |

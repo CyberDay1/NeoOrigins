@@ -140,6 +140,17 @@ public final class BuiltinConditions {
         // namespace fallback; required for Pixie-style "drain flight resource
         // unless creative" gates to evaluate correctly.
         define("creative_mode", (json, ctx) -> p -> p.isCreative() || p.isSpectator(), List.of());
+        define("gamemode", (json, ctx) -> ConditionParser.parseGameMode(json),
+            List.of(new FieldSpec("gamemode", FormFieldSpec.Kind.ENUM, true)
+                .options("survival", "creative", "adventure", "spectator")
+                .doc("Exact game mode. Creative and spectator are separate.")));
+        define("attribute", (json, ctx) -> ConditionParser.parseAttribute(json),
+            List.of(new FieldSpec("attribute", FormFieldSpec.Kind.STRING, true)
+                        .doc("Attribute ID, including older generic. and player. spellings."),
+                    comparison(">=", "Comparison operator (default >=)."),
+                    compareTo(FormFieldSpec.Kind.NUMBER, 0.0, "Effective attribute value to compare.")));
+        define("in_snow", (json, ctx) -> ConditionParser::inSnow, List.of());
+        define("elytra_flight_possible", (json, ctx) -> ConditionParser::canStartGliding, List.of());
         // climbing — player is on a climbable block.
         define("climbing", (json, ctx) -> p -> p.onClimbable(), List.of());
         // moving — player has nonzero horizontal delta movement.
@@ -482,7 +493,7 @@ public final class BuiltinConditions {
         define("in_tag",
             (json, ctx) -> ConditionParser.parseInTag(json),
             List.of(new FieldSpec("tag", FormFieldSpec.Kind.STRING, false)
-                .doc("Biome tag the player's biome must be in (absent → always true).")));
+                .doc("A biome tag or a player tag granted through modify_type_tag. Omit to always pass.")));
         define("submerged_in",
             (json, ctx) -> ConditionParser.parseSubmergedIn(json, ctx),
             List.of(new FieldSpec("fluid", FormFieldSpec.Kind.STRING, false)
@@ -766,11 +777,11 @@ public final class BuiltinConditions {
         // predicate — Apoli meta-wrapper compiling a vanilla MC predicate.
         define("predicate",
             (json, ctx) -> ConditionParser.parsePredicate(json, ctx),
-            List.of(new FieldSpec("predicate_type", FormFieldSpec.Kind.ENUM, true)
+            List.of(new FieldSpec("predicate_type", FormFieldSpec.Kind.ENUM, false)
                         .options("biome", "block_state", "entity_properties", "fluid_state", "item", "location", "damage")
-                        .doc("Which vanilla predicate to compile (damage fails closed; needs hit-context)."),
-                    new FieldSpec("predicate", FormFieldSpec.Kind.OBJECT, true)
-                        .doc("The predicate JSON, parsed against the matching vanilla codec."),
+                        .doc("Required for inline predicates. Omit for named predicates. Damage needs hit context."),
+                    new FieldSpec("predicate", FormFieldSpec.Kind.MIXED, true)
+                        .doc("A datapack predicate id or an inline object matching predicate_type."),
                     offsetField("offsetX"), offsetField("offsetY"), offsetField("offsetZ")));
 
         // ---- Context-aware conditions (read the active ActionContextHolder) ----

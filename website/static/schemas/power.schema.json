@@ -79,6 +79,7 @@
         "apace:modify_status_effect_amplifier",
         "apace:modify_status_effect_duration",
         "apace:modify_swim_speed",
+        "apace:modify_type_tag",
         "apace:modify_velocity",
         "apace:modify_xp_gain",
         "apace:multiple",
@@ -189,6 +190,7 @@
         "apoli:modify_status_effect_amplifier",
         "apoli:modify_status_effect_duration",
         "apoli:modify_swim_speed",
+        "apoli:modify_type_tag",
         "apoli:modify_velocity",
         "apoli:modify_xp_gain",
         "apoli:night_vision",
@@ -301,6 +303,7 @@
         "apugli:modify_status_effect_amplifier",
         "apugli:modify_status_effect_duration",
         "apugli:modify_swim_speed",
+        "apugli:modify_type_tag",
         "apugli:modify_velocity",
         "apugli:modify_xp_gain",
         "apugli:night_vision",
@@ -569,6 +572,7 @@
         "origins:modify_status_effect_amplifier",
         "origins:modify_status_effect_duration",
         "origins:modify_swim_speed",
+        "origins:modify_type_tag",
         "origins:modify_velocity",
         "origins:modify_xp_gain",
         "origins:multiple",
@@ -1049,6 +1053,27 @@
       ]
     },
     {
+      "$comment": "apace:modify_type_tag",
+      "properties": {
+        "type": {
+          "const": "apace:modify_type_tag"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+          "description": "Entity type tag to add to the holder. A bare path uses the minecraft namespace."
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type",
+        "tag"
+      ]
+    },
+    {
       "$comment": "apace:modify_xp_gain",
       "properties": {
         "type": {
@@ -1492,6 +1517,27 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apoli:modify_type_tag",
+      "properties": {
+        "type": {
+          "const": "apoli:modify_type_tag"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+          "description": "Entity type tag to add to the holder. A bare path uses the minecraft namespace."
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type",
+        "tag"
       ]
     },
     {
@@ -2036,6 +2082,27 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apugli:modify_type_tag",
+      "properties": {
+        "type": {
+          "const": "apugli:modify_type_tag"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+          "description": "Entity type tag to add to the holder. A bare path uses the minecraft namespace."
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type",
+        "tag"
       ]
     },
     {
@@ -9879,6 +9946,27 @@
       ]
     },
     {
+      "$comment": "origins:modify_type_tag",
+      "properties": {
+        "type": {
+          "const": "origins:modify_type_tag"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+          "description": "Entity type tag to add to the holder. A bare path uses the minecraft namespace."
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type",
+        "tag"
+      ]
+    },
+    {
       "$comment": "origins:modify_xp_gain",
       "properties": {
         "type": {
@@ -9950,6 +10038,7 @@
               "apace:modify_healing",
               "apace:modify_insomnia_ticks",
               "apace:modify_status_effect_duration",
+              "apace:modify_type_tag",
               "apace:modify_xp_gain",
               "apace:replace_loot_table",
               "apoli:action_on_death",
@@ -9959,6 +10048,7 @@
               "apoli:modify_healing",
               "apoli:modify_insomnia_ticks",
               "apoli:modify_status_effect_duration",
+              "apoli:modify_type_tag",
               "apoli:modify_xp_gain",
               "apoli:replace_loot_table",
               "apugli:action_on_death",
@@ -9970,6 +10060,7 @@
               "apugli:modify_healing",
               "apugli:modify_insomnia_ticks",
               "apugli:modify_status_effect_duration",
+              "apugli:modify_type_tag",
               "apugli:modify_xp_gain",
               "apugli:replace_loot_table",
               "neoorigins:action_on_event",
@@ -10135,6 +10226,7 @@
               "origins:modify_healing",
               "origins:modify_insomnia_ticks",
               "origins:modify_status_effect_duration",
+              "origins:modify_type_tag",
               "origins:modify_xp_gain",
               "origins:replace_loot_table"
             ]

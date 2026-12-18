@@ -1,0 +1,148 @@
+package com.cyberday1.neoorigins.compat;
+
+import com.cyberday1.neoorigins.compat.condition.ConditionParser;
+import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerPlayer;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class LegacyImportTest {
+    private static final ResourceLocation FOX = ResourceLocation.parse("pack:fox");
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        LegacyPowerTypeAliases.bootstrap();
+    }
+
+    private static JsonObject json(String value) {
+        return JsonParser.parseString(value).getAsJsonObject();
+    }
+
+    @Test
+    void hiddenWalkingPowerUsesTheDefaultNamespaceAndStillGrantsItsTag() {
+        var body = """
+            {"hidden":true,"type":"origins:modify_type_tag","tag":"powder_snow_walkable_mobs"}
+            """;
+        for (String ns : new String[]{"origins", "apoli", "apace"}) {
+            var config = CompatCooldownBarTest.compile("pack:snow", body.replace("origins:", ns + ":"));
+            assertEquals(Set.of("entity_type_tag:minecraft:powder_snow_walkable_mobs"), config.capabilities());
+            assertTrue(config.capabilityCondition().test(mock(ServerPlayer.class)));
+        }
+    }
+
+    @Test
+    void conditionalTagStaysGated() {
+        var cfg = CompatCooldownBarTest.compile("pack:tag", """
+            {"type":"origins:modify_type_tag","tag":"pack:swift","condition":{"type":"origins:sneaking"}}
+            """);
+        ServerPlayer player = mock(ServerPlayer.class);
+        assertEquals(Set.of(), CompatPower.INSTANCE.capabilities(player, cfg));
+        when(player.isShiftKeyDown()).thenReturn(true);
+        assertEquals(Set.of("entity_type_tag:pack:swift"), CompatPower.INSTANCE.capabilities(player, cfg));
+        assertNull(OriginsCompatPowerLoader.compileForTest(FOX, "origins:modify_type_tag", json("""
+            {"type":"origins:modify_type_tag","tag":"pack:swift","condition":{"type":"addon:unknown","inverted":true}}
+            """)));
+    }
+
+    @Test
+    void gameModeUsesTheExactModeInsideLogicalConditions() throws ReflectiveOperationException {
+        var condition = ConditionParser.parse(json("""
+            {"type":"origins:and","conditions":[
+              {"type":"origins:gamemode","gamemode":"creative"},
+              {"type":"origins:gamemode","gamemode":"spectator","inverted":true}]}
+            """), "pack:food");
+        ServerPlayer player = mock(ServerPlayer.class);
+        var game = mock(net.minecraft.server.level.ServerPlayerGameMode.class);
+        var field = ServerPlayer.class.getField("gameMode");
+        field.setAccessible(true);
+        field.set(player, game);
+        for (var mode : net.minecraft.world.level.GameType.values()) {
+            when(game.getGameModeForPlayer()).thenReturn(mode);
+            assertEquals(mode == net.minecraft.world.level.GameType.CREATIVE, condition.test(player));
+        }
+    }
+
+    @Test
+    void originCriteriaPreserveThePlayerFilterAndOnlyMatchTheSelectedOriginAndLayer() {
+        for (String trigger : new String[]{"origins:chose_origin", "origins:choose_origin"}) {
+            String raw = """
+                {"criteria":{"select":{"trigger":"%s","conditions":{"origin":"pack:fox","player":{"type":"minecraft:player"}}},
+                 "other":{"trigger":"addon:choose_origin"}},"display":{"icon":{"id":"origins:orb_of_origin"}}}
+                """.formatted(trigger);
+            var out = json(LegacyDataShapeRewriter.rewrite("advancement/test.json", raw));
+            var criteria = out.getAsJsonObject("criteria");
+            assertEquals("neoorigins:chose_origin", criteria.getAsJsonObject("select").get("trigger").getAsString());
+            assertEquals(json(raw).getAsJsonObject("criteria").getAsJsonObject("select").get("conditions"),
+                criteria.getAsJsonObject("select").get("conditions"));
+            assertEquals("addon:choose_origin", criteria.getAsJsonObject("other").get("trigger").getAsString());
+            assertEquals("neoorigins:orb_of_origin", out.getAsJsonObject("display").getAsJsonObject("icon").get("id").getAsString());
+        }
+        var layer = ResourceLocation.parse("neoorigins:origin");
+        var choice = new OriginChoice.Choice(Optional.empty(), FOX, Optional.of(layer));
+        assertTrue(choice.matches(layer, FOX));
+        assertFalse(choice.matches(layer, layer));
+        assertFalse(choice.matches(FOX, FOX));
+    }
+
+    @Test
+    void bookPowerSpellingsPreserveSlotOwnershipAndLeaveCommandTextAlone() {
+        for (String body : new String[]{
+                "[{\"slot\":\"mainhand\",\"power\":\"pack:fox\"}]",
+                "{\"powers\":[{\"Slot\":\"mainhand\",\"Power\":\"pack:fox\"}]}"}) {
+            var entries = LegacyStackPowers.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(body)).getOrThrow();
+            assertEquals(Set.of(FOX), LegacyStackPowers.matching(entries, "mainhand"));
+            assertTrue(LegacyStackPowers.matching(entries, "offhand").isEmpty());
+        }
+        for (String key : new String[]{"apoli:powers", "apoli:stack_powers"}) {
+            String line = "give @p written_book[" + key + "=[],custom_name='apoli:powers=']";
+            assertEquals("give @p written_book[neoorigins:stack_powers=[],custom_name='apoli:powers=']",
+                LegacyPowerCommand.rewrite(line));
+            assertEquals("say " + line, LegacyPowerCommand.rewrite("say " + line));
+        }
+    }
+
+    @Test
+    void relativeLookChecksAndMultipliersUseTheAuthoredValues() {
+        var actor = mock(ServerPlayer.class);
+        var target = mock(ServerPlayer.class);
+        var look = new net.minecraft.world.phys.Vec3(1, 0, 0);
+        when(actor.getLookAngle()).thenReturn(look);
+        when(target.getLookAngle()).thenReturn(look, look.scale(-1));
+        var opposite = com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parseBiEntity(json("""
+            {"type":"origins:relative_rotation","actor_rotation":"head","target_rotation":"head",
+             "comparison":"<","compare_to":-0.3}
+            """), "pack:fox");
+        assertNotNull(opposite);
+        assertFalse(opposite.test(actor, target));
+        assertTrue(opposite.test(actor, target));
+        assertEquals(15.0f, com.cyberday1.neoorigins.compat.modifier.ModifierParser.parse(json("""
+            {"operation":"multiply_total","value":0.5}
+            """), "pack:fox").apply(10.0f));
+    }
+
+    @Test
+    void overlaySpritesRetainActivationConditionsAndExplicitTexturesTakePriority() {
+        var src = json("""
+            {"type":"origins:overlay","sprite":"origins:phantomize_overlay","condition":{"type":"origins:sneaking"}}
+            """);
+        var overlay = OriginsPowerTranslator.translate(FOX, src).orElseThrow();
+        assertEquals("origins:textures/overlay/sprites/phantomize_overlay.png", overlay.get("texture").getAsString());
+        assertEquals(src.get("condition"), overlay.get("power_condition"));
+        src.addProperty("texture", "pack:textures/direct.png");
+        assertEquals("pack:textures/direct.png", OriginsPowerTranslator.translate(FOX, src).orElseThrow().get("texture").getAsString());
+    }
+}

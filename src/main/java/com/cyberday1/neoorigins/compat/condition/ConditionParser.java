@@ -26,6 +26,10 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -53,6 +57,7 @@ public final class ConditionParser {
      * file's source and fails the build if this set drifts from the switch.
      */
     public static final java.util.Set<String> KNOWN_TYPES = java.util.Set.of(
+        "neoorigins:gamemode", "neoorigins:attribute", "neoorigins:in_snow", "neoorigins:elytra_flight_possible",
         "neoorigins:actor_condition", "neoorigins:advancement", "neoorigins:air",
         "neoorigins:always_active",
         "neoorigins:amount", "neoorigins:and", "neoorigins:armor_value",
@@ -190,6 +195,15 @@ public final class ConditionParser {
             }
             if (descriptor != null) {
                 return descriptor.factory().create(json, contextId);
+            }
+            // Some legacy actor actions nest a pair condition inside an entity if_else.
+            if ("neoorigins:relative_rotation".equals(type)) {
+                var rotation = TargetConditionParser.relativeRotation(json);
+                if (rotation == null) return failClosed(type, contextId, "unsupported rotation axis");
+                return actor -> {
+                    var target = extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
+                    return target != null && rotation.test(actor, target);
+                };
             }
             // Every condition verb now lives in BuiltinConditions (the switch has
             // fully retired, mirroring the action side). An unresolved type is an
@@ -444,6 +458,42 @@ public final class ConditionParser {
         double target  = json.has("compare_to") ? json.get("compare_to").getAsDouble() : 0.0;
         ComparisonType comparison = ComparisonType.fromString(comp);
         return player -> comparison.test(player.getHealth(), target);
+    }
+
+    static EntityCondition parseGameMode(JsonObject json) {
+        String name = json.get("gamemode").getAsString();
+        for (var mode : net.minecraft.world.level.GameType.values()) {
+            if (mode.getName().equals(name)) return player -> player.gameMode.getGameModeForPlayer() == mode;
+        }
+        throw new IllegalArgumentException("Unknown game mode " + name);
+    }
+
+    static EntityCondition parseAttribute(JsonObject json) {
+        var id = net.minecraft.resources.ResourceLocation.parse(json.get("attribute").getAsString());
+        var holder = com.cyberday1.neoorigins.power.builtin.AttributeModifierPower.conditionAttribute(id);
+        if (holder == null) throw new IllegalArgumentException("Unknown attribute " + id);
+        var comparison = ComparisonType.fromString(json.has("comparison") ? json.get("comparison").getAsString() : ">=");
+        double target = json.has("compare_to") ? json.get("compare_to").getAsDouble() : 0.0;
+        return player -> {
+            var attribute = player.getAttribute(holder);
+            return attribute != null && comparison.test(attribute.getValue(), target);
+        };
+    }
+
+    private static boolean snowAt(net.minecraft.world.level.Level level, BlockPos pos) {
+        return level.canSeeSky(pos) && level.getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.SNOW;
+    }
+
+    static boolean inSnow(net.minecraft.server.level.ServerPlayer player) {
+        var level = player.level();
+        var pos = player.blockPosition();
+        return level.isRaining() && (snowAt(level, pos)
+            || snowAt(level, BlockPos.containing(pos.getX(), player.getBoundingBox().maxY, pos.getZ())));
+    }
+
+    static boolean canStartGliding(net.minecraft.server.level.ServerPlayer player) {
+        if (player.onGround() || player.isFallFlying() || player.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION)) return false;
+        return !player.isInWater() && player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).canElytraFly(player);
     }
 
     /**
@@ -777,11 +827,14 @@ public final class ConditionParser {
     }
 
     static EntityCondition parseInTag(JsonObject json) {
-        String tag = json.has("tag") ? json.get("tag").getAsString() : null;
-        if (tag == null) return EntityCondition.alwaysTrue();
-        // in_tag is typically a biome tag check
-        TagKey<Biome> biomeTag = TagKey.create(Registries.BIOME, ResourceLocation.parse(tag));
-        return player -> player.level().getBiome(player.blockPosition()).is(biomeTag);
+        if (!json.has("tag")) return EntityCondition.alwaysTrue();
+        String raw = json.get("tag").getAsString();
+        var id = ResourceLocation.parse(raw.startsWith("#") ? raw.substring(1) : raw);
+        // Preserve the existing biome fallback while allowing an explicitly added player tag.
+        var biome = TagKey.create(Registries.BIOME, id);
+        var type = TagKey.create(Registries.ENTITY_TYPE, id);
+        return player -> EntityTypeMatcher.added(player, type)
+            || player.level().getBiome(player.blockPosition()).is(biome);
     }
 
     static EntityCondition parseFoodLevel(JsonObject json) {
@@ -1857,6 +1910,26 @@ public final class ConditionParser {
     static EntityCondition parsePredicate(JsonObject json, String contextId) {
         String predicateType = json.has("predicate_type") ? json.get("predicate_type").getAsString() : null;
         JsonElement predicateJson = json.has("predicate") ? json.get("predicate") : null;
+        if (predicateType == null && predicateJson instanceof com.google.gson.JsonPrimitive name && name.isString()) {
+            var id = ResourceLocation.tryParse(name.getAsString());
+            if (id == null || id.getPath().isBlank()) {
+                return failClosed("origins:predicate", contextId, "invalid predicate id");
+            }
+            var key = ResourceKey.create(Registries.PREDICATE, id);
+            return player -> {
+                // Resolve against live data on every check, as vanilla's entity selector does after /reload.
+                var level = (ServerLevel) player.level();
+                var predicate = level.getServer().reloadableRegistries().lookup().get(Registries.PREDICATE, key).map(Holder::value);
+                if (predicate.isEmpty()) return false;
+                var params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.THIS_ENTITY, player)
+                    .withParameter(LootContextParams.ORIGIN, player.position())
+                    .create(LootContextParamSets.SELECTOR);
+                var context = new LootContext.Builder(params).create(Optional.empty());
+                context.pushVisitedElement(LootContext.createVisitedEntry(predicate.get()));
+                return predicate.get().test(context);
+            };
+        }
         if (predicateType == null || predicateJson == null) {
             return failClosed("origins:predicate", contextId,
                 "missing required field 'predicate_type' or 'predicate'");
@@ -1934,8 +2007,8 @@ public final class ConditionParser {
         String expected = json.has("entity_type") ? json.get("entity_type").getAsString()
                         : json.has("type_id") ? json.get("type_id").getAsString() : "";
         if (expected.isEmpty()) return EntityCondition.alwaysTrue();
-        var matcher = EntityTypeMatcher.compile(expected);
-        return p -> matcher.test(p.getType());
+        var matcher = EntityTypeMatcher.forEntity(expected);
+        return p -> matcher.test(p);
     }
 
     static EntityCondition parsePowerType(JsonObject json, String contextId) {
@@ -2401,10 +2474,10 @@ public final class ConditionParser {
         String et = json.has("entity_type") ? json.get("entity_type").getAsString()
                   : json.has("type_id") ? json.get("type_id").getAsString() : null;
         if (et == null || et.isBlank()) return CompatPolicy.FALSE_CONDITION;
-        var matcher = EntityTypeMatcher.compile(et);
+        var matcher = EntityTypeMatcher.forEntity(et);
         return p -> {
             var le = extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
-            return le != null && matcher.test(le.getType());
+            return le != null && matcher.test(le);
         };
     }
 
@@ -2416,7 +2489,7 @@ public final class ConditionParser {
         return p -> {
             var le = extractTarget(com.cyberday1.neoorigins.service.ActionContextHolder.get());
             if (le == null) return false;
-            return le.getType().is(tag);
+            return (le.getType().is(tag) || EntityTypeMatcher.added(le, tag));
         };
     }
 
@@ -2785,7 +2858,7 @@ public final class ConditionParser {
             return p -> {
                 var aabb = p.getBoundingBox().inflate(dist);
                 for (var entity : p.level().getEntities(p, aabb)) {
-                    if (entity.getType().is(tag) && entity.distanceToSqr(p) <= distSq) return true;
+                    if ((entity.getType().is(tag) || EntityTypeMatcher.added(entity, tag)) && entity.distanceToSqr(p) <= distSq) return true;
                 }
                 return false;
             };
@@ -2890,7 +2963,7 @@ public final class ConditionParser {
                     boolean typeMatch = false;
                     for (var t : finalTypes) if (entity.getType() == t) { typeMatch = true; break; }
                     if (!typeMatch) {
-                        for (var tag : finalTags) if (entity.getType().is(tag)) { typeMatch = true; break; }
+                        for (var tag : finalTags) if (entity.getType().is(tag) || EntityTypeMatcher.added(entity, tag)) { typeMatch = true; break; }
                     }
                     if (!typeMatch) continue;
                 }

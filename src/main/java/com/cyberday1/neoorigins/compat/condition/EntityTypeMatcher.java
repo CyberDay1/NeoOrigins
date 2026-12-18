@@ -4,6 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
 import java.util.function.Predicate;
@@ -12,6 +13,19 @@ import java.util.function.Predicate;
 public final class EntityTypeMatcher {
 
     private EntityTypeMatcher() {}
+
+    /** Use this form when a specific entity is available, so temporary tags are visible. */
+    static Predicate<Entity> forEntity(String raw) {
+        var base = compile(raw);
+        if (!raw.startsWith("#")) return entity -> base.test(entity.getType());
+        var tag = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.parse(raw.substring(1)));
+        return entity -> base.test(entity.getType()) || added(entity, tag);
+    }
+
+    static boolean added(Entity entity, TagKey<EntityType<?>> tag) {
+        return entity instanceof net.minecraft.world.entity.player.Player player
+            && com.cyberday1.neoorigins.compat.TypeTagPower.adds(player, tag);
+    }
 
     /** Parses once at load; a malformed id or tag throws here rather than on every test. */
     public static Predicate<EntityType<?>> compile(String raw) {
