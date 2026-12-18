@@ -198,7 +198,7 @@ public final class CompatPlayerState {
     // first jump's ascent and is FALSE at the moment a player re-presses jump while
     // falling — exactly the double-jump gesture. The client already sends an
     // AirJumpPayload on a real rising-edge jump press while airborne (and never on
-    // the ground jump); NeoOriginsNetwork.handleAirJump records that tick here so
+    // the ground jump); PowerInputHandlers.handleAirJump records that tick here so
     // the onTick poll can read a genuine press.
     private static final Map<UUID, Integer> LAST_JUMP_TICK = new ConcurrentHashMap<>();
 

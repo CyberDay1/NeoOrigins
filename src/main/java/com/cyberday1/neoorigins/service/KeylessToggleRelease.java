@@ -24,7 +24,7 @@ public final class KeylessToggleRelease {
 
     private KeylessToggleRelease() {}
 
-    /** Mirrors {@code NeoOriginsNetwork#handleActivatePower}'s slot bound. */
+    /** Mirrors {@code PowerInputHandlers.handleActivatePower}'s slot bound. */
     private static final int SKILL_SLOTS = 6;
 
     /**

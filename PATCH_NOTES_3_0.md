@@ -46,6 +46,8 @@
 
 ### Server owners and addon developers
 
+- **Player sync.** NeoOrigins keeps the existing network entry points, packet formats and protocol version. Addons using the public methods and packs using HUD resources need no changes for this refactor. Servers running 26.1.x now clear the brief named-key input delay on logout along with the other session limits.
+
 - **Trace a missing power.** Run `/neoorigins diagnose` for the final reload counts or append a power ID for its status and resource stack. The [compatibility log](docs/COMPATIBILITY.md#reading-the-reload-report) separates successful fallbacks, absent dependencies and unresolved powers.
 - **Scan without a game launch.** A [standalone scanner](docs/JAVA_API.md#scan-addon-ranges) now flags malformed power JSON, duplicate definitions, virtual loot tables and custom power providers alongside existing version and placement advice.
 
