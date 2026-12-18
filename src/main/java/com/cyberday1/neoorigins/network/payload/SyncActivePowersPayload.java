@@ -33,26 +33,26 @@ public record SyncActivePowersPayload(
         StreamCodec.of(SyncActivePowersPayload::encode, SyncActivePowersPayload::decode);
 
     private static void encode(FriendlyByteBuf buf, SyncActivePowersPayload payload) {
-        buf.writeMap(payload.powers(),
+        NetworkCodecs.writeMap(buf, payload.powers(),
             FriendlyByteBuf::writeResourceLocation,
             FriendlyByteBuf::writeBoolean);
         NetworkCodecs.writeStringSet(buf, payload.capabilities());
-        buf.writeMap(payload.grantLayers(),
+        NetworkCodecs.writeMap(buf, payload.grantLayers(),
             FriendlyByteBuf::writeResourceLocation,
-            (b, layer) -> {
+            (FriendlyByteBuf b, Optional<ResourceLocation> layer) -> {
                 b.writeBoolean(layer.isPresent());
                 layer.ifPresent(b::writeResourceLocation);
             });
     }
 
     private static SyncActivePowersPayload decode(FriendlyByteBuf buf) {
-        Map<ResourceLocation, Boolean> powers = buf.readMap(
+        Map<ResourceLocation, Boolean> powers = NetworkCodecs.readMap(buf,
             FriendlyByteBuf::readResourceLocation,
             FriendlyByteBuf::readBoolean);
         Set<String> capabilities = NetworkCodecs.readStringSet(buf);
-        Map<ResourceLocation, Optional<ResourceLocation>> grantLayers = buf.readMap(
+        Map<ResourceLocation, Optional<ResourceLocation>> grantLayers = NetworkCodecs.readMap(buf,
             FriendlyByteBuf::readResourceLocation,
-            b -> b.readBoolean() ? Optional.of(b.readResourceLocation()) : Optional.empty());
+            (FriendlyByteBuf b) -> b.readBoolean() ? Optional.of(b.readResourceLocation()) : Optional.<ResourceLocation>empty());
         return new SyncActivePowersPayload(powers, capabilities, grantLayers);
     }
 

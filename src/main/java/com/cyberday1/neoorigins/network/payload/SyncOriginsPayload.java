@@ -20,14 +20,14 @@ public record SyncOriginsPayload(
         StreamCodec.of(SyncOriginsPayload::encode, SyncOriginsPayload::decode);
 
     private static void encode(FriendlyByteBuf buf, SyncOriginsPayload payload) {
-        buf.writeMap(payload.origins(),
+        NetworkCodecs.writeMap(buf, payload.origins(),
             FriendlyByteBuf::writeResourceLocation,
             FriendlyByteBuf::writeResourceLocation);
         buf.writeBoolean(payload.hadAllOrigins());
     }
 
     private static SyncOriginsPayload decode(FriendlyByteBuf buf) {
-        Map<ResourceLocation, ResourceLocation> origins = buf.readMap(
+        Map<ResourceLocation, ResourceLocation> origins = NetworkCodecs.readMap(buf,
             FriendlyByteBuf::readResourceLocation,
             FriendlyByteBuf::readResourceLocation);
         boolean hadAll = buf.readBoolean();

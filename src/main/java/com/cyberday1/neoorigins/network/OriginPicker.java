@@ -99,7 +99,7 @@ final class OriginPicker {
             // the lock (the admin override path). Checked BEFORE any orb is
             // consumed below so a rejected pick never wastes the player's orb.
             boolean uniqueLayer = AdminConfig.isUniqueLayer(layerId);
-            boolean uniqueBypass = sp.hasPermissions(2) && sp.isCreative();
+            boolean uniqueBypass = bypassesUniqueLock(sp);
             if (uniqueLayer && !uniqueBypass
                     && OriginClaimsData.get(sp.getServer()).isClaimedByOther(layerId, originId, sp.getUUID())) {
                 sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(
@@ -302,10 +302,15 @@ final class OriginPicker {
             scopedLayers == null ? List.of() : scopedLayers));
     }
 
+    // Use the same operator and creative checks when accepting a choice and
+    // when telling the picker which claims are locked.
+    static boolean bypassesUniqueLock(ServerPlayer player) {
+        return player.hasPermissions(2) && player.isCreative();
+    }
+
     static void syncClaimsToPlayer(ServerPlayer player) {
         Map<ResourceLocation, Map<ResourceLocation, String>> locked = new HashMap<>();
-        boolean bypass = player.hasPermissions(2) && player.isCreative();
-        if (!bypass) {
+        if (!bypassesUniqueLock(player)) {
             OriginClaimsData claimsData = OriginClaimsData.get(player.getServer());
             claimsData.view().forEach((layer, byOrigin) -> {
                 if (!AdminConfig.isUniqueLayer(layer)) return;

@@ -5,7 +5,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -29,10 +28,10 @@ import java.util.UUID;
  * its owner, so no UUID→entity resolution is needed to answer a query. The
  * {@code entityId} rides along only as a convenience for id-keyed client lookups.
  *
- * <p>Broadcast on the same triggers as {@link #broadcast the per-viewer morph /
- * armor / elytra payloads}: origin change, toggle flip, dimension transition,
- * respawn, login, and — for a single late-joining observer — on start-tracking.
- * Evicted on stop-tracking / logout.
+ * <p>Broadcast on the same triggers as the per-viewer morph / armor / elytra
+ * payloads: origin change, toggle flip, dimension transition, respawn, login, and
+ * — for a single late-joining observer — on start-tracking. Evicted on
+ * stop-tracking / logout.
  *
  * @param entityId   the tracked player's entity id (broadcast-target convenience)
  * @param playerId   the tracked player's UUID — the client store key (Figura owner)
@@ -63,10 +62,10 @@ public record SyncPlayerPowersPayload(
     private static void encode(FriendlyByteBuf buf, SyncPlayerPowersPayload payload) {
         buf.writeVarInt(payload.entityId());
         buf.writeUUID(payload.playerId());
-        buf.writeMap(payload.origins(),
+        NetworkCodecs.writeMap(buf, payload.origins(),
             FriendlyByteBuf::writeResourceLocation,
             FriendlyByteBuf::writeResourceLocation);
-        buf.writeMap(payload.powers(),
+        NetworkCodecs.writeMap(buf, payload.powers(),
             FriendlyByteBuf::writeResourceLocation,
             FriendlyByteBuf::writeBoolean);
         NetworkCodecs.writeStringSet(buf, payload.capabilities());
@@ -76,10 +75,10 @@ public record SyncPlayerPowersPayload(
     private static SyncPlayerPowersPayload decode(FriendlyByteBuf buf) {
         int id = buf.readVarInt();
         UUID playerId = buf.readUUID();
-        Map<ResourceLocation, ResourceLocation> origins = buf.readMap(
+        Map<ResourceLocation, ResourceLocation> origins = NetworkCodecs.readMap(buf,
             FriendlyByteBuf::readResourceLocation,
             FriendlyByteBuf::readResourceLocation);
-        Map<ResourceLocation, Boolean> powers = buf.readMap(
+        Map<ResourceLocation, Boolean> powers = NetworkCodecs.readMap(buf,
             FriendlyByteBuf::readResourceLocation,
             FriendlyByteBuf::readBoolean);
         Set<String> capabilities = NetworkCodecs.readStringSet(buf);
