@@ -4,6 +4,7 @@ import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
+import com.cyberday1.neoorigins.util.CreatorIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.RegistryAccess;
@@ -12,7 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Server-side gate run before {@link CustomPackWriter#write} so a malformed
@@ -32,17 +32,6 @@ public final class CreatorValidator {
 
     /** Layer paths that always resolve via LayerDataManager's auto-merge. */
     private static final Set<String> AUTO_MERGE_PATHS = Set.of("origin", "class");
-
-    /**
-     * Conservative datapack-path grammar: one or more {@code [a-z0-9_-]}
-     * segments joined by single {@code /}. Deliberately stricter than
-     * {@link ResourceLocation}'s own path validation, which permits {@code .}
-     * (and therefore {@code ..}) and odd slashes. {@link CustomPackWriter}
-     * resolves these id paths into real filesystem paths, so anything that
-     * isn't this grammar (a {@code .}, {@code ..}, leading/trailing/double
-     * slash, empty segment) is rejected here before a single file is written.
-     */
-    private static final Pattern SAFE_ID_PATH = Pattern.compile("[a-z0-9_-]+(?:/[a-z0-9_-]+)*");
 
     private CreatorValidator() {}
 
@@ -72,19 +61,19 @@ public final class CreatorValidator {
         //     strict grammar so a crafted idPath/powerId/layer cannot escape the
         //     pack directory (path traversal). ResourceLocation alone is not
         //     enough: it accepts '.' and '..'.
-        if (!SAFE_ID_PATH.matcher(originId.getPath()).matches()) {
+        if (!CreatorIds.isSafePath(originId.getPath())) {
             return new Result(false, List.of(
                 "id path \"" + draft.idPath + "\" is not allowed "
                 + "(lowercase a-z, 0-9, _, - and single / only — no '.', no '..')"));
         }
         if (draft.layerId != null
-                && !SAFE_ID_PATH.matcher(draft.layerId.getPath()).matches()) {
+                && !CreatorIds.isSafePath(draft.layerId.getPath())) {
             return new Result(false, List.of(
                 "target layer path \"" + draft.layerId + "\" is not allowed"));
         }
         for (OriginDraft.PowerDraft p : allPowers(draft)) {
             if (p.powerId == null
-                    || !SAFE_ID_PATH.matcher(p.powerId.getPath()).matches()) {
+                    || !CreatorIds.isSafePath(p.powerId.getPath())) {
                 return new Result(false, List.of(
                     "power id \"" + (p.powerId == null ? "(none)" : p.powerId)
                     + "\" is not allowed (lowercase a-z, 0-9, _, - and single / only)"));

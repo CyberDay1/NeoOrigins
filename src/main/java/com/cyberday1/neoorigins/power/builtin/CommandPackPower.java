@@ -14,10 +14,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-
-import java.util.Optional;
 
 /**
  * Active power that commands all tamed mobs (via TameMobPower) to attack
@@ -48,7 +44,7 @@ public class CommandPackPower extends AbstractActivePower<CommandPackPower.Confi
     @Override
     protected boolean execute(ServerPlayer player, Config config) {
         // Find the entity the player is looking at
-        Entity target = getTargetEntity(player, config.range());
+        Entity target = PackTargeting.find(player, config.range());
         if (target == null || !(target instanceof LivingEntity livingTarget)) {
             player.sendSystemMessage(Component.translatable(
                 "power.neoorigins.command_pack.no_target").withStyle(ChatFormatting.YELLOW), true);
@@ -88,28 +84,5 @@ public class CommandPackPower extends AbstractActivePower<CommandPackPower.Confi
         }
 
         return commanded > 0;
-    }
-
-    private static Entity getTargetEntity(ServerPlayer player, double range) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getLookAngle();
-        Vec3 end = eye.add(look.scale(range));
-        AABB searchBox = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
-
-        double closestDist = range * range;
-        Entity closest = null;
-
-        for (Entity entity : player.level().getEntities(player, searchBox, e -> e instanceof LivingEntity && e.isAlive())) {
-            AABB entityBB = entity.getBoundingBox().inflate(entity.getPickRadius());
-            Optional<Vec3> hitVec = entityBB.clip(eye, end);
-            if (hitVec.isPresent()) {
-                double dist = eye.distanceToSqr(hitVec.get());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    closest = entity;
-                }
-            }
-        }
-        return closest;
     }
 }

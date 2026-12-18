@@ -371,8 +371,8 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
         // Config overrides are applied upstream in loadPowers/apply() before the
         // legacy alias remap so value-dependent gates see the user's values.
 
-        Component name = extractComponentField(json, "name");
-        Component desc = extractComponentField(json, "description");
+        Component name = PowerText.read(json, "name");
+        Component desc = PowerText.read(json, "description");
         boolean hidden = json.has("hidden") && json.get("hidden").isJsonPrimitive()
             && json.get("hidden").getAsJsonPrimitive().isBoolean()
             && json.get("hidden").getAsBoolean();
@@ -633,18 +633,6 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
             return i < parent.getAsJsonArray().size() ? parent.getAsJsonArray().get(i) : null;
         }
         return null;
-    }
-
-    private static Component extractComponentField(JsonObject json, String field) {
-        if (!json.has(field)) return Component.empty();
-        JsonElement el = json.get(field);
-        if (el.isJsonPrimitive()) return Component.translatable(el.getAsString());
-        if (el.isJsonObject()) {
-            JsonObject obj = el.getAsJsonObject();
-            if (obj.has("text"))      return Component.literal(obj.get("text").getAsString());
-            if (obj.has("translate")) return Component.translatable(obj.get("translate").getAsString());
-        }
-        return Component.empty();
     }
 
     /** Called by OriginsCompatPowerLoader after its apply() to inject Route B powers. */

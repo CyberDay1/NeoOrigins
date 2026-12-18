@@ -5,6 +5,7 @@ import com.cyberday1.neoorigins.screen.creator.widget.ItemPickerOverlay;
 import com.cyberday1.neoorigins.screen.creator.widget.LabeledField;
 import com.cyberday1.neoorigins.screen.creator.widget.SearchPickerOverlay;
 import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
+import com.cyberday1.neoorigins.util.CreatorIds;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -20,10 +21,6 @@ import net.minecraft.resources.ResourceLocation;
 public final class MobIdentityTab implements MobCreatorTab {
 
     private static final int LABEL_DX = 8, FIELD_DX = 110, ROW_H = 24, BOX_H = 16;
-
-    /** Strict datapack-path grammar — mirrors MobCreatorValidator.SAFE_ID_PATH. */
-    private static final java.util.regex.Pattern SAFE_ID_PATH =
-        java.util.regex.Pattern.compile("[a-z0-9_-]+(?:/[a-z0-9_-]+)*");
 
     private final LabeledField idPath = new LabeledField("id path");
     private final LabeledField name = new LabeledField("name");
@@ -280,9 +277,7 @@ public final class MobIdentityTab implements MobCreatorTab {
         // rules MobCreatorValidator enforces at Save, surfaced at type time.
         int fieldW = Math.min(w - FIELD_DX - 8, 240);
         int errX = x + FIELD_DX + fieldW + 6;
-        String id = idPath.value().trim();
-        String idErr = id.isEmpty() ? "required"
-            : !SAFE_ID_PATH.matcher(id).matches() ? "a-z 0-9 _ - / only" : null;
+        String idErr = CreatorIds.pathError(idPath.value().trim());
         if (idErr != null) {
             g.drawString(font, "✕ " + idErr, errX, rowY + 4, CreatorStyle.ERR, false);
         }
