@@ -12,6 +12,37 @@ Technical reference for working with the NeoOrigins codebase.
 
 Use Java 21 for `1.21.1` and Java 25 for the four 26.x branches. See the [build matrix](docs/guides/upgrade.md#choose-the-right-build) for each branch's NeoForge target. On Windows use `.\gradlew.bat` in place of `./gradlew`. To try the packaged mod, copy the matching jar from `build/libs/` into a test instance's `mods/` folder and remove any older copy from that instance.
 
+## Cross-branch compatibility
+
+`./gradlew check` runs `branchCompatibilityVerify` on one checkout. It reads that lane's compiled classes and fresh parser and schema outputs, and checks them against [the shared contract](compat-golden/branch-contract.properties). No sibling checkout or network access is needed for the comparison. The existing API compatibility test still rejects removed 2.2.48 symbols and new abstract requirements.
+
+For a change that spans versions, collect fresh reports from the five revisions you intend to ship. Use one new, empty, absolute directory for each comparison. In each checkout, run the following with the lane's JDK. Replace the example path throughout.
+
+```sh
+./gradlew branchCompatibilityReport -PcompatReports=/absolute/path/to/reports
+```
+
+The report task still runs the existing schema and parser verification. It writes a readable JSON report and prints the section hashes for review. It leaves the tracked contract unchanged. After collecting `1.21.1.json`, `26.1.json` (master), `26.2.json`, `26.3.json` and `26.4.json`, run this in one checkout using the contract you want to verify.
+
+```sh
+./gradlew crossBranchCheck -PcompatReports=/absolute/path/to/reports
+```
+
+A missing or mislabeled report fails the comparison. The task compares the files you supply. Use a fresh directory to avoid stale reports. For branches on GitHub, the manual [Cross-branch compatibility workflow](.github/workflows/branch-compatibility.yml) collects all five from the same run. Leave the prefix empty for release branches. For a set of branches such as `codex/3.0.1-master` and `codex/3.0.1-26.2`, enter `codex/3.0.1-`. The dispatch branch supplies the contract for the comparison.
+
+### What differs by Minecraft version
+
+- The original 2.2.48 API is pinned separately for 1.21.1 and 26.x. Every local descriptor is checked before mapping `ResourceLocation` to `Identifier` for new cross-version symbols.
+- The 1.21.1 network API takes an explicit power type ID in `clientPowerEntry`. The claim helpers `ownerName` and `bypassesUniqueLock` are public on 26.x. Other network symbols share the comparison. Packet tests check the bytes of the three map-bearing sync packets separately.
+- KubeJS is available on 1.21.1 and 26.1. Only `kubejs_callback`, `js_custom`, `js_active` and their selector entries have a separate contract.
+- `morph_entity_event` reflects Minecraft's entity event names. 26.3 and 26.4 share a list. Each earlier version has its own. Other fields on that action are still compared.
+
+### Reviewing drift
+
+The comparison names the lane, section and affected key. Read that entry in the two JSON reports. A changed alias target, parser category, field definition, schema rule or API entry needs review. Differences in prose, object key order, branch ordering and sample counts are ignored across lanes. The local golden and schema checks still verify their own generated files.
+
+If the difference is accidental, port the missing fix. For an intentional shared change, review the reports together, copy only the approved section hashes into the same contract on all five branches, then rerun `check` and `crossBranchCheck`. Keep the 2.2.48 references frozen. Model a new version-specific difference narrowly and add a test for it. The contract can detect drift in definitions, but it cannot prove runtime behavior. Keep running the addon and datapack checks below.
+
 ## Regression checks against 2.2.48
 
 Run these on the same setup as the gameplay benchmarks below. Each command starts a fresh dedicated test world. The checks use the lane's frozen 2.2.48 API for the addon and verify the loaded mod classes.

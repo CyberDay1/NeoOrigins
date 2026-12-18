@@ -1,0 +1,30 @@
+// Compare build outputs without running another branch's Gradle scripts in this build.
+def reports = providers.gradleProperty('compatReports')
+    .map { project.file(it) }.orElse(layout.buildDirectory.dir('reports/branch-compatibility').map { it.asFile })
+def contract = file('compat-golden/branch-contract.properties')
+
+def registerCompatibility = { String name, String mode, String help ->
+    tasks.register(name, JavaExec) {
+        group = 'verification'
+        description = help
+        dependsOn 'testClasses'
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.cyberday1.neoorigins.dev.BranchCompatibility'
+        systemProperty 'java.awt.headless', 'true'
+        args mode, reports.get().absolutePath, contract.absolutePath
+        if (mode != 'compare') {
+            dependsOn 'goldenMasterVerify', 'schemaDriftVerify'
+            args project.property('minecraft_version'),
+                 tasks.named('compileJava').get().destinationDirectory.get().asFile.absolutePath,
+                 file('compat-golden/api-2.2.48.txt').absolutePath,
+                 layout.buildDirectory.file('tmp/goldenMaster/compat-verbs.txt').get().asFile.absolutePath,
+                 layout.buildDirectory.dir('tmp/schemaDrift').get().asFile.absolutePath
+        }
+    }
+}
+
+registerCompatibility('branchCompatibilityReport', 'report', 'Export this lane for review without rewriting any baseline.')
+registerCompatibility('branchCompatibilityVerify', 'verify', 'Check this lane against the shared compatibility contract.')
+registerCompatibility('crossBranchCheck', 'compare', 'Compare all five reports from -PcompatReports=<directory>.')
+
+tasks.named('check') { dependsOn 'branchCompatibilityVerify' }

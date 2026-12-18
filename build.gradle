@@ -677,3 +677,5 @@ tasks.named('check') {
               'schemaDriftVerify',
               'goldenMasterVerify'
 }
+
+apply from: 'gradle/branch-compatibility.gradle'
