@@ -124,8 +124,12 @@ public class BounceOnLandPower extends PowerType<BounceOnLandPower.Config> {
 
     @Override
     public void onRevoked(ServerPlayer player, Config config) {
-        LAST_POS.remove(player.getUUID());
-        LAST_DELTA.remove(player.getUUID());
-        LAST_ON_GROUND.remove(player.getUUID());
+        clearPlayer(player.getUUID());
+    }
+
+    public static void clearPlayer(UUID playerId) {
+        LAST_POS.remove(playerId);
+        LAST_DELTA.remove(playerId);
+        LAST_ON_GROUND.remove(playerId);
     }
 }

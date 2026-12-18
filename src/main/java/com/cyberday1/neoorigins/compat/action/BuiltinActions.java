@@ -60,6 +60,10 @@ public final class BuiltinActions {
     static final int EXPLOSIONS_PER_TICK = 4;
     private static final Map<java.util.UUID, long[]> EXPLOSIONS = new java.util.concurrent.ConcurrentHashMap<>();
 
+    public static void clearPlayer(java.util.UUID playerId) {
+        EXPLOSIONS.remove(playerId);
+    }
+
     static boolean explosionAllowed(java.util.UUID player, long tick) {
         long[] slot = EXPLOSIONS.computeIfAbsent(player, k -> new long[] { tick, 0 });
         synchronized (slot) {
