@@ -861,6 +861,18 @@ Write the full registered type ID, e.g. `neoorigins:toggle`. The value is compar
 
 ## `neoorigins:origin`
 
+To test a targeted player in a hit, interaction or actor and target pair, put the origin check inside `target_condition`. A missing target or a mob fails the check. The optional `layer` is read from the targeted player.
+
+```json
+{
+  "type": "neoorigins:target_condition",
+  "condition": {
+    "type": "neoorigins:origin",
+    "origin": "t_origins:t_unicorn"
+  }
+}
+```
+
 True when the player currently has the named origin, optionally scoped to a single layer. Mirrors Apoli's `origins:origin` entity condition. Use it to gate a power or condition on which origin the player is.
 
 | Field | Type | Required | Default | Description |

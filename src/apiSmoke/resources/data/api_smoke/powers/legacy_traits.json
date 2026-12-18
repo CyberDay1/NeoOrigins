@@ -1,0 +1,24 @@
+{
+  "type": "apoli:multiple",
+  "hidden": true,
+  "breath": {
+    "type": "origins:modify_type_tag",
+    "tag": "can_breathe_under_water"
+  },
+  "frost": {
+    "type": "origins:modify_type_tag",
+    "tag": "freeze_immune_entity_types"
+  },
+  "fall": {
+    "type": "origins:modify_type_tag",
+    "tag": "fall_damage_immune"
+  },
+  "healing": {
+    "type": "origins:modify_type_tag",
+    "tag": "inverted_healing_and_harm"
+  },
+  "poison": {
+    "type": "origins:modify_type_tag",
+    "tag": "ignores_poison_and_regen"
+  }
+}

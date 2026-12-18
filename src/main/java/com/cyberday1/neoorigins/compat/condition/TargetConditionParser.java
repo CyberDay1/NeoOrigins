@@ -74,9 +74,29 @@ public final class TargetConditionParser {
         return parse(json, contextId, Mode.NORMAL);
     }
 
+    // These conditions read attachments on a specific player. A mob has no such
+    // state, even for tests such as resource == 0 or an inverted origin check.
+    private static final java.util.Set<String> PLAYER_STATE = java.util.Set.of(
+        "neoorigins:origin", "neoorigins:resource", "neoorigins:resource_level",
+        "neoorigins:power", "neoorigins:power_active", "neoorigins:power_type");
+
+    static boolean readsPlayerState(JsonObject json) {
+        return PLAYER_STATE.contains(canonicalType(json));
+    }
+
     private static TargetCondition parse(JsonObject json, String contextId, Mode mode) {
         if (json == null) return null;
         String type = canonicalType(json);
+
+        if (PLAYER_STATE.contains(type)) {
+            // Keep standalone AoE's existing player fallback. Explicit pairs and
+            // raycasts know which player to query, and must never query the actor.
+            if (mode == Mode.NORMAL) return null;
+            int before = CompatPolicy.failClosedCount();
+            var condition = ConditionParser.parse(json, contextId);
+            if (CompatPolicy.failClosedCount() != before) return null;
+            return (target, actor) -> target instanceof ServerPlayer player && condition.test(player);
+        }
 
         TargetCondition base = switch (type) {
             case "neoorigins:constant" -> {
@@ -99,17 +119,6 @@ public final class TargetConditionParser {
             case "neoorigins:entity_type",
                  "neoorigins:target_type"       -> parseEntityType(json);
             case "neoorigins:in_tag"            -> parseInEntityTypeTag(json);
-            // A pair can narrow its target to a player with a specific origin or resource.
-            // Preserve the existing non-player fallback on standalone entity filters.
-            case "neoorigins:power", "neoorigins:origin", "neoorigins:resource", "neoorigins:resource_level" -> {
-                if (mode != Mode.PAIR && mode != Mode.PER_TICK_ACTOR) yield null;
-                EntityCondition condition = switch (type) {
-                    case "neoorigins:power" -> ConditionParser.parsePower(json, contextId);
-                    case "neoorigins:origin" -> ConditionParser.parseOrigin(json, contextId);
-                    default -> ConditionParser.parseResource(json, contextId);
-                };
-                yield (target, actor) -> target instanceof ServerPlayer player && condition.test(player);
-            }
             case "neoorigins:target_group"      -> parseTargetGroup(json);
             case "neoorigins:health"            -> parseHealth(json, false);
             case "neoorigins:relative_health"   -> parseHealth(json, true);

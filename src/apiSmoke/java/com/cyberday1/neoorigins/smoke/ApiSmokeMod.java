@@ -179,6 +179,37 @@ public final class ApiSmokeMod {
             "a modern tag must win over a legacy tag at the same ID");
     }
 
+    private static void checkLegacyTraits(ServerPlayer player) {
+        // FakePlayer hardcodes invulnerability. A server player with the fixture's
+        // packet sink exercises the real damage rules without opening a client.
+        var server = player.getServer();
+        var subject = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.randomUUID(), "traits"),
+            net.minecraft.server.level.ClientInformation.createDefault());
+        subject.connection = player.connection;
+        var breath = net.minecraft.tags.EntityTypeTags.CAN_BREATHE_UNDER_WATER;
+        var tagged = net.minecraft.advancements.critereon.EntityPredicate.Builder.entity().of(breath).build();
+        var squid = net.minecraft.advancements.critereon.EntityPredicate.Builder.entity()
+            .of(net.minecraft.world.entity.EntityType.SQUID).build();
+        var poison = new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON);
+        var traits = id("legacy_traits");
+        require(!subject.canBreatheUnderwater() && subject.canFreeze() && subject.canBeAffected(poison)
+                && !subject.isInvulnerableTo(subject.damageSources().fall()),
+            "ordinary player traits before the grant");
+        NeoOriginsAPI.grantPower(subject, traits, SOURCE);
+        require(subject.canBreatheUnderwater() && !subject.canFreeze() && subject.isInvertedHealAndHarm(),
+            "legacy tags must change the holder's breathing, freezing and healing checks");
+        require(!subject.canBeAffected(poison) && subject.isInvulnerableTo(subject.damageSources().fall()),
+            "legacy poison and fall immunity must be evaluated on the holder");
+        require(!player.canBreatheUnderwater() && player.canFreeze() && player.canBeAffected(poison),
+            "another player must keep ordinary traits");
+        require(tagged.matches(subject, subject) && !squid.matches(subject, subject) && !subject.getType().is(breath),
+            "only named predicate membership changes, never a direct entity ID or the shared type");
+        NeoOriginsAPI.revokePower(subject, traits, SOURCE);
+        require(!tagged.matches(subject, subject) && !subject.canBreatheUnderwater() && subject.canFreeze()
+                && !subject.isInvertedHealAndHarm() && subject.canBeAffected(poison)
+                && !subject.isInvulnerableTo(subject.damageSources().fall()), "removal restores ordinary player traits");
+    }
+
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */
     private static void checkImportedPowers(ServerPlayer player) {
         var predicate = NeoOriginsAPI.parseCondition(JsonParser.parseString("""
@@ -190,6 +221,7 @@ public final class ApiSmokeMod {
             """).getAsJsonObject(), "api_smoke:missing");
         require(!missing.test(player), "missing named predicates must fail closed");
 
+        checkLegacyTraits(player);
         var snow = id("legacy_snow");
         require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
             "an unequipped player starts without powder snow walking");
