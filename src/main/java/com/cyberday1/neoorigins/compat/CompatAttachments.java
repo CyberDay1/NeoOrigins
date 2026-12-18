@@ -1,6 +1,8 @@
 package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePreviewsPayload;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.neoforged.bus.api.IEventBus;
@@ -497,8 +499,18 @@ public class CompatAttachments {
      * containing all active resources for this player.
      */
     public static void syncResourcesToClient(net.minecraft.server.level.ServerPlayer player) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-            new com.cyberday1.neoorigins.network.payload.SyncResourcePayload(fullSyncEntries(player)));
+        // Only collect previews for clients that negotiated the optional channel.
+        // In particular, old clients must never see placeholders as live bars.
+        var previews = !RESOURCE_RENDER_CONDITIONS.isEmpty() && player.connection != null
+            && player.connection.hasChannel(SyncResourcePreviewsPayload.TYPE)
+            ? new HashMap<String, SyncResourcePayload.Entry>() : null;
+        var live = new SyncResourcePayload(fullSyncEntries(player, previews));
+        if (previews == null || previews.isEmpty()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, live);
+        } else {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, live,
+                new SyncResourcePreviewsPayload(new SyncResourcePayload(previews)));
+        }
     }
 
     /**
@@ -543,49 +555,66 @@ public class CompatAttachments {
      * outlives its power (an origin changed in an older version, or a pre-2.2.8 slash key
      * beside its current one) and would otherwise draw as a second or ghost bar.
      */
-    public static Map<String, com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry> fullSyncEntries(
+    public static Map<String, SyncResourcePayload.Entry> fullSyncEntries(
             net.minecraft.server.level.ServerPlayer player) {
+        return fullSyncEntries(player, null);
+    }
+
+    // Build both views in one pass. Render conditions can be stateful, so
+    // never re-evaluate one to find out why a bar was absent from the HUD.
+    static Map<String, SyncResourcePayload.Entry> fullSyncEntries(
+            net.minecraft.server.level.ServerPlayer player, Map<String, SyncResourcePayload.Entry> previews) {
         var state = player.getData(resourceState());
-        var entries = new HashMap<String, com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry>();
+        var entries = new HashMap<String, SyncResourcePayload.Entry>();
         var held = heldPowerKeys(player);
         for (var e : state.getAll().entrySet()) {
             if (!resolveLegacySyntheticId(e.getKey()).equals(e.getKey())) continue;
             if (!ownsResourceKey(held, e.getKey())) continue;
             ResourceMeta meta = getResourceMeta(e.getKey());
             if (meta == null || meta.hidden()) continue;
-            var rcond = getResourceRenderCondition(e.getKey());
-            if (rcond != null && !rcond.test(player)) continue;
-            entries.put(e.getKey(), new com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry(
-                e.getValue(), meta.min(), meta.max(), meta.label(), meta.color(),
-                meta.barIndex(), meta.iconIndex(),
-                meta.spriteLocation() == null ? "" : meta.spriteLocation(),
-                meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline(), meta.cooldownReady(), meta.inverted()));
+            if (!showBar(player, e.getKey(), meta, previews)) continue;
+            entries.put(e.getKey(), barEntry(meta, e.getValue(), meta.min(), meta.max()));
         }
         // Externally-backed bars (e.g. irons_spellbooks:mana) have no entry in
         // the ResourceState store — their value lives in the backing pool. Emit
         // them separately, reading the live value through the router.
         for (var be : RESOURCE_BACKING.entrySet()) {
             String key = be.getKey();
-            if (entries.containsKey(key) || !holdsResourcePower(player, key)) continue;
+            // An old internal value can coexist with a new external backing.
+            if (entries.containsKey(key) || (previews != null && previews.containsKey(key))
+                    || !holdsResourcePower(player, key)) continue;
             ResourceMeta meta = getResourceMeta(key);
             if (meta == null || meta.hidden()) continue;
-            var rcond = getResourceRenderCondition(key);
-            if (rcond != null && !rcond.test(player)) continue;
+            if (!showBar(player, key, meta, previews)) continue;
             int val = ResourceBackingRouter.read(player, key, meta.min());
             // A backed bar auto-scales: 0..(the backing's live max). The router
             // falls back to the author max when the backing is unusable or reports
             // no max, so the denominator is always sane.
             int min = ResourceBackingRouter.isBacked(key) ? 0 : meta.min();
             int max = ResourceBackingRouter.maxValue(player, key, meta.max());
-            entries.put(key, new com.cyberday1.neoorigins.network.payload.SyncResourcePayload.Entry(
-                val, min, max, meta.label(), meta.color(),
-                meta.barIndex(), meta.iconIndex(),
-                meta.spriteLocation() == null ? "" : meta.spriteLocation(),
-                meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(), meta.dynamic(),
-                meta.textColor(), meta.textOutline(), meta.cooldownReady(), meta.inverted()));
+            entries.put(key, barEntry(meta, val, min, max));
         }
         return entries;
+    }
+
+    private static boolean showBar(net.minecraft.server.level.ServerPlayer player, String key,
+                                   ResourceMeta meta, Map<String, SyncResourcePayload.Entry> previews) {
+        var condition = getResourceRenderCondition(key);
+        if (condition == null || condition.test(player)) return true;
+        if (previews != null) {
+            // Show a sample fill only. Do not expose the hidden value or query
+            // an external pool just to position its bar.
+            int sample = (int) (((long) meta.min() + meta.max()) / 2);
+            previews.put(key, barEntry(meta, sample, meta.min(), meta.max()));
+        }
+        return false;
+    }
+
+    private static SyncResourcePayload.Entry barEntry(ResourceMeta meta, int value, int min, int max) {
+        return new SyncResourcePayload.Entry(value, min, max, meta.label(), meta.color(),
+            meta.barIndex(), meta.iconIndex(), meta.spriteLocation() == null ? "" : meta.spriteLocation(),
+            meta.animated() == null ? "" : meta.animated(), meta.tint(), meta.tintEnd(), meta.alwaysShow(),
+            meta.dynamic(), meta.textColor(), meta.textOutline(), meta.cooldownReady(), meta.inverted());
     }
 
     /**

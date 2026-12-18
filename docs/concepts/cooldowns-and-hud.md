@@ -43,7 +43,9 @@ Suppose stamina is always visible, while mana and heat appear only when needed. 
 | Yes | No | Mana → Stamina |
 | No | No | Stamina |
 
-Hidden bars stay dimmed and selectable in the editor. Each bar keeps its own size, name, count and visibility rules.
+Temporarily hidden bars stay dimmed and selectable in the editor. If a bar’s `hud_render.condition` is false, you can still move, resize and link it before it first appears. The editor uses a sample value until the condition passes. Each bar keeps its own size, name, count and visibility rules.
+
+Conditional previews require the updated mod on both client and server. With an older client or server, open the editor while the bar is visible. Bars disabled with `should_render: false` stay out of the editor.
 
 - Drag any member to position the whole stack. An unpinned stack follows the default HUD until you move it.
 - Select a member and choose **Unlink** to send it back to the automatic layout. If you remove the bottom bar, the next one inherits the stack's position. **Reset All** also clears links.
