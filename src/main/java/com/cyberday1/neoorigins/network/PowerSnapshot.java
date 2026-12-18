@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.network;
 
+import com.cyberday1.neoorigins.api.power.PowerConfiguration;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.compat.CompatPower;
 import com.cyberday1.neoorigins.power.builtin.ConditionPassivePower;
@@ -63,7 +64,7 @@ final class PowerSnapshot {
     }
 
     Set<String> clientTags() {
-        return capabilities == null ? Set.of() : PowerSync.phaseGateSignature(capabilities);
+        return capabilities == null ? Set.of() : PowerSyncState.phaseGateSignature(capabilities);
     }
 
     // Gate checks usually have no tags. Keep the mutable set for packet consumers.
@@ -113,11 +114,9 @@ final class PowerSnapshot {
     }
 
     /** Current on/off state for a toggle-like power (true = currently switched off). */
-    private static boolean isToggleLikeOff(ServerPlayer player, PowerHolder<?> holder) {
-        if (holder.type() instanceof AbstractTogglePower<?>) {
-            @SuppressWarnings({"unchecked", "rawtypes"})
-            AbstractTogglePower tp = (AbstractTogglePower) holder.type();
-            return tp.isToggledOff(player, holder.config(), holder.id());
+    private static <C extends PowerConfiguration> boolean isToggleLikeOff(ServerPlayer player, PowerHolder<C> holder) {
+        if (holder.type() instanceof AbstractTogglePower<C> toggle) {
+            return toggle.isToggledOff(player, holder.config(), holder.id());
         }
         if (holder.type() instanceof PersistentEffectPower pep
                 && holder.config() instanceof PersistentEffectPower.Config pc) {

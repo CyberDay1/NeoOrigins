@@ -16,6 +16,16 @@ If a prose doc disagrees with the code, the code wins.
 
 ---
 
+## Player and HUD sync
+
+The 3.0.1 network refactor keeps the public methods on `NeoOriginsNetwork` and the existing payload classes, IDs and codecs for each Minecraft version. Continue using matching client and server builds. This preserves the network interface within each version and does not override a loader's addon version checks.
+
+- `syncToPlayer` sends chosen origins first, then restores resource bars before sending active powers, abilities and the night vision setting. A resource with no regeneration still appears after a reconnect.
+- `syncActivePowersToPlayer` refreshes the owner's powers, slots and food overrides. It also updates tracking clients with the player's morph, armor visibility, wings and power data. A movement condition change triggers an immediate update. Other watched tags and morph changes can wait up to five ticks.
+- `sendTrackingStateTo` gives a new viewer a fresh view of the tracked player. It leaves the owner's last sync untouched.
+
+Addon code should use the public methods. The private handler implementations have moved. A mixin targeting an internal method needs a separate check against its Minecraft version.
+
 ## Datapack formats
 
 | Mod / format | What NeoOrigins does | Notes |

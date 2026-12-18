@@ -23,23 +23,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** Server-side controls for abilities, named keys and the night vision switch. */
 final class PowerInputHandlers {
     private PowerInputHandlers() {}
-
-    /** Minimum ticks between two activations of the same slot from the same player (anti-spam). */
-    private static final int SLOT_DEBOUNCE_TICKS = 5;
-
-    /** Key: "uuid:slot" → server game-time tick that slot was last activated.
-     *  Uses level game-time (monotonic, shared, never resets) — NOT
-     *  {@code ServerPlayer.tickCount}, which resets to 0 on relog/respawn and
-     *  would otherwise make {@code now - last} negative and silently swallow
-     *  every activation for the rest of the session. */
-    private static final Map<String, Long> LAST_ACTIVATE_TICK = new ConcurrentHashMap<>();
 
     /**
      * Flip the player's night-vision master switch. The client sends a bare
@@ -103,13 +90,7 @@ final class PowerInputHandlers {
             int slot = payload.slot();
             if (slot < 0 || slot >= 6) return;
 
-            // Per-slot debounce — prevents key-spam without blocking adjacent
-            // slots. Keyed on monotonic level game-time so it survives relog.
-            long now = sp.level().getGameTime();
-            String debounceKey = sp.getUUID() + ":" + slot;
-            Long lastTick = LAST_ACTIVATE_TICK.get(debounceKey);
-            if (lastTick != null && (now - lastTick) < SLOT_DEBOUNCE_TICKS) return;
-            LAST_ACTIVATE_TICK.put(debounceKey, now);
+            if (!NetworkRateLimits.forPlayer(sp.getUUID()).allowSlot(slot, sp.level().getGameTime())) return;
 
             List<PowerHolder<?>> actives = ActiveOriginService.activePowers(sp);
             if (slot >= actives.size()) return;
@@ -198,10 +179,5 @@ final class PowerInputHandlers {
             com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry.dispatch(
                 sp, payload.translationKey(), payload.held());
         });
-    }
-
-    static void clearDebounce(UUID playerUuid) {
-        String prefix = playerUuid + ":";
-        LAST_ACTIVATE_TICK.keySet().removeIf(key -> key.startsWith(prefix));
     }
 }
