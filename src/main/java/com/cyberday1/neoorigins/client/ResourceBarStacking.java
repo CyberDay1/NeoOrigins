@@ -81,6 +81,10 @@ public final class ResourceBarStacking {
      * A bar that is hidden or placed by a saved position gets {@link #NO_SLOT}.
      */
     public static int[] stackOffsets(List<Bar> bars) {
+        return stackOffsets(bars, ResourceBarStacking::stride);
+    }
+
+    static int[] stackOffsets(List<Bar> bars, java.util.function.ToIntBiFunction<Bar, Bar> spacing) {
         int[] offsets = new int[bars.size()];
         Bar below = null;
         int y = 0;
@@ -90,7 +94,7 @@ public final class ResourceBarStacking {
                 offsets[i] = NO_SLOT;
                 continue;
             }
-            if (below != null) y += stride(below, b);
+            if (below != null) y += spacing.applyAsInt(below, b);
             offsets[i] = y;
             below = b;
         }
@@ -106,7 +110,11 @@ public final class ResourceBarStacking {
      * {@link #NO_SLOT}.
      */
     public static int[] editorOffsets(List<Bar> bars) {
-        int[] offsets = stackOffsets(bars);
+        return editorOffsets(bars, ResourceBarStacking::stride);
+    }
+
+    static int[] editorOffsets(List<Bar> bars, java.util.function.ToIntBiFunction<Bar, Bar> spacing) {
+        int[] offsets = stackOffsets(bars, spacing);
         Bar below = null;
         int y = 0;
         for (int i = 0; i < offsets.length; i++) {
@@ -118,7 +126,7 @@ public final class ResourceBarStacking {
         for (int i = 0; i < offsets.length; i++) {
             Bar b = bars.get(i);
             if (b.drawn() || b.hasSavedPosition()) continue;
-            if (below != null) y += stride(below, b);
+            if (below != null) y += spacing.applyAsInt(below, b);
             offsets[i] = y;
             below = b;
         }
