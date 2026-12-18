@@ -28,7 +28,9 @@ The cooldown cluster itself is draggable in the in-game HUD editor (same screen 
 
 The same editor resizes bars and ability elements in any game mode: click one to select it, then use the + and - buttons, or scroll over it, to set its size from 50% to 200% in 25% steps. A bar's size is the same one the origin editor's Resource Bar Sizes sliders set. **Reset All** returns every bar shown in the editor and the ability cluster to its default place and normal size, and joins a split ability cluster back together.
 
-The editor draws and stacks bars exactly as the HUD does. A bar the HUD is hiding right now still shows there, dimmed and above the stack, so it can be placed without moving the others. Resizing a bar alone keeps it in the automatic layout.
+The editor dims temporarily hidden bars. An unlinked hidden bar sits above the automatic stack. A linked bar keeps its selected place in the preview, even when a cooldown is ready. During play, visible members close up in the saved order. Resizing alone keeps a bar in the automatic layout.
+
+Hold **Shift** while dragging a resource bar to align it with a nearby row or column. Within five GUI pixels the bar snaps into alignment. When stacking bars vertically, it can also snap just above or below a neighbour. Release Shift to move freely. This works when dragging a stack and creates no links.
 
 ### Link resource bars in 3.0.1
 
@@ -48,7 +50,9 @@ Temporarily hidden bars stay dimmed and selectable in the editor. If a bar’s `
 Conditional previews require the updated mod on both client and server. With an older client or server, open the editor while the bar is visible. Bars disabled with `should_render: false` stay out of the editor.
 
 - Drag any member to position the whole stack. An unpinned stack follows the default HUD until you move it.
+- Select a linked bar and use **−** or **+** beside **Gap** to set the space between members from 0 to 32 GUI pixels. The gap starts at the first pair’s automatic spacing. Bar size, labels and counts still take up their own space. Click the gap value to restore **Auto**.
+- When you join two stacks, the bottom stack sets the spacing. A single bar placed under an existing stack inherits that stack’s spacing.
 - Select a member and choose **Unlink** to send it back to the automatic layout. If you remove the bottom bar, the next one inherits the stack's position. **Reset All** also clears links.
-- The client stores each group in bottom-to-top order in the optional `bar_stacks` array in `config/neoorigins/hud.json`. Existing layouts stay independent until you link bars. No datapack changes are needed.
+- The client stores each group in bottom-to-top order in the optional `bar_stacks` array in `config/neoorigins/hud.json`. The optional `bar_stack_gaps` object maps a bottom bar ID to a pixel gap. Older files use **Auto**. Existing layouts stay independent until you link bars. No datapack changes are needed.
 
 The client-side switches mentioned above (`show_cooldown_countdown`, `cooldown_countdown_opacity`, `hud_ability_display`, `always_show_ability_icons`) live in `config/neoorigins/client.toml`; see [CLIENT_CONFIG.md](../CLIENT_CONFIG.md) for the full list of per-client options.
