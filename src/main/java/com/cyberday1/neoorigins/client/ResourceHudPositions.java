@@ -32,6 +32,7 @@ import java.util.Map;
  *     "<id>": { "xPct": 0.5, "yPct": 0.9, "scale": 1.0, "vertical": false }
  *   },
  *   "bar_stacks": [["example:base", "example:above"]],
+ *   "bar_stack_gaps": { "example:base": 2 },
  *   "bar_scales": { "<resource id>": 1.5 },
  *   "bar_labels": { "<resource id>": false },
  *   "bar_values": { "<resource id>": true }
@@ -271,6 +272,8 @@ public final class ResourceHudPositions {
         if (!layout.barValues().isEmpty()) root.add("bar_values", GSON.toJsonTree(layout.barValues(), FLAG_MAP_TYPE));
         var stacks = layout.links().stacks();
         if (!stacks.isEmpty()) root.add("bar_stacks", GSON.toJsonTree(stacks));
+        var gaps = layout.links().gaps();
+        if (!gaps.isEmpty()) root.add("bar_stack_gaps", GSON.toJsonTree(gaps));
         return root;
     }
 
@@ -299,7 +302,7 @@ public final class ResourceHudPositions {
             scales != null ? new HashMap<>(scales) : new HashMap<>(),
             labels != null ? new HashMap<>(labels) : new HashMap<>(),
             values != null ? new HashMap<>(values) : new HashMap<>(),
-            ResourceBarLinks.decode(obj.has("positions") ? obj.get("bar_stacks") : null));
+            ResourceBarLinks.decode(obj.has("positions") ? obj.get("bar_stacks") : null, obj.get("bar_stack_gaps")));
     }
 
     private ResourceHudPositions() {}

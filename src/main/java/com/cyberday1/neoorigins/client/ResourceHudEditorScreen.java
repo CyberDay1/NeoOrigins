@@ -36,9 +36,8 @@ import java.util.Set;
  * what you get in-world.
  *
  * <p>Resource bars are drawn by the HUD's own {@link ResourceHudOverlay#drawBar}
- * and stacked as the HUD stacks them. A bar the HUD hides right now is still
- * shown, dimmed and parked above the stack, so it can be placed; it never moves
- * a bar the HUD draws. Only a bar dragged this session is pinned on close;
+ * with linked previews in saved order. Unlinked hidden bars are parked
+ * above the automatic stack. Only a dragged bar is pinned on close and
  * the rest keep following the default stack. Link selects a second bar
  * to place above the selected bar. Dragging either moves their shared base.
  *
@@ -93,6 +92,8 @@ public class ResourceHudEditorScreen extends Screen {
     private int selected = -1;           // widget targeted by +/- and scroll scale
     private double dragOffX, dragOffY;
     private Button rotateBtn, splitBtn, nameBtn, countBtn, linkBtn, unlinkBtn;
+    private Button gapLess, gapReset, gapMore;
+    private static final int SNAP_DISTANCE = 5;
     private boolean linking;
 
     public ResourceHudEditorScreen() {
@@ -171,6 +172,14 @@ public class ResourceHudEditorScreen extends Screen {
             relayoutBars();
             updateTextButtons();
         }).bounds(cx + 82, 30, 73, 20).build());
+        gapLess = addRenderableWidget(Button.builder(Component.literal("-"), b -> adjustGap(-1))
+            .bounds(cx - 155, 54, 20, 20).build());
+        gapReset = addRenderableWidget(Button.builder(Component.translatable("screen.neoorigins.hud_editor.gap_auto"),
+            b -> adjustGap(0)).bounds(cx - 132, 54, 102, 20).build());
+        gapReset.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+            Component.translatable("screen.neoorigins.hud_editor.gap_hint")));
+        gapMore = addRenderableWidget(Button.builder(Component.literal("+"), b -> adjustGap(1))
+            .bounds(cx - 27, 54, 20, 20).build());
         updateTextButtons();
     }
 
@@ -223,8 +232,20 @@ public class ResourceHudEditorScreen extends Screen {
         countBtn.setVisible(w != null);
         linkBtn.setVisible(w != null);
         unlinkBtn.setVisible(w != null);
-        if (w == null) return;
         var links = ResourceHudPositions.links();
+        boolean showGap = w != null && !linking && !links.members(w.id()).isEmpty();
+        gapLess.setVisible(showGap);
+        gapReset.setVisible(showGap);
+        gapMore.setVisible(showGap);
+        if (w == null) return;
+        if (showGap) {
+            int gap = links.gap(w.id());
+            gapLess.active = gap != 0;
+            gapMore.active = gap != ResourceBarLinks.MAX_GAP;
+            gapReset.setMessage(gap == ResourceBarLinks.AUTO
+                ? Component.translatable("screen.neoorigins.hud_editor.gap_auto")
+                : Component.translatable("screen.neoorigins.hud_editor.gap", gap));
+        }
         linkBtn.setMessage(Component.translatable(linking ? "gui.cancel" : "screen.neoorigins.hud_editor.link"));
         linkBtn.active = linking || widgets.stream().anyMatch(other -> other.data() != null
             && !links.base(other.id()).equals(links.base(w.id())));
@@ -244,6 +265,39 @@ public class ResourceHudEditorScreen extends Screen {
         return Component.translatable(split
             ? "screen.neoorigins.hud_editor.merge"
             : "screen.neoorigins.hud_editor.split");
+    }
+
+    /** The first click starts from the actual space between two preview bars. */
+    private int automaticGap(List<String> stack) {
+        ResourceBarStacking.Bar lower = null;
+        for (String id : stack) {
+            for (Widget w : widgets) {
+                if (w.data() == null || !w.id().equals(id)) continue;
+                var bar = barOf(w);
+                if (lower != null) {
+                    return ResourceBarStacking.stride(lower, bar) - lower.scaledTop() - bar.scaledBottom();
+                }
+                lower = bar;
+                break;
+            }
+        }
+        return ResourceBarStacking.GAP;
+    }
+
+    /** Zero restores automatic spacing. This changes no saved position unless a stack hits an edge. */
+    void adjustGap(int step) {
+        Widget bar = selectedBar();
+        if (bar == null || linking) return;
+        var links = ResourceHudPositions.links();
+        var stack = links.members(bar.id());
+        if (stack.isEmpty()) return;
+        int gap = links.gap(bar.id());
+        if (gap == ResourceBarLinks.AUTO) gap = automaticGap(stack);
+        links.setGap(bar.id(), step == 0 ? ResourceBarLinks.AUTO
+            : Math.max(0, Math.min(ResourceBarLinks.MAX_GAP, gap + step)));
+        relayoutBars();
+        fitPinnedStack();
+        updateTextButtons();
     }
 
     private void nudgeScale(float delta) {
@@ -331,9 +385,8 @@ public class ResourceHudEditorScreen extends Screen {
     }
 
     /**
-     * Moves every unpinned bar to its slot in the HUD's stack. Bars the HUD
-     * draws get exactly the HUD's offsets; bars it hides right now are parked
-     * above them ({@link ResourceBarStacking#editorOffsets}). Run before each
+     * Show every linked member in place. Only unlinked hidden bars use
+     * the spare slots above the automatic stack. Run before each
      * frame and hit test, so dragging or resizing one bar re-flows the rest.
      */
     void relayoutBars() {
@@ -479,15 +532,18 @@ public class ResourceHudEditorScreen extends Screen {
         // Scale readout for the selected element, under the buttons.
         updateTextButtons();
         if (selected >= 0 && selected < widgets.size()) {
+            boolean withGap = gapReset.isVisible();
+            int scaleCenter = width / 2 + (withGap ? 74 : 0);
             int pct = Math.round(widgets.get(selected).scale() * 100);
             Component scaleText = linking ? Component.translatable("screen.neoorigins.hud_editor.link_hint")
                 : Component.translatable("screen.neoorigins.hud_editor.scale", pct);
-            g.text(mc.font, scaleText, width / 2 - mc.font.width(scaleText) / 2, nameBtn.isVisible() ? 54 : 30,
+            g.text(mc.font, scaleText, scaleCenter - mc.font.width(scaleText) / 2, nameBtn.isVisible() ? (withGap ? 60 : 54) : 30,
                 0xFFFFFFFF, false);
         }
 
-        // Title
-        g.text(mc.font, title, width / 2 - mc.font.width(title) / 2, height - 16, 0xFFFFFFFF, false);
+        // Show the alignment shortcut without changing the accessible screen title.
+        Component hint = Component.translatable("screen.neoorigins.hud_editor.move_hint");
+        g.text(mc.font, hint, width / 2 - mc.font.width(hint) / 2, height - 16, 0xFFFFFFFF, false);
 
         super.extractRenderState(g);
 
@@ -613,12 +669,11 @@ public class ResourceHudEditorScreen extends Screen {
         dragStack(bar, stack, bar.xPct(), bar.yPct());
     }
 
-    /** Move one shared bottom anchor, even when dragging a hidden or upper member. */
-    private void dragStack(Widget grabbed, List<String> stack, float newX, float newY) {
-        int dx = Math.round(newX * width) - Math.round(grabbed.xPct() * width);
-        int dy = Math.round(newY * height) - Math.round(grabbed.yPct() * height);
+    private record StackBounds(int left, int top, int right, int bottom, int baseY) {}
+
+    private StackBounds stackBounds(List<String> stack) {
         int left = width, top = height, right = 0, bottom = 0;
-        int baseY = Integer.MIN_VALUE, parkedY = Integer.MIN_VALUE;
+        int baseY = Integer.MIN_VALUE;
         for (Widget member : widgets) {
             if (member.data() == null || !stack.contains(member.id())) continue;
             int[] box = widgetBounds(member, List.of());
@@ -627,26 +682,35 @@ public class ResourceHudEditorScreen extends Screen {
             right = Math.max(right, box[2]);
             bottom = Math.max(bottom, box[3]);
             int y = Math.round(member.yPct() * height);
-            if (drawnInGame(member)) baseY = Math.max(baseY, y);
-            else parkedY = Math.max(parkedY, y);
+            baseY = Math.max(baseY, y);
         }
-        if (baseY == Integer.MIN_VALUE) baseY = parkedY;
-        dx = Math.max(-left, Math.min(width - right, dx));
-        dy = Math.min(height - bottom, Math.max(-top, dy));
+        return new StackBounds(left, top, right, bottom, baseY);
+    }
+
+    /** Move one shared bottom anchor, even when dragging a hidden or upper member. */
+    private void dragStack(Widget grabbed, List<String> stack, float newX, float newY) {
+        int dx = Math.round(newX * width) - Math.round(grabbed.xPct() * width);
+        int dy = Math.round(newY * height) - Math.round(grabbed.yPct() * height);
+        StackBounds bounds = stackBounds(stack);
+        dx = Math.max(-bounds.left(), Math.min(width - bounds.right(), dx));
+        dy = Math.min(height - bounds.bottom(), Math.max(-bounds.top(), dy));
         int x = Math.round(grabbed.xPct() * width) + dx;
-        ResourceHudPositions.set(stack.getFirst(), (float) x / width, (float) (baseY + dy) / height);
+        ResourceHudPositions.set(stack.getFirst(), (float) x / width, (float) (bounds.baseY() + dy) / height);
         relayoutBars();
     }
 
     /** Topmost widget under the cursor, grab padding included, or -1. */
     private int widgetAt(double mx, double my) {
         var slots = editorSlotsOrMock();
+        int padded = -1;
         for (int i = widgets.size() - 1; i >= 0; i--) {
             int[] b = widgetBounds(widgets.get(i), slots);
-            if (mx >= b[0] - GRAB_PAD && mx <= b[2] + GRAB_PAD
-                && my >= b[1] - GRAB_PAD && my <= b[3] + GRAB_PAD) return i;
+            // At tight spacing a neighbour's grab padding may cover the actual bar.
+            if (mx >= b[0] && mx < b[2] && my >= b[1] && my < b[3]) return i;
+            if (padded < 0 && mx >= b[0] - GRAB_PAD && mx <= b[2] + GRAB_PAD
+                && my >= b[1] - GRAB_PAD && my <= b[3] + GRAB_PAD) padded = i;
         }
-        return -1;
+        return padded;
     }
 
     /** The wheel over an element selects and resizes it; elsewhere it does nothing here. */
@@ -674,6 +738,49 @@ public class ResourceHudEditorScreen extends Screen {
         return w.at(x, y);
     }
 
+    // Poll the current key so pressing or releasing Shift during a drag works.
+    boolean aligning() {
+        return minecraft != null && minecraft.hasShiftDown();
+    }
+
+    /** Align the grabbed bar to a nearby column or row without creating any links. */
+    private Widget snap(Widget moving, List<String> stack) {
+        int x = Math.round(moving.xPct() * width), y = Math.round(moving.yPct() * height);
+        int bestX = x, bestY = y, dx = SNAP_DISTANCE + 1, dy = SNAP_DISTANCE + 1;
+        int[] box;
+        if (stack.isEmpty()) {
+            box = widgetBounds(moving, List.of());
+        } else {
+            // Align the whole stack's outside edge even when grabbed by an inner bar.
+            var bounds = stackBounds(stack);
+            Widget grabbed = widgets.get(dragging);
+            int moveX = x - Math.round(grabbed.xPct() * width);
+            int moveY = y - Math.round(grabbed.yPct() * height);
+            box = new int[]{bounds.left() + moveX, bounds.top() + moveY,
+                            bounds.right() + moveX, bounds.bottom() + moveY};
+        }
+        for (Widget other : widgets) {
+            if (other.isAbility() || moving.id().equals(other.id()) || stack.contains(other.id())) continue;
+            int ox = Math.round(other.xPct() * width), oy = Math.round(other.yPct() * height);
+            if (Math.abs(ox - x) < dx) {
+                bestX = ox;
+                dx = Math.abs(ox - x);
+            }
+            int[] target = widgetBounds(other, List.of());
+            // Side by side, match rows. In the same column, meet the closest
+            // edge with one clear row between the actual scaled bounds.
+            if (box[0] < target[2] && box[2] > target[0]) {
+                oy = y < oy ? y + target[1] - box[3] - ResourceBarStacking.GAP
+                            : y + target[3] - box[1] + ResourceBarStacking.GAP;
+            }
+            if (Math.abs(oy - y) < dy) {
+                bestY = oy;
+                dy = Math.abs(oy - y);
+            }
+        }
+        return moving.at((float) bestX / width, (float) bestY / height);
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (dragging >= 0 && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -683,11 +790,17 @@ public class ResourceHudEditorScreen extends Screen {
             float newX = (float) (mx - dragOffX) / width;
             float newY = (float) (my - dragOffY) / height;
             var stack = ResourceHudPositions.links().members(w.id());
+            Widget target = w.at(newX, newY);
+            if (!w.isAbility() && aligning()) {
+                // Let automatic neighbours settle before choosing their coordinates.
+                if (stack.isEmpty() && touched.add(w.id())) relayoutBars();
+                target = snap(target, stack);
+            }
             if (!w.isAbility() && !stack.isEmpty()) {
-                dragStack(w, stack, newX, newY);
+                dragStack(w, stack, target.xPct(), target.yPct());
                 return true;
             }
-            Widget moved = clampToScreen(w.at(newX, newY));
+            Widget moved = clampToScreen(target);
             widgets.set(dragging, moved);
             // A bar counts as placed once it actually moves: the stack then flows round it.
             if (w.isAbility() || moved.xPct() != w.xPct() || moved.yPct() != w.yPct()) touched.add(w.id());

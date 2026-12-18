@@ -13,7 +13,34 @@ import java.util.Map;
 
 /** Bottom-to-top stacks. Only the first ID owns a position, even while absent or hidden. */
 final class ResourceBarLinks {
+    static final int AUTO = -1;
+    static final int MAX_GAP = 32;
     private final Map<String, List<String>> byBar = new LinkedHashMap<>();
+    private final Map<String, Integer> gaps = new LinkedHashMap<>();
+
+    /** GUI pixels between the scaled box/text bounds. Absent means the original automatic stride. */
+    int gap(String id) {
+        return gaps.getOrDefault(base(id), AUTO);
+    }
+
+    void setGap(String id, int pixels) {
+        if (!byBar.containsKey(id)) return;
+        if (pixels == AUTO) gaps.remove(base(id));
+        else if (pixels >= 0 && pixels <= MAX_GAP) gaps.put(base(id), pixels);
+    }
+
+    Map<String, Integer> gaps() {
+        return Map.copyOf(gaps);
+    }
+
+    private int stride(Bar lower, Bar upper) {
+        var stack = byBar.get(lower.key());
+        if (stack != null && stack == byBar.get(upper.key())) {
+            int gap = gaps.getOrDefault(stack.getFirst(), AUTO);
+            if (gap != AUTO) return lower.scaledTop() + upper.scaledBottom() + gap;
+        }
+        return ResourceBarStacking.stride(lower, upper);
+    }
 
     List<String> members(String id) {
         return byBar.getOrDefault(id, List.of());
@@ -39,18 +66,30 @@ final class ResourceBarLinks {
         if (base(lower).equals(base(upper))) return;
         List<String> joined = new ArrayList<>(byBar.getOrDefault(lower, List.of(lower)));
         joined.addAll(byBar.getOrDefault(upper, List.of(upper)));
+        // Keep the lower stack's spacing. A single new base inherits the existing stack's.
+        int gap = byBar.containsKey(lower) ? gap(lower) : gap(upper);
+        gaps.remove(base(upper));
         add(joined);
+        setGap(lower, gap);
     }
 
     void unlink(String id) {
         List<String> remaining = new ArrayList<>(members(id));
+        if (remaining.isEmpty()) return;
+        int gap = gap(id);
+        gaps.remove(base(id));
         remaining.forEach(byBar::remove);
         remaining.remove(id);
         add(remaining);
+        if (remaining.size() >= 2) setGap(remaining.getFirst(), gap);
     }
 
     /** Ignore a malformed or overlapping group without dropping other layout settings. */
     static ResourceBarLinks decode(JsonElement json) {
+        return decode(json, null);
+    }
+
+    static ResourceBarLinks decode(JsonElement json, JsonElement savedGaps) {
         ResourceBarLinks links = new ResourceBarLinks();
         if (json == null || !json.isJsonArray()) return links;
         for (var row : json.getAsJsonArray()) {
@@ -66,6 +105,15 @@ final class ResourceBarLinks {
                 ids.add(id);
             }
             if (ids.size() == row.getAsJsonArray().size()) links.add(ids);
+        }
+        if (savedGaps != null && savedGaps.isJsonObject()) {
+            for (var entry : savedGaps.getAsJsonObject().entrySet()) {
+                String id = entry.getKey();
+                var value = entry.getValue();
+                if (!id.equals(links.base(id)) || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) continue;
+                double gap = value.getAsDouble();
+                if (gap == (int) gap) links.setGap(id, (int) gap);
+            }
         }
         return links;
     }
@@ -97,8 +145,10 @@ final class ResourceBarLinks {
                 Integer i = index.get(id);
                 if (i == null) continue;
                 Bar member = bars.get(i);
-                run.add(member.hasSavedPosition()
-                    ? new Bar(id, member.drawn(), false, member.box(), member.label(), member.readout(), member.scale())
+                // Reserve the saved slot of a dim member only while editing. The
+                // widget keeps its real draw flag for dimming and hit testing.
+                run.add(member.hasSavedPosition() || (editor && !member.drawn())
+                    ? new Bar(id, editor || member.drawn(), false, member.box(), member.label(), member.readout(), member.scale())
                     : member);
             }
             if (pin != null) {
@@ -113,39 +163,23 @@ final class ResourceBarLinks {
         return out;
     }
 
-    /** Keep the visible stack on screen without letting the editor's hidden previews move it. */
-    private static int[] pinnedOffsets(List<Bar> run, boolean editor, int y, int height) {
+    /** Clamp the whole run together so a dim preview never swaps ends at a screen edge. */
+    private int[] pinnedOffsets(List<Bar> run, boolean editor, int y, int height) {
         int[] offsets = measure(run, editor);
         int top = 0, bottom = 0;
-        Bar lowest = null;
         for (int i = 0; i < run.size(); i++) {
             Bar bar = run.get(i);
             if (!bar.drawn()) continue;
-            if (lowest == null) lowest = bar;
             top = Math.max(top, offsets[i] + bar.scaledTop());
             bottom = Math.max(bottom, bar.scaledBottom() - offsets[i]);
         }
-        if (editor && lowest == null) {
-            // No visible anchor. Keep the entire preview in order, even at an edge.
-            top = offsets[run.size() - 1] + run.getLast().scaledTop();
-            bottom = run.getFirst().scaledBottom();
-        }
         int anchor = Math.min(height - bottom, Math.max(top, y));
-        int below = 0;
-        for (int i = 0; i < run.size(); i++) {
-            Bar bar = run.get(i);
-            // Near the top edge, park dim bars below the visible ones instead.
-            if (editor && !bar.drawn() && anchor - offsets[i] < bar.scaledTop()) {
-                below += lowest == null ? bar.scaledTop() : ResourceBarStacking.stride(bar, lowest);
-                offsets[i] = -below;
-                lowest = bar;
-            }
-            offsets[i] += y - anchor;
-        }
+        for (int i = 0; i < run.size(); i++) offsets[i] += y - anchor;
         return offsets;
     }
 
-    private static int[] measure(List<Bar> bars, boolean editor) {
-        return editor ? ResourceBarStacking.editorOffsets(bars) : ResourceBarStacking.stackOffsets(bars);
+    private int[] measure(List<Bar> bars, boolean editor) {
+        if (gaps.isEmpty()) return editor ? ResourceBarStacking.editorOffsets(bars) : ResourceBarStacking.stackOffsets(bars);
+        return editor ? ResourceBarStacking.editorOffsets(bars, this::stride) : ResourceBarStacking.stackOffsets(bars, this::stride);
     }
 }
