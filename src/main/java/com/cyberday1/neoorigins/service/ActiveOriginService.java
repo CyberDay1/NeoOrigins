@@ -63,6 +63,9 @@ public final class ActiveOriginService {
          * old one, so the entry is rebuilt from the freshly-loaded data.
          */
         final java.lang.ref.WeakReference<ServerPlayer> owner;
+        // A dispatch may keep its last lookup locally, even when a callback
+        // explicitly invalidates the UUID without bumping an attachment version.
+        volatile boolean retired;
         final ResourceKey<Level> dimension;
         final int dataVersion;
         final int originMgrVersion;
@@ -140,25 +143,30 @@ public final class ActiveOriginService {
             || com.cyberday1.neoorigins.power.builtin.BreathOutOfFluidPower.class.isAssignableFrom(type);
     }
 
+    private static boolean current(CacheEntry entry, ServerPlayer player) {
+        return !entry.retired
+            && entry.owner.get() == player
+            && entry.dimension.equals(player.level().dimension())
+            && entry.dataVersion == player.getData(OriginAttachments.originData()).version()
+            && entry.originMgrVersion == OriginDataManager.INSTANCE.version()
+            && entry.powerMgrVersion == PowerDataManager.INSTANCE.version()
+            && entry.restrictionsVersion == AdminConfig.restrictionsVersion();
+    }
+
     private static CacheEntry getOrBuild(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        CacheEntry cached = CACHE.get(uuid);
+        if (cached != null && current(cached, player)) return cached;
+        return rebuild(player, uuid);
+    }
+
+    private static CacheEntry rebuild(ServerPlayer player, UUID uuid) {
         ResourceKey<Level> dim = player.level().dimension();
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         int dv = data.version();
         int omv = OriginDataManager.INSTANCE.version();
         int pmv = PowerDataManager.INSTANCE.version();
         int rv = AdminConfig.restrictionsVersion();
-
-        UUID uuid = player.getUUID();
-        CacheEntry cur = CACHE.get(uuid);
-        if (cur != null
-            && cur.owner.get() == player
-            && cur.dimension.equals(dim)
-            && cur.dataVersion == dv
-            && cur.originMgrVersion == omv
-            && cur.powerMgrVersion == pmv
-            && cur.restrictionsVersion == rv) {
-            return cur;
-        }
 
         List<PowerHolder<?>> all = new ArrayList<>();
         List<PowerHolder<?>> originActive = new ArrayList<>();
@@ -212,13 +220,15 @@ public final class ActiveOriginService {
             List.copyOf(all),
             List.copyOf(originActive),
             List.copyOf(classActive));
-        CACHE.put(uuid, fresh);
+        CacheEntry previous = CACHE.put(uuid, fresh);
+        if (previous != null) previous.retired = true;
         return fresh;
     }
 
     /** Clear a player's cache entry (call on logout / player disposal). */
     public static void invalidate(UUID uuid) {
-        CACHE.remove(uuid);
+        CacheEntry previous = CACHE.remove(uuid);
+        if (previous != null) previous.retired = true;
     }
 
     // ── Public API ──────────────────────────────────────────────────────
@@ -234,12 +244,15 @@ public final class ActiveOriginService {
         ServerPlayer priorHolder = BlockPlacementGuard.enterHolder(player);
         try {
             CacheEntry pass = getOrBuild(player);
+            CacheEntry now = pass;
             for (int i = 0; i < pass.allPowers.size(); i++) {
                 PowerHolder<?> holder = pass.allPowers.get(i);
                 // An earlier holder's action can revoke a later one (a resource's
                 // min_action running revoke_power). Ticking it anyway re-applies what
                 // onRevoked just took off, with nothing left to take it off again (#176).
-                CacheEntry now = getOrBuild(player);
+                // Check versions after each callback without another global map
+                // lookup. Newly granted powers still wait until the next pass.
+                if (i != 0 && !current(now, player)) now = getOrBuild(player);
                 if (now != pass && !holdsId(now.allPowers, holder.id())) continue;
                 action.accept(holder);
             }
@@ -528,6 +541,15 @@ public final class ActiveOriginService {
         return CLASS_LAYER.equals(layerId) ? origin.powers() : origin.powersForTier(tier);
     }
 
+    // Keep a snapshot across grant/revoke callbacks. Empty origins (including
+    // human) and single-power layers need no hash table to deduplicate.
+    private static Iterable<ResourceLocation> distinctLayerPowers(ResourceLocation layer, Origin origin, int tier) {
+        List<ResourceLocation> ids = layerPowers(layer, origin, tier);
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() == 1) return java.util.Collections.singletonList(ids.getFirst());
+        return new java.util.LinkedHashSet<>(ids);
+    }
+
     /** True if one of the player's origins grants the power at their current tier, or an API grant holds it. */
     public static boolean originGrants(PlayerOriginData data, ResourceLocation powerId) {
         int tier = data.getEvolutionTier();
@@ -555,6 +577,7 @@ public final class ActiveOriginService {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         // API grants tied to this layer end when its origin changes or is cleared.
         List<PlayerOriginData.PowerGrant> layerGrants = java.util.Objects.equals(oldOriginId, newOriginId)
+            || data.getPowerGrants().isEmpty()
             ? List.of() : data.removePowerGrants(g -> layerId.equals(g.layer()));
         int tier = data.getEvolutionTier();
         // Held through another layer, a dynamic grant or a remaining API grant.
@@ -563,7 +586,7 @@ public final class ActiveOriginService {
         if (oldOriginId != null) {
             Origin oldOrigin = OriginDataManager.INSTANCE.getOrigin(oldOriginId);
             if (oldOrigin != null) {
-                for (ResourceLocation powerId : new java.util.LinkedHashSet<>(layerPowers(layerId, oldOrigin, tier))) {
+                for (ResourceLocation powerId : distinctLayerPowers(layerId, oldOrigin, tier)) {
                     if (heldElsewhere.contains(powerId)) continue;
                     PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                     if (holder != null) {
@@ -597,7 +620,7 @@ public final class ActiveOriginService {
         }
         Origin newOrigin = OriginDataManager.INSTANCE.getOrigin(newOriginId);
         if (newOrigin != null) {
-            for (ResourceLocation powerId : new java.util.LinkedHashSet<>(layerPowers(layerId, newOrigin, tier))) {
+            for (ResourceLocation powerId : distinctLayerPowers(layerId, newOrigin, tier)) {
                 // Already held through another source: no second onGranted.
                 if (heldElsewhere.contains(powerId)) continue;
                 PowerGrantService.fireGranted(player, powerId);

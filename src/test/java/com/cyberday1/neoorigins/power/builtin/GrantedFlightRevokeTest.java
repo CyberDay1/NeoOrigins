@@ -321,4 +321,56 @@ class GrantedFlightRevokeTest {
         }
         assertTrue(PowerFlight.hasAny(sp), "activate_power switched a keyless flight off");
     }
+
+    @Test
+    void replacingDataAndInvalidatingDuringDispatchHonoursTheNewRoster() throws Exception {
+        load("");
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(KEY.toString(), POOL.toString());
+        try {
+            var first = ActiveOriginService.allPowers(sp).getFirst().id();
+            var seen = new java.util.ArrayList<ResourceLocation>();
+            ActiveOriginService.forEach(sp, holder -> {
+                seen.add(holder.id());
+                if (seen.size() != 1) return;
+                // Same version, same player. Only explicit invalidation changes.
+                var replacement = new com.cyberday1.neoorigins.attachment.PlayerOriginData();
+                replacement.addDynamicGrant(first);
+                replacement.addDynamicGrant(FLY);
+                var type = OriginAttachments.originData();
+                assertEquals(sp.getData(type).version(), replacement.version());
+                sp.setData(type, replacement);
+                ActiveOriginService.invalidate(sp.getUUID());
+            });
+            assertEquals(List.of(first), seen);
+            seen.clear();
+            ActiveOriginService.forEach(sp, holder -> seen.add(holder.id()));
+            assertEquals(2, seen.size());
+            assertTrue(seen.containsAll(List.of(first, FLY)));
+        } finally {
+            ActiveOriginService.invalidate(sp.getUUID());
+        }
+    }
+
+    @Test
+    void nestedDispatchSeesNewGrantsWithoutChangingTheOuterSnapshot() throws Exception {
+        load("");
+        ServerPlayer sp = PlayerLifecycle.realPlayerHolding(KEY.toString(), POOL.toString());
+        try {
+            var outer = new java.util.ArrayList<ResourceLocation>();
+            var nested = new java.util.ArrayList<ResourceLocation>();
+            ActiveOriginService.forEach(sp, holder -> {
+                outer.add(holder.id());
+                if (outer.size() == 1) {
+                    sp.getData(OriginAttachments.originData()).addDynamicGrant(FLY);
+                    ActiveOriginService.forEach(sp, inner -> nested.add(inner.id()));
+                }
+            });
+            assertEquals(2, outer.size());
+            assertFalse(outer.contains(FLY));
+            assertEquals(3, nested.size());
+            assertTrue(nested.contains(FLY));
+        } finally {
+            ActiveOriginService.invalidate(sp.getUUID());
+        }
+    }
 }

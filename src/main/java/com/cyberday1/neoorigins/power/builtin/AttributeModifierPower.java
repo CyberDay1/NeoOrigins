@@ -416,16 +416,7 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
      * happy path.
      */
     public static void purgeAllOriginModifiers(net.minecraft.world.entity.LivingEntity entity) {
-        for (var attribute : BuiltInRegistries.ATTRIBUTE) {
-            var holder = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute);
-            AttributeInstance instance = entity.getAttribute(holder);
-            if (instance == null) continue;
-            java.util.List<ResourceLocation> stale = new java.util.ArrayList<>();
-            for (AttributeModifier m : instance.getModifiers()) {
-                if (isSweptId(m.id())) stale.add(m.id());
-            }
-            for (ResourceLocation id : stale) instance.removeModifier(id);
-        }
+        purgeOriginModifiersExcept(entity, java.util.Set.of());
     }
 
     /**
@@ -452,10 +443,11 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
             java.util.Set<ResourceLocation> activePowerIds) {
         java.util.Set<String> keepPrefixes = activePowerIds.isEmpty()
             ? java.util.Set.of() : keepPrefixesFor(activePowerIds);
-        for (var attribute : BuiltInRegistries.ATTRIBUTE) {
-            var holder = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute);
-            purgeInstanceExcept(entity.getAttribute(holder), keepPrefixes);
-        }
+        // Use the registry's live holder view, including addon attributes.
+        // Looking up the holder again for every value adds a lookup per attribute.
+        BuiltInRegistries.ATTRIBUTE.holders().forEach(holder -> {
+            if (holder != null) purgeInstanceExcept(entity.getAttribute(holder), keepPrefixes);
+        });
     }
 
     /** Resolves the attribute with prefix tolerance. 1.21.1 registers attributes
