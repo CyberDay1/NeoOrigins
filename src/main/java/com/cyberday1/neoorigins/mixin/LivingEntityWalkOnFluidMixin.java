@@ -1,8 +1,6 @@
 package com.cyberday1.neoorigins.mixin;
 
-import com.cyberday1.neoorigins.client.ClientActivePowers;
-import com.cyberday1.neoorigins.service.ActiveOriginService;
-import net.minecraft.server.level.ServerPlayer;
+import com.cyberday1.neoorigins.power.capability.PowerCapabilities;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -25,42 +23,17 @@ public abstract class LivingEntityWalkOnFluidMixin {
         if (!((Object) this instanceof Player player)) return;
         if (fluidState.isEmpty()) return;
 
-        // The fluid surface only becomes a solid collision via this method
-        // (LiquidBlock#getCollisionShape -> EntityCollisionContext#canStandOnFluid).
-        // The local player predicts its own movement client-side, so this check
-        // must also resolve true on the client — otherwise the client runs
-        // vanilla swim physics and the player bobs *inside* the fluid while the
-        // server alone thinks they're standing on top. Resolve the capability
-        // against the side-appropriate source, mirroring LivingEntityAirRefillMixin.
-        boolean walkWater;
-        boolean walkLava;
-        if (player.level().isClientSide()) {
-            // Only the local player predicts its own movement; other entities'
-            // collision contexts must not inherit the local player's capabilities.
-            // The local-player check is routed through ClientActivePowers (a
-            // client-only class) so this common mixin never names LocalPlayer
-            // directly — a direct reference fails the mixin apply on a dedicated
-            // server with "invalid dist DEDICATED_SERVER".
-            if (!ClientActivePowers.isLocalPlayer(player)) return;
-            walkWater = ClientActivePowers.hasCapability("walk_on_water");
-            walkLava = ClientActivePowers.hasCapability("walk_on_lava");
-        } else if (player instanceof ServerPlayer sp) {
-            walkWater = ActiveOriginService.hasCapability(sp, "walk_on_water");
-            walkLava = ActiveOriginService.hasCapability(sp, "walk_on_lava");
-        } else {
-            return;
-        }
+        // Vanilla also calls this during travel. Returning true while the
+        // player's feet are inside the fluid disables swimming, even if the
+        // liquid block mixin added no collision shape.
+        String capability;
+        if (fluidState.is(FluidTags.WATER)) capability = "walk_on_water";
+        else if (fluidState.is(FluidTags.LAVA)) capability = "walk_on_lava";
+        else return;
+        if (!PowerCapabilities.hasActive(player, capability)) return;
 
-        // Only walk on the water surface — if the player is fully submerged,
-        // let normal swim physics apply so they can dive by looking down.
-        if (walkWater && fluidState.is(FluidTags.WATER) && !player.isUnderWater()) {
-            cir.setReturnValue(true);
-        }
-        // Mirror the water branch: gate on eye-level submersion, not mere contact.
-        // isInLava() is true the instant any lava enters the AABB (feet on the
-        // surface), which flipped the power off and dropped the player in.
-        if (walkLava && fluidState.is(FluidTags.LAVA) && !player.isEyeInFluid(FluidTags.LAVA)) {
-            cir.setReturnValue(true);
-        }
+        FluidState feet = player.level().getFluidState(player.blockPosition());
+        if (feet.getType() == fluidState.getType()) return;
+        cir.setReturnValue(true);
     }
 }

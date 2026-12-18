@@ -536,7 +536,7 @@ Two `pose` powers active at once resolve smallest-first (`swimming`, then `crouc
 
 ## `neoorigins:walk_on_fluid`
 
-Allows the player to walk on the surface of a fluid (water, lava, or both), using the same vanilla mechanic as Striders (`LivingEntity.canStandOnFluid`). The player can still dive by jumping into the fluid.
+Supports the player on top of water, lava or both. If the player's feet are already inside the fluid, normal swimming and movement apply. The player can rise through the surface and stand on it again. Existing power conditions still control when the ability is active.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
