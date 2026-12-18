@@ -41,6 +41,10 @@ public class InteractionPowerEvents {
     private record FoodBaseline(int foodLevel, float saturation) {}
     private static final Map<UUID, FoodBaseline> FOOD_BASELINE = new ConcurrentHashMap<>();
 
+    static void clearPlayer(UUID playerId) {
+        FOOD_BASELINE.remove(playerId);
+    }
+
     /**
      * Charisma — inject master-tier trades into wandering traders for players
      * with the rare_wandering_loot power. Fires at HIGH priority so the

@@ -67,4 +67,8 @@ public final class ModifyFoodRegistry {
     public static void clearAll() {
         ACTIVE.clear();
     }
+
+    static void removePlayer(UUID playerId) {
+        ACTIVE.remove(playerId);
+    }
 }

@@ -72,6 +72,21 @@ public class CompatAttachments {
     public static class ResourceState {
         private final Map<String, Integer> values = new HashMap<>();
 
+        // Runtime-only HUD history. A replacement player must receive a first
+        // update even when the stored resource or cooldown did not change.
+        private final Map<String, Integer> lastBarValues = new HashMap<>();
+        private final Map<String, Boolean> lastVisibility = new HashMap<>();
+
+        boolean barValueChanged(String key, int value) {
+            Integer previous = lastBarValues.put(key, value);
+            return previous == null || previous != value;
+        }
+
+        boolean barVisibilityChanged(String key, boolean visible) {
+            Boolean previous = lastVisibility.put(key, visible);
+            return previous == null || previous != visible;
+        }
+
         public static final Codec<ResourceState> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.unboundedMap(Codec.STRING, Codec.INT)
                 .optionalFieldOf("values", Map.of())
@@ -85,7 +100,12 @@ public class CompatAttachments {
         public int get(String key, int defaultValue) { return values.getOrDefault(resolveLegacySyntheticId(key), defaultValue); }
         public boolean has(String key)               { return values.containsKey(resolveLegacySyntheticId(key)); }
         public void set(String key, int value)       { values.put(resolveLegacySyntheticId(key), value); dirty = true; }
-        public void remove(String key)               { values.remove(resolveLegacySyntheticId(key)); dirty = true; }
+        public void remove(String key) {
+            values.remove(resolveLegacySyntheticId(key));
+            lastBarValues.remove(key);
+            lastVisibility.remove(key);
+            dirty = true;
+        }
 
         public void clampedAdd(String key, int delta, int min, int max) {
             String k = resolveLegacySyntheticId(key);
