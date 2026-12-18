@@ -421,7 +421,11 @@ public class PlayerLifecycleEvents {
         com.cyberday1.neoorigins.power.builtin.StealthPower.clearPlayer(uuid);
         com.cyberday1.neoorigins.power.builtin.EntityGlowPower.clearPlayer(uuid);
         com.cyberday1.neoorigins.power.builtin.PreventEntityRenderPower.clearPlayer(uuid);
-        com.cyberday1.neoorigins.compat.OriginsCompatPowerLoader.clearAmplifierModifiers(uuid);
+        InteractionPowerEvents.clearPlayer(uuid);
+        com.cyberday1.neoorigins.power.builtin.ActionOnEventPower.clearTokens(uuid);
+        com.cyberday1.neoorigins.power.builtin.KillLootDropsPower.clearTokens(uuid);
+        com.cyberday1.neoorigins.power.builtin.BounceOnLandPower.clearPlayer(uuid);
+        com.cyberday1.neoorigins.power.builtin.WraithPhasePower.clearPlayer(uuid);
         com.cyberday1.neoorigins.service.JumpActionRegistry.clearPlayer(uuid);
         com.cyberday1.neoorigins.compat.condition.DelayCondition.clearPlayer(uuid);
     }

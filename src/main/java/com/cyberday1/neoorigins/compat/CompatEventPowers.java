@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -482,6 +483,11 @@ public class CompatEventPowers {
     /** Per-player block tag predicates for modify_harvest (allow:true). */
     private static final Map<java.util.UUID, List<net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block>>> HARVEST_TAGS =
         new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void removePlayer(UUID playerId) {
+        HARVEST_TAGS.remove(playerId);
+        BLOCKED_GAME_EVENTS.remove(playerId);
+    }
 
     public static void registerHarvestTag(ServerPlayer player, net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> tag) {
         HARVEST_TAGS.computeIfAbsent(player.getUUID(), k -> Collections.synchronizedList(new java.util.ArrayList<>())).add(tag);
