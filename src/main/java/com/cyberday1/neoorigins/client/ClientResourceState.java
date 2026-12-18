@@ -71,16 +71,18 @@ public class ClientResourceState {
         return ordered;
     }
 
+    private static final Map<String, ResourceEntry> editorPreviews = new LinkedHashMap<>();
+
     public static void apply(Map<String, SyncResourcePayload.Entry> incoming) {
+        // A new full sync replaces the whole roster, even when the server
+        // sends no optional previews (all visible, revoked, or older server).
+        editorPreviews.clear();
         resources.clear();
         // A full sync may bring new sprite_locations (or follow a resource-pack
         // reload) — re-check texture presence next render.
         ResourceHudOverlay.clearSheetCache();
         for (String key : stackingOrder(incoming)) {
-            var v = incoming.get(key);
-            ResourceEntry entry = new ResourceEntry(v.value(), v.min(), v.max(), v.label(), v.color(),
-                v.barIndex(), v.iconIndex(), v.spriteLocation(), v.animated(), v.tint(), v.tintEnd(), v.alwaysShow(), v.dynamic(),
-                v.textColor(), v.textOutline(), v.cooldownReady(), v.inverted());
+            ResourceEntry entry = fromSync(incoming.get(key));
             resources.put(key, entry);
             ResourceBarVisibility.observe(key, entry.fraction());
         }
@@ -122,7 +124,37 @@ public class ClientResourceState {
         return Collections.unmodifiableMap(resources);
     }
 
+    private static ResourceEntry fromSync(SyncResourcePayload.Entry v) {
+        return new ResourceEntry(v.value(), v.min(), v.max(), v.label(), v.color(),
+            v.barIndex(), v.iconIndex(), v.spriteLocation(), v.animated(), v.tint(), v.tintEnd(), v.alwaysShow(), v.dynamic(),
+            v.textColor(), v.textOutline(), v.cooldownReady(), v.inverted());
+    }
+
+    public static void applyEditorPreviews(Map<String, SyncResourcePayload.Entry> incoming) {
+        editorPreviews.clear();
+        for (String key : stackingOrder(incoming)) {
+            // A sample is never a spend, nor can it override a live entry.
+            if (!resources.containsKey(key)) editorPreviews.put(key, fromSync(incoming.get(key)));
+        }
+    }
+
+    static boolean hasEditorResources() {
+        return !resources.isEmpty() || !editorPreviews.isEmpty();
+    }
+
+    static Map<String, ResourceEntry> editorResources() {
+        if (editorPreviews.isEmpty()) return getResources();
+        var bars = new LinkedHashMap<>(resources);
+        bars.putAll(editorPreviews);
+        return bars;
+    }
+
+    static boolean isEditorPreview(String key) {
+        return editorPreviews.containsKey(key);
+    }
+
     public static void clear() {
+        editorPreviews.clear();
         resources.clear();
         // Session boundary (handleSyncOrigins runs this on each join), so an
         // unspent bar is advertised again rather than staying hidden forever.
