@@ -6,6 +6,8 @@
 
 ### Players
 
+- **Reconnecting.** XP, food and crafting modifiers from a previous session no longer carry over to a player who lost those powers. Saved resources and cooldowns survive the reconnect.
+
 - **Waterlogged blocks [#183](https://github.com/CyberDay1/NeoOrigins/issues/183).** Water walkers can cross surface seagrass, kelp and waterlogged trapdoors. Fences and walls still block movement.
 
 - **Fluid walking [#184](https://github.com/CyberDay1/NeoOrigins/issues/184).** Players who enter water from the side or teleport into it can swim and rise through the surface again.
@@ -27,6 +29,8 @@
 - **Changing worlds clears old movement flags.** A previous world's phasing state no longer remains active while the client waits for the next power sync.
 
 ### Pack authors
+
+- **Origin choice callbacks.** Imported `entity_action_chosen` actions run when the player chooses the owning origin. This prevents a reward or teleport from repeating at login on 26.x. Servers can [restore the former grant timing for specific powers](docs/ADMIN_CONFIG.md#legacy-callback-timing).
 
 - **Power editors.** The player and mob web editors now let you [switch between Form, Blocks and JSON](docs/guides/editors.md). New logical blocks include two condition slots. Both editors keep external power grants on export. In-game creators keep unfinished text and JSON when you resize the window. Scroll inside a long condition to reach nested fields.
 

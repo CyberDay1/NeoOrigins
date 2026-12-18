@@ -105,6 +105,25 @@ public final class AdminConfig {
                 "Format: list of layer IDs. Example: [\"neoorigins:origin\"]")
             .defineListAllowEmpty("unique_origin_layers", List.of(), o -> o instanceof String);
 
+    // Existing 26.x packs can opt individual callbacks back into the old timing.
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> CHOSEN_ON_GRANT;
+    static {
+        BUILDER.push("compat_callbacks");
+        CHOSEN_ON_GRANT = BUILDER
+            .comment("Legacy action_on_callback power IDs that run entity_action_chosen on grant and login",
+                     "instead of origin selection. Leave empty for normal selection timing.")
+            .defineListAllowEmpty("chosen_on_grant", List.of(), o -> o instanceof String);
+        BUILDER.pop();
+    }
+
+    public static boolean chosenOnGrant(String powerId) {
+        try {
+            return CHOSEN_ON_GRANT.get().contains(powerId);
+        } catch (IllegalStateException unloaded) {
+            return false;
+        }
+    }
+
     // ── Compat Origin Filtering ─────────────────────────────────────────
     public static final ModConfigSpec.DoubleValue COMPAT_MIN_POWER_RATIO;
 

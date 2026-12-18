@@ -1201,6 +1201,8 @@
   "neoorigins.configuration.dimension_restrictions": "Restricciones de dimensión",
   "neoorigins.configuration.power_overrides": "Anulaciones de poderes",
   "neoorigins.configuration.random_assignment": "Asignación aleatoria de origen",
+  "neoorigins.configuration.compat_callbacks": "Eventos de orígenes antiguos",
+  "neoorigins.configuration.chosen_on_grant": "IDs de poderes que ejecutan acciones de selección al otorgarse",
   "neoorigins.configuration.compat_filtering": "Filtrado de orígenes de compatibilidad",
   "neoorigins.configuration.ocean_origins": "Orígenes oceánicos",
   "neoorigins.configuration.friendly_fire": "Filtro de fuego amigo",
