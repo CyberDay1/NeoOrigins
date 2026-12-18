@@ -45,6 +45,7 @@ import com.cyberday1.neoorigins.network.payload.SyncOriginsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerMorphPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourcePayload;
+import com.cyberday1.neoorigins.network.payload.SyncResourcePreviewsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncResourceValuesPayload;
 import com.cyberday1.neoorigins.network.payload.ToggleNightVisionPayload;
 import com.cyberday1.neoorigins.network.payload.TriggerMorphAnimationPayload;
@@ -87,6 +88,8 @@ public class NeoOriginsNetwork {
             ClientPayloadHandlers::handleSyncMoisture);
         registrar.playToClient(SyncResourcePayload.TYPE, SyncResourcePayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncResource);
+        registrar.optional().playToClient(SyncResourcePreviewsPayload.TYPE, SyncResourcePreviewsPayload.STREAM_CODEC,
+            ClientPayloadHandlers::handleSyncResourcePreviews);
         registrar.playToClient(SyncResourceValuesPayload.TYPE, SyncResourceValuesPayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncResourceValues);
         registrar.playToClient(SyncEvolutionConfigPayload.TYPE, SyncEvolutionConfigPayload.STREAM_CODEC,
