@@ -803,7 +803,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         return switch (type) {
             case "origins:active_self",                "apace:active_self"                -> parseActiveSelf(id, json);
             case "origins:action_over_time",           "apace:action_over_time"           -> parseActionOverTime(id, json);
-            case "origins:action_on_callback",         "apace:action_on_callback"         -> parseActionOnCallback(id, json);
+            case "origins:action_on_callback",         "apace:action_on_callback"         -> LegacyCallbackPower.compile(id, json);
             case "origins:resource",                   "apace:resource"                   -> parseResource(id, json);
             case "origins:toggle",                     "apace:toggle"                     -> parseToggle(id, json);
             case "origins:conditioned_attribute",      "apace:conditioned_attribute"      -> parseConditionedAttribute(id, json);
@@ -1486,69 +1486,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         if (player.gameMode.getGameModeForPlayer() != remembered) {
             player.setGameMode(remembered);
         }
-    }
-
-    private CompatPower.Config parseActionOnCallback(Identifier id, JsonObject json) {
-        String idStr = id.toString();
-
-        // Respawn: upstream Apoli uses `respawn_entity_action`; we historically supported
-        // our own `respawn_action`. Accept both; merge if present.
-        EntityAction respawnAction = EntityAction.noop();
-        if (json.has("respawn_entity_action")) {
-            respawnAction = parseActionField(json, "respawn_entity_action", idStr);
-        }
-        if (json.has("respawn_action")) {
-            respawnAction = mergeActions(respawnAction,
-                parseActionField(json, "respawn_action", idStr));
-        }
-
-        // Removal: upstream Apoli uses `entity_action_lost` (and some forks use
-        // `entity_action_removed`). We historically supported our own `removed_action`.
-        // Accept all three; merge if multiple are present.
-        EntityAction removedAction = EntityAction.noop();
-        if (json.has("entity_action_lost")) {
-            removedAction = parseActionField(json, "entity_action_lost", idStr);
-        }
-        if (json.has("entity_action_removed")) {
-            removedAction = mergeActions(removedAction,
-                parseActionField(json, "entity_action_removed", idStr));
-        }
-        if (json.has("removed_action")) {
-            removedAction = mergeActions(removedAction,
-                parseActionField(json, "removed_action", idStr));
-        }
-
-        // Upstream Origins has separate triggers for "gained" (every grant, including
-        // login) and "chosen" (only when the player selects from the GUI). We merge
-        // both into onGranted — the distinction is lost, but most addon packs use
-        // entity_action_chosen for one-time setup (e.g. granting starter items via
-        // /function) and the commands are typically idempotent.
-        EntityAction addedAction = EntityAction.noop();
-        if (json.has("entity_action_chosen")) {
-            addedAction = parseActionField(json, "entity_action_chosen", idStr);
-        }
-        if (json.has("entity_action_gained")) {
-            addedAction = mergeActions(addedAction,
-                parseActionField(json, "entity_action_gained", idStr));
-        }
-        if (json.has("added_action")) {
-            addedAction = mergeActions(addedAction,
-                parseActionField(json, "added_action", idStr));
-        }
-
-        EntityAction finalAdded = addedAction;
-        return CompatPower.Config.builder()
-            .onGranted(finalAdded::execute)
-            .onRevoked(removedAction::execute)
-            .onRespawn(respawnAction::execute)
-            .build();
-    }
-
-    /** Combine two entity actions into one that runs both sequentially. */
-    private static EntityAction mergeActions(EntityAction first, EntityAction second) {
-        if (first == EntityAction.noop()) return second;
-        if (second == EntityAction.noop()) return first;
-        return player -> { first.execute(player); second.execute(player); };
     }
 
     // ---- Array-or-object field helpers ------------------------------------
