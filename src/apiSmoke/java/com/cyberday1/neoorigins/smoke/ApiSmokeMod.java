@@ -10,7 +10,13 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -179,6 +185,39 @@ public final class ApiSmokeMod {
             "a modern tag must win over a legacy tag at the same ID");
     }
 
+    private static void checkFluidWalking(ServerPlayer player) {
+        var level = player.level();
+        var pos = new BlockPos(7, 240, 6);
+        var previous = level.getBlockState(pos);
+        var start = player.position();
+        var water = Blocks.WATER.defaultBlockState();
+        var walk = id("legacy_walk");
+        try {
+            level.setBlock(pos, water, 2);
+            NeoOriginsAPI.grantPower(player, walk, SOURCE);
+            player.setPos(7.5, 241.25, 6.5);
+            var above = CollisionContext.of(player);
+            require(water.getCollisionShape(level, pos, above).max(Direction.Axis.Y) == 1.0,
+                "a surface approach must still support walking");
+            require(Blocks.LAVA.defaultBlockState().getCollisionShape(level, pos, above).isEmpty(),
+                "a water-only grant must leave lava alone");
+            player.move(MoverType.SELF, new Vec3(0, -0.5, 0));
+            require(Math.abs(player.getY() - 241.0) < 1e-5, "land on the fluid surface");
+            for (double depth : new double[]{0.25, 0.95}) {
+                player.setPos(7.5, 241 - depth, 6.5);
+                require(!player.canStandOnFluid(water.getFluidState()), "keep vanilla swimming enabled inside water");
+                require(water.getCollisionShape(level, pos, CollisionContext.of(player)).isEmpty(),
+                    "the occupied water cell must not become a floor or a lid");
+            }
+            player.move(MoverType.SELF, new Vec3(0, 1, 0));
+            require(player.getY() > 241, "the player must be able to rise out of the water");
+        } finally {
+            NeoOriginsAPI.revokePower(player, walk, SOURCE);
+            level.setBlock(pos, previous, 2);
+            player.setPos(start.x, start.y, start.z);
+        }
+    }
+
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */
     private static void checkImportedPowers(ServerPlayer player) {
         var predicate = NeoOriginsAPI.parseCondition(JsonParser.parseString("""
@@ -190,6 +229,7 @@ public final class ApiSmokeMod {
             """).getAsJsonObject(), "api_smoke:missing");
         require(!missing.test(player), "missing named predicates must fail closed");
 
+        checkFluidWalking(player);
         var snow = id("legacy_snow");
         require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
             "an unequipped player starts without powder snow walking");

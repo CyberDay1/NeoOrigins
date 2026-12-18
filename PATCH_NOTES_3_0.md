@@ -6,6 +6,8 @@
 
 ### Players
 
+- **Fluid walking [#184](https://github.com/CyberDay1/NeoOrigins/issues/184).** Players who enter water from the side or teleport into it can swim and rise through the surface again.
+
 - **Powder snow.** Imported [`origins:modify_type_tag` powers](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow) can let individual players walk on powder snow. Origins that previously fell below the loading threshold because of this power can appear in the picker again.
 
 - **Targeted abilities.** Player origin and resource checks read the target in nested interactions. This resolves the Fox brush warning. Minecraft 1.21.1 also honors additional per-player tags for breathing, freezing, damage and status effects.
