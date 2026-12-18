@@ -8,6 +8,8 @@
 
 - **Powder snow.** Imported [`origins:modify_type_tag` powers](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow) can let individual players walk on powder snow. Origins that previously fell below the loading threshold because of this power can appear in the picker again.
 
+- **Targeted abilities.** Player origin and resource checks read the target in nested interactions. This resolves the Fox brush warning. Minecraft 1.21.1 also honors additional per-player tags for breathing, freezing, damage and status effects.
+
 - **Legacy packs.** Fox v5.1.0 can load its origin advancement and settings book. The importer also understands more player conditions, named predicates and block particle formats.
 
 - **Legacy resource bars.** Internal resource counters in legacy multiple powers no longer crowd the HUD. Packs can [opt in to a visible bar](docs/COMPATIBILITY.md#resource-bars-in-legacy-multiple-powers). Legacy power and resource references such as `*:fox/timer` now resolve in the pack namespace.
