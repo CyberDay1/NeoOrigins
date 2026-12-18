@@ -106,7 +106,7 @@ Evaluates the inner condition against the **target** of the event in progress in
 Use it where an action runs on the caster but should branch on the other entity: an `if_else` in `spawn_projectile`'s `on_hit_action`, a raycast `bientity_action`, or an `action_on_event` hit, kill or interact event. In a [bientity condition](context.md#bientity-conditions) slot it is the target half of the pair.
 
 - On a **player** target, any condition works and is read on that player.
-- On a **mob** target, only the [entity-general verbs](context.md#bientity-conditions) can read it. Any other inner condition is false for a mob, with a warning at load.
+- On a **mob** target, use [conditions that support mobs](context.md#bientity-conditions). Player state checks such as [`origin`](entity.md#neooriginsorigin) and `resource` return false for a mob. A missing player resource on a mob never counts as zero. Unsupported conditions still produce diagnostics.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
