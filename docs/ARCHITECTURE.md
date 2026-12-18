@@ -71,6 +71,20 @@ actions and conditions, including conditioned damage modifiers, and injects
 the resulting holders into `PowerDataManager`. Unknown actions do nothing.
 Unknown conditions evaluate to false.
 
+### Legacy parser entry points
+
+| Entry point | Where the work happens |
+|---|---|
+| `BuiltinActions` | Registers descriptors in order. `MovementAndSpawnActions`, `NestedActions` and `DelegatedActions` register their groups in that same sequence. Aliases use the original factory. |
+| `ConditionParser` | Delegates biome conditions to `BiomeConditions` and block and fluid leaves to `BlockConditionCompiler`. Nested nodes keep the caller's context and inversion rules. |
+| `OriginsCompatPowerLoader` | Exposes the `WELL_KNOWN` suppliers from `LegacyPowerDefaults` and delegates player-relative block filters to `LegacyBlockPredicates`. Each supplier creates a fresh definition. |
+
+Block filters have two historical failure policies. An unsupported leaf in an entity's block test fails closed. The legacy power loader warns and keeps its permissive fallback for an unsupported block filter. Keep the policy at the call site when adding a shared block matcher. Run the [compatibility checks](../DEVELOPMENT.md#cross-branch-compatibility) after changing any of these paths.
+
+### Power dispatch and cleanup
+
+`ActiveOriginService.forEach` visits the original ordered roster. After a callback it rechecks the player instance, dimension, attachment and definition versions, restrictions and explicit invalidation. A removed power is skipped. A new grant can run in a nested dispatch and joins the next outer pass. Attribute cleanup reads the live holder registry, including modded attributes, and keeps modifiers still owned through another layer or grant.
+
 ### Compat Translation Log
 
 `CompatTranslationLog` writes `[PASS]`, `[FAIL]` and `[SKIP]` to
