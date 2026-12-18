@@ -17,23 +17,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Player and mob editors share permission checks, write limits and one reload in flight. */
 final class CreatorPayloadHandlers {
     private CreatorPayloadHandlers() {}
 
-    /** Key: "uuid:action" → last epoch-ms a creator Save/Apply was accepted.
-     *  Throttles the expensive creator write/reload payloads (a malicious or
-     *  modified client can send them in a tight loop; the legitimate UX is a
-     *  human clicking a button). Swept on logout in {@link NeoOriginsNetwork#clearDebounce}. */
-    private static final Map<String, Long> LAST_CREATOR_ACTION = new ConcurrentHashMap<>();
-
-    private static final long SAVE_COOLDOWN_MS  = 1_500L;
-
+    private static final long SAVE_COOLDOWN_MS = 1_500L;
     private static final long APPLY_COOLDOWN_MS = 3_000L;
 
     /** A datapack reload re-syncs every player and stalls the server thread —
@@ -62,15 +52,12 @@ final class CreatorPayloadHandlers {
     /** True (and replies with a notice) if {@code sp} performed {@code action}
      *  more recently than {@code cooldownMs} ago — caller should abort. */
     private static boolean creatorRateLimited(ServerPlayer sp, String action, long cooldownMs) {
-        String key = sp.getUUID() + ":" + action;
-        long now = System.currentTimeMillis();
-        Long last = LAST_CREATOR_ACTION.get(key);
-        if (last != null && now - last < cooldownMs) {
+        NetworkRateLimits limits = NetworkRateLimits.forPlayer(sp.getUUID());
+        if (!limits.allowCreator(action, System.currentTimeMillis(), cooldownMs)) {
             sendCreatorResult(sp, false, "Slow down — please wait a moment before you "
                 + action + " again.");
             return true;
         }
-        LAST_CREATOR_ACTION.put(key, now);
         return false;
     }
 
@@ -293,10 +280,5 @@ final class CreatorPayloadHandlers {
             if (!sp.getInventory().add(result.stack())) sp.drop(result.stack(), false);
             sendCreatorResult(sp, true, "Gave " + count + " × " + originId + " spawn egg.");
         });
-    }
-
-    static void clearDebounce(UUID playerUuid) {
-        String prefix = playerUuid + ":";
-        LAST_CREATOR_ACTION.keySet().removeIf(key -> key.startsWith(prefix));
     }
 }

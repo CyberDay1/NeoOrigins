@@ -408,7 +408,7 @@ public final class ActiveOriginService {
             }
             // Player-aware variant: runtime-conditioned capabilities (e.g. Route B
             // origins:swimming gated on "in lava") evaluate their gate here, exactly
-            // as collectActivePowers does for the client-facing sync.
+            // as PowerSnapshot does for the client-facing sync.
             if (holder.capabilities(player).contains(tag)) {
                 return true;
             }

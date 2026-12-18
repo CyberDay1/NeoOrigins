@@ -248,8 +248,7 @@ public class NeoOriginsNetwork {
 
     /** Clean up debounce entries for a player on logout. */
     public static void clearDebounce(UUID playerUuid) {
-        PowerInputHandlers.clearDebounce(playerUuid);
-        CreatorPayloadHandlers.clearDebounce(playerUuid);
+        NetworkRateLimits.clear(playerUuid);
     }
 
     /**
@@ -397,14 +396,14 @@ public class NeoOriginsNetwork {
         PowerSync.sendElytraFlightStateTo(observer, tracked);
     }
 
-    static final int THROTTLED_RESYNC_TICKS = PowerSync.THROTTLED_RESYNC_TICKS;
+    static final int THROTTLED_RESYNC_TICKS = PowerSyncState.THROTTLED_RESYNC_TICKS;
 
     static Set<String> phaseGateSignature(Set<String> capabilities) {
-        return PowerSync.phaseGateSignature(capabilities);
+        return PowerSyncState.phaseGateSignature(capabilities);
     }
 
     static boolean movementTagMoved(Set<String> before, Set<String> after) {
-        return PowerSync.movementTagMoved(before, after);
+        return PowerSyncState.movementTagMoved(before, after);
     }
 
     /**
@@ -421,7 +420,7 @@ public class NeoOriginsNetwork {
 
     /** Drop the cached sync state when a player leaves. */
     public static void clearPhaseGate(UUID uuid) {
-        PowerSync.clearPhaseGate(uuid);
+        PowerSyncState.clearPhaseGate(uuid);
     }
 
     /** Open the origin selection screen on the client. */
