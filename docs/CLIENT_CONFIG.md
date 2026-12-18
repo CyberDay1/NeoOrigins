@@ -105,7 +105,7 @@ Layout is a separate axis from skin. Colours and font stay under `theme_override
 
 ### Keep conditional bars together
 
-Use **Edit HUD** in the pause menu when you have a resource bar or an ability slot. You can also bind **Edit HUD** in Controls. Select the bottom bar, choose **Link**, then click the bar that should appear above it. A hidden member takes no space during play.
+Use **Edit HUD** in the pause menu when you have a resource bar or an ability slot. You can also bind **Edit HUD** in Controls. Select the bottom bar, choose **Link**, then click the bar that should appear above it. A ready cooldown keeps its selected place in the editor. A hidden member takes no space during play. Select a linked member to adjust **Gap**, or click the gap value to restore automatic spacing. **Shift-drag** to align nearby bars without linking them.
 
 Links belong to the client layout in `config/neoorigins/hud.json`. Leave existing bars unlinked to keep their positions. Use **Unlink** to remove one member. **Reset All** also clears links, so use it only when you want to reset the whole layout. See [the three-bar example](concepts/cooldowns-and-hud.md#link-resource-bars-in-301).
 

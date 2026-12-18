@@ -24,7 +24,7 @@
 
 - **Jade mob origins.** Jade shows assigned mob origins when you enter tracking range. Older Jade builds on 26.1.x and 26.2 can use the current loot tables for shears detection. [Tested versions](docs/COMPATIBILITY.md#jade-mob-origins)
 
-- **Link conditional resource bars.** Open **Edit HUD**, select the bottom bar, choose **Link**, then select the bar that should sit above it. Bars hidden by `hud_render.condition` appear as dimmed previews in the editor and leave no gap during play. Existing layouts stay independent until linked. [Moving and unlinking stacks](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
+- **Link conditional resource bars.** Open **Edit HUD**, select the bottom bar, choose **Link**, then select the bar that should sit above it. Bars hidden by `hud_render.condition` appear as dimmed previews in the editor and leave no gap during play. Ready cooldowns keep their selected place in the editor. Adjust **Gap** per stack or hold **Shift** while dragging to align bars without linking. Existing layouts keep automatic spacing. [Moving and unlinking stacks](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
 - **Shadow Orb powers keep their own anchors.** Revoking Darkness Mage leaves Umbral's orbs in place. Each power tracks its own limit and dimension. The first active orb power to read an old list adopts it. [Save migration](docs/powers/active.md#neooriginsshadow_orb)
 - **Changing worlds clears old movement flags.** A previous world's phasing state no longer remains active while the client waits for the next power sync.
 
