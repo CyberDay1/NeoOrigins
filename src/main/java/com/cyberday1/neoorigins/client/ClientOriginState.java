@@ -49,7 +49,7 @@ public class ClientOriginState {
     }
 
     /**
-     * Trampoline used by {@code NeoOriginsNetwork.handleOpenEditorScreen} so the
+     * Trampoline used by {@code ClientPayloadHandlers.handleOpenEditorScreen} so the
      * `new OriginCreatorScreen(...)` opcode lives in this client-package class
      * instead of in NeoOriginsNetwork. RuntimeDistCleaner walks NEW opcodes in
      * common-side classes during dist verification — referencing a Screen

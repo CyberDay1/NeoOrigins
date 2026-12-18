@@ -564,8 +564,9 @@ Fires when the player picks an origin from the selection screen
 
 **Context:** the chosen origin's `Identifier`.
 
-**Dispatch site:** `NeoOriginsNetwork.handleChooseOrigin`. Timing depends on
-whether the player had already filled every layer:
+`NeoOriginsNetwork.handleChooseOrigin` forwards the choice to
+`OriginPicker.handleChooseOrigin`. Dispatch timing depends on whether the
+player had already filled every layer.
 
 - **First walkthrough:** the per-pick dispatch is deferred. Once the last
   layer is filled, `chosen` fires once per layer, in layer order, with that

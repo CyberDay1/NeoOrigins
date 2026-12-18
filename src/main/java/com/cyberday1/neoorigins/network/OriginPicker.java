@@ -1,7 +1,6 @@
 package com.cyberday1.neoorigins.network;
 
 import com.cyberday1.neoorigins.NeoOrigins;
-import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
@@ -25,7 +24,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Server-side origin selection, claim checks and deferred orb or layer commits. */
