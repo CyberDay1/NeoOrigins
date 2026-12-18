@@ -15,6 +15,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.resources.ResourceKey;
@@ -199,6 +200,25 @@ public final class ApiSmokeMod {
             var above = CollisionContext.of(player);
             require(water.getCollisionShape(level, pos, above).max(Direction.Axis.Y) == 1.0,
                 "a surface approach must still support walking");
+            var grass = Blocks.SEAGRASS.defaultBlockState();
+            var door = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
+            var fence = Blocks.OAK_FENCE.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
+            for (var state : java.util.List.of(grass, Blocks.TALL_SEAGRASS.defaultBlockState(),
+                    Blocks.KELP.defaultBlockState(), Blocks.KELP_PLANT.defaultBlockState(), door)) {
+                require(state.getCollisionShape(level, pos, above).max(Direction.Axis.Y) == 1.0,
+                    "walk on water held by " + state);
+            }
+            require(fence.getCollisionShape(level, pos, above).max(Direction.Axis.Y) > 1.0,
+                "the fence must extend above the added surface");
+            require(Blocks.OAK_TRAPDOOR.defaultBlockState().getCollisionShape(level, pos, above)
+                .max(Direction.Axis.Y) < 1.0, "a dry trapdoor retains its shape");
+            require(grass.getCollisionShape(level, pos, CollisionContext.empty()).isEmpty(),
+                "a context without the holder cannot acquire the surface");
+            level.setBlock(pos, grass, 2);
+            player.move(MoverType.SELF, new Vec3(0, -0.5, 0));
+            require(Math.abs(player.getY() - 241.0) < 1e-5, "land on water containing seagrass");
+            player.setPos(7.5, 241.25, 6.5);
+            level.setBlock(pos, water, 2);
             require(Blocks.LAVA.defaultBlockState().getCollisionShape(level, pos, above).isEmpty(),
                 "a water-only grant must leave lava alone");
             player.move(MoverType.SELF, new Vec3(0, -0.5, 0));
@@ -206,15 +226,31 @@ public final class ApiSmokeMod {
             for (double depth : new double[]{0.25, 0.95}) {
                 player.setPos(7.5, 241 - depth, 6.5);
                 require(!player.canStandOnFluid(water.getFluidState()), "keep vanilla swimming enabled inside water");
+                require(grass.getCollisionShape(level, pos, CollisionContext.of(player)).isEmpty(),
+                    "a swimmer must be able to pass through seagrass");
+                require(door.getCollisionShape(level, pos, CollisionContext.of(player)).max(Direction.Axis.Y)
+                    == Blocks.OAK_TRAPDOOR.defaultBlockState().getCollisionShape(level, pos, CollisionContext.of(player))
+                        .max(Direction.Axis.Y), "keep the solid part of a submerged trapdoor");
                 require(water.getCollisionShape(level, pos, CollisionContext.of(player)).isEmpty(),
                     "the occupied water cell must not become a floor or a lid");
             }
             player.move(MoverType.SELF, new Vec3(0, 1, 0));
             require(player.getY() > 241, "the player must be able to rise out of the water");
+            var top = level.getBlockState(pos.above());
+            try {
+                level.setBlock(pos.above(), water, 2);
+                require(grass.getCollisionShape(level, pos, CollisionContext.of(player)).isEmpty(),
+                    "a plant below the surface must not become an extra floor");
+            } finally {
+                level.setBlock(pos.above(), top, 2);
+            }
         } finally {
             NeoOriginsAPI.revokePower(player, walk, SOURCE);
+            boolean removed = Blocks.SEAGRASS.defaultBlockState()
+                .getCollisionShape(level, pos, CollisionContext.of(player)).isEmpty();
             level.setBlock(pos, previous, 2);
             player.setPos(start.x, start.y, start.z);
+            require(removed, "revoking water walking restores the plant shape");
         }
     }
 
