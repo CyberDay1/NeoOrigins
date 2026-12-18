@@ -179,6 +179,15 @@ public final class PowerSchemaGenerator {
             props.add("priority", com.google.gson.JsonParser.parseString("{\"type\":\"integer\"}"));
             branch.getAsJsonArray("required").add("replace");
             branches.add(new Branch(loot, branch));
+            String tagId = ns + ":modify_type_tag";
+            JsonObject tagPower = buildPowerBranch(tagId, List.of());
+            tagPower.getAsJsonObject("properties").add("tag", com.google.gson.JsonParser.parseString("""
+                {"type":"string","pattern":"^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+                 "description":"Entity type tag to add to the holder. A bare path uses the minecraft namespace."}
+                """));
+            tagPower.getAsJsonObject("properties").add("condition", conditionAlias());
+            tagPower.getAsJsonArray("required").add("tag");
+            branches.add(new Branch(tagId, tagPower));
             for (String path : List.of("attribute_modifier", "modify_insomnia_ticks")) {
                 String id = ns + ":" + path;
                 branches.add(new Branch(id, legacyModifier(id, path.equals("modify_insomnia_ticks"))));

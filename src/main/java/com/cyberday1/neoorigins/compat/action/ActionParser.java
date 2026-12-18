@@ -224,6 +224,8 @@ public final class ActionParser {
         int limit = json.has("limit") ? json.get("limit").getAsInt() : 0;
         boolean countByItems = !"stacks".equalsIgnoreCase(processMode);
         String slotName = json.has("slot") ? json.get("slot").getAsString() : null;
+        if ("weapon.mainhand".equals(slotName)) slotName = "mainhand";
+        if ("weapon.offhand".equals(slotName)) slotName = "offhand";
         if (slotName != null && !isKnownInventorySlot(slotName)) {
             NeoOrigins.LOGGER.warn("[CompatB] modify_inventory: unknown slot '{}' — no-op", slotName);
             return EntityAction.noop();
@@ -1532,7 +1534,45 @@ public final class ActionParser {
         };
     }
 
+    /** Resolve an explicitly registered event first, then the vanilla lead sound renames. */
+    static net.minecraft.sounds.SoundEvent actionSound(String raw) {
+        var id = Identifier.parse(raw);
+        var event = BuiltInRegistries.SOUND_EVENT.get(id);
+        if (event.isPresent()) return event.get().value();
+        if (!"minecraft".equals(id.getNamespace())) return null;
+        return switch (id.getPath()) {
+            case "entity.leash_knot.break" -> net.minecraft.sounds.SoundEvents.LEAD_UNTIED;
+            case "entity.leash_knot.place" -> net.minecraft.sounds.SoundEvents.LEAD_TIED;
+            default -> null;
+        };
+    }
+
     // Some Apoli actions wrap a simple particle in a type object, including target actions.
+    static net.minecraft.core.particles.ParticleOptions blockParticle(JsonObject action) {
+        if (!(action.get("particle") instanceof JsonObject particle)
+                || !particle.has("type") || !"minecraft:block".equals(particle.get("type").getAsString())) return null;
+        JsonObject state;
+        if (particle.get("params") instanceof JsonObject params && params.get("block_state") instanceof JsonObject block) {
+            // The block state codec switched from Name/Properties to id/properties in 26.3.
+            state = block;
+            if (block.has("Name") && !block.has("id")) {
+                state = block.deepCopy();
+                state.add("id", state.remove("Name"));
+                if (state.has("Properties")) state.add("properties", state.remove("Properties"));
+            }
+        } else if (particle.get("params") instanceof com.google.gson.JsonPrimitive params && params.isString()) {
+            var id = Identifier.tryParse(params.getAsString());
+            if (id == null || id.getPath().isBlank()) return null;
+            state = new JsonObject();
+            state.addProperty("id", id.toString());
+        } else {
+            return null;
+        }
+        var decoded = net.minecraft.world.level.block.state.BlockState.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, state);
+        return decoded.result().map(block -> new net.minecraft.core.particles.BlockParticleOption(
+            net.minecraft.core.particles.ParticleTypes.BLOCK, block)).orElse(null);
+    }
+
     static String simpleParticleId(JsonObject action) {
         var particle = action.get("particle");
         if (particle == null) return "minecraft:poof";

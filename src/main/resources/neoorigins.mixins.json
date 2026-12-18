@@ -54,6 +54,7 @@
     "RegistryElementLoadMixin",
     "RegistryLoadTaskAccessor",
     "EntityForcedSwimmingMixin",
+    "TypedInstanceMixin",
     "EntityPreventSwimMixin",
     "LivingEntityPreventSwimMixin",
     "BlockStateBaseCobwebShapeMixin",

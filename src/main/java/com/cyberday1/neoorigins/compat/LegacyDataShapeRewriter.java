@@ -86,7 +86,10 @@ public final class LegacyDataShapeRewriter {
         String tagKind = tagKind(path);
         if (tagKind != null) return rewriteTag(tagKind, json);
         boolean loot = isLoot(path);
-        if (!loot && !json.contains("\"item\"") && !json.contains("\"tag\"") && !json.contains("\"background\"")
+        boolean originAdvancement = startsWithAny(path, ADVANCEMENT_DIRS)
+            && (json.contains("origins:chose_origin") || json.contains("origins:choose_origin")
+                || json.contains("origins:orb_of_origin"));
+        if (!originAdvancement && !loot && !json.contains("\"item\"") && !json.contains("\"tag\"") && !json.contains("\"background\"")
                 && !(startsWithAny(path, ADVANCEMENT_DIRS) && json.contains("\"conditions\""))) {
             return null;
         }
@@ -108,7 +111,10 @@ public final class LegacyDataShapeRewriter {
         JsonObject obj = root.getAsJsonObject();
         boolean changed = false;
         if (startsWithAny(path, RECIPE_DIRS)) changed = rewriteRecipe(obj);
-        else if (startsWithAny(path, ADVANCEMENT_DIRS)) changed = rewriteAdvancement(obj);
+        else if (startsWithAny(path, ADVANCEMENT_DIRS)) {
+                changed = rewriteAdvancement(obj);
+                if (originAdvancement) changed |= rewriteOriginChoice(obj);
+            }
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
 
@@ -187,6 +193,26 @@ public final class LegacyDataShapeRewriter {
             return legacy ? ids : null;
         }
         return null;
+    }
+
+    private static boolean rewriteOriginChoice(JsonObject adv) {
+        boolean changed = false;
+        if (adv.get("criteria") instanceof JsonObject criteria) {
+            for (var entry : criteria.entrySet()) {
+                if (!(entry.getValue() instanceof JsonObject criterion)) continue;
+                String trigger = stringOrNull(criterion.get("trigger"));
+                if ("origins:chose_origin".equals(trigger) || "origins:choose_origin".equals(trigger)) {
+                    criterion.addProperty("trigger", "neoorigins:chose_origin");
+                    changed = true;
+                }
+            }
+        }
+        if (adv.get("display") instanceof JsonObject display && display.get("icon") instanceof JsonObject icon
+                && "origins:orb_of_origin".equals(stringOrNull(icon.get("id")))) {
+            icon.addProperty("id", "neoorigins:orb_of_origin");
+            changed = true;
+        }
+        return changed;
     }
 
     private static boolean rewriteAdvancement(JsonObject adv) {
