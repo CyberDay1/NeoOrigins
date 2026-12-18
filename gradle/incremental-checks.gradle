@@ -1,0 +1,73 @@
+// Track checkout files read directly by tests as well as their compiled classpath.
+tasks.named('test', Test) {
+    inputs.files('docs/actions/effects.md', 'src/main/java', 'src/main/resources',
+        'example-pack/data', 'datapacks/thfox-origin')
+    // An explicit rewrite has a side effect outside the normal test outputs.
+    if (project.hasProperty('writePowerReference')) {
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf('Rewrites POWER_REFERENCE.txt') { true }
+    }
+}
+
+// Local success markers for read-only checks. Exec and JavaExec still execute
+// on a fresh checkout, in CI, on direct invocation and after a failed check.
+// Do not opt these processes into the shared build cache.
+def requested = gradle.startParameter.taskNames.collect { it.substring(it.lastIndexOf(':') + 1) }
+def ci = providers.environmentVariable('CI').isPresent()
+def passed = { task ->
+    def marker = layout.buildDirectory.file("verification/${task.name}.ok")
+    task.outputs.file(marker)
+    task.outputs.upToDateWhen { !ci && !requested.contains(task.name) }
+    task.doLast {
+        marker.get().asFile.text = 'passed\n'
+    }
+}
+
+tasks.named('releaseGuardTest') { task ->
+    // This exercises a disposable fixture. The actual tag check in release.yml
+    // still runs against the live Git history on every release.
+    inputs.files('.github/scripts/release-guard-test.sh', '.github/scripts/release-guard.sh')
+    passed(task)
+}
+tasks.named('releaseWorkflowCheck') { task ->
+    inputs.files('.github/scripts/release-workflow-check.sh', '.github/workflows/release.yml', 'build.gradle')
+    passed(task)
+}
+
+def builtins = ['src/main/resources/data']
+def corpus = builtins + ['example-pack/data']
+def checks = [
+    actionConditionSchemaCheck: ['docs/schema/action.schema.json', 'docs/schema/condition.schema.json'],
+    customPackCheck: [],
+    powerEnumCheck: ['docs/schema/power.schema.json', 'docs/schema/power-enum-branch-allowlist.txt', 'src/main/java'],
+    schemaFormCheck: ['src/main/java'],
+    smokeTestAliases: builtins,
+    compatTest: corpus
+]
+checks.each { name, paths ->
+    tasks.named(name, JavaExec) { task ->
+        // JavaExec tracks the runtime classpath. Include source files that the
+        // checks open themselves and never reuse a run over custom --args.
+        inputs.files(paths)
+        inputs.property('verificationArgs', providers.provider { task.args })
+        def defaults = name == 'compatTest' ? corpus : name == 'smokeTestAliases' ? builtins : []
+        outputs.upToDateWhen { task.args == defaults }
+        passed(task)
+    }
+}
+
+// The byte comparisons and branch contract run every time. Reuse only intact
+// generated files. The schema generators also read the committed headers.
+def schemaFiles = ['action', 'condition', 'block_condition', 'item_condition', 'item_action']
+tasks.named('regenerateSchemasToTemp') {
+    inputs.files(schemaFiles.collect { "docs/schema/${it}.schema.json" })
+    outputs.files(schemaFiles.collect { layout.buildDirectory.file("tmp/schemaDrift/${it}.schema.json") })
+}
+tasks.named('regeneratePowerSchemaToTemp') {
+    inputs.file('docs/schema/power.schema.json')
+    outputs.file(layout.buildDirectory.file('tmp/schemaDrift/power.schema.json'))
+}
+tasks.named('regenerateGoldenMasterToTemp') {
+    inputs.files(corpus)
+    outputs.file(layout.buildDirectory.file('tmp/goldenMaster/compat-verbs.txt'))
+}
