@@ -411,7 +411,7 @@ An unrecognised sub-type logs a warning and **fails closed**: the power will not
 
 ## `neoorigins:in_tag`
 
-Biome tag check (equivalent to `neoorigins:biome` with `tag`). In a slot that tests another entity (`target_condition`, an `area_of_effect` `entity_condition`, and similar), `in_tag` is an **entity-type** tag check instead.
+Checks the biome tag as before. It also recognizes [extra entity type tags](../COMPATIBILITY.md#entity-type-tags-and-powder-snow) granted to the player. In a slot that tests another entity (`target_condition`, an `area_of_effect` `entity_condition`, and similar), `in_tag` is an **entity-type** tag check instead.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -981,12 +981,14 @@ True when the player has completed the given advancement (server-side only; unkn
 
 ## `neoorigins:predicate`
 
-Meta-wrapper around vanilla Minecraft predicates. **Unusual:** dispatches on `predicate_type`, and the inner `predicate` object is codec-parsed once: at load, or on first use when it names registry entries (block, fluid, item or entity type lists, biome or structure sets), since those need the server's registries. One that still fails to parse never matches and logs a compat warning.
+A named predicate such as `{"type":"origins:predicate","predicate":"example:weather/is_raining"}` runs with the player and their current position. It uses the latest definition after `/reload`. A missing predicate evaluates to false. Omit `predicate_type` for this form.
+
+For inline predicates, `predicate_type` chooses the Minecraft codec. The inner `predicate` object is parsed once at load, or on first use when it names registry entries (block, fluid, item or entity type lists, biome or structure sets), since those need the server's registries. One that still fails to parse never matches and logs a compat warning.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `predicate_type` | string | yes | — | One of `biome`, `block_state`, `entity_properties`, `fluid_state`, `item`, `location`, `damage` |
-| `predicate` | object | yes | — | Inner JSON in that predicate's vanilla codec |
+| `predicate_type` | string | inline only | — | One of `biome`, `block_state`, `entity_properties`, `fluid_state`, `item`, `location`, `damage` |
+| `predicate` | ID or object | yes | — | Named datapack predicate or inline JSON for the selected type |
 | `offsetX`, `offsetY`, `offsetZ` | int | no | `0` | Shift the tested spot by whole blocks, as on vanilla `location_check`. Used by `location`, `block_state`, `fluid_state` and `biome`; ignored by `entity_properties` and `item`. A value that is not a whole number (`1.5`, `"1"`) makes the condition never match and logs a compat warning. |
 
 Supported `predicate_type` values and the check they perform:

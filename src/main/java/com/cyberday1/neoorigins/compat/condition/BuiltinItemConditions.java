@@ -84,6 +84,8 @@ public final class BuiltinItemConditions {
     static {
         // empty — true when the stack is empty.
         define("empty", List.of());
+        define("has_power", List.of(new FieldSpec("power", FormFieldSpec.Kind.STRING, true)
+            .doc("Power ID carried by an imported Apoli item.")));
         // nbt / custom_data — legacy-NBT subtree match (components projected
         // back into the pre-1.21 tag view, merged over custom_data).
         define("nbt", List.of("custom_data"), List.of(

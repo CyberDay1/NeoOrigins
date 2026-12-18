@@ -151,6 +151,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         "origins:cooldown",             "apace:cooldown",
         // Issue #110 follow-up (Origins++ 2.4)
         "origins:swimming",              "apace:swimming",
+        "origins:modify_type_tag",       "apace:modify_type_tag",
         "origins:action_on_being_used",  "apace:action_on_being_used",
         "origins:prevent_block_selection", "apace:prevent_block_selection"
     );
@@ -195,6 +196,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // Clear event power state from the previous reload cycle
         CompatPlayerState.clearAll();
         com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry.clear();
+        TypeTagPower.clear();
         ModifyCraftingRegistry.clearAll();
         ModifyFoodRegistry.clearAll();
         NumericModifierRegistry.clearAll();
@@ -870,6 +872,15 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             case "origins:cooldown",                   "apace:cooldown"                   -> parseCooldown(id, json);
             // Issue #110 follow-up (Origins++ 2.4)
             case "origins:swimming",                   "apace:swimming"                   -> parseSwimming(id, json);
+            case "origins:modify_type_tag",            "apace:modify_type_tag"            -> {
+                CompatPolicy.resetFailClosedCount();
+                EntityCondition condition = parseConditionField(json, "condition", id.toString());
+                if (CompatPolicy.failClosedCount() > 0) {
+                    CompatTranslationLog.skip(id, type, "unsupported entity type tag condition");
+                    yield null;
+                }
+                yield TypeTagPower.compile(json, condition::test);
+            }
             case "origins:action_on_being_used",       "apace:action_on_being_used"       -> parseActionOnBeingUsed(id, json);
             case "origins:prevent_block_selection",    "apace:prevent_block_selection"    -> parsePreventBlockSelection(id, json);
             default -> null;
@@ -2244,6 +2255,12 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                     return isAnd;
                 };
             }
+            case "invert" -> {
+                if (!(json.get("condition") instanceof JsonObject inner)) yield (a, t) -> false;
+                var swapped = parseBiEntityConditionNarrow(inner, idStr);
+                yield (a, t) -> swapped.test(t, a);
+            }
+            case "riding" -> (a, t) -> a.getVehicle() == t;
             case "constant" -> {
                 boolean v = json.has("value") && json.get("value").getAsBoolean();
                 yield (a, t) -> v;

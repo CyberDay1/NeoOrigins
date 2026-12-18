@@ -75,6 +75,9 @@ public final class VisualEffectsHandler {
         if (strength <= 0.0f) return;
 
         Identifier texture = Identifier.parse(texturePath);
+        // A server may import a sprite without its optional client resource pack.
+        if (texture.getPath().startsWith("textures/overlay/sprites/")
+                && mc.getResourceManager().getResource(texture).isEmpty()) return;
         GuiGraphicsExtractor g = event.getGuiGraphics();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();

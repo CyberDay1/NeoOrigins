@@ -50,7 +50,7 @@ public final class TargetConditionParser {
 
     // Only a raycast opts into reading the actor's sets against the traced target.
     // Keep the established fallback for older AoE, prevention and aura filters.
-    private enum Mode { NORMAL, PER_TICK_ACTOR, RAYCAST }
+    private enum Mode { NORMAL, PAIR, PER_TICK_ACTOR, RAYCAST }
 
     static java.util.function.BiPredicate<ServerPlayer, Entity> parseRaycastFilter(
             JsonObject json, String contextId) {
@@ -99,6 +99,17 @@ public final class TargetConditionParser {
             case "neoorigins:entity_type",
                  "neoorigins:target_type"       -> parseEntityType(json);
             case "neoorigins:in_tag"            -> parseInEntityTypeTag(json);
+            // A pair can narrow its target to a player with a specific origin or resource.
+            // Preserve the existing non-player fallback on standalone entity filters.
+            case "neoorigins:power", "neoorigins:origin", "neoorigins:resource", "neoorigins:resource_level" -> {
+                if (mode != Mode.PAIR && mode != Mode.PER_TICK_ACTOR) yield null;
+                EntityCondition condition = switch (type) {
+                    case "neoorigins:power" -> ConditionParser.parsePower(json, contextId);
+                    case "neoorigins:origin" -> ConditionParser.parseOrigin(json, contextId);
+                    default -> ConditionParser.parseResource(json, contextId);
+                };
+                yield (target, actor) -> target instanceof ServerPlayer player && condition.test(player);
+            }
             case "neoorigins:target_group"      -> parseTargetGroup(json);
             case "neoorigins:health"            -> parseHealth(json, false);
             case "neoorigins:relative_health"   -> parseHealth(json, true);
@@ -237,7 +248,7 @@ public final class TargetConditionParser {
      */
     public static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntity(
             JsonObject json, String contextId) {
-        return parseBiEntity(json, contextId, Mode.NORMAL);
+        return parseBiEntity(json, contextId, Mode.PAIR);
     }
 
     /**
@@ -249,6 +260,14 @@ public final class TargetConditionParser {
     public static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntityPerTickActor(
             JsonObject json, String contextId) {
         return parseBiEntity(json, contextId, Mode.PER_TICK_ACTOR);
+    }
+
+    static java.util.function.BiPredicate<ServerPlayer, Entity> relativeRotation(JsonObject json) {
+        if ((json.has("actor_rotation") && !"head".equals(json.get("actor_rotation").getAsString()))
+                || (json.has("target_rotation") && !"head".equals(json.get("target_rotation").getAsString()))) return null;
+        var comparison = ComparisonType.fromString(json.has("comparison") ? json.get("comparison").getAsString() : ">=");
+        double threshold = json.has("compare_to") ? json.get("compare_to").getAsDouble() : 0.0;
+        return (actor, target) -> comparison.test(actor.getLookAngle().dot(target.getLookAngle()), threshold);
     }
 
     private static java.util.function.BiPredicate<ServerPlayer, Entity> parseBiEntity(
@@ -285,6 +304,7 @@ public final class TargetConditionParser {
             // puts on its quake and wrath AoEs — without it the filter was
             // dropped and the shockwave went through walls.
             case "neoorigins:can_see" -> (actor, target) -> actor.hasLineOfSight(target);
+            case "neoorigins:relative_rotation" -> relativeRotation(json);
             // owner: Apoli's "the actor owns the target", for any pet PetOwnership knows.
             case "neoorigins:owner" -> (actor, target) -> PetOwnership.isOwnedBy(target, actor);
             // distance: Apoli compares the squared feet-to-feet distance with
@@ -427,8 +447,8 @@ public final class TargetConditionParser {
         String et = json.has("entity_type") ? json.get("entity_type").getAsString()
                   : json.has("type_id") ? json.get("type_id").getAsString() : null;
         if (et == null || et.isBlank()) return (t, a) -> true; // absent → always true (Apoli)
-        var matcher = EntityTypeMatcher.compile(et);
-        return (t, a) -> matcher.test(t.getType());
+        var matcher = EntityTypeMatcher.forEntity(et);
+        return (t, a) -> matcher.test(t);
     }
 
     /**
@@ -443,8 +463,8 @@ public final class TargetConditionParser {
         String raw = json.has("tag") ? json.get("tag").getAsString() : null;
         if (raw == null || raw.isBlank()) return (t, a) -> true; // absent → always true (Apoli)
         String id = raw.startsWith("#") ? raw.substring(1) : raw;
-        var tag = EntityTypeMatcher.tag(Identifier.parse(id));
-        return (t, a) -> tag.test(t.getType());
+        var tag = EntityTypeMatcher.forEntity("#" + id);
+        return (t, a) -> tag.test(t);
     }
 
     /** target_group: vanilla mob-category tag (e.g. {@code monsters}). */
@@ -453,7 +473,7 @@ public final class TargetConditionParser {
         if (group == null || group.isBlank()) return (t, a) -> false;
         TagKey<EntityType<?>> tag = TagKey.create(
             Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("minecraft", group));
-        return (t, a) -> t.getType().getTags().anyMatch(tk -> tk.equals(tag));
+        return (t, a) -> (t.getType().getTags().anyMatch(tk -> tk.equals(tag)) || EntityTypeMatcher.added(t, tag));
     }
 
     /** health / relative_health: comparison against (relative) current health. */

@@ -234,6 +234,24 @@ The importer recognizes both `name` and `value` for the virtual entry. Each roll
 - A standalone table with `apoli:replaced_loot_table` needs a matching power. The Backgrounds fishing and butcher tables do not grant themselves. Check the holder's powers before assuming a scanner warning means loot should double.
 - Test the base drop, grant the power, repeat after `/reload`, then revoke it and confirm the original behavior returns.
 
+### Entity type tags and powder snow
+
+To let just the holder walk on powder snow, keep the original [Origins power](https://origins.readthedocs.io/en/1.13.x/types/power_types/modify_type_tag/).
+
+```json
+{
+  "hidden": true,
+  "type": "origins:modify_type_tag",
+  "tag": "powder_snow_walkable_mobs"
+}
+```
+
+A bare tag uses the `minecraft` namespace. The importer also accepts a namespaced tag such as `example:swift` and an optional leading `#`. Add a `condition` to limit when the tag applies. The effect ends when the last active grant ends. Other players keep their own movement rules, including leather boots.
+
+NeoOrigins entity type conditions can test the holder with `{"type":"origins:entity_type","entity_type":"#example:swift"}`. On 1.21.1, vanilla support covers the powder snow check. On 26.x, the individual entity's `is(tag)` check also sees the extra membership. Checks against the shared entity type, such as `player.getType().is(tag)`, and registry tag listings stay unchanged. A mod that checks the registry directly may still need its own integration.
+
+If the origin disappears, check `/neoorigins diagnose <namespace:origin>` and the server log for `[Compat] Hiding origin`. The power's `hidden` flag controls its display. An imported origin with listed powers is hidden if the fraction that loaded falls **below** `min_power_ratio` (default `0.5`). One of two loaded powers meets that threshold. Zero of one falls below it.
+
 ### Resource bars in legacy multiple powers
 
 Inside an Origins or Apoli `multiple` power, a `resource` child with no `hud_render` or `hidden` setting acts as an internal counter. Actions and conditions can still read and change it. This keeps timers, jump counts and other bookkeeping off the HUD. Standalone resources, native NeoOrigins resources and cooldown visibility keep their previous defaults.
@@ -242,7 +260,13 @@ To display a nested resource, add `"hud_render": {"should_render": true}` to tha
 
 Legacy action and condition fields named `power` or `resource` can use `*:path` for the file's namespace. For example, in a power from `example`, `*:fox/timer` resolves to `example:fox/timer`. The existing `*:*_timer` syntax refers to a child of the current multiple power. Explicit namespaces keep their meaning.
 
-**[ThDilos Fox Origin v5.1.0](https://github.com/ThDilos/ThDilos.Fox.Origin/releases/tag/V5.1.0) has partial support.** We tested the 1.21.1 ZIP on Minecraft 1.21.1 through 26.2 and the 26.3 ZIP on 26.3 and 26.4. Fox can be selected after initial load and after a reload. The two resource bars for magnet icons and hunt hits remain available. Ability cooldowns can appear separately. The settings function, advancement tree and some conditions still report compatibility errors. The older ZIP also uses overlay sprites that the importer cannot display.
+**[ThDilos Fox Origin v5.1.0](https://github.com/ThDilos/ThDilos.Fox.Origin/releases/tag/V5.1.0) has partial support.** We tested the 1.21.1 ZIP on Minecraft 1.21.1 through 26.2 and the 26.3 ZIP on 26.3 and 26.4. Headless server tests covered Fox selection, the root advancement and the settings book before and after `/reload`. The book grants its power when equipped in the matching slot and removes that grant when unequipped. The magnet icons and hunt hits counters remain available. Cooldowns may appear separately. Check the overlay textures and book links in a client with the pack's assets installed.
+
+When loading a pack from `config/originpacks/`, the importer translates `origins:chose_origin` and `origins:choose_origin` advancement triggers. They match the origin applied to the player and respect an optional layer. A direct `give` function command with `apoli:powers` or `apoli:stack_powers` as its first item component uses `neoorigins:stack_powers` at runtime. These translations leave the original files untouched.
+
+An imported `origins:give` action accepts both `stack.item` and `stack.id`. If a pack supplies both, `item` wins. The quantity uses `amount` before `count`. On 26.x the old vanilla lead knot sounds fall back to the tied and untied lead sounds when the original event is missing.
+
+Legacy `origins:predicate` can reference a named Minecraft predicate, for example `{"type":"origins:predicate","predicate":"example:weather/is_raining"}`. The predicate receives the player and their position and resolves against the current datapack after a reload. A missing predicate evaluates to false. Existing inline `predicate_type` definitions keep their original syntax.
 
 ### Imported power IDs
 

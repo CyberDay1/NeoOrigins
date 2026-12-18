@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|attribute|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|elytra_flight_possible|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|gamemode|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_snow|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -208,6 +208,46 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:attribute",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:attribute",
+            "apace:attribute",
+            "origins:attribute",
+            "apoli:attribute",
+            "apugli:attribute"
+          ]
+        },
+        "attribute": {
+          "description": "Attribute ID, including older generic. and player. spellings.",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "Comparison operator (default >=).",
+          "type": "string",
+          "enum": [
+            "==",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<="
+          ],
+          "default": ">="
+        },
+        "compare_to": {
+          "description": "Effective attribute value to compare.",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type",
+        "attribute"
       ]
     },
     {
@@ -930,6 +970,23 @@
       ]
     },
     {
+      "$comment": "neoorigins:elytra_flight_possible",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:elytra_flight_possible",
+            "apace:elytra_flight_possible",
+            "origins:elytra_flight_possible",
+            "apoli:elytra_flight_possible",
+            "apugli:elytra_flight_possible"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "neoorigins:enchantment",
       "properties": {
         "type": {
@@ -1356,6 +1413,34 @@
       ]
     },
     {
+      "$comment": "neoorigins:gamemode",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:gamemode",
+            "apace:gamemode",
+            "origins:gamemode",
+            "apoli:gamemode",
+            "apugli:gamemode"
+          ]
+        },
+        "gamemode": {
+          "description": "Exact game mode. Creative and spectator are separate.",
+          "type": "string",
+          "enum": [
+            "survival",
+            "creative",
+            "adventure",
+            "spectator"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "gamemode"
+      ]
+    },
+    {
       "$comment": "neoorigins:hardness",
       "properties": {
         "type": {
@@ -1703,6 +1788,23 @@
       ]
     },
     {
+      "$comment": "neoorigins:in_snow",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:in_snow",
+            "apace:in_snow",
+            "origins:in_snow",
+            "apoli:in_snow",
+            "apugli:in_snow"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "neoorigins:in_tag",
       "properties": {
         "type": {
@@ -1715,7 +1817,7 @@
           ]
         },
         "tag": {
-          "description": "Biome tag the player's biome must be in (absent → always true).",
+          "description": "A biome tag or a player tag granted through modify_type_tag. Omit to always pass.",
           "type": "string"
         }
       },
@@ -2485,7 +2587,7 @@
           ]
         },
         "predicate_type": {
-          "description": "Which vanilla predicate to compile (damage fails closed; needs hit-context).",
+          "description": "Required for inline predicates. Omit for named predicates. Damage needs hit context.",
           "type": "string",
           "enum": [
             "biome",
@@ -2498,8 +2600,15 @@
           ]
         },
         "predicate": {
-          "description": "The predicate JSON, parsed against the matching vanilla codec.",
-          "type": "object"
+          "description": "A datapack predicate id or an inline object matching predicate_type.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ]
         },
         "offsetX": {
           "description": "Whole-block shift of the tested spot (default 0), as on vanilla location_check. Applies to location, block_state, fluid_state and biome; ignored by entity_properties and item. A value that is not a whole number makes the condition never match.",
@@ -2519,7 +2628,6 @@
       },
       "required": [
         "type",
-        "predicate_type",
         "predicate"
       ]
     },
@@ -3330,6 +3438,7 @@
               "apace:and",
               "apace:any_of",
               "apace:armor_value",
+              "apace:attribute",
               "apace:biome",
               "apace:block",
               "apace:block_collision",
@@ -3357,6 +3466,7 @@
               "apace:dimension",
               "apace:distance",
               "apace:distance_from_coordinates",
+              "apace:elytra_flight_possible",
               "apace:enchantment",
               "apace:entity_type",
               "apace:equal",
@@ -3376,6 +3486,7 @@
               "apace:from_explosion",
               "apace:from_fire",
               "apace:from_projectile",
+              "apace:gamemode",
               "apace:hardness",
               "apace:has_effect",
               "apace:has_ingredient",
@@ -3387,6 +3498,7 @@
               "apace:in_block_anywhere",
               "apace:in_rain",
               "apace:in_set",
+              "apace:in_snow",
               "apace:in_tag",
               "apace:in_water",
               "apace:inventory",
@@ -3455,6 +3567,7 @@
               "apoli:and",
               "apoli:any_of",
               "apoli:armor_value",
+              "apoli:attribute",
               "apoli:biome",
               "apoli:block",
               "apoli:block_collision",
@@ -3482,6 +3595,7 @@
               "apoli:dimension",
               "apoli:distance",
               "apoli:distance_from_coordinates",
+              "apoli:elytra_flight_possible",
               "apoli:enchantment",
               "apoli:entity_type",
               "apoli:equal",
@@ -3501,6 +3615,7 @@
               "apoli:from_explosion",
               "apoli:from_fire",
               "apoli:from_projectile",
+              "apoli:gamemode",
               "apoli:hardness",
               "apoli:has_effect",
               "apoli:has_ingredient",
@@ -3512,6 +3627,7 @@
               "apoli:in_block_anywhere",
               "apoli:in_rain",
               "apoli:in_set",
+              "apoli:in_snow",
               "apoli:in_tag",
               "apoli:in_water",
               "apoli:inventory",
@@ -3580,6 +3696,7 @@
               "apugli:and",
               "apugli:any_of",
               "apugli:armor_value",
+              "apugli:attribute",
               "apugli:biome",
               "apugli:block",
               "apugli:block_collision",
@@ -3607,6 +3724,7 @@
               "apugli:dimension",
               "apugli:distance",
               "apugli:distance_from_coordinates",
+              "apugli:elytra_flight_possible",
               "apugli:enchantment",
               "apugli:entity_type",
               "apugli:equal",
@@ -3626,6 +3744,7 @@
               "apugli:from_explosion",
               "apugli:from_fire",
               "apugli:from_projectile",
+              "apugli:gamemode",
               "apugli:hardness",
               "apugli:has_effect",
               "apugli:has_ingredient",
@@ -3637,6 +3756,7 @@
               "apugli:in_block_anywhere",
               "apugli:in_rain",
               "apugli:in_set",
+              "apugli:in_snow",
               "apugli:in_tag",
               "apugli:in_water",
               "apugli:inventory",
@@ -3705,6 +3825,7 @@
               "neoorigins:and",
               "neoorigins:any_of",
               "neoorigins:armor_value",
+              "neoorigins:attribute",
               "neoorigins:biome",
               "neoorigins:block",
               "neoorigins:block_collision",
@@ -3732,6 +3853,7 @@
               "neoorigins:dimension",
               "neoorigins:distance",
               "neoorigins:distance_from_coordinates",
+              "neoorigins:elytra_flight_possible",
               "neoorigins:enchantment",
               "neoorigins:entity_type",
               "neoorigins:equal",
@@ -3751,6 +3873,7 @@
               "neoorigins:from_explosion",
               "neoorigins:from_fire",
               "neoorigins:from_projectile",
+              "neoorigins:gamemode",
               "neoorigins:hardness",
               "neoorigins:has_effect",
               "neoorigins:has_ingredient",
@@ -3762,6 +3885,7 @@
               "neoorigins:in_block_anywhere",
               "neoorigins:in_rain",
               "neoorigins:in_set",
+              "neoorigins:in_snow",
               "neoorigins:in_tag",
               "neoorigins:in_water",
               "neoorigins:inventory",
@@ -3830,6 +3954,7 @@
               "origins:and",
               "origins:any_of",
               "origins:armor_value",
+              "origins:attribute",
               "origins:biome",
               "origins:block",
               "origins:block_collision",
@@ -3857,6 +3982,7 @@
               "origins:dimension",
               "origins:distance",
               "origins:distance_from_coordinates",
+              "origins:elytra_flight_possible",
               "origins:enchantment",
               "origins:entity_type",
               "origins:equal",
@@ -3876,6 +4002,7 @@
               "origins:from_explosion",
               "origins:from_fire",
               "origins:from_projectile",
+              "origins:gamemode",
               "origins:hardness",
               "origins:has_effect",
               "origins:has_ingredient",
@@ -3887,6 +4014,7 @@
               "origins:in_block_anywhere",
               "origins:in_rain",
               "origins:in_set",
+              "origins:in_snow",
               "origins:in_tag",
               "origins:in_water",
               "origins:inventory",

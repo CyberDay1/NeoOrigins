@@ -37,7 +37,7 @@ Run `./gradlew check` for the automated checks. After the baseline run above, ke
 ./gradlew -PapiSmoke -PapiSmokeBaseline=build/classes/java/gameplayBase runApiSmoke
 ```
 
-The old classes are used to compile the addon. Only the current mod runs on the test server. Look for `[API SMOKE] PASS` as well as a successful build. This checks the API calls exercised by the fixture. Check [declared dependency ranges](docs/JAVA_API.md#moving-a-2x-addon-to-30) separately with the packaged release.
+The fixture also checks imported `origins:modify_type_tag` grants and revocations against vanilla powder snow behavior, plus named and missing datapack predicates. The old classes are used to compile the addon. Only the current mod runs on the test server. Look for `[API SMOKE] PASS` as well as a successful build. This checks the API calls exercised by the fixture. Check [declared dependency ranges](docs/JAVA_API.md#moving-a-2x-addon-to-30) separately with the packaged release.
 
 To test a prospective version locally while `gradle.properties` still says 2.2.48, add `-Pmod_version=3.0.1` to the regular addon smoke command. Check the version printed by NeoForge. The bundled fixture declares `[2.2.38,)`. To test a specific third-party range, use the addon's own metadata in a test copy. An upper bound of `[2.0.0,3.0.0)` stops startup before the addon can register anything.
 

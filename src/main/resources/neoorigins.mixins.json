@@ -54,6 +54,7 @@
     "RegistryElementLoadMixin",
     "RegistryLoadTaskAccessor",
     "EntityForcedSwimmingMixin",
+    "TypedInstanceMixin",
     "LivingEntityForcedSwimmingMixin",
     "LivingEntityNaturalHealMixin",
     "EntityPreventSwimMixin",

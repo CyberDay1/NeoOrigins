@@ -6,6 +6,10 @@
 
 ### Players
 
+- **Powder snow.** Imported [`origins:modify_type_tag` powers](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow) can let individual players walk on powder snow. Origins that previously fell below the loading threshold because of this power can appear in the picker again.
+
+- **Legacy packs.** Fox v5.1.0 can load its origin advancement and settings book. The importer also understands more player conditions, named predicates and block particle formats.
+
 - **Legacy resource bars.** Internal resource counters in legacy multiple powers no longer crowd the HUD. Packs can [opt in to a visible bar](docs/COMPATIBILITY.md#resource-bars-in-legacy-multiple-powers). Legacy power and resource references such as `*:fox/timer` now resolve in the pack namespace.
 
 - **Mermod tails.** A compatible Mermod client can show a tail granted by `mermod:tail_style`. RGB colors now render at full opacity. The equipped necklace keeps priority. [Setup and checks](docs/COMPATIBILITY.md#mermod-tail-styles)
