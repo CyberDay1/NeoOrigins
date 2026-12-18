@@ -1200,6 +1200,8 @@
   "neoorigins.configuration.dimension_restrictions": "Обмеження вимірів",
   "neoorigins.configuration.power_overrides": "Перевизначення сил",
   "neoorigins.configuration.random_assignment": "Випадкове призначення походження",
+  "neoorigins.configuration.compat_callbacks": "Події старих походжень",
+  "neoorigins.configuration.chosen_on_grant": "ID здібностей, що виконують дії вибору під час надання",
   "neoorigins.configuration.compat_filtering": "Фільтрування сумісних походжень",
   "neoorigins.configuration.ocean_origins": "Океанські походження",
   "neoorigins.configuration.friendly_fire": "Фільтр дружнього вогню",

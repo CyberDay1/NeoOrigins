@@ -1200,6 +1200,8 @@
   "neoorigins.configuration.dimension_restrictions": "차원 제한",
   "neoorigins.configuration.power_overrides": "능력 재정의",
   "neoorigins.configuration.random_assignment": "무작위 기원 배정",
+  "neoorigins.configuration.compat_callbacks": "이전 오리진 이벤트",
+  "neoorigins.configuration.chosen_on_grant": "부여 시 선택 동작을 실행할 능력 ID",
   "neoorigins.configuration.compat_filtering": "호환 기원 필터링",
   "neoorigins.configuration.ocean_origins": "해양 기원",
   "neoorigins.configuration.friendly_fire": "아군 오사 필터",
