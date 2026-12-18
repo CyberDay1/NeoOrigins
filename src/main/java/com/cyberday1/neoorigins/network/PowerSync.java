@@ -1,6 +1,5 @@
 package com.cyberday1.neoorigins.network;
 
-import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
@@ -14,10 +13,6 @@ import com.cyberday1.neoorigins.network.payload.SyncInvisibilityArmorPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerMorphPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.network.payload.TriggerMorphAnimationPayload;
-import com.cyberday1.neoorigins.power.builtin.BreathInFluidPower;
-import com.cyberday1.neoorigins.power.builtin.BreathOutOfFluidPower;
-import com.cyberday1.neoorigins.power.builtin.PosePower;
-import com.cyberday1.neoorigins.power.capability.IgnoreFluidCapabilities;
 import com.cyberday1.neoorigins.power.morph.MorphSpec;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
 
@@ -34,7 +29,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** Owner, tracking and initial observer sends share one live power evaluation per update. */
 final class PowerSync {
@@ -57,18 +51,23 @@ final class PowerSync {
     }
 
     static void syncActivePowersToPlayer(ServerPlayer player) {
-        syncActivePowersToPlayer(player, collectActivePowers(player));
+        PowerSnapshot snapshot = new PowerSnapshot(player);
+        publish(player, snapshot, snapshot.clientTags());
     }
 
-    private static void syncActivePowersToPlayer(ServerPlayer player, PowerSnapshot snapshot) {
+    static void resyncIfPhaseGateFlipped(ServerPlayer player) {
+        PowerSnapshot snapshot = new PowerSnapshot(player);
+        Set<String> tags = snapshot.clientTags();
+        if (PowerSyncState.shouldSync(player, tags, snapshot.morphPower())) {
+            publish(player, snapshot, tags);
+        }
+    }
+
+    // Both paths reuse the gate evaluation and filtered tags from this tick.
+    private static void publish(ServerPlayer player, PowerSnapshot snapshot, Set<String> tags) {
         var powerMap = snapshot.powers();
         var capabilities = snapshot.capabilities();
-        // Remember the client-read tags we just published so the per-tick
-        // detector (resyncIfPhaseGateFlipped) re-sends only when a gate flip
-        // actually moves one of them.
-        LAST_CLIENT_CAPS.put(player.getUUID(), phaseGateSignature(capabilities));
-        LAST_MORPH.put(player.getUUID(), snapshot.morphPower());
-        LAST_SYNC_TICK.put(player.getUUID(), player.tickCount);
+        PowerSyncState.remember(player, tags, snapshot.morphPower());
         PacketDistributor.sendToPlayer(player,
             new SyncActivePowersPayload(powerMap, capabilities, apiGrantLayers(player)));
         // Keep the HUD ability-slot roster in lockstep with the active-powers
@@ -105,15 +104,20 @@ final class PowerSync {
     private static void broadcastPlayerPowers(ServerPlayer player,
                                               Map<Identifier, Boolean> powerMap,
                                               Set<String> capabilities) {
-        PlayerOriginData data = player.getData(OriginAttachments.originData());
+        // The owner has a separate power packet. Do not share its mutable collections.
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-            new SyncPlayerPowersPayload(player.getId(), player.getUUID(),
-                new HashMap<>(data.getOrigins()), new HashMap<>(powerMap),
-                new HashSet<>(capabilities), data.getEvolutionTier()));
+            playerPowers(player, new HashMap<>(powerMap), new HashSet<>(capabilities)));
+    }
+
+    private static SyncPlayerPowersPayload playerPowers(ServerPlayer player,
+            Map<Identifier, Boolean> powers, Set<String> capabilities) {
+        PlayerOriginData data = player.getData(OriginAttachments.originData());
+        return new SyncPlayerPowersPayload(player.getId(), player.getUUID(),
+            new HashMap<>(data.getOrigins()), powers, capabilities, data.getEvolutionTier());
     }
 
     static void sendTrackingStateTo(ServerPlayer observer, ServerPlayer tracked) {
-        PowerSnapshot snapshot = collectActivePowers(tracked);
+        PowerSnapshot snapshot = new PowerSnapshot(tracked);
         sendMorphStateTo(observer, tracked, snapshot);
         sendInvisibilityArmorStateTo(observer, tracked, snapshot);
         sendElytraFlightStateTo(observer, tracked, snapshot);
@@ -121,15 +125,12 @@ final class PowerSync {
     }
 
     static void sendPlayerPowersStateTo(ServerPlayer observer, ServerPlayer tracked) {
-        sendPlayerPowersStateTo(observer, tracked, collectActivePowers(tracked));
+        sendPlayerPowersStateTo(observer, tracked, new PowerSnapshot(tracked));
     }
 
     private static void sendPlayerPowersStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        PlayerOriginData data = tracked.getData(OriginAttachments.originData());
         PacketDistributor.sendToPlayer(observer,
-            new SyncPlayerPowersPayload(tracked.getId(), tracked.getUUID(),
-                new HashMap<>(data.getOrigins()), snapshot.powers(), snapshot.capabilities(),
-                data.getEvolutionTier()));
+            playerPowers(tracked, snapshot.powers(), snapshot.capabilities()));
     }
 
     static void clearPlayerPowersStateFor(ServerPlayer observer, UUID playerId) {
@@ -157,7 +158,7 @@ final class PowerSync {
     }
 
     static void sendMorphStateTo(ServerPlayer observer, ServerPlayer tracked) {
-        sendMorphStateTo(observer, tracked, collectActivePowers(tracked));
+        sendMorphStateTo(observer, tracked, new PowerSnapshot(tracked));
     }
 
     private static void sendMorphStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
@@ -237,7 +238,7 @@ final class PowerSync {
     }
 
     static void sendInvisibilityArmorStateTo(ServerPlayer observer, ServerPlayer tracked) {
-        sendInvisibilityArmorStateTo(observer, tracked, collectActivePowers(tracked));
+        sendInvisibilityArmorStateTo(observer, tracked, new PowerSnapshot(tracked));
     }
 
     private static void sendInvisibilityArmorStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
@@ -294,160 +295,22 @@ final class PowerSync {
 
     /** Broadcast a player's cosmetic wing state to all tracking clients and the player. */
     private static void broadcastElytraFlight(ServerPlayer player, Set<String> capabilities) {
-        boolean render = rendersElytraFrom(capabilities);
-        boolean always = render && alwaysRendersElytraFrom(capabilities);
-        String texture = render ? elytraTextureFrom(capabilities) : "";
+        // Existing viewers need an explicit reset when wings disappear.
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-            new SyncElytraFlightPayload(player.getId(), render, always, texture));
+            elytraFlight(player, capabilities, rendersElytraFrom(capabilities)));
+    }
+
+    private static SyncElytraFlightPayload elytraFlight(ServerPlayer player, Set<String> capabilities, boolean render) {
+        return new SyncElytraFlightPayload(player.getId(), render,
+            render && alwaysRendersElytraFrom(capabilities), render ? elytraTextureFrom(capabilities) : "");
     }
 
     static void sendElytraFlightStateTo(ServerPlayer observer, ServerPlayer tracked) {
-        sendElytraFlightStateTo(observer, tracked, collectActivePowers(tracked));
+        sendElytraFlightStateTo(observer, tracked, new PowerSnapshot(tracked));
     }
 
     private static void sendElytraFlightStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
         if (!rendersElytraFrom(snapshot.capabilities())) return;
-        PacketDistributor.sendToPlayer(observer,
-            new SyncElytraFlightPayload(tracked.getId(), true,
-                alwaysRendersElytraFrom(snapshot.capabilities()), elytraTextureFrom(snapshot.capabilities())));
-    }
-
-    private static PowerSnapshot collectActivePowers(ServerPlayer player) {
-        return new PowerSnapshot(player);
-    }
-
-    /**
-     * The client-read capability tags each player was last synced with, keyed by
-     * UUID. Used by {@link #resyncIfPhaseGateFlipped} to catch a power_condition
-     * or condition flip that added or dropped one of them without any of the
-     * usual sync triggers (origin change / toggle / dimension) firing.
-     */
-    private static final Map<UUID, Set<String>> LAST_CLIENT_CAPS = new ConcurrentHashMap<>();
-
-    /**
-     * The entity_model power each player was last synced with. A conditioned
-     * morph (issue #141) flips with no other sync trigger, so the per-tick check
-     * watches it too.
-     */
-    private static final Map<UUID, Optional<Identifier>> LAST_MORPH = new ConcurrentHashMap<>();
-
-    /** The tick each player's last full active-powers sync went out on. */
-    private static final Map<UUID, Integer> LAST_SYNC_TICK = new ConcurrentHashMap<>();
-
-    /**
-     * Fewest ticks between two throttled resyncs (a morph, or a client-read tag
-     * outside {@link #MOVEMENT_TAGS}), so a flickering condition can't spam full
-     * syncs. A change held back by it is still pending and lands on a later tick.
-     */
-    static final int THROTTLED_RESYNC_TICKS = 5;
-
-    /**
-     * Tags the client predicts its own movement from on both sides. A stale
-     * client view of one rubber-bands the player (#109), so a flip resyncs on the
-     * tick it happens, unthrottled.
-     */
-    private static final Set<String> MOVEMENT_TAGS = Set.of(
-        "wall_phase", "no_physics", "wall_climb", com.cyberday1.neoorigins.util.WallGrip.HOLD,
-        com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower.WEB_CLIMB,
-        "forced_swimming", "cobweb_selection_passthrough",
-        PosePower.ForcedPose.SWIMMING.tag(), PosePower.ForcedPose.CROUCHING.tag(),
-        PosePower.ForcedPose.STANDING.tag(),
-        IgnoreFluidCapabilities.MARKER, IgnoreFluidCapabilities.PHYSICS_MARKER,
-        com.cyberday1.neoorigins.power.builtin.PreventActionPower.PREVENT_SWIM,
-        BreathInFluidPower.CAPABILITY_PREFIX + "water", BreathInFluidPower.CAPABILITY_PREFIX + "lava",
-        "ignore_water", BreathOutOfFluidPower.DRAIN_CAPABILITY);
-
-    /** Per-fluid {@code ignore_fluid} tags, which flip under a marker another power keeps set. */
-    private static final List<String> MOVEMENT_PREFIXES = List.of(
-        IgnoreFluidCapabilities.PREFIX, IgnoreFluidCapabilities.PHYSICS_PREFIX);
-
-    /**
-     * Every other tag the client reads from the synced set: glide, flight, fluid
-     * walking, cobweb and slowdown handling, air control and mining speed; the
-     * HUD-bar, vision, overlay and shader effects; and the tint and wings other
-     * viewers render from the same sync. Each flip resyncs, throttled.
-     */
-    private static final Set<String> CLIENT_TAGS = Set.of(
-        "natural_glide", "flight",
-        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA,
-        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_RENDER_ELYTRA_ALWAYS,
-        "walk_on_water", "walk_on_lava", "no_slowdown", "cobweb_affinity",
-        com.cyberday1.neoorigins.power.builtin.LikeAirPower.CAPABILITY,
-        com.cyberday1.neoorigins.power.builtin.UnderwaterMiningSpeedPower.CAPABILITY,
-        "enhanced_vision", "lava_vision", "hide_hunger_bar", "hide_air_bar",
-        BreathOutOfFluidPower.DRIES_OUT_CAPABILITY);
-
-    /** Client-read tags that carry a payload after their prefix. */
-    private static final List<String> CLIENT_PREFIXES = List.of(
-        com.cyberday1.neoorigins.compat.MermodTailStyle.PREFIX,
-        com.cyberday1.neoorigins.power.builtin.ElytraFlightPower.CAP_TEXTURE_PREFIX,
-        com.cyberday1.neoorigins.power.builtin.LavaVisionPower.CAPABILITY_PREFIX,
-        com.cyberday1.neoorigins.power.builtin.PhaseBlacklist.CAPABILITY_PREFIX,
-        com.cyberday1.neoorigins.power.builtin.WraithPhasePower.OBSCURED_VISION_PREFIX,
-        "overlay:", "shader:", "model_color:",
-        com.cyberday1.neoorigins.power.builtin.BareHandToolPower.CAPABILITY_PREFIX,
-        com.cyberday1.neoorigins.power.builtin.BreakSpeedModifierPower.CAPABILITY_PREFIX);
-
-    /**
-     * The subset of {@code capabilities} the client reads: the tags in
-     * {@link #MOVEMENT_TAGS} and {@link #CLIENT_TAGS}, and those under their
-     * prefixes. The per-tick resync fires when this set changes, so a tag the
-     * client reads but this misses goes stale on the client after a gate flip.
-     * Server-only tags are left out, so their flips cost nothing.
-     */
-    static Set<String> phaseGateSignature(Set<String> capabilities) {
-        Set<String> held = null;
-        for (String cap : capabilities) {
-            if (!isMovementTag(cap) && !CLIENT_TAGS.contains(cap) && !hasPrefix(cap, CLIENT_PREFIXES)) continue;
-            if (held == null) held = new HashSet<>();
-            held.add(cap);
-        }
-        return held == null ? Set.of() : held;
-    }
-
-    private static boolean isMovementTag(String cap) {
-        return MOVEMENT_TAGS.contains(cap) || hasPrefix(cap, MOVEMENT_PREFIXES);
-    }
-
-    private static boolean hasPrefix(String cap, List<String> prefixes) {
-        for (String prefix : prefixes) {
-            if (cap.startsWith(prefix)) return true;
-        }
-        return false;
-    }
-
-    /** True if a movement tag is in one signature but not the other. */
-    static boolean movementTagMoved(Set<String> before, Set<String> after) {
-        if (before == after) return false;
-        for (String cap : after) {
-            if (!before.contains(cap) && isMovementTag(cap)) return true;
-        }
-        for (String cap : before) {
-            if (!after.contains(cap) && isMovementTag(cap)) return true;
-        }
-        return false;
-    }
-
-    static void resyncIfPhaseGateFlipped(ServerPlayer player) {
-        PowerSnapshot snapshot = collectActivePowers(player);
-        Set<String> held = snapshot.clientTags();
-        Set<String> prev = LAST_CLIENT_CAPS.get(player.getUUID());
-        if (prev != null && !movementTagMoved(prev, held)) {
-            if (prev.equals(held)) {
-                if (snapshot.morphPower().equals(LAST_MORPH.getOrDefault(player.getUUID(), Optional.empty()))) return;
-            }
-            Integer last = LAST_SYNC_TICK.get(player.getUUID());
-            // tickCount restarts on respawn, so a count behind the last one is a new entity.
-            if (last != null && player.tickCount >= last && player.tickCount - last < THROTTLED_RESYNC_TICKS) return;
-        }
-        // Full sync keeps HUD slots / morph / armor-hide in lockstep and also
-        // updates LAST_CLIENT_CAPS.
-        syncActivePowersToPlayer(player, snapshot);
-    }
-
-    static void clearPhaseGate(UUID uuid) {
-        LAST_CLIENT_CAPS.remove(uuid);
-        LAST_MORPH.remove(uuid);
-        LAST_SYNC_TICK.remove(uuid);
+        PacketDistributor.sendToPlayer(observer, elytraFlight(tracked, snapshot.capabilities(), true));
     }
 }
