@@ -3,13 +3,13 @@ package com.cyberday1.neoorigins.service;
 import com.cyberday1.neoorigins.api.mob_origin.MobOrigin;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
+import com.cyberday1.neoorigins.util.CreatorIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Server-side gate run before {@link CustomPackWriter#write(net.minecraft.server.MinecraftServer,
@@ -20,8 +20,6 @@ import java.util.regex.Pattern;
  * injected exactly as {@code MobOriginDataManager} does.
  */
 public final class MobCreatorValidator {
-
-    private static final Pattern SAFE_ID_PATH = Pattern.compile("[a-z0-9_-]+(?:/[a-z0-9_-]+)*");
 
     private MobCreatorValidator() {}
 
@@ -38,13 +36,13 @@ public final class MobCreatorValidator {
         } catch (RuntimeException e) {
             return new Result(false, List.of("id path \"" + draft.idPath + "\" is not valid"));
         }
-        if (!SAFE_ID_PATH.matcher(originId.getPath()).matches()) {
+        if (!CreatorIds.isSafePath(originId.getPath())) {
             return new Result(false, List.of(
                 "id path \"" + draft.idPath + "\" is not allowed "
                 + "(lowercase a-z, 0-9, _, - and single / only — no '.', no '..')"));
         }
         for (OriginDraft.PowerDraft p : draft.powers) {
-            if (p.powerId == null || !SAFE_ID_PATH.matcher(p.powerId.getPath()).matches()) {
+            if (p.powerId == null || !CreatorIds.isSafePath(p.powerId.getPath())) {
                 return new Result(false, List.of(
                     "power id \"" + (p.powerId == null ? "(none)" : p.powerId) + "\" is not allowed"));
             }

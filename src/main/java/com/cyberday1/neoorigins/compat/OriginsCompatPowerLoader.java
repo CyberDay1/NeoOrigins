@@ -11,6 +11,7 @@ import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.cyberday1.neoorigins.data.ModGate;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.data.PowerFileReader;
+import com.cyberday1.neoorigins.data.PowerText;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.google.gson.JsonElement;
@@ -227,8 +228,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                     CompatTranslationLog.skip(id, type, "Route B: no handler produced a config");
                     continue;
                 }
-                Component powerName = extractComponent(json, "name");
-                Component powerDesc = extractComponent(json, "description");
+                Component powerName = PowerText.read(json, "name");
+                Component powerDesc = PowerText.read(json, "description");
                 boolean powerHidden = OriginsMultipleExpander.readHiddenFlag(json);
                 injected.put(id, new PowerHolder<>(id, CompatPower.INSTANCE, config, powerName, powerDesc, powerHidden));
                 fingerprints.put(id, json.toString());
@@ -772,18 +773,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             }
         }
         return result;
-    }
-
-    private static Component extractComponent(JsonObject json, String field) {
-        if (!json.has(field)) return Component.empty();
-        JsonElement el = json.get(field);
-        if (el.isJsonPrimitive()) return Component.translatable(el.getAsString());
-        if (el.isJsonObject()) {
-            JsonObject obj = el.getAsJsonObject();
-            if (obj.has("text"))      return Component.literal(obj.get("text").getAsString());
-            if (obj.has("translate")) return Component.translatable(obj.get("translate").getAsString());
-        }
-        return Component.empty();
     }
 
     // ---- Per-type parsers ----
