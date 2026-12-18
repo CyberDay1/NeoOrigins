@@ -57,12 +57,9 @@ public abstract class LiquidBlockWalkOnFluidMixin {
         // block above holds the same fluid, this one is submerged.
         if (level.getFluidState(pos.above()).getType().isSame(fluid.getType())) return;
 
-        // The entity's feet must be at or above the surface block — otherwise it's
-        // submerged and should be free to swim up (don't trap it under a solid lid).
-        // We deliberately avoid CollisionContext#isAbove here: that gate requires the
-        // feet to clear the block's half-height surface, which is never true when you
-        // step onto / pour fluid at your own level, so the surface never solidified.
-        if (player.getY() < pos.getY() - 1.0E-2) return;
+        // The walk shape ends at y + 1, not at the bottom of this block.
+        // Only add it from above, including vanilla's collision tolerance.
+        if (!context.isAbove(Shapes.block(), pos, false)) return;
 
         boolean walk;
         if (player.level().isClientSide) {
