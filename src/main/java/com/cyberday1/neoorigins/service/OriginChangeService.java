@@ -82,6 +82,9 @@ public final class OriginChangeService {
             NeoOriginsNetwork.syncClaimsToAll(player.level().getServer());
         }
         ActiveOriginService.applyOriginPowers(player, layer, old, target);
+        if (!target.equals(old)) {
+            com.cyberday1.neoorigins.compat.OriginChoice.chosen(player, layer, target);
+        }
         if (sync) NeoOriginsNetwork.syncToPlayer(player);
         return new Outcome(SetOriginResult.SUCCESS, target);
     }

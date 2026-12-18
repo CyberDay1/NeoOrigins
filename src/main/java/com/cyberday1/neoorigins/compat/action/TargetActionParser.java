@@ -342,7 +342,8 @@ public final class TargetActionParser {
      * BuiltinActions counterpart: simple/data-less particles only.
      */
     private static TargetAction parseSpawnParticles(JsonObject json) {
-        String particleId = ActionParser.simpleParticleId(json);
+        var block = ActionParser.blockParticle(json);
+        String particleId = block == null ? ActionParser.simpleParticleId(json) : "minecraft:block";
         int count = json.has("count") ? json.get("count").getAsInt() : 1;
         double speed = json.has("speed") ? json.get("speed").getAsDouble() : 0.0;
         double offsetY = json.has("offset_y") ? json.get("offset_y").getAsDouble() : 0.0;
@@ -353,7 +354,7 @@ public final class TargetActionParser {
             sy = sp.has("y") ? sp.get("y").getAsDouble() : 0.0;
             sz = sp.has("z") ? sp.get("z").getAsDouble() : 0.0;
         }
-        var options = ActionParser.actionParticle(particleId);
+        var options = block != null ? block : ActionParser.actionParticle(particleId);
         if (options == null) {
             NeoOrigins.LOGGER.warn("[CompatB] spawn_particles (target): unsupported/unknown particle '{}' — no-op", particleId);
             return (t, a) -> {};
@@ -389,12 +390,11 @@ public final class TargetActionParser {
         if (soundId == null) return (t, a) -> {};
         float volume = json.has("volume") ? json.get("volume").getAsFloat() : 1.0f;
         float pitch = json.has("pitch") ? json.get("pitch").getAsFloat() : 1.0f;
-        var soundHolder = BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(soundId)).orElse(null);
-        if (soundHolder == null) {
+        var sound = ActionParser.actionSound(soundId);
+        if (sound == null) {
             NeoOrigins.LOGGER.warn("[CompatB] play_sound (target): unknown sound event '{}' — action will no-op", soundId);
             return (t, a) -> {};
         }
-        var sound = soundHolder.value();
         return (t, a) -> {
             if (t.level() instanceof ServerLevel sl) {
                 sl.playSound(null, t.getX(), t.getY(), t.getZ(),

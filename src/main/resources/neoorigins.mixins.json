@@ -51,6 +51,7 @@
     "FilePackResourcesAccessor",
     "SharedZipFileAccessAccessor",
     "EntityForcedSwimmingMixin",
+    "TypedInstanceMixin",
     "EntityPreventSwimMixin",
     "LivingEntityPreventSwimMixin",
     "BlockStateBaseCobwebShapeMixin",
