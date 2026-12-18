@@ -46,6 +46,8 @@
 
 ### Server owners and addon developers
 
+- **Development builds.** [Incremental checks](DEVELOPMENT.md#incremental-builds) reuse unchanged verification results. The origin and mob editors share the same path validation as their save handlers.
+
 - **Cross-version checks.** Builds now check the addon API, network symbols, legacy aliases, parsers and generated schemas against a [shared compatibility contract](DEVELOPMENT.md#cross-branch-compatibility). The three sync packets that carry maps keep their existing byte format on every Minecraft version. No pack edits are needed.
 
 - **Player sync.** NeoOrigins keeps the existing network entry points, packet formats and protocol version. Addons using the public methods and packs using HUD resources need no changes for this refactor. Servers running 26.1.x now clear the brief named-key input delay on logout along with the other session limits.

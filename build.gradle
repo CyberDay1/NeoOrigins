@@ -670,3 +670,4 @@ tasks.named('check') {
 }
 
 apply from: 'gradle/branch-compatibility.gradle'
+apply from: 'gradle/incremental-checks.gradle'
