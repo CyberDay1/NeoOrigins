@@ -1254,6 +1254,8 @@
   "neoorigins.configuration.dimension_restrictions": "维度限制",
   "neoorigins.configuration.power_overrides": "能力覆盖",
   "neoorigins.configuration.random_assignment": "随机起源分配",
+  "neoorigins.configuration.compat_callbacks": "旧版起源回调",
+  "neoorigins.configuration.chosen_on_grant": "授予时执行选择动作的能力 ID",
   "neoorigins.configuration.compat_filtering": "兼容起源筛选",
   "neoorigins.configuration.ocean_origins": "海洋起源",
   "neoorigins.configuration.friendly_fire": "友军伤害筛选",

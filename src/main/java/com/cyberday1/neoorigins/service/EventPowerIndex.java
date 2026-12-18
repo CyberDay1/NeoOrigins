@@ -184,6 +184,25 @@ public final class EventPowerIndex {
         return last != null && last == tick;
     }
 
+    private record ChoiceHandler(net.minecraft.resources.ResourceLocation powerId, Handler action) implements Handler {
+        @Override
+        public void accept(ServerPlayer player, Object context) {
+            action.accept(player, context);
+        }
+    }
+
+    /** Replace one legacy power's selection callback, or remove it if the power was revoked. */
+    public static void setChoiceHandler(ServerPlayer player, net.minecraft.resources.ResourceLocation powerId, Handler handler) {
+        var events = INDEX.get(player.getUUID());
+        if (events != null) {
+            var handlers = events.get(Event.CHOSEN);
+            if (handlers != null) {
+                handlers.removeIf(h -> h instanceof ChoiceHandler choice && choice.powerId().equals(powerId));
+            }
+        }
+        if (handler != null) register(player, Event.CHOSEN, new ChoiceHandler(powerId, handler));
+    }
+
     /** Register a handler for a player+event. Typically called in {@code PowerType.onGranted}. */
     public static Token register(ServerPlayer player, Event event, Handler handler) {
         UUID uuid = player.getUUID();

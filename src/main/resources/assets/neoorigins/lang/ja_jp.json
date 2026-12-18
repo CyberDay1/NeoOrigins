@@ -1254,6 +1254,8 @@
   "neoorigins.configuration.dimension_restrictions": "ディメンション制限",
   "neoorigins.configuration.power_overrides": "パワーの上書き",
   "neoorigins.configuration.random_assignment": "オリジンのランダム割り当て",
+  "neoorigins.configuration.compat_callbacks": "旧形式のオリジンのイベント",
+  "neoorigins.configuration.chosen_on_grant": "付与時に選択アクションを実行するパワーの ID",
   "neoorigins.configuration.compat_filtering": "互換オリジンのフィルタリング",
   "neoorigins.configuration.ocean_origins": "海洋オリジン",
   "neoorigins.configuration.friendly_fire": "フレンドリーファイアフィルター",

@@ -788,7 +788,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         return switch (type) {
             case "origins:active_self",                "apace:active_self"                -> parseActiveSelf(id, json);
             case "origins:action_over_time",           "apace:action_over_time"           -> parseActionOverTime(id, json);
-            case "origins:action_on_callback",         "apace:action_on_callback"         -> parseActionOnCallback(id, json);
+            case "origins:action_on_callback",         "apace:action_on_callback"         -> LegacyCallbackPower.compile(id, json);
             case "origins:resource",                   "apace:resource"                   -> parseResource(id, json);
             case "origins:toggle",                     "apace:toggle"                     -> parseToggle(id, json);
             case "origins:conditioned_attribute",      "apace:conditioned_attribute"      -> parseConditionedAttribute(id, json);
@@ -1651,143 +1651,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         }
     }
 
-    private CompatPower.Config parseActionOnCallback(ResourceLocation id, JsonObject json) {
-        String idStr = id.toString();
-
-        // Respawn: upstream Apoli uses `respawn_entity_action`; we historically supported
-        // our own `respawn_action`. Accept both; merge if present.
-        EntityAction respawnAction = EntityAction.noop();
-        if (json.has("respawn_entity_action")) {
-            respawnAction = parseActionField(json, "respawn_entity_action", idStr);
-        }
-        if (json.has("respawn_action")) {
-            respawnAction = mergeActions(respawnAction,
-                parseActionField(json, "respawn_action", idStr));
-        }
-
-        // Removal: upstream Apoli uses `entity_action_lost` (and some forks use
-        // `entity_action_removed`). We historically supported our own `removed_action`.
-        // Accept all three; merge if multiple are present.
-        EntityAction removedAction = EntityAction.noop();
-        if (json.has("entity_action_lost")) {
-            removedAction = parseActionField(json, "entity_action_lost", idStr);
-        }
-        if (json.has("entity_action_removed")) {
-            removedAction = mergeActions(removedAction,
-                parseActionField(json, "entity_action_removed", idStr));
-        }
-        if (json.has("removed_action")) {
-            removedAction = mergeActions(removedAction,
-                parseActionField(json, "removed_action", idStr));
-        }
-
-        // Upstream Origins has two distinct grant-side triggers that we must keep
-        // separate:
-        //   entity_action_gained / added_action — fire on EVERY grant (login,
-        //     respawn, origin-swap). Mapped straight to onGranted.
-        //   entity_action_chosen — fires ONLY when the player selects the origin
-        //     from the picker. Routed through the CHOSEN event (EventPowerIndex)
-        //     rather than onGranted: NeoOriginsNetwork DEFERS the CHOSEN dispatch
-        //     until every layer has been picked (firstTimeAllFilled). Wiring it to
-        //     onGranted instead fires it during applyOriginPowers — immediately on
-        //     grant, mid-walkthrough — so a chosen action that relocates the player
-        //     across dimensions (e.g. Seer's pocket-dimension teleport) tears down
-        //     the picker via the vanilla respawn screen-swap before the class layer
-        //     is ever shown (the "class skip" bug). The deferred CHOSEN path is the
-        //     only correct home for it.
-        EntityAction gainedAction = EntityAction.noop();
-        if (json.has("entity_action_gained")) {
-            gainedAction = parseActionField(json, "entity_action_gained", idStr);
-        }
-        if (json.has("added_action")) {
-            gainedAction = mergeActions(gainedAction,
-                parseActionField(json, "added_action", idStr));
-        }
-
-        EntityAction chosenAction = json.has("entity_action_chosen")
-            ? parseActionField(json, "entity_action_chosen", idStr)
-            : EntityAction.noop();
-
-        EntityAction finalGained = gainedAction;
-        EntityAction finalChosen = chosenAction;
-        EntityAction finalRemoved = removedAction;
-        boolean hasChosen = chosenAction != EntityAction.noop();
-        ResourceLocation powerId = id;
-
-        return CompatPower.Config.builder()
-            .onGranted(player -> {
-                finalGained.execute(player);
-                if (hasChosen) registerChosenHandler(player, powerId, finalChosen);
-            })
-            .onRevoked(player -> {
-                finalRemoved.execute(player);
-                if (hasChosen) unregisterChosenHandler(player, powerId);
-            })
-            .onRespawn(respawnAction::execute)
-            .build();
-    }
-
-    /** Per-player CHOSEN-handler tokens for action_on_callback powers, keyed by
-     *  power id so each instance registers + unregisters exactly one handler.
-     *  Mirrors {@link #FALL_DAMAGE_TOKENS}: idempotent re-grant (login/respawn/
-     *  origin-swap all re-call onGranted) drops the prior token first. */
-    private static final java.util.Map<java.util.UUID,
-        java.util.Map<String, com.cyberday1.neoorigins.service.EventPowerIndex.Token>>
-        CHOSEN_ACTION_TOKENS = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** Register {@code chosenAction} on the CHOSEN event. The deferred dispatch in
-     *  {@link com.cyberday1.neoorigins.network.NeoOriginsNetwork} fires CHOSEN once
-     *  per picked origin (in layer order), so the handler runs only when the
-     *  dispatched origin actually owns this power — otherwise a non-idempotent
-     *  chosen action (e.g. "give N starter items") would fire once per layer. */
-    private static void registerChosenHandler(ServerPlayer player, ResourceLocation powerId,
-                                              EntityAction chosenAction) {
-        String key = powerId.toString();
-        var perPower = CHOSEN_ACTION_TOKENS.get(player.getUUID());
-        if (perPower != null) {
-            var existing = perPower.remove(key);
-            if (existing != null) {
-                com.cyberday1.neoorigins.service.EventPowerIndex.unregister(existing);
-            }
-        }
-        com.cyberday1.neoorigins.service.EventPowerIndex.Handler handler = (sp, ctx) -> {
-            if (ctx instanceof ResourceLocation chosenOrigin
-                    && !originOwnsPower(chosenOrigin, powerId)) {
-                return;
-            }
-            chosenAction.execute(sp);
-        };
-        var tok = com.cyberday1.neoorigins.service.EventPowerIndex.register(
-            player, com.cyberday1.neoorigins.service.EventPowerIndex.Event.CHOSEN, handler);
-        CHOSEN_ACTION_TOKENS.computeIfAbsent(player.getUUID(),
-            k -> new java.util.concurrent.ConcurrentHashMap<>()).put(key, tok);
-    }
-
-    private static void unregisterChosenHandler(ServerPlayer player, ResourceLocation powerId) {
-        var perPower = CHOSEN_ACTION_TOKENS.get(player.getUUID());
-        if (perPower == null) return;
-        var tok = perPower.remove(powerId.toString());
-        if (tok != null) {
-            com.cyberday1.neoorigins.service.EventPowerIndex.unregister(tok);
-        }
-        if (perPower.isEmpty()) CHOSEN_ACTION_TOKENS.remove(player.getUUID());
-    }
-
-    /** True if {@code originId}'s effective power set (base + all tier overlays)
-     *  contains {@code powerId}. Used to scope a CHOSEN handler to the origin that
-     *  actually granted the power. */
-    private static boolean originOwnsPower(ResourceLocation originId, ResourceLocation powerId) {
-        var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(originId);
-        return origin != null && origin.powersForTier(3).contains(powerId);
-    }
-
-    /** Combine two entity actions into one that runs both sequentially. */
-    private static EntityAction mergeActions(EntityAction first, EntityAction second) {
-        if (first == EntityAction.noop()) return second;
-        if (second == EntityAction.noop()) return first;
-        return player -> { first.execute(player); second.execute(player); };
-    }
-
     // ---- Array-or-object field helpers ------------------------------------
     // Apoli/Origins lets every action/condition slot hold EITHER a single
     // object OR an array of objects; an array is an implicit "do all of these"
@@ -2605,7 +2468,6 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         FALL_DAMAGE_TOKENS.remove(playerId);
         LEGACY_MODIFIER_TOKENS.remove(playerId);
         DEATH_ACTION_TOKENS.remove(playerId);
-        CHOSEN_ACTION_TOKENS.remove(playerId);
     }
 
     public static void clearAmplifierModifiers(java.util.UUID playerId) {

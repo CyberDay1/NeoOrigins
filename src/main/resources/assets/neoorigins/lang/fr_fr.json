@@ -1255,6 +1255,8 @@
   "neoorigins.configuration.dimension_restrictions": "Restrictions de dimension",
   "neoorigins.configuration.power_overrides": "Surcharges de pouvoirs",
   "neoorigins.configuration.random_assignment": "Attribution aléatoire d'origine",
+  "neoorigins.configuration.compat_callbacks": "Événements des anciennes origines",
+  "neoorigins.configuration.chosen_on_grant": "Identifiants des pouvoirs qui exécutent les actions de sélection à l’attribution",
   "neoorigins.configuration.compat_filtering": "Filtrage des origines de compatibilité",
   "neoorigins.configuration.ocean_origins": "Origines océaniques",
   "neoorigins.configuration.friendly_fire": "Filtre de tir allié",

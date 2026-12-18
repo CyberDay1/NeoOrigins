@@ -1254,6 +1254,8 @@
   "neoorigins.configuration.dimension_restrictions": "Ograniczenia wymiarów",
   "neoorigins.configuration.power_overrides": "Nadpisania mocy",
   "neoorigins.configuration.random_assignment": "Losowe przydzielanie pochodzenia",
+  "neoorigins.configuration.compat_callbacks": "Zdarzenia starszych pochodzeń",
+  "neoorigins.configuration.chosen_on_grant": "Identyfikatory mocy uruchamiających akcje wyboru przy przyznaniu",
   "neoorigins.configuration.compat_filtering": "Filtrowanie pochodzeń kompatybilności",
   "neoorigins.configuration.ocean_origins": "Pochodzenia oceaniczne",
   "neoorigins.configuration.friendly_fire": "Filtr przyjacielskiego ognia",

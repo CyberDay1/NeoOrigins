@@ -1255,6 +1255,8 @@
   "neoorigins.configuration.dimension_restrictions": "Dimensionsbeschränkungen",
   "neoorigins.configuration.power_overrides": "Kraftüberschreibungen",
   "neoorigins.configuration.random_assignment": "Zufällige Ursprungszuweisung",
+  "neoorigins.configuration.compat_callbacks": "Ereignisse älterer Ursprünge",
+  "neoorigins.configuration.chosen_on_grant": "Kraft-IDs mit Auswahlaktionen bei der Vergabe",
   "neoorigins.configuration.compat_filtering": "Kompatibilitäts-Ursprungsfilterung",
   "neoorigins.configuration.ocean_origins": "Ozean-Ursprünge",
   "neoorigins.configuration.friendly_fire": "Eigenbeschuss-Filter",

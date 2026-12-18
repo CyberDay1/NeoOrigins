@@ -1318,6 +1318,8 @@
   "neoorigins.configuration.dimension_restrictions": "Dimension restrictions",
   "neoorigins.configuration.power_overrides": "Power overrides",
   "neoorigins.configuration.random_assignment": "Random origin assignment",
+  "neoorigins.configuration.compat_callbacks": "Legacy origin callbacks",
+  "neoorigins.configuration.chosen_on_grant": "Power IDs that run choice actions on grant",
   "neoorigins.configuration.compat_filtering": "Compat origin filtering",
   "neoorigins.configuration.ocean_origins": "Ocean origins",
   "neoorigins.configuration.friendly_fire": "Friendly-fire filter",

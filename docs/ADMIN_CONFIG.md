@@ -71,6 +71,17 @@ claimed by only one player on the server.
 | Upgrades | An origin's `upgrades` entry does not switch a player to an origin another player holds; the upgrade and its announcement are skipped. An upgrade into an unclaimed origin claims it. |
 | Bypass | Operators in creative mode (and `/neoorigins set`) bypass the lock and take over the claim. |
 
+## Legacy callback timing
+
+The default for `action_on_callback` is to run `entity_action_chosen` on origin selection. Older 26.x builds ran it on every grant and login. If a particular addon needs that behavior for setup, list its **power IDs** in `config/neoorigins/admin.toml`. For example, to change only `example:initialize`, use the following section.
+
+```toml
+[compat_callbacks]
+chosen_on_grant = ["example:initialize"]
+```
+
+The default is `[]`. Restart the server after editing the file. Each listed power runs its chosen action before its gained actions on grant and login. It skips the later selection callback. Leave one-time rewards and teleports off this list. No addon edits or client changes are needed.
+
 ## `[compat_filtering]`: hide broken addon origins
 
 | Option | Type | Default | Range | Description |

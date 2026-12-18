@@ -147,6 +147,19 @@ alone, and the verbs whose payload is unquoted free text (`say`, `me`, `msg`,
 `tell`, `w`, `teammsg`, `tm`) are excluded outright. In an `execute` chain only the
 tail after `run` is excluded, so the selectors ahead of it are still repaired.
 
+### Legacy callback timing
+
+For imported `action_on_callback` powers, an action field accepts one object or an array. When an addon supplies several aliases for the same trigger, the importer runs them in the order shown.
+
+| Trigger | Fields in execution order |
+| --- | --- |
+| Player chooses the owning origin | `entity_action_chosen` |
+| Power is granted or restored on login | `entity_action_gained`, `added_action` |
+| Player respawns | `respawn_entity_action`, `respawn_action` |
+| Power is revoked | `entity_action_lost`, `entity_action_removed`, `removed_action` |
+
+The initial picker waits until the player finishes all required layers before dispatching the choices. Selecting a class does not repeat an unrelated origin's gift. Logging out clears temporary registrations without running lost actions. A pack that needs setup on each login can use `entity_action_gained`. For an older 26.x addon that cannot be edited, see [the server override for individual powers](ADMIN_CONFIG.md#legacy-callback-timing).
+
 ### Mermod tail styles
 
 Keep the Minecraft-compatible Mermod jar and its dependencies in `mods/` on the server and clients. The original `mermod:fabulous_fins` power uses `mermod:tail_style`. NeoOrigins sends the style to the holder and observers through the existing capability sync. Mermod handles its own visibility rules, model and animation. An equipped necklace or another style already supplied by Mermod takes priority.

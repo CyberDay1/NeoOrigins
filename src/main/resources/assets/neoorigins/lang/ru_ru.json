@@ -1145,6 +1145,8 @@
   "neoorigins.configuration.dimension_restrictions": "Ограничения по измерениям",
   "neoorigins.configuration.power_overrides": "Переопределение способностей",
   "neoorigins.configuration.random_assignment": "Случайное назначение происхождений",
+  "neoorigins.configuration.compat_callbacks": "События старых происхождений",
+  "neoorigins.configuration.chosen_on_grant": "ID способностей, выполняющих действия выбора при выдаче",
   "neoorigins.configuration.compat_filtering": "Фильтрация совместимости",
   "neoorigins.configuration.ocean_origins": "Океанические происхождения",
   "neoorigins.configuration.friendly_fire": "Фильтр дружественного огня",
