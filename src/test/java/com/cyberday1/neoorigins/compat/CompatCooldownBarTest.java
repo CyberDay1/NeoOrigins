@@ -133,6 +133,48 @@ class CompatCooldownBarTest {
     }
 
     @Test
+    void omittedCooldownHudKeepsImportedTimersOutOfPlayAndTheEditor() {
+        for (String ns : List.of("origins", "apoli", "apace")) {
+            String key = "testpack:" + ns + "_timer";
+            var cfg = compile(key, """
+                {"type":"%s:cooldown","cooldown":40}""".formatted(ns));
+            var player = PlayerLifecycle.realPlayerHolding(key);
+            cfg.onGranted().accept(player);
+            assertEquals(40, CompatAttachments.cooldownDuration(key));
+            var state = player.getData(CompatAttachments.resourceState());
+            state.set(key, 3);
+            cfg.onGranted().accept(player); // re-grant must preserve time remaining
+            var previews = new java.util.HashMap<String, SyncResourcePayload.Entry>();
+            assertFalse(CompatAttachments.fullSyncEntries(player, previews).containsKey(key), ns);
+            assertFalse(previews.containsKey(key), ns);
+            sent.clear();
+            cfg.onTick().accept(player);
+            assertEquals(2, state.get(key, -1));
+            assertTrue(sent.isEmpty(), "an invisible countdown alone should not send a value packet");
+            tickAndCollect(cfg, player, key, 2);
+            assertEquals(0, state.get(key, -1));
+        }
+    }
+
+    @Test
+    void nativeCooldownWithoutHudAndExplicitImportedBarsStayVisible() {
+        for (String body : List.of(
+                """
+                {"type":"neoorigins:cooldown","cooldown":40}""",
+                """
+                {"type":"origins:cooldown","cooldown":40,"hud_render":{}}""",
+                """
+                {"type":"apoli:cooldown","cooldown":40,"hud_render":{"should_render":true}}""")) {
+            var cfg = compile(TIMER, body);
+            var player = PlayerLifecycle.realPlayerHolding(TIMER);
+            cfg.onGranted().accept(player);
+            player.getData(CompatAttachments.resourceState()).set(TIMER, 3);
+            assertTrue(CompatAttachments.fullSyncEntries(player).containsKey(TIMER), body);
+            assertEquals(List.of(2, 1, 0), tickAndCollect(cfg, player, TIMER, 3));
+        }
+    }
+
+    @Test
     void anOriginsCooldownBarReachesTheClientOnEveryTickItChanges() {
         var cfg = compile(TIMER, TIMER_JSON);
         ServerPlayer sp = PlayerLifecycle.realPlayer();
