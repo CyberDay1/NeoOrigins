@@ -18,11 +18,18 @@ import net.minecraft.world.item.ItemStack;
 public class OriginButton extends Button {
 
     private final Origin origin;
+    private final int artHeight;
     private boolean selected;
     private String claimedBy;
 
     public OriginButton(int x, int y, int width, int height, Origin origin, OnPress onPress) {
+        this(x, y, width, height, height, origin, onPress);
+    }
+
+    // Transparent parchment margins can overlap, but adjacent hit boxes must not.
+    OriginButton(int x, int y, int width, int height, int artHeight, Origin origin, OnPress onPress) {
         super(x, y, width, height, origin.name(), onPress, DEFAULT_NARRATION);
+        this.artHeight = artHeight;
         this.origin = origin;
     }
 
@@ -51,7 +58,7 @@ public class OriginButton extends Button {
         // when selected or hovered, with a warm glow on hover. Replaces the old
         // flat fill + outline.
         boolean active = isSelected() || isHovered();
-        ScrollButtonRenderer.draw(g, getX(), getY(), getWidth(), getHeight(),
+        ScrollButtonRenderer.draw(g, getX(), getY() - (artHeight - getHeight()) / 2, getWidth(), artHeight,
             active, isHovered(), 1.0f, true);
 
         // 16×16 icon

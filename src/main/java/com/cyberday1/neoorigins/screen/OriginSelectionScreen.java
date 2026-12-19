@@ -8,6 +8,7 @@ import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.screen.detail.OriginDetailPanel;
 import com.cyberday1.neoorigins.screen.model.OriginDetailViewModel;
 import com.cyberday1.neoorigins.screen.model.OriginListEntry;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,9 +67,9 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
     private OriginDetailPanel detail;
 
     // Widgets
-    private final List<OriginButton> originButtons  = new ArrayList<>();
-    private record VisibleHeader(int y, String label) {}
-    private final List<VisibleHeader> visibleHeaders = new ArrayList<>();
+    private final List<Button> listButtons = new ArrayList<>();
+    private OriginListScrollbar scrollbar;
+    private double listGrab = Double.NaN;
     private Button confirmButton;
 
     public OriginSelectionScreen(boolean isOrb) {
@@ -131,7 +131,9 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
 
     private void selectOrigin(Identifier id) {
         presenter.select(id);
-        originButtons.forEach(b -> b.setSelected(b.getOrigin().id().equals(id)));
+        for (Button button : listButtons) {
+            if (button instanceof OriginButton b) b.setSelected(b.getOrigin().id().equals(id));
+        }
         updateConfirm();
         updateDetail();
     }
@@ -164,8 +166,8 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
 
     private void refreshWidgets() {
         clearWidgets();
-        originButtons.clear();
-        visibleHeaders.clear();
+        listButtons.clear();
+        listGrab = Double.NaN;
 
         // Sort cycle — parchment-skinned. Displays the current sort label
         // and advances to the next mode on click. Width/position chosen so it
@@ -189,31 +191,10 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
         search.setHint(UIThemeUtils.themed(Component.translatable("gui.neoorigins.search.hint")));
         search.setTextColor(UITheme.current().descriptionColor());
         search.setValue(presenter.searchText());
-        search.setResponder(text -> { if (presenter.setSearch(text)) refreshWidgets(); });
+        search.setResponder(text -> { if (presenter.setSearch(text)) refreshRows(); });
         addRenderableWidget(search);
 
-        List<OriginListEntry> rows = presenter.filteredRows();
-        int offset = presenter.listScrollOffset();
-        int end    = Math.min(rows.size(), offset + listVisibleCount);
-        int btnY   = listTop;
-        for (int i = offset; i < end; i++) {
-            OriginListEntry row = rows.get(i);
-            if (row.isSectionHeader()) {
-                visibleHeaders.add(new VisibleHeader(btnY, row.displayName()));
-            } else {
-                Origin origin = OriginDataManager.INSTANCE.getOrigin(row.id());
-                if (origin != null) {
-                    final Identifier rowId = row.id();
-                    var btn = new OriginButton(panelX + PANEL_INSET, btnY, leftW - 2 * PANEL_INSET, LIST_BTN_H, origin,
-                        b -> selectOrigin(rowId));
-                    btn.setSelected(rowId.equals(presenter.selectedOriginId()));
-                    btn.setClaimedBy(presenter.claimedBy(rowId));
-                    originButtons.add(btn);
-                    addRenderableWidget(btn);
-                }
-            }
-            btnY += LIST_BTN_H + listRowGap();
-        }
+        refreshRows();
 
         var layer = presenter.currentLayer();
         int cy = height - 32;
@@ -236,6 +217,48 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
             .bounds(cx + 12, cy, 80, 28).build();
         updateConfirm();
         addRenderableWidget(confirmButton);
+    }
+
+    /** Keep the search box, cursor and other controls alive while the visible slice changes. */
+    private void refreshRows() {
+        for (Button button : listButtons) removeWidget(button);
+        listButtons.clear();
+        List<OriginListEntry> rows = presenter.filteredRows();
+        int right = panelX + leftW - PANEL_INSET;
+        scrollbar = new OriginListScrollbar(right - 1, listTop, panelBottom - PANEL_INSET - listTop,
+            listVisibleCount, rows.size(), presenter.listScrollOffset());
+        int offset = scrollbar.offset();
+        presenter.setListScrollOffset(offset);
+        if (!scrollbar.shown()) listGrab = Double.NaN;
+        int rowX = panelX + PANEL_INSET;
+        int rowW = right - rowX - (scrollbar.shown() ? 4 : 0);
+        int step = LIST_BTN_H + listRowGap();
+        int rowH = Math.min(LIST_BTN_H, step);
+        int end    = Math.min(rows.size(), offset + listVisibleCount);
+        int btnY   = listTop + (LIST_BTN_H - rowH) / 2;
+        for (int i = offset; i < end; i++) {
+            OriginListEntry row = rows.get(i);
+            if (row.isSectionHeader()) {
+                String namespace = row.namespace();
+                var heading = new OriginSectionButton(font, rowX, btnY, rowW, rowH, row.displayName(),
+                    presenter.sectionCollapsed(namespace), b -> {
+                        presenter.toggleSection(namespace);
+                        refreshRows();
+                    });
+                listButtons.add(addRenderableWidget(heading));
+            } else {
+                Origin origin = OriginDataManager.INSTANCE.getOrigin(row.id());
+                if (origin != null) {
+                    final Identifier rowId = row.id();
+                    var btn = new OriginButton(rowX, btnY, rowW, rowH, LIST_BTN_H, origin,
+                        b -> selectOrigin(rowId));
+                    btn.setSelected(rowId.equals(presenter.selectedOriginId()));
+                    btn.setClaimedBy(presenter.claimedBy(rowId));
+                    listButtons.add(addRenderableWidget(btn));
+                }
+            }
+            btnY += step;
+        }
     }
 
     // ── Rendering ─────────────────────────────────────────────────────────────
@@ -262,14 +285,13 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
         // Left list panel — parchment 9-slice.
         PanelRenderer.drawPanel(g, theme, panelX - 1, PANEL_TOP - 1, leftW + 2, panelBottom - PANEL_TOP + 2);
 
-        for (var vh : visibleHeaders) {
-            // Accent bar on the left edge of section headers.
-            g.fill(panelX + PANEL_INSET, vh.y() + 5, panelX + PANEL_INSET + 2, vh.y() + LIST_BTN_H - 5, theme.accentColor());
-            g.text(font, UIThemeUtils.themed(Component.literal(vh.label().toUpperCase())), panelX + PANEL_INSET + 6, vh.y() + 7, theme.headerColor(), false);
-        }
-        // Scroll hint sits above the list panel so it doesn't collide with the
-        // Random / Back / Confirm button row at the bottom.
-        if (getMaxListScroll() > 0) {
+        if (scrollbar.shown()) {
+            int x = scrollbar.x(), y = scrollbar.thumbTop();
+            int w = OriginListScrollbar.WIDTH;
+            boolean hot = !Double.isNaN(listGrab) || scrollbar.contains(mouseX, mouseY);
+            g.fill(x + 1, scrollbar.top(), x + w - 1, scrollbar.top() + scrollbar.height(), theme.mutedColor());
+            g.fill(x, y, x + w, y + scrollbar.thumbHeight(), hot ? theme.headerColor() : theme.accentColor());
+
             var hint = UIThemeUtils.themed(Component.translatable("gui.neoorigins.hint.scroll"));
             int hintY = PANEL_TOP - 10;
             // Same cream parchment-tone as the title — readable on the scrim.
@@ -296,37 +318,51 @@ public class OriginSelectionScreen extends Screen implements PickerScreen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        if (mx >= panelX && mx <= panelX + leftW && my >= listTop && my <= panelBottom) {
-            int next = Math.clamp(presenter.listScrollOffset() + (sy > 0 ? -1 : 1), 0, getMaxListScroll());
-            if (next != presenter.listScrollOffset()) { presenter.setListScrollOffset(next); refreshWidgets(); }
+        if (sy != 0 && mx >= panelX && mx <= panelX + leftW && my >= listTop && my <= panelBottom) {
+            scrollTo(presenter.listScrollOffset() + (sy > 0 ? -1 : 1));
             return true;
         }
         if (detail.mouseScrolled(mx, my, sy)) return true;
         return super.mouseScrolled(mx, my, sx, sy);
     }
 
-    // The detail panel gets first refusal on drags so its scroll thumb wins over
-    // any widget under the cursor.
+    private void scrollTo(int row) {
+        int max = Math.max(0, presenter.filteredRows().size() - listVisibleCount);
+        int next = Math.max(0, Math.min(max, row));
+        if (next == presenter.listScrollOffset()) return;
+        presenter.setListScrollOffset(next);
+        refreshRows();
+    }
+
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean fromWidget) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && scrollbar != null && scrollbar.contains(event.x(), event.y())) {
+            listGrab = scrollbar.grabOffset(event.y());
+            scrollTo(scrollbar.offsetAt(event.y(), listGrab));
+            return true;
+        }
         if (detail.mouseClicked(event.x(), event.y(), event.button())) return true;
         return super.mouseClicked(event, fromWidget);
     }
 
     @Override
     public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && !Double.isNaN(listGrab)) {
+            scrollTo(scrollbar.offsetAt(event.y(), listGrab));
+            return true;
+        }
         if (detail.mouseDragged(event.x(), event.y(), event.button())) return true;
         return super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && !Double.isNaN(listGrab)) {
+            listGrab = Double.NaN;
+            return true;
+        }
         if (detail.mouseReleased(event.x(), event.y(), event.button())) return true;
         return super.mouseReleased(event);
-    }
-
-    private int getMaxListScroll() {
-        return Math.max(0, presenter.filteredRows().size() - listVisibleCount);
     }
 
     /**
