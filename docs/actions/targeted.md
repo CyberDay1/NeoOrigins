@@ -614,14 +614,18 @@ Performs a block and/or entity raycast from the player's eye position along thei
 | `before_action` | object | no | — | Entity action run once before the ray is cast, regardless of hit outcome (e.g. consume a reagent) |
 | `command_along_ray` | string | no | — | Command run at each step along the ray, hit or miss. Bare `/particle <id> ~ ~ ~` commands are force-rendered so trails stay visible past the client particle setting |
 | `command_step` | double | no | `1.0` | Block increment between `command_along_ray` executions |
-| `stop_at_hit` | bool | no | `false` | Resolve the nearest enabled hit before running the trail. Stop at the last whole step up to that hit. A miss uses the full distance. |
+| `stop_at_hit` | bool | no | `true` for imports, `false` for native | Resolve the nearest enabled hit before running the trail. Stop at the last whole step up to that hit. A miss uses the full distance. |
 | `command_at_hit` | string | no | — | Command run at the precise impact point when the ray hits a block or entity (same force-rendering as `command_along_ray`) |
 
-With `stop_at_hit` omitted or false, all trail steps run before targeting and entities take priority when enabled. With it enabled, a closer block shields entities behind it and wins ties. A hit closer than one step produces no trail command. Use `command_at_hit` for a separate effect at impact.
+**The raycast action ID controls the default**, even when the surrounding power uses another namespace.
+
+- `origins:raycast`, `apoli:raycast`, `apace:raycast` and `apugli:raycast` resolve the nearest enabled hit before running the trail. A closer block shields entities behind it and wins ties. A hit closer than one step produces no trail command. Use `command_at_hit` for an effect at impact.
+- `neoorigins:raycast`, bare `raycast` and other namespace fallbacks keep the full trail before targeting. Entities have priority when enabled.
+- Set `"stop_at_hit": false` on any imported raycast to restore the previous full range and entity priority. Set it to `true` on a native action to stop at the first hit. Both modes run the full trail on a miss.
 
 **Damage and ignite the target**
 
-Put `stop_at_hit` on the raycast itself. Keep `block` enabled to stop at a wall. `command_step` sets the distance between trail commands. It does not control collision detection.
+This example sets the imported default explicitly. Keep `block` enabled to stop at a wall. `command_step` sets the distance between trail commands. It does not control collision detection.
 
 ```json
 {

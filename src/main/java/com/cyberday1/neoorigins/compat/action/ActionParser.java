@@ -5,6 +5,7 @@ import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatPolicy;
 import com.cyberday1.neoorigins.compat.CompatTickScheduler;
+import com.cyberday1.neoorigins.compat.OriginsFormatDetector;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
 import com.cyberday1.neoorigins.compat.condition.TargetCondition;
@@ -294,6 +295,14 @@ public final class ActionParser {
         };
     }
 
+    /** Shared with the editor schema. Only known imports inherit Apoli's hit ordering. */
+    public static boolean raycastStopsAtHitByDefault(String authoredType) {
+        return switch (authoredType) {
+            case "origins:raycast", "apoli:raycast", "apace:raycast", "apugli:raycast" -> true;
+            default -> false;
+        };
+    }
+
     /**
      * {@code raycast}: cast a ray from the player's eyes outward and run
      * an action when something is hit. Apoli action used for "look-and-
@@ -356,7 +365,10 @@ public final class ActionParser {
         double commandStep = json.has("command_step") ? json.get("command_step").getAsDouble() : 1.0;
         if (commandStep <= 0) commandStep = 1.0; // guard against infinite loops on bad config
         final double finalStep = commandStep;
-        boolean stopAtHit = json.has("stop_at_hit") && json.get("stop_at_hit").getAsBoolean();
+        // Dispatch canonicalizes the verb for lookup, leaving the authored id in the JSON.
+        boolean stopAtHit = json.has("stop_at_hit")
+            ? json.get("stop_at_hit").getAsBoolean()
+            : raycastStopsAtHitByDefault(OriginsFormatDetector.getType(json));
         // {@code before_action}: an entity_action run once, up-front, before the
         // ray is cast — deanos spells use it to consume the offhand reagent (the
         // ender pearl in Teleport) regardless of what the ray hits.

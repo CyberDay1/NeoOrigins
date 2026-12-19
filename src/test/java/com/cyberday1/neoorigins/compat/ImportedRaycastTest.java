@@ -82,7 +82,7 @@ class ImportedRaycastTest {
 
     @Test
     void unchangedLightWarriorPowerUsesTheImportedDefault() {
-        checkTrail(null, 400);
+        checkTrail(null, 80);
     }
 
     @Test

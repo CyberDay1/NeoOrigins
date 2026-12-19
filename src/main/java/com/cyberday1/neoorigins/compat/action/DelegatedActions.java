@@ -72,7 +72,7 @@ final class DelegatedActions {
                 new FieldSpec("command_step", FormFieldSpec.Kind.NUMBER, false).def(1.0).range(0.0, null)
                     .doc("Block increment between command_along_ray executions (default 1)."),
                 new FieldSpec("stop_at_hit", FormFieldSpec.Kind.BOOLEAN, false).def(false)
-                    .doc("Limit trail steps and targeting to the nearest enabled hit. A miss uses the full distance."),
+                    .doc("Stop at the nearest enabled hit. Defaults to true for imported raycasts and false for native ones. False runs the full trail before targeting and prioritizes entities. Misses use the full distance."),
                 new FieldSpec("command_at_hit", FormFieldSpec.Kind.STRING, false)
                     .doc("Optional command run at the precise impact point when the ray hits a block or entity.")));
 

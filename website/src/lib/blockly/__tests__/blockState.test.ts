@@ -401,6 +401,19 @@ function sameAfter(type: string, before: Record<string, unknown>): void {
 	assert(a === b, `\n           in  ${a}\n           out ${b}`);
 }
 
+check('raycast aliases keep their own defaults and explicit clipping overrides', () => {
+	for (const ns of ['neoorigins', 'origins', 'apoli', 'apace', 'apugli']) {
+		const type = ns + ':raycast';
+		const fields = reg.fieldsByTypeId.get(regKey('action', type));
+		const option = fields?.find((field) => field.name === 'stop_at_hit');
+		assert(option?.kind === 'BOOLEAN' && option.default === (ns !== 'neoorigins'), type);
+		sameAfter('neoorigins:active_ability', { entity_action: { type } });
+		for (const stop_at_hit of [false, true]) {
+			sameAfter('neoorigins:active_ability', { entity_action: { type, stop_at_hit } });
+		}
+	}
+});
+
 check('a nested `inverted` survives (ConditionParser#parse reads it on every node)', () => {
 	sameAfter('neoorigins:condition_passive', {
 		interval: 20,
