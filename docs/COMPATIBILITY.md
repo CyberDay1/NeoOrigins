@@ -256,7 +256,7 @@ If the origin disappears, check `/neoorigins diagnose <namespace:origin>` and th
 
 ### Resource bars in legacy multiple powers
 
-Inside an Origins or Apoli `multiple` power, a `resource` child with no `hud_render` or `hidden` setting acts as an internal counter. Actions and conditions can still read and change it. This keeps timers, jump counts and other bookkeeping off the HUD. Standalone resources, native NeoOrigins resources and cooldown visibility keep their previous defaults.
+Inside an Origins or Apoli `multiple` power, a `resource` child with no `hud_render` or `hidden` setting acts as an internal counter. Actions and conditions can still read and change it. This keeps timers, jump counts and other bookkeeping off the HUD. Standalone resources and native NeoOrigins resources keep their previous defaults. An [imported cooldown](powers/apoli-compat.md#originscooldown) without `hud_render` now runs without a HUD bar. Add `"hud_render": {}` to display it.
 
 To display a nested resource, add `"hud_render": {"should_render": true}` to that child. If you want the previous automatic visibility rules, set `"hidden": false` on the child and leave out `hud_render`. A hidden parent or a boolean counter from 0 to 1 still suppresses the bar.
 
