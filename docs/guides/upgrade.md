@@ -85,6 +85,7 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 
 | Area | Existing behavior and upgrade checks |
 |---|---|
+| Imported cooldowns | An omitted `hud_render` now hides the timer in play and Edit HUD. To keep a visible bar, add `"hud_render": {}` or use `neoorigins:cooldown` for the native style. [Cooldown examples](../powers/apoli-compat.md#originscooldown) |
 | Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
 | Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
 | Changing worlds | Disconnecting clears cached client power and phasing flags before the next sync. A first join with no earlier world is a different case. |
