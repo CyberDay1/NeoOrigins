@@ -82,11 +82,13 @@ Both flags are required for an entity-only **condition**. An unsupported filter 
 | Condition with neither flag | Checks blocks only. |
 | Condition with just `"entity": true` or just `"block": false` | Still fails. Add both flags to check a living target. |
 | Condition with both entity-only flags | Can now pass. Check any inverted conditions and costs that previously depended on a miss. |
-| Action omitting `stop_at_hit` or setting it to `false` | Runs all trail steps first. When both hit types are enabled, entities have priority. |
-| Action with `"stop_at_hit": true` | Uses the nearest enabled hit. A miss still runs the full trail. Enable block hits if walls should stop it. |
+| `origins:raycast`, `apoli:raycast`, `apace:raycast` or `apugli:raycast` without `stop_at_hit` | Stops at the nearest enabled hit. Keep `"block": true` if a wall should shield an entity. |
+| `neoorigins:raycast` without `stop_at_hit` | Keeps its full trail and entity priority. |
+| Any raycast action with `"stop_at_hit": false` | Runs all trail steps before targeting. Use this for older packs that rely on full range or entity priority. |
+| Any raycast action with `"stop_at_hit": true` | The nearest enabled hit limits both the trail and the action. A miss still runs the full trail. |
 | Direct `origins:damage` in a raycast `bientity_action` | Damages the hit entity and credits the caster, including inside `origins:and`. For intentional self-damage, wrap it in `origins:actor_action`. See the [damage and fire example](../actions/targeted.md#neooriginsraycast). |
 | Imported `add_block` or `replaceable` | Can now act on valid targets. Check the placement and protection rules before deploying. |
 
-For example, a 20-block ray with `"command_step": 0.05` runs up to 400 commands. Put `"stop_at_hit": true` beside `command_step` in the raycast action. With `"block": true` and a wall four blocks away, the trail runs 80 commands. The resource cost in `before_action` runs once per cast. The chance of placing a block has no effect on how far the trail travels.
+For example, a 20-block ray with `"command_step": 0.05` runs up to 400 commands. With `"block": true` and a wall four blocks away, an imported raycast runs 80 commands. Put `"stop_at_hit": false` beside `command_step` to run all 400. The resource cost in `before_action` runs once per cast. The chance of placing a block has no effect on how far the trail travels.
 
 For a particle exactly at the impact, use `command_at_hit`. The trail ends on the last whole `command_step` within the hit distance, which may fall short of the impact.

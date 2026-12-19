@@ -89,7 +89,7 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 | Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
 | Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
 | Changing worlds | Disconnecting clears cached client power and phasing flags before the next sync. A first join with no earlier world is a different case. |
-| Raycasts | Existing action trails still run their full distance unless `stop_at_hit` is enabled. Entity-only conditions and previously unsupported block operations can now succeed. [Check affected powers](raycasts.md) before enabling them on a live server. |
+| Raycasts | Imported raycast actions now stop at the nearest enabled hit. Add `"stop_at_hit": false` for full-range commands and entity priority. Native raycasts keep their existing behavior. Entity-only conditions and previously unsupported block operations can now succeed. [Check affected powers](raycasts.md) before enabling them on a live server. |
 | Mythic Origins | The optional [Valkyrie override](../COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) ties the slam to Divine Wings. The addon retains its own behavior by default. |
 
 ## If an addon excludes 3.0.1
