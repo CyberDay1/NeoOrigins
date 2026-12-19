@@ -2701,7 +2701,7 @@ public final class BuiltinActions {
             var destination = pos.relative(face);
             if (level.getBlockState(destination).canBeReplaced()) {
                 com.cyberday1.neoorigins.service.BlockPlacementGuard.place(actor, level, destination,
-                    block.defaultBlockState(), face, net.minecraft.world.level.block.Block.UPDATE_ALL);
+                    placementState(level, destination, block), face, net.minecraft.world.level.block.Block.UPDATE_ALL);
             }
         };
     }
@@ -2878,7 +2878,7 @@ public final class BuiltinActions {
                                     net.minecraft.server.level.ServerPlayer actor) {
         if (to == null) return;
         if (from != null && level.getBlockState(pos).getBlock() != from) return;
-        guardedSet(level, pos, to.defaultBlockState(), actor);
+        guardedSet(level, pos, placementState(level, pos, to), actor);
     }
 
     /**
@@ -2901,6 +2901,19 @@ public final class BuiltinActions {
         return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id).map(h -> h.value()).orElse(null);
     }
 
+    // A neighbour notification cannot initialise the placed fire's own faces.
+    // Resolve them at the destination before the one guarded write. Other
+    // blocks and explicitly selected block IDs keep their existing semantics.
+    private static net.minecraft.world.level.block.state.BlockState placementState(
+            net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.Block block) {
+        if (block == net.minecraft.world.level.block.Blocks.FIRE) {
+            var state = net.minecraft.world.level.block.BaseFireBlock.getState(level, pos);
+            if (state.is(block)) return state;
+        }
+        return block.defaultBlockState();
+    }
+
     static void applySetBlock(net.minecraft.world.level.Level level,
                               net.minecraft.core.BlockPos pos,
                               net.minecraft.world.level.block.Block block,
@@ -2908,10 +2921,11 @@ public final class BuiltinActions {
                               net.minecraft.server.level.ServerPlayer actor) {
         if (block == null) return;
         if (keep && !level.getBlockState(pos).isAir()) return;
+        var state = placementState(level, pos, block);
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
-            guardedSet(sl, pos, block.defaultBlockState(), actor);
+            guardedSet(sl, pos, state, actor);
         } else {
-            level.setBlock(pos, block.defaultBlockState(), 3);
+            level.setBlock(pos, state, 3);
         }
     }
 

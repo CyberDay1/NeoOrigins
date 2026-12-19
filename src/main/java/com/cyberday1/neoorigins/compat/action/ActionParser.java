@@ -313,7 +313,7 @@ public final class ActionParser {
      *       hit BlockPos is published to ActionContextHolder so
      *       sub-actions like execute_command can resolve {@code ~ ~ ~} to
      *       the block centre</li>
-     *   <li>{@code bientity_action} — entity_action run when an entity is hit
+     *   <li>{@code bientity_action} — pair action on the caster and hit entity
      *       (the actor is the player; the hit entity becomes the dispatch
      *       target via ActionContextHolder)</li>
      *   <li>{@code miss_action} — runs when nothing is hit within range</li>
@@ -345,7 +345,9 @@ public final class ActionParser {
         };
         // Each of these may be a single object or an array (run sequentially).
         EntityAction blockAction = parseField(json, "block_action", contextId);
-        EntityAction bientityAction = parseField(json, "bientity_action", contextId);
+        // Preserve the pair through nested and/chance/target_action. A plain
+        // entity action still has the caster and the published hit context.
+        BiEntityAction bientityAction = BiEntityActionParser.parseField(json, "bientity_action", contextId);
         EntityAction missAction = parseField(json, "miss_action", contextId);
         // {@code command_along_ray} + {@code command_step}: execute a command
         // at each {@code command_step}-block increment along the ray. Used by
@@ -419,7 +421,7 @@ public final class ActionParser {
                 Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(
                     new com.cyberday1.neoorigins.service.EventPowerIndex.EntityInteractContext(le));
                 try {
-                    bientityAction.execute(player);
+                    bientityAction.execute(player, le);
                     runCommandAt(player, commandAtHit, le.position(), contextId);
                 }
                 finally { com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev); }
@@ -605,19 +607,11 @@ public final class ActionParser {
         // reading only the older `entity_action` form meant they compiled to a
         // silent no-op with nothing recorded. Both forms are read; bientity_action
         // wins when a pack somehow writes both.
-        JsonObject biJson = null;
-        if (json.has("bientity_action")) {
-            JsonElement ba = json.get("bientity_action");
-            if (ba.isJsonObject()) {
-                biJson = ba.getAsJsonObject();
-            } else if (ba.isJsonArray()) {
-                biJson = new JsonObject();
-                biJson.addProperty("type", "neoorigins:and");
-                biJson.add("actions", ba.getAsJsonArray());
-            }
-        }
-        BiEntityAction biAction = biJson != null
-            ? BiEntityActionParser.parse(biJson, contextId) : null;
+        // Routing arrays through an entity-action "and" loses the target
+        // for direct pair verbs such as origins:damage.
+        JsonElement pair = json.get("bientity_action");
+        BiEntityAction biAction = pair != null && (pair.isJsonObject() || pair.isJsonArray())
+            ? BiEntityActionParser.parseField(json, "bientity_action", contextId) : null;
 
         // include_source is the legacy spelling, include_target the Apoli one.
         // The defaults differ and both are kept: the legacy entity_action form

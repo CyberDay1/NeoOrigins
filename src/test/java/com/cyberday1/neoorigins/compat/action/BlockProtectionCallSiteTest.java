@@ -276,4 +276,49 @@ class BlockProtectionCallSiteTest {
         ActionParser.parse(json("{\"type\":\"neoorigins:explode\",\"destruction_type\":\"break\"}"), "test").execute(caster);
         assertEquals(List.of(POS.east()), blast);
     }
+
+    @Test
+    void firePlacedByRaycastKnowsTheFlammableFaceOnItsFirstWrite() throws ReflectiveOperationException {
+        seedWorldRandom();
+        var hit = Vec3.atCenterOf(POS);
+        ServerPlayer caster = actor(true);
+        Mockito.when(caster.getEyePosition()).thenReturn(hit.add(3, 0, 0));
+        Mockito.when(caster.getLookAngle()).thenReturn(new Vec3(-1, 0, 0));
+        Mockito.when(world.level.clip(Mockito.any())).thenReturn(
+            new net.minecraft.world.phys.BlockHitResult(hit, net.minecraft.core.Direction.EAST, POS, false));
+        world.blocks.put(POS, Blocks.OAK_PLANKS.defaultBlockState());
+        var ray = ActionParser.parse(json("""
+            {"type":"origins:raycast","stop_at_hit":true,
+             "block_action":{"type":"origins:add_block","block":"minecraft:fire"}}
+            """), "test:fire");
+        world.spawnProtected.add(POS.east());
+        ray.execute(caster);
+        assertEquals(0, world.writes);
+        world.spawnProtected.clear();
+        ray.execute(caster);
+        var fire = world.at(POS.east());
+        assertSame(Blocks.FIRE, fire.getBlock());
+        assertTrue(fire.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST));
+        assertFalse(fire.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST));
+        assertEquals(1, world.writes);
+    }
+
+    @Test
+    void setBlockFireUsesAllAdjacentBurnableFacesAndLeavesFloorFireFlat() throws ReflectiveOperationException {
+        seedWorldRandom();
+        var set = BlockTargetActionParser.parse(json("""
+            {"type":"apoli:set_block","block":"minecraft:fire"}
+            """), "test:fire");
+        world.blocks.put(POS.north(), Blocks.OAK_PLANKS.defaultBlockState());
+        world.blocks.put(POS.above(), Blocks.OAK_PLANKS.defaultBlockState());
+        world.blocks.put(POS.south(), Blocks.DIRT.defaultBlockState());
+        set.execute(world.level, POS, actor(true));
+        var fire = world.at(POS);
+        assertTrue(fire.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH));
+        assertTrue(fire.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.UP));
+        assertFalse(fire.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH));
+        world.blocks.put(POS.below(), Blocks.STONE.defaultBlockState());
+        set.execute(world.level, POS, actor(true));
+        assertSame(Blocks.FIRE.defaultBlockState(), world.at(POS));
+    }
 }
