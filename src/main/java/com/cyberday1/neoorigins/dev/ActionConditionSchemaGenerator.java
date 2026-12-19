@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.dev;
 
+import com.cyberday1.neoorigins.compat.action.ActionParser;
 import com.cyberday1.neoorigins.compat.action.BuiltinActions;
 import com.cyberday1.neoorigins.compat.action.BuiltinItemActions;
 import com.cyberday1.neoorigins.compat.condition.BuiltinBlockConditions;
@@ -34,15 +35,10 @@ import java.util.TreeSet;
  * <p><b>Editor-metadata only.</b> The action/condition {@code Codec}/parser path
  * never reads these files, so regeneration is behavior-neutral at runtime.
  *
- * <p><b>Branch rule.</b> One descriptor → one {@code oneOf} branch (NOT the
- * hand-written file's incidental merges / duplicates). The branch's {@code type}
- * discriminator lists, in order: the canonical id, the registry aliases, then the
- * {@code apace:} namespace variant of each of those. The {@code apace:} prefix is
- * blanket namespace-canonicalisation in {@code ConditionParser}/{@code ActionParser}
- * (any {@code apace:<verb>} canonicalises to {@code neoorigins:<verb>}), so emitting
- * one {@code apace:} variant per id is complete and deterministic — it supersedes
- * the arbitrary subset the hand-written file happened to list, and regresses no
- * pack (the web palette already filters {@code apace:} out as noise).
+ * <p><b>Branch rule.</b> A descriptor normally shares one {@code oneOf} branch
+ * across the canonical id, registry aliases and namespace
+ * variants. Imported raycast actions need a separate branch so editors can
+ * show the correct default for {@code stop_at_hit} without writing an override.
  *
  * <p><b>Determinism.</b> Top-level {@code type.enum} and the {@code oneOf} branches
  * are sorted by canonical id; nodes are built by the shared {@link SchemaNodeBuilder};
@@ -153,7 +149,7 @@ public final class ActionConditionSchemaGenerator {
      * and matches the bare leaf. Crucially the verb parsers pass the <b>unmodified</b>
      * JSON object to the descriptor factory — unlike legacy POWER types, which remap
      * fields — so a legacy-prefixed verb is field-for-field identical to its
-     * {@code neoorigins:} twin and can share the branch.
+     * {@code neoorigins:} twin and shares its branch unless a default differs.
      *
      * <p>The accepted prefix set is unbounded (the generic namespace fallback lets
      * {@code medievalorigins:execute_command} dispatch), so this list is not a
@@ -430,14 +426,24 @@ public final class ActionConditionSchemaGenerator {
         properties.add("type", typeNode);
         root.add("properties", properties);
 
-        // ── oneOf — one branch per descriptor, sorted, fallback LAST ─────────
+        // Emit branches in descriptor order, with the fallback last.
         JsonArray oneOf = new JsonArray();
         Set<String> branchCanonicalIds = new TreeSet<>();
         for (Descriptor d : descriptors) {
             if (!branchCanonicalIds.add(d.canonicalId())) {
                 throw new IOException("Duplicate descriptor for id " + d.canonicalId());
             }
-            oneOf.add(SchemaNodeBuilder.buildBranch(d.canonicalId(), branchTypeIds(d), d.fields()));
+            List<String> ids = branchTypeIds(d);
+            if (ACTION.equals(which) && "neoorigins:raycast".equals(d.canonicalId())) {
+                var imports = ids.stream().filter(ActionParser::raycastStopsAtHitByDefault).toList();
+                ids.removeAll(imports);
+                oneOf.add(SchemaNodeBuilder.buildBranch(d.canonicalId(), ids, d.fields()));
+                var imported = SchemaNodeBuilder.buildBranch(imports.getFirst(), imports, d.fields());
+                imported.getAsJsonObject("properties").getAsJsonObject("stop_at_hit").addProperty("default", true);
+                oneOf.add(imported);
+            } else {
+                oneOf.add(SchemaNodeBuilder.buildBranch(d.canonicalId(), ids, d.fields()));
+            }
         }
 
         // Typeless-shorthand branch — item_condition only. Kept ahead of the
