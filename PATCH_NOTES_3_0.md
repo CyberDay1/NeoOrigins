@@ -6,6 +6,8 @@
 
 ### Players
 
+- **Origin picker.** Drag the scrollbar in the two-panel list. With Class sort, click a pack name to collapse or expand it. Search finds matches inside closed packs and restores the groups when cleared.
+
 - **Reconnecting.** XP, food and crafting modifiers from a previous session no longer carry over to a player who lost those powers. Saved resources and cooldowns survive the reconnect.
 
 - **Waterlogged blocks [#183](https://github.com/CyberDay1/NeoOrigins/issues/183).** Water walkers can cross surface seagrass, kelp and waterlogged trapdoors. Fences and walls still block movement.

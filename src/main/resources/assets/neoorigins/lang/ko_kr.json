@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "검색...",
   "gui.neoorigins.button.back": "< 뒤로",
   "gui.neoorigins.button.confirm": "확인 >",
+  "gui.neoorigins.picker.expand_pack": "%s 펼치기",
+  "gui.neoorigins.picker.collapse_pack": "%s 접기",
   "gui.neoorigins.hint.scroll": "스크롤하여 더 보기",
   "gui.neoorigins.hint.select": "기원을 선택하면 상세 정보가 표시됩니다",
   "gui.neoorigins.detail.powers_header": "능력",

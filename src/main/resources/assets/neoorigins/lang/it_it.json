@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "Cerca...",
   "gui.neoorigins.button.back": "< Indietro",
   "gui.neoorigins.button.confirm": "Conferma >",
+  "gui.neoorigins.picker.expand_pack": "Espandi %s",
+  "gui.neoorigins.picker.collapse_pack": "Comprimi %s",
   "gui.neoorigins.hint.scroll": "scorri per vedere altro",
   "gui.neoorigins.hint.select": "Seleziona un'origine per vedere i dettagli",
   "gui.neoorigins.detail.powers_header": "Poteri",
