@@ -28,6 +28,8 @@
   "gui.neoorigins.picker.no_results": "No origins match your search",
   "gui.neoorigins.picker.claimed": "Claimed",
   "gui.neoorigins.picker.claimed_by": "Claimed by %s",
+  "gui.neoorigins.picker.expand_pack": "Expand %s",
+  "gui.neoorigins.picker.collapse_pack": "Collapse %s",
   "gui.neoorigins.hint.scroll": "scroll for more",
   "gui.neoorigins.hint.select": "Select an origin to view details",
   "gui.neoorigins.detail.powers_header": "Powers",

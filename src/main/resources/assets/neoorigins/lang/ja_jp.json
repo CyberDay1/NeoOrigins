@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "検索...",
   "gui.neoorigins.button.back": "< 戻る",
   "gui.neoorigins.button.confirm": "決定 >",
+  "gui.neoorigins.picker.expand_pack": "%s を展開",
+  "gui.neoorigins.picker.collapse_pack": "%s を折りたたむ",
   "gui.neoorigins.hint.scroll": "スクロールで続きを表示",
   "gui.neoorigins.hint.select": "オリジンを選択すると詳細が表示されます",
   "gui.neoorigins.detail.powers_header": "能力",

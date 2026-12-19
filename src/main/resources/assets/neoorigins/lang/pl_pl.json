@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "Szukaj...",
   "gui.neoorigins.button.back": "< Wstecz",
   "gui.neoorigins.button.confirm": "Zatwierdź >",
+  "gui.neoorigins.picker.expand_pack": "Rozwiń %s",
+  "gui.neoorigins.picker.collapse_pack": "Zwiń %s",
   "gui.neoorigins.hint.scroll": "przewiń, aby zobaczyć więcej",
   "gui.neoorigins.hint.select": "Wybierz pochodzenie, aby zobaczyć szczegóły",
   "gui.neoorigins.detail.powers_header": "Moce",

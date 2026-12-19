@@ -48,6 +48,7 @@ public class OriginSelectionPresenter {
     private List<ResourceLocation> scopedLayerIds = java.util.List.of();
     private SortMode sortMode                = SortMode.MANUAL;
 
+    private final OriginListSections sections = new OriginListSections();
     private final List<OriginListEntry> allRows      = new ArrayList<>();
     private final List<OriginListEntry> filteredRows = new ArrayList<>();
     private final List<ResourceLocation>      allOriginIds = new ArrayList<>();
@@ -221,18 +222,16 @@ public class OriginSelectionPresenter {
     }
 
     public void applySearch() {
-        filteredRows.clear();
-        if (searchText.isEmpty()) { filteredRows.addAll(allRows); return; }
-        String lower = searchText.toLowerCase(Locale.ROOT);
-        OriginListEntry pendingHeader = null;
-        for (OriginListEntry row : allRows) {
-            if (row.isSectionHeader()) {
-                pendingHeader = row;
-            } else if (row.displayName().toLowerCase(Locale.ROOT).contains(lower)) {
-                if (pendingHeader != null) { filteredRows.add(pendingHeader); pendingHeader = null; }
-                filteredRows.add(row);
-            }
-        }
+        sections.filter(allRows, searchText, filteredRows);
+    }
+
+    boolean sectionCollapsed(String namespace) {
+        return sections.collapsed(namespace);
+    }
+
+    void toggleSection(String namespace) {
+        sections.toggle(namespace);
+        applySearch();
     }
 
     /** Update search text and rebuild filtered list. Returns true if the filter changed. */
@@ -260,6 +259,7 @@ public class OriginSelectionPresenter {
         var updated = new HashMap<>(ClientOriginState.getOrigins());
         updated.put(layer.id(), selectedOriginId);
         ClientOriginState.setOrigins(updated, false);
+        sections.reset();
         currentLayerIndex++;
         selectedOriginId = null;
         skipEmptyLayers();
@@ -269,6 +269,7 @@ public class OriginSelectionPresenter {
     /** Go back one layer. Returns true if successful. */
     public boolean back() {
         if (currentLayerIndex <= 0) return false;
+        sections.reset();
         currentLayerIndex--;
         selectedOriginId = null;
         return true;

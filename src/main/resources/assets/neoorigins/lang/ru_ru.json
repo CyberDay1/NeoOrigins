@@ -16,6 +16,8 @@
   "gui.neoorigins.search.hint": "Поиск...",
   "gui.neoorigins.button.back": "< Назад",
   "gui.neoorigins.button.confirm": "Подтвердить >",
+  "gui.neoorigins.picker.expand_pack": "Развернуть %s",
+  "gui.neoorigins.picker.collapse_pack": "Свернуть %s",
   "gui.neoorigins.hint.scroll": "прокрутите для отображения остальных",
   "gui.neoorigins.hint.select": "Выберите происхождение, чтобы просмотреть сведения",
   "gui.neoorigins.detail.powers_header": "Способности",
