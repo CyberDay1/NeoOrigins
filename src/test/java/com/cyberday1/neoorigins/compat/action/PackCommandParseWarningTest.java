@@ -194,15 +194,15 @@ class PackCommandParseWarningTest {
     }
 
     @Test
-    void trailClippingIsOptInAndLeavesMissesAtFullRange() {
+    void nativeClippingRemainsOptInAndMissesUseFullRange() {
         Vec3 hit = player.getEyePosition().add(0, 0, 2.25);
         var block = new BlockHitResult(hit, Direction.NORTH, BlockPos.containing(hit), false);
         Mockito.when(player.level().clip(any())).thenReturn(block, block,
             BlockHitResult.miss(hit, Direction.NORTH, BlockPos.containing(hit)));
         JsonObject ray = json("""
-            {"type":"origins:raycast","distance":5,"command_step":0.5,"command_along_ray":"say trail"}
+            {"type":"neoorigins:raycast","distance":5,"command_step":0.5,"command_along_ray":"say trail"}
             """);
-        ActionParser.parse(ray, "test:legacy").execute(player);
+        ActionParser.parse(ray, "test:native").execute(player);
         Mockito.verify(commands, Mockito.times(10)).performPrefixedCommand(any(), eq("say trail"));
         ray.addProperty("stop_at_hit", true);
         EntityAction clipped = ActionParser.parse(ray, "test:clipped");
@@ -213,7 +213,7 @@ class PackCommandParseWarningTest {
     }
 
     @Test
-    void nearestEnabledHitLimitsBothTrailAndPayloadOnlyWhenOptedIn() {
+    void importedRaysUseNearestHitUnlessExplicitlyDisabled() {
         Vec3 eye = player.getEyePosition();
         Vec3 wall = eye.add(0, 0, 3.5);
         Mockito.when(player.level().clip(any())).thenReturn(
@@ -229,9 +229,11 @@ class PackCommandParseWarningTest {
         try (var trace = Mockito.mockStatic(net.minecraft.world.entity.projectile.ProjectileUtil.class)) {
             trace.when(() -> net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
                 eq(player), any(), any(), any(), any(), Mockito.anyDouble())).thenReturn(far, far, near);
+            ray.addProperty("stop_at_hit", false);
             ActionParser.parse(ray, "test:legacy").execute(player);
             Mockito.verify(commands).performPrefixedCommand(any(), eq("say entity"));
-            ray.addProperty("stop_at_hit", true);
+            Mockito.verify(player.level(), Mockito.never()).clip(any());
+            ray.remove("stop_at_hit");
             EntityAction clipped = ActionParser.parse(ray, "test:clipped");
             clipped.execute(player);
             Mockito.verify(commands).performPrefixedCommand(any(), eq("say block"));
@@ -239,6 +241,49 @@ class PackCommandParseWarningTest {
             Mockito.verify(commands, Mockito.times(2)).performPrefixedCommand(any(), eq("say entity"));
             Mockito.verify(commands, Mockito.times(5 + 3 + 1)).performPrefixedCommand(any(), eq("say trail"));
         }
+    }
+
+    @Test
+    void raycastDefaultsFollowTheActionIdAndMatchTheEditor() {
+        var schema = com.cyberday1.neoorigins.power.schemaform.SchemaFormModel.loadFromClasspath(
+            "/data/neoorigins/schema/action.schema.json");
+        Vec3 hit = player.getEyePosition().add(0, 0, 2.25);
+        var level = player.level();
+        Mockito.when(level.clip(any())).thenReturn(
+            new BlockHitResult(hit, Direction.NORTH, BlockPos.containing(hit), false));
+        var imports = List.of("origins:raycast", "apoli:raycast", "apace:raycast", "apugli:raycast");
+        for (String type : List.of("origins:raycast", "apoli:raycast", "apace:raycast", "apugli:raycast",
+                "neoorigins:raycast", "raycast", "other_pack:raycast")) {
+            boolean clipped = imports.contains(type);
+            if (clipped || type.equals("neoorigins:raycast")) {
+                var option = schema.formFor(type).stream()
+                    .filter(f -> f.name().equals("stop_at_hit")).findFirst().orElseThrow();
+                assertEquals(clipped, option.defaultValue(), type);
+            }
+            JsonObject ray = json("""
+                {"type":"%s","distance":5,"command_along_ray":"say trail"}
+                """.formatted(type));
+            Mockito.clearInvocations(level, commands);
+            ActionParser.parse(ray, "test:beam").execute(player);
+            var order = Mockito.inOrder(level, commands);
+            if (clipped) order.verify(level).clip(any());
+            order.verify(commands, Mockito.times(clipped ? 2 : 5)).performPrefixedCommand(any(), eq("say trail"));
+            if (!clipped) order.verify(level).clip(any());
+            Mockito.verify(commands, Mockito.times(clipped ? 2 : 5)).performPrefixedCommand(any(), eq("say trail"));
+        }
+    }
+
+    @Test
+    void importedMissStillRunsTheWholeTrail() {
+        Vec3 end = player.getEyePosition().add(0, 0, 5);
+        Mockito.when(player.level().clip(any())).thenReturn(
+            BlockHitResult.miss(end, Direction.NORTH, BlockPos.containing(end)));
+        ActionParser.parse(json("""
+            {"type":"apoli:raycast","distance":5,"command_step":0.5,"command_along_ray":"say trail",
+             "miss_action":{"type":"origins:execute_command","command":"say miss"}}
+            """), "test:miss").execute(player);
+        Mockito.verify(commands, Mockito.times(10)).performPrefixedCommand(any(), eq("say trail"));
+        Mockito.verify(commands).performPrefixedCommand(any(), eq("say miss"));
     }
 
     @Test
