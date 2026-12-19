@@ -1963,8 +1963,89 @@
       "$comment": "neoorigins:raycast",
       "properties": {
         "type": {
+          "const": "neoorigins:raycast"
+        },
+        "distance": {
+          "description": "Max ray length in blocks (default 10).",
+          "type": "number",
+          "default": 10.0,
+          "minimum": 0.0
+        },
+        "block": {
+          "description": "Test for block collisions (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "entity": {
+          "description": "Test for entity collisions (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "fluid_handling": {
+          "description": "How fluids are treated (default none).",
+          "type": "string",
           "enum": [
-            "neoorigins:raycast",
+            "none",
+            "source_only",
+            "any"
+          ],
+          "default": "none"
+        },
+        "shape_type": {
+          "description": "Block shape for the trace: visual (default), outline or collider. visual and collider pass through blocks with no collision (crops, saplings, short grass, flowers); use outline, the crosshair's shape, to hit those.",
+          "type": "string",
+          "enum": [
+            "visual",
+            "outline",
+            "collider"
+          ],
+          "default": "visual"
+        },
+        "block_action": {
+          "description": "Action when a block is hit; ~ ~ ~ resolves to the hit block.",
+          "$ref": "#"
+        },
+        "bientity_action": {
+          "description": "Action when an entity is hit (with the hit entity as target context).",
+          "$ref": "#"
+        },
+        "miss_action": {
+          "description": "Action when nothing is hit within range.",
+          "$ref": "#"
+        },
+        "before_action": {
+          "description": "Entity action run once before the ray is cast, regardless of hit outcome (e.g. consume a reagent).",
+          "$ref": "#"
+        },
+        "command_along_ray": {
+          "description": "Optional command run at each step along the ray (fires regardless of hit).",
+          "type": "string"
+        },
+        "command_step": {
+          "description": "Block increment between command_along_ray executions (default 1).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "stop_at_hit": {
+          "description": "Stop at the nearest enabled hit. Defaults to true for imported raycasts and false for native ones. False runs the full trail before targeting and prioritizes entities. Misses use the full distance.",
+          "type": "boolean",
+          "default": false
+        },
+        "command_at_hit": {
+          "description": "Optional command run at the precise impact point when the ray hits a block or entity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apace:raycast",
+      "properties": {
+        "type": {
+          "enum": [
             "apace:raycast",
             "origins:raycast",
             "apoli:raycast",
@@ -2034,9 +2115,9 @@
           "minimum": 0.0
         },
         "stop_at_hit": {
-          "description": "Limit trail steps and targeting to the nearest enabled hit. A miss uses the full distance.",
+          "description": "Stop at the nearest enabled hit. Defaults to true for imported raycasts and false for native ones. False runs the full trail before targeting and prioritizes entities. Misses use the full distance.",
           "type": "boolean",
-          "default": false
+          "default": true
         },
         "command_at_hit": {
           "description": "Optional command run at the precise impact point when the ray hits a block or entity.",
