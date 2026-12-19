@@ -77,6 +77,6 @@ class CooldownHudRenderTest {
     void noLabelFallsBackToTheFileName() {
         var meta = load("{\"type\": \"origins:cooldown\", \"cooldown\": 100}");
         assertEquals("T Vampire Notice Cooldown", meta.label());
-        assertEquals(-1, meta.barIndex(), "no hud_render keeps the native bar, as before");
+        assertEquals(-1, meta.barIndex(), "an omitted HUD has no sprite");
     }
 }
