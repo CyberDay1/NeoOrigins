@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "搜索...",
   "gui.neoorigins.button.back": "< 返回",
   "gui.neoorigins.button.confirm": "确认 >",
+  "gui.neoorigins.picker.expand_pack": "展开%s",
+  "gui.neoorigins.picker.collapse_pack": "折叠%s",
   "gui.neoorigins.hint.scroll": "滚动查看更多",
   "gui.neoorigins.hint.select": "选择一个起源以查看详情",
   "gui.neoorigins.detail.powers_header": "能力",
