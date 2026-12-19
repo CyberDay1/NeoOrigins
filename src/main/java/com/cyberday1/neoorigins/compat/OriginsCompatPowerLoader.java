@@ -1390,7 +1390,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // present); neoorigins:cooldown draws the native bar unless a sprite field is set (#161).
         boolean nativeSpelling = json.has(OriginsFormatDetector.AUTHORED_TYPE_KEY)
             && "neoorigins:cooldown".equals(json.get(OriginsFormatDetector.AUTHORED_TYPE_KEY).getAsString());
-        boolean hidden = json.has("hidden") && json.get("hidden").getAsBoolean();
+        // An omitted HUD on an imported timer means no bar. An explicit
+        // hud_render object (even {}) opts in. Keep the native default.
+        boolean hidden = (!nativeSpelling && !json.has("hud_render"))
+            || (json.has("hidden") && json.get("hidden").getAsBoolean());
         int barIndex = -1;
         int iconIndex = -1;
         String spriteLocation = null;
@@ -1445,6 +1448,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         } else {
             CompatAttachments.unregisterResourceRenderCondition(key);
         }
+        final boolean syncBar = !hidden;
         final EntityCondition fRenderCondition = renderCondition;
 
         return CompatPower.Config.builder()
@@ -1463,7 +1467,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 var state = player.getData(CompatAttachments.resourceState());
                 int cur = state.get(key, 0);
                 if (cur > 0) state.set(key, --cur);
-                // Value-only sync whenever the countdown moved, so the bar runs smoothly.
+                // Hidden timers still tick. Leave the shared dirty flag for other bars.
+                if (!syncBar) return;
                 if (state.barValueChanged(key, cur)) {
                     state.clearDirty();
                     CompatAttachments.syncResourceValuesToClient(player);
