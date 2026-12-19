@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "Пошук...",
   "gui.neoorigins.button.back": "< Назад",
   "gui.neoorigins.button.confirm": "Підтвердити >",
+  "gui.neoorigins.picker.expand_pack": "Розгорнути %s",
+  "gui.neoorigins.picker.collapse_pack": "Згорнути %s",
   "gui.neoorigins.hint.scroll": "гортайте, щоб побачити більше",
   "gui.neoorigins.hint.select": "Оберіть походження, щоб переглянути деталі",
   "gui.neoorigins.detail.powers_header": "Сили",

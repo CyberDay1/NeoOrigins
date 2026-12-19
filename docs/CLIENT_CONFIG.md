@@ -64,9 +64,15 @@ Pack-declared abilities beyond the six origin slots land in a second category,
 
 ### Choosing a picker layout
 
-`TWO_PANEL` is what the picker has always looked like: the origins scroll past in
-a list on the left, and whichever one you have highlighted fills the detail panel
-on the right.
+`TWO_PANEL` shows a list on the left and details for the selected origin on the right.
+When the list is longer than the panel, use the mouse wheel, click the scroll track
+or drag the thumb. The right panel scrolls independently.
+
+Choose **Class** sort to group origins by pack namespace. Click a pack heading to
+collapse it to its name, then click again to expand it. Search temporarily reveals
+matches in collapsed groups. Clear the search to return to your previous groups.
+Collapsing a group keeps the current selection and all eligible Random choices.
+Groups start open when you change layers or reopen the picker.
 
 `CAROUSEL` shows one origin at a time on a single centred panel, with `<` and `>`
 arrows (or the left/right arrow keys) to page through the layer's origins. Whatever is on

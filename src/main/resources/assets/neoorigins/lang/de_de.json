@@ -17,6 +17,8 @@
   "gui.neoorigins.search.hint": "Suchen...",
   "gui.neoorigins.button.back": "< Zurück",
   "gui.neoorigins.button.confirm": "Bestätigen >",
+  "gui.neoorigins.picker.expand_pack": "%s aufklappen",
+  "gui.neoorigins.picker.collapse_pack": "%s zuklappen",
   "gui.neoorigins.hint.scroll": "scrollen für mehr",
   "gui.neoorigins.hint.select": "Wähle einen Ursprung, um Details zu sehen",
   "gui.neoorigins.detail.powers_header": "Kräfte",
