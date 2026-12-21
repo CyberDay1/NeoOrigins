@@ -52,12 +52,26 @@ Use the same loader, addons and pack priority on two copies of the same world. R
 
 | Test | Expected result |
 |---|---|
+| Give one power a missing `required_mods` dependency | The origin details omit the gated row. Restore the dependency or remove the test gate, reload and check that the row returns. Keep enough working powers to satisfy the server's loading threshold. |
+| Compare the same `active_ability` hop on a skill slot, `key.use` and `key.attack` | From rest on the same surface, use the same yaw, pitch and velocity values. The initial push should match. Check the cooldown and repeat with a held key. |
 | Trigger a legacy ability with a cost | One activation, one charge and one cooldown. Check the recipient as well as the caster. |
 | Edit one power and run `/reload` | Check the new behavior and the value of an unchanged saved resource. Temporary state such as a [delay timer](../conditions/meta.md#neooriginsdelay) starts over. |
 | Reload, respawn, then trigger one event | A held power fires once. A removed power stops responding. |
 | Reconnect as the same player | Origin, class and saved resources match. Check a second world for stale movement flags. |
 | Test conditional bars | Unlinked bars keep their layout. Hidden members of a [linked stack](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301) leave no gap. |
 | Check raycasts | Compare the [old defaults and new options](raycasts.md#check-an-old-pack) against a wall, a miss and a living target. |
+
+## Editor round trip
+
+Use a disposable copy of your pack. See the [editor guide](editors.md) for where to make each change.
+
+| Surface | Check | Expected result |
+|---|---|---|
+| Origin or class | Import a ZIP, change one field and cycle through Form, Blocks and JSON. | The selected layer, nested conditions and external grants survive. A tier-only power remains a separate file and activates at its intended tier. |
+| JSON | Leave a brace unfinished and try to export or save. | The editor flags the power. Finish the text or restore the last valid JSON before continuing. |
+| Mob origin | Pick the target version, set a tag, enable a trial spawner and export. | The JSON has one target form and `trial_spawner`. Try the [egg test](../MOB_ORIGINS.md#file-shape) for direct assignment and test spawn rules separately. |
+| In-game creator | Change GUI scale during an edit, return to the draft and save it in a test world. | The draft survives resizing. Confirm the saved files and check the reload log. |
+| Edit HUD | Link two conditional bars above a third, then hide each in turn. | The remaining bars close the gap. Shift-dragging a separate bar only aligns it. |
 
 ## Forcing an origin for testing
 

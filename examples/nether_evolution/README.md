@@ -13,13 +13,15 @@ from the mod's default is the added `upgrades` array at the bottom of the
 file:
 
 ```json
-"upgrades": [
-  {
-    "advancement": "minecraft:story/enter_the_nether",
-    "origin": "neoorigins:strider",
-    "announcement": "examples.nether_evolution.upgrade.strider"
-  }
-]
+{
+  "upgrades": [
+    {
+      "advancement": "minecraft:story/enter_the_nether",
+      "origin": "neoorigins:strider",
+      "announcement": "examples.nether_evolution.upgrade.strider"
+    }
+  ]
+}
 ```
 
 When the advancement fires, `AdvancementEvent.AdvancementEarnEvent` runs on
