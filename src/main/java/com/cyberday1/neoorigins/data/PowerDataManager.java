@@ -58,6 +58,8 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
     private Map<Identifier, List<Identifier>> embeddedLinks = Map.of();
     private final Map<Identifier, List<Identifier>> codeEmbeddedLinks = new HashMap<>();
     private Set<Identifier> invalidEmbeddedPowers = Set.of();
+    // Preserve the reason an ID is absent without registering a placeholder power.
+    private Set<Identifier> modGatedPowerIds = Set.of();
     /** Bumped on every datapack reload and Route-B injection so per-player power caches can invalidate. */
     private int version = 0;
     public int version() { return version; }
@@ -190,6 +192,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         }
 
         Map<Identifier, PowerHolder<?>> loaded = new HashMap<>();
+        Set<Identifier> gated = new HashSet<>();
         Map<Identifier, JsonObject> rawSnapshot = new HashMap<>();
         Map<Identifier, List<Identifier>> loadedLinks = new HashMap<>();
         for (Map.Entry<Identifier, JsonElement> entry : working.entrySet()) {
@@ -210,6 +213,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                 // Top-level required_mods gate — skip powers whose target mod(s)
                 // are absent so they never load, sync, or appear (see ModGate).
                 if (!ModGate.satisfied(json.get("required_mods"))) {
+                    gated.add(id);
                     CompatTranslationLog.gated(id, json.get("required_mods"));
                     continue;
                 }
@@ -257,6 +261,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             }
         }
         this.powers = Collections.unmodifiableMap(loaded);
+        this.modGatedPowerIds = Set.copyOf(gated);
         this.rawPowerJson = Collections.unmodifiableMap(rawSnapshot);
         this.embeddedLinks = Map.copyOf(loadedLinks);
         this.injectedPowers = new HashMap<>(); // cleared; Route B will re-inject after us
@@ -693,6 +698,9 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
         if (holder == null) holder = injectedPowers.get(id);
         return holder != null ? holder : codePowers.get(id);
     }
+
+    /** Definitions skipped by required_mods this reload. A live definition with the same ID wins. */
+    public Set<Identifier> modGatedPowerIds() { return modGatedPowerIds; }
 
     public boolean hasPower(Identifier id) {
         return getPower(id) != null;
