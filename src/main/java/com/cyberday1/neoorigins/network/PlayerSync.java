@@ -3,10 +3,12 @@ package com.cyberday1.neoorigins.network;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
+import com.cyberday1.neoorigins.client.ClientPowerCache;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginDataManager;
+import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.network.payload.SyncActiveThemePayload;
 import com.cyberday1.neoorigins.network.payload.SyncEvolutionConfigPayload;
 import com.cyberday1.neoorigins.network.payload.SyncEvolutionProgressPayload;
@@ -17,6 +19,7 @@ import com.cyberday1.neoorigins.network.payload.SyncOriginRegistryPayload;
 import com.cyberday1.neoorigins.network.payload.SyncOriginsPayload;
 import com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -30,6 +33,10 @@ import java.util.Optional;
 /** Registry and player attachment sync. Send origin resets before restoring HUD state. */
 final class PlayerSync {
     private PlayerSync() {}
+
+    // Reuse the existing hidden flag so older clients also suppress the filename fallback.
+    private static final ClientPowerCache.Entry GATED_POWER =
+        new ClientPowerCache.Entry(Component.empty(), Component.empty(), false, false, true);
 
     static void sendNightVisionState(ServerPlayer player) {
         boolean enabled = !com.cyberday1.neoorigins.config.ContentTogglesConfig.isNightVisionDisabled()
@@ -99,16 +106,20 @@ final class PlayerSync {
         com.cyberday1.neoorigins.compat.CompatAttachments.syncResourcesToClient(player);
     }
 
-    static com.cyberday1.neoorigins.client.ClientPowerCache.Entry clientPowerEntry(PowerHolder<?> holder) {
-        return new com.cyberday1.neoorigins.client.ClientPowerCache.Entry(holder.name(), holder.description(),
+    static ClientPowerCache.Entry clientPowerEntry(PowerHolder<?> holder) {
+        return new ClientPowerCache.Entry(holder.name(), holder.description(),
             PowerKeybindRegistry.takesSkillSlot(holder), PowerSnapshot.isToggleLike(holder), holder.hidden());
     }
 
     static void syncRegistryToPlayer(ServerPlayer player) {
         // Build power display entries from all known powers
-        Map<Identifier, com.cyberday1.neoorigins.client.ClientPowerCache.Entry> powerEntries = new HashMap<>();
-        for (var entry : com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getAllPowers().entrySet()) {
+        Map<Identifier, ClientPowerCache.Entry> powerEntries = new HashMap<>();
+        for (var entry : PowerDataManager.INSTANCE.getAllPowers().entrySet()) {
             powerEntries.put(entry.getKey(), clientPowerEntry(entry.getValue()));
+        }
+
+        for (var id : PowerDataManager.INSTANCE.modGatedPowerIds()) {
+            powerEntries.putIfAbsent(id, GATED_POWER);
         }
 
         // Filter out config-disabled origins from the client sync — they stay
