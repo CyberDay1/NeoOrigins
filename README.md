@@ -6,7 +6,7 @@ Choose an origin and a class in Minecraft, or build your own with JSON powers, a
 
 [Start here](docs/START_HERE.md) · [First origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Web editor](https://cyberday1.github.io/NeoOrigins/editor/) · [Releases](https://github.com/CyberDay1/NeoOrigins/releases)
 
-## 3.0.1 preview
+## NeoOrigins 3.0.1
 
 Upgrading from 2.2.48? Start with a copy of the world and your existing pack files. Keep custom IDs and namespaces intact. See the [upgrade checklist](docs/guides/upgrade.md) and [3.0.1 patch notes](PATCH_NOTES_3_0.md).
 
