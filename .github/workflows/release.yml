@@ -550,7 +550,7 @@ jobs:
             - `${{ steps.jars.outputs.name_1_21_1 }}` — for MC 1.21.1
 
             ### Origins Compatibility
-            Drop Origins mod content packs (`.jar`, `.zip`, or folder) into the `originpacks/` folder in your game directory.
+            Put Origins content packs (folders, ZIPs or data-only jars) in `config/originpacks/`. Keep NeoOrigins and addons that need Java code or a registered mod ID in `mods/`.
           files: |
             ${{ steps.jars.outputs.jar_26_1 }}
             ${{ steps.jars.outputs.jar_26_2 }}
@@ -656,7 +656,7 @@ jobs:
           files: ${{ steps.jars.outputs.jar_26_4 }}
           name: NeoOrigins ${{ steps.version.outputs.tag }} (MC 26.4)
           version: ${{ steps.version.outputs.tag }}+26.4
-          # Beta while NeoForge 26.4 is in beta (the jar needs 26.4.0.4-beta+).
+          # Beta while NeoForge 26.4 is in beta (the jar needs 26.4.0.6-beta+).
           # Switch to release once NeoForge 26.4 goes stable.
           version-type: beta
           changelog: ${{ steps.notes.outputs.changelog }}
