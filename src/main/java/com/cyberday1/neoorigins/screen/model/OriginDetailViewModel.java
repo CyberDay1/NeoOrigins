@@ -414,6 +414,7 @@ public record OriginDetailViewModel(
         Language lang = Language.getInstance();
         List<TierPowerDisplay> out = new ArrayList<>();
         for (ResourceLocation powerId : ids) {
+            if (isHiddenPowerType(powerId)) continue;
             Component nameC = resolvePowerName(powerId);
             Component descC = resolvePowerDesc(powerId);
             String holderName = nameC != null ? nameC.getString() : "";

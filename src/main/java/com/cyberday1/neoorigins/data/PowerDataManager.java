@@ -58,6 +58,8 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
     private Map<ResourceLocation, List<ResourceLocation>> embeddedLinks = Map.of();
     private final Map<ResourceLocation, List<ResourceLocation>> codeEmbeddedLinks = new HashMap<>();
     private Set<ResourceLocation> invalidEmbeddedPowers = Set.of();
+    // Preserve the reason an ID is absent without registering a placeholder power.
+    private Set<ResourceLocation> modGatedPowerIds = Set.of();
     /** Bumped on every datapack reload and Route-B injection so per-player power caches can invalidate. */
     private int version = 0;
     public int version() { return version; }
@@ -182,6 +184,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
         }
 
         Map<ResourceLocation, PowerHolder<?>> loaded = new HashMap<>();
+        Set<ResourceLocation> gated = new HashSet<>();
         Map<ResourceLocation, JsonObject> rawSnapshot = new HashMap<>();
         Map<ResourceLocation, List<ResourceLocation>> loadedLinks = new HashMap<>();
         for (Map.Entry<ResourceLocation, JsonElement> entry : working.entrySet()) {
@@ -202,6 +205,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
                 // Top-level required_mods gate — skip powers whose target mod(s)
                 // are absent so they never load, sync, or appear (see ModGate).
                 if (!ModGate.satisfied(json.get("required_mods"))) {
+                    gated.add(id);
                     CompatTranslationLog.gated(id, json.get("required_mods"));
                     continue;
                 }
@@ -249,6 +253,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
             }
         }
         this.powers = Collections.unmodifiableMap(loaded);
+        this.modGatedPowerIds = Set.copyOf(gated);
         this.rawPowerJson = Collections.unmodifiableMap(rawSnapshot);
         this.embeddedLinks = Map.copyOf(loadedLinks);
         this.injectedPowers = new HashMap<>(); // cleared; Route B will re-inject after us
@@ -684,6 +689,9 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Resourc
         if (holder == null) holder = injectedPowers.get(id);
         return holder != null ? holder : codePowers.get(id);
     }
+
+    /** Definitions skipped by required_mods this reload. A live definition with the same ID wins. */
+    public Set<ResourceLocation> modGatedPowerIds() { return modGatedPowerIds; }
 
     public boolean hasPower(ResourceLocation id) {
         return getPower(id) != null;

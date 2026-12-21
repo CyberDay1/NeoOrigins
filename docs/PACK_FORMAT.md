@@ -228,7 +228,7 @@ See [POWER_TYPES.md](POWER_TYPES.md) for the full reference.
 | `type` | Identifier | yes | — | Power type, e.g. `neoorigins:status_effect` |
 | `name` | string or component | no | _(derived from ID)_ | Display name in the selection screen |
 | `description` | string or component | no | _(derived from ID)_ | Description text |
-| `required_mods` | list of mod ids | no | `[]` | Load gate: the power only loads when every listed mod is present. Same semantics as the origin-level field. |
+| `required_mods` | list of mod ids | no | `[]` | The server loads this power only when every listed mod is present. If a dependency is missing, the origin's power list and evolution tiers omit the power. Same semantics as the origin-level field. |
 
 ### Name/description resolution order
 
