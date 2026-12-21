@@ -8,6 +8,7 @@ import com.cyberday1.neoorigins.compat.registry.ActionType;
 import com.cyberday1.neoorigins.compat.registry.FieldSpec;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import com.cyberday1.neoorigins.power.schemaform.FormFieldSpec;
+import com.cyberday1.neoorigins.power.keybind.VanillaKeyMotion;
 import com.cyberday1.neoorigins.service.PowerGrantService;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -335,12 +336,12 @@ public final class BuiltinActions {
                 double z = json.has("z") ? json.get("z").getAsDouble() : 0;
                 boolean set = json.has("set") && json.get("set").getAsBoolean();
                 String space = json.has("space") ? json.get("space").getAsString() : "world";
-                return player -> {
+                return VanillaKeyMotion.afterTravelIfPolled(player -> {
                     Vec3 v = spaceToGlobal(space, x, y, z, player);
                     if (set) player.setDeltaMovement(v.x, v.y, v.z);
                     else player.push(v.x, v.y, v.z);
                     player.hurtMarked = true;
-                };
+                });
             },
             List.of(
                 new FieldSpec("x", FormFieldSpec.Kind.NUMBER, false).def(0.0)
