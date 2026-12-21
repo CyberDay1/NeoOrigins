@@ -11,6 +11,7 @@
 // warnings for a clean editor-produced pack.
 
 import { zipSync, unzipSync } from 'fflate';
+import { selectedReasons, spawnReasonsFor } from '../spawnReasons.js';
 import { packFormatFor } from '../versions.js';
 
 import { exportMobDatapack } from '../mobExport.js';
@@ -274,8 +275,40 @@ await check('throws MobImportError on non-zip bytes', () => {
 	assert(threw, 'expected MobImportError on garbage bytes');
 });
 
+await check('egg aliases follow the target across all five exports without changing the draft', async () => {
+	const d = minimalDraft();
+	d.spawnRulesEnabled = true;
+	d.spawnReasons = ['spawn_egg', 'trial_spawner', 'spawn_item_use'];
+	for (const version of ['1.21.1', '26.1', '26.2', '26.3', '26.4'] as const) {
+		const reason = version === '1.21.1' ? 'spawn_egg' : 'spawn_item_use';
+		const choices = spawnReasonsFor(version);
+		assert(choices.includes(reason) && choices.includes('trial_spawner'), version);
+		assert(choices.includes('load') === (version !== '1.21.1'), version);
+		assert(choices.includes('dimension_travel') === (version !== '1.21.1'), version);
+		const result = importMobDatapack(await exportBytes(d, packFormatFor(version)));
+		assert(deepEqual(result.draft.spawnReasons, [reason, 'trial_spawner']), version);
+		assert(deepEqual(result.draft.spawnReasons, selectedReasons(d.spawnReasons, version)), version);
+	}
+	assert(d.spawnReasons.length === 3, 'export mutated the draft');
+});
+
+await check('tag prefix and modern pack metadata survive a mob ZIP import', async () => {
+	const d = minimalDraft();
+	d.targetEntityType = '';
+	d.targetEntityTag = '#minecraft:undead';
+	const files = unzipSync(await exportBytes(d));
+	files['pack.mcmeta'] = new TextEncoder().encode('{"pack":{"min_format":[129,0],"max_format":129}}');
+	const result = importMobDatapack(zipSync(files));
+	assert(result.targetVersion === '26.4', result.targetVersion);
+	assert(result.draft.targetEntityTag === 'minecraft:undead', 'unexpected tag');
+});
+
 await check('export refuses ids the game cannot parse, and duplicate power ids', async () => {
 	const bad: Array<(d: MobOriginDraft) => void> = [
+		(d) => (d.targetEntityType = ''),
+		(d) => (d.targetEntityTag = 'minecraft:undead'),
+		(d) => (d.targetEntityType = 'minecraft:Bad Id'),
+		(d) => { d.spawnRulesEnabled = true; d.spawnReasons = ['dimension_travel']; },
 		(d) => (d.path = 'Wraith'),
 		(d) => (d.path = ''),
 		(d) => (d.namespace = 'My Pack'),

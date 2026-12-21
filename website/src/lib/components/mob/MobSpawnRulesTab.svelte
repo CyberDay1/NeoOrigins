@@ -3,11 +3,11 @@
 		draft,
 		TIME_OF_DAY,
 		TRISTATE,
-		SPAWN_REASONS,
 		targetVersion,
 		type MobOriginDraft
 	} from '$lib/stores/mobOriginDraft';
 	import { vanilla, ensureVanilla } from '$lib/data/vanilla';
+	import { spawnReasonsFor, selectedReasons } from '$lib/datapack/spawnReasons';
 	import SuggestInput from '$lib/widgets/SuggestInput.svelte';
 
 	$effect(() => ensureVanilla($targetVersion));
@@ -24,14 +24,19 @@
 		return (e.currentTarget as HTMLInputElement).value;
 	}
 
+	const allowed = $derived(spawnReasonsFor($targetVersion));
+	const selected = $derived(selectedReasons($draft.spawnReasons, $targetVersion));
+	const unsupported = $derived(selected.filter((reason) => !allowed.includes(reason)));
+
 	function toggleReason(reason: string) {
 		draft.update((d) => {
-			const has = d.spawnReasons.includes(reason);
+			const current = selectedReasons(d.spawnReasons, $targetVersion);
+			const has = current.includes(reason);
 			return {
 				...d,
 				spawnReasons: has
-					? d.spawnReasons.filter((r) => r !== reason)
-					: [...d.spawnReasons, reason]
+					? current.filter((r) => r !== reason)
+					: [...current, reason]
 			};
 		});
 	}
@@ -83,7 +88,7 @@
 					value={$draft.weight}
 					oninput={(e) => set('weight', num(e))}
 				/>
-				<small class="hint">Relative chance vs other origins competing for the same mob.</small>
+				<small class="hint">Chance per eligible spawn. Use 0.25 for 25% or 1 for every match. The first successful roll wins.</small>
 			</div>
 
 			<div class="row">
@@ -170,9 +175,12 @@
 		<div class="row">
 			<span class="lbl" id="spawn-reasons-lbl">Spawn reasons</span>
 			<small class="hint">Empty = any reason. Pick the spawn causes this origin may roll on.</small>
+			{#if unsupported.length}
+				<small role="alert">Remove {unsupported.join(', ')} or change the target in Identity. Minecraft {$targetVersion} does not support these reasons.</small>
+			{/if}
 			<div class="reasons" role="group" aria-labelledby="spawn-reasons-lbl">
-				{#each SPAWN_REASONS as reason (reason)}
-					{@const on = $draft.spawnReasons.includes(reason)}
+				{#each [...allowed, ...unsupported] as reason (reason)}
+					{@const on = selected.includes(reason)}
 					<button
 						type="button"
 						class="chip"
@@ -200,7 +208,7 @@
 					autocomplete="off"
 					spellcheck="false"
 				/>
-				<small class="hint">Origins sharing a group are mutually exclusive on one mob.</small>
+				<small class="hint">Recorded on assignment. A mob already receives at most one origin per spawn.</small>
 			</div>
 
 			<div class="row">
@@ -212,13 +220,14 @@
 					/>
 					<span>Replace existing</span>
 				</label>
-				<small class="hint">Override an origin already on the mob rather than skip.</small>
+				<small class="hint">Saved for compatibility. The spawn roll ignores this setting.</small>
 			</div>
 		</div>
 	</fieldset>
 
 	<fieldset class="group" disabled={!enabled} aria-disabled={!enabled}>
 		<legend>Location filter (optional)</legend>
+		<small class="hint">For height, use Restrict Y range above. The mob spawn roll ignores the location height, sky, water and ocean floor settings.</small>
 
 		<div class="row">
 			<label class="lbl" for="loc-dimension">Dimension</label>

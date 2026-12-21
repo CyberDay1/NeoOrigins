@@ -9,6 +9,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -41,10 +42,15 @@ public final class MobCreatorValidator {
                 "id path \"" + draft.idPath + "\" is not allowed "
                 + "(lowercase a-z, 0-9, _, - and single / only — no '.', no '..')"));
         }
+        // CustomPackWriter writes every local definition under the same namespace.
+        var powerPaths = new HashSet<String>();
         for (OriginDraft.PowerDraft p : draft.powers) {
             if (p.powerId == null || !CreatorIds.isSafePath(p.powerId.getPath())) {
                 return new Result(false, List.of(
                     "power id \"" + (p.powerId == null ? "(none)" : p.powerId) + "\" is not allowed"));
+            }
+            if (!powerPaths.add(p.powerId.getPath())) {
+                return new Result(false, List.of("Duplicate power file " + p.powerId.getPath() + ".json"));
             }
             if (p.typeId == null || p.typeId.isBlank()) {
                 errors.add("a power has no type set");
@@ -54,11 +60,11 @@ public final class MobCreatorValidator {
             }
         }
 
-        boolean hasTarget = (draft.targetEntityType != null && !draft.targetEntityType.isBlank())
-            || (draft.targetEntityTag != null && !draft.targetEntityTag.isBlank())
-            || !draft.targetEntityTypes.isEmpty();
-        if (!hasTarget) {
-            errors.add("no target set — set a target entity or a target tag");
+        int targets = (draft.targetEntityType != null && !draft.targetEntityType.isBlank() ? 1 : 0)
+            + (draft.targetEntityTag != null && !draft.targetEntityTag.isBlank() ? 1 : 0)
+            + (draft.targetEntityTypes.isEmpty() ? 0 : 1);
+        if (targets != 1) {
+            errors.add("Choose exactly one target: entity type, entity tag or list of entity types.");
         }
 
         // Assembled mob origin must parse through MobOrigin.CODEC (id injected

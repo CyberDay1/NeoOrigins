@@ -35,9 +35,9 @@
 //
 // Fatal problems (not a zip, or no origin file at all) throw `ImportError`.
 
-import { importPowerFiles, isSingularPower } from './powerFiles';
+import { importPowerFiles, isSingularPower, readPowerFile } from './powerFiles';
 import { unzipSync, strFromU8 } from 'fflate';
-import { targetVersionForPackFormat } from './versions';
+import { importedFormat, targetVersionForPackFormat } from './versions';
 
 import { MAPPED_ORIGIN_KEYS } from '$lib/schema/originSerializer';
 import type { OriginDraft, TargetMcVersion } from '$lib/stores/originDraft';
@@ -185,7 +185,10 @@ export function importDatapack(bytes: Uint8Array): ImportResult {
  *
  * @throws {ImportError} if there's no `data/<ns>/origins/origins/<id>.json`.
  */
-export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
+export function buildDraft(
+	files: Record<string, Uint8Array>,
+	source: 'zip' | 'template' = 'zip'
+): ImportResult {
 	const warnings: string[] = [];
 
 	// ── locate the origin file ───────────────────────────────────────────
@@ -212,10 +215,7 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 	// ── target version from pack.mcmeta ──────────────────────────────────
 	let targetVersion: TargetMcVersion = '1.21.1';
 	if ('pack.mcmeta' in files) {
-		const meta = parseJson(files, 'pack.mcmeta') as
-			| { pack?: { pack_format?: unknown } }
-			| undefined;
-		const fmt = meta?.pack?.pack_format;
+		const fmt = importedFormat(parseJson(files, 'pack.mcmeta'));
 		const inferred = targetVersionForPackFormat(fmt);
 		if (inferred) targetVersion = inferred;
 		else warnings.push(`Unrecognized pack_format ${JSON.stringify(fmt)}; defaulting to MC 1.21.1.`);
@@ -308,13 +308,7 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 	const powerRefs = Array.isArray(originJson.powers) ? originJson.powers : [];
 	importPowerFiles(draft, files, namespace, powerRefs, parseJson, warnings);
 
-	// `tier_powers` rides through in `extras`, but the powers it names are not
-	// in the origin's own `powers` list, so nothing above loaded their files
-	// and the exporter has nowhere to write them from. Adding them to
-	// `draft.powers` would be worse than losing them: the serializer puts every
-	// draft power into `powers`, which would grant the whole evolution chain at
-	// tier zero. Name them instead so the author knows to copy those files
-	// across by hand.
+	// Keep files referenced only by tier overlays separate from the editable base powers.
 	if (Array.isArray(extras.tier_powers)) {
 		const tierRefs = new Set<string>();
 		for (const tier of extras.tier_powers) {
@@ -325,14 +319,20 @@ export function buildDraft(files: Record<string, Uint8Array>): ImportResult {
 				for (const ref of list) if (typeof ref === 'string') tierRefs.add(ref);
 			}
 		}
-		for (const p of draft.powers) tierRefs.delete(`${namespace}:${p.id}`);
-		if (tierRefs.size > 0) {
-			warnings.push(
-				`tier_powers references ${tierRefs.size} power` +
-					`${tierRefs.size === 1 ? '' : 's'} the editor does not load ` +
-					`(${[...tierRefs].join(', ')}). The tier_powers entries are kept, but ` +
-					`those power files are not, so copy them into the exported pack yourself.`
-			);
+		for (const ref of powerRefs) tierRefs.delete(ref);
+		for (const ref of tierRefs) {
+			const colon = ref.indexOf(':');
+			if (colon <= 0) continue;
+			const body = readPowerFile(files, ref.slice(0, colon), ref.slice(colon + 1), parseJson);
+			// Templates reference the mod's own evolution powers without bundling their files.
+			if (source === 'template' && ref.slice(0, colon) === namespace && body === undefined) continue;
+			if (!body || typeof body !== 'object' || !('type' in body) || typeof body.type !== 'string') {
+				warnings.push(`Tier power "${ref}" has no usable file in this ZIP. Keep its provider installed.`);
+				continue;
+			}
+			draft.tierPowerFiles ??= {};
+			draft.tierPowerFiles[ref] = { ...body, type: body.type };
+			warnings.push(`Keeping "${ref}" as a tier-only file. Inspect it in JSON Preview.`);
 		}
 	}
 

@@ -44,7 +44,7 @@ public final class MobPowersTab implements MobCreatorTab {
         return Component.translatable("gui.neoorigins.mob_creator.tab.powers");
     }
     @Override public Component help() {
-        return Component.literal("Powers applied to the mob. Pick a type, fill fields, or edit JSON.");
+        return Component.literal("Mob powers include persistent_effect, mob_behavior and supported addon types.");
     }
 
     private List<PowerDraft> powers() { return parent.draft().powers; }

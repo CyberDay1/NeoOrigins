@@ -16,7 +16,9 @@ import { zipSync, type Zippable } from 'fflate';
 import { serializeMobOrigin } from '$lib/schema/mobOriginSerializer';
 import type { MobOriginDraft } from '$lib/stores/mobOriginDraft';
 import { ExportValidationError } from './export';
-import { namespaceError, pathError } from './ids';
+import { namespaceError, pathError, resourceIdError } from './ids';
+import { targetVersionForPackFormat, DEFAULT_TARGET_VERSION } from './versions';
+import { selectedReasons, spawnReasonsFor } from './spawnReasons';
 
 /** Default datapack pack_format for MC 1.21.1 — see datapack/export.ts. */
 const DEFAULT_PACK_FORMAT = 48;
@@ -39,6 +41,15 @@ export function validateMobDraftIds(draft: MobOriginDraft): string[] {
 	if (nsErr) issues.push(`Namespace ${nsErr}.`);
 	const pathErr = pathError(draft.path ?? '');
 	if (pathErr) issues.push(`Path (id) ${pathErr}.`);
+	const type = draft.targetEntityType.trim();
+	const tag = draft.targetEntityTag.trim();
+	const types = draft.targetEntityTypes.map((id) => id.trim());
+	if (Number(!!type) + Number(!!tag) + Number(types.length > 0) !== 1) {
+		issues.push('Choose one target in Identity. Use an entity type, tag or list of types.');
+	}
+	for (const id of [...types, ...(type ? [type] : []), ...(tag ? [tag.replace(/^#/, '')] : [])]) {
+		if (!id || id.endsWith(':') || resourceIdError(id)) issues.push(`Invalid mob target "${id}" in Identity.`);
+	}
 	const seen = new Set<string>();
 	draft.powers.forEach((p, i) => {
 		if (p.unfinishedJson !== undefined) {
@@ -60,9 +71,18 @@ export async function exportMobDatapack(
 	draft: MobOriginDraft,
 	packFormat: number = DEFAULT_PACK_FORMAT
 ): Promise<Blob> {
+	const version = targetVersionForPackFormat(packFormat) ?? DEFAULT_TARGET_VERSION;
 	const issues = validateMobDraftIds(draft);
+	if (draft.spawnRulesEnabled) {
+		const allowed = spawnReasonsFor(version);
+		for (const reason of selectedReasons(draft.spawnReasons, version)) {
+			if (!allowed.includes(reason)) {
+				issues.push(`Remove "${reason}" in Spawn Rules or change the Minecraft ${version} target.`);
+			}
+		}
+	}
 	if (issues.length > 0) throw new ExportValidationError(issues);
-	const bundle = serializeMobOrigin(draft);
+	const bundle = serializeMobOrigin(draft, version);
 
 	const description =
 		(draft.name?.trim() || 'Custom NeoOrigins mob origin') +

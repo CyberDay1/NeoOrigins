@@ -16,6 +16,8 @@
 //   - power bodies reuse the player serializer's `serializePower` (the mod
 //     delegates mob power shaping to the same `CustomPackSerializer.powerJson`).
 
+import { selectedReasons } from '../datapack/spawnReasons';
+import { DEFAULT_TARGET_VERSION, type TargetMcVersion } from '../datapack/versions';
 import type { MobOriginDraft } from '$lib/stores/mobOriginDraft';
 import { powerReferences, serializePower, type SerializedPowerEntry } from '$lib/schema/originSerializer';
 
@@ -99,7 +101,7 @@ function targetJson(d: MobOriginDraft): SerializedTarget {
 	if (types.length > 0) {
 		t.entity_types = types;
 	} else if (d.targetEntityTag && d.targetEntityTag.trim() !== '') {
-		t.entity_tag = d.targetEntityTag.trim();
+		t.entity_tag = d.targetEntityTag.trim().replace(/^#/, '');
 	} else if (d.targetEntityType && d.targetEntityType.trim() !== '') {
 		t.entity_type = d.targetEntityType.trim();
 	}
@@ -158,10 +160,10 @@ function locationJson(d: MobOriginDraft): SerializedLocation | undefined {
 	return any ? l : undefined;
 }
 
-function spawnRulesJson(d: MobOriginDraft): SerializedSpawnRules {
+function spawnRulesJson(d: MobOriginDraft, version: TargetMcVersion): SerializedSpawnRules {
 	const s: SerializedSpawnRules = { weight: d.weight };
 	if (d.timeOfDay !== 'any') s.time_of_day = d.timeOfDay;
-	if (d.spawnReasons.length > 0) s.spawn_reasons = [...d.spawnReasons];
+	if (d.spawnReasons.length > 0) s.spawn_reasons = selectedReasons(d.spawnReasons, version);
 	if (d.mutexGroup && d.mutexGroup.trim() !== '') s.mutex_group = d.mutexGroup.trim();
 	if (d.replace) s.replace = true;
 	if (d.yRangeEnabled) s.y_range = { min: d.yRangeMin, max: d.yRangeMax };
@@ -204,7 +206,10 @@ function dropsJson(d: MobOriginDraft): SerializedDrops {
  * Lower a `MobOriginDraft` into datapack JSON. See module docstring for the
  * parity decisions.
  */
-export function serializeMobOrigin(draft: MobOriginDraft): SerializedMobOriginBundle {
+export function serializeMobOrigin(
+	draft: MobOriginDraft,
+	version: TargetMcVersion = DEFAULT_TARGET_VERSION
+): SerializedMobOriginBundle {
 	const namespace = draft.namespace;
 	const localId = draft.path;
 
@@ -218,7 +223,7 @@ export function serializeMobOrigin(draft: MobOriginDraft): SerializedMobOriginBu
 		target: targetJson(draft),
 		powers: powerReferences(powers, draft)
 	};
-	if (draft.spawnRulesEnabled) mobOrigin.spawn_rules = spawnRulesJson(draft);
+	if (draft.spawnRulesEnabled) mobOrigin.spawn_rules = spawnRulesJson(draft, version);
 	if (draft.dropsEnabled && draft.dropEntries.length > 0) mobOrigin.drops = dropsJson(draft);
 
 	return {

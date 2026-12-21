@@ -1,9 +1,5 @@
-// Datapack formats from the supported Minecraft jars. The editor is schema-driven and
-// does NOT translate power types between version lines — the user picks
-// their target version and is responsible for sticking to power types that
-// exist in that version. The choice is only used to stamp `pack.mcmeta`
-// in the export bundle (see `$lib/datapack/export.ts`).
-
+// Version choices set pack metadata and the mob spawn reason vocabulary.
+// Power types and addon JSON remain author-controlled.
 export type TargetMcVersion = '1.21.1' | '26.1' | '26.2' | '26.3' | '26.4';
 
 export interface TargetVersionOption {
@@ -29,4 +25,11 @@ export function packFormatFor(version: TargetMcVersion): number {
 /** Accept format 84 from older editor exports, but re-export with 101. */
 export function targetVersionForPackFormat(format: unknown): TargetMcVersion | undefined {
 	return format === 84 ? '26.1' : TARGET_VERSIONS.find((v) => v.packFormat === format)?.id;
+}
+
+/** Modern packs may omit pack_format and use a major or [major, minor] instead. */
+export function importedFormat(meta: unknown): unknown {
+	const pack = (meta as { pack?: Record<string, unknown> } | null)?.pack;
+	const format = pack?.pack_format ?? pack?.min_format ?? pack?.max_format;
+	return Array.isArray(format) ? format[0] : format;
 }

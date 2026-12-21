@@ -190,7 +190,7 @@
 	{#if bundle.powers.length === 0}
 		<p class="empty">No powers yet — add some in the Powers tab.</p>
 	{:else}
-		{#each bundle.powers as p (p.id || p.fullId)}
+		{#each bundle.powers as p, i (i)}
 			<article class="block">
 				<header class="block-head">
 					<code class="path">{p.path}</code>
@@ -198,9 +198,9 @@
 						type="button"
 						class="copy"
 						aria-label={`Copy ${p.path}`}
-						onclick={() => copy(formatJson(p.json), `power-${p.id}`)}
+						onclick={() => copy(formatJson(p.json), `power-${i}-${p.fullId}`)}
 					>
-						{copiedKey === `power-${p.id}` ? 'Copied' : 'Copy'}
+						{copiedKey === `power-${i}-${p.fullId}` ? 'Copied' : 'Copy'}
 					</button>
 				</header>
 				<pre><code>{@html highlight(formatJson(p.json))}</code></pre>

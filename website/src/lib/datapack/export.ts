@@ -89,7 +89,8 @@ export function validateDraftIds(draft: OriginDraft): DraftIssue[] {
 				: 'Origin path (id) is blank — a blank path would export a broken origins/.json file. Fill it in on the Identity tab.'
 		});
 	}
-	const layerErr = resourceIdError(draft.layerId ?? '');
+	const layer = draft.layerId ?? '';
+	const layerErr = resourceIdError(layer) ?? pathError(layer.slice(layer.indexOf(':') + 1));
 	if (layerErr) {
 		issues.push({ scope: 'origin', field: 'layerId', message: `Layer id "${draft.layerId}" ${layerErr}.` });
 	}
@@ -106,6 +107,18 @@ export function validateDraftIds(draft: OriginDraft): DraftIssue[] {
 			}
 		}
 	});
+
+	for (const fullId of Object.keys(draft.tierPowerFiles ?? {})) {
+		const colon = fullId.indexOf(':');
+		const ns = fullId.slice(0, colon);
+		const path = fullId.slice(colon + 1);
+		if (colon <= 0 || namespaceError(ns) || pathError(path)) {
+			issues.push({ scope: 'origin', field: 'tier_powers', message: `Invalid tier power file id "${fullId}".` });
+		} else if (ns === draft.namespace && draft.powers.some((p) => p.id === path)) {
+			issues.push({ scope: 'origin', field: 'tier_powers',
+				message: `A base power would overwrite tier power "${fullId}". Rename the base power in Powers.` });
+		}
+	}
 
 	const firstIndexById = new Map<string, number>();
 	draft.powers.forEach((p, i) => {

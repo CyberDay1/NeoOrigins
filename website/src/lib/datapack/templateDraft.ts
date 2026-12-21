@@ -30,15 +30,12 @@ export function loadTemplate(entry: TemplateEntry, manifest: TemplateManifest): 
 		JSON.stringify({ origins: [entry.id] })
 	);
 
-	const result = buildDraft(files);
-	// The importer asks for tier-power files to be copied by hand; a template's
-	// are the mod's own and load as they are.
-	result.warnings = result.warnings.filter((w) => !w.startsWith('tier_powers references'));
+	const result = buildDraft(files, 'template');
 	if (entry.tierPowerCount > 0) {
 		result.warnings.unshift(
 			`"${entry.name}" has ${entry.tierPowerCount} evolution (tier_powers) ` +
-				`power${entry.tierPowerCount === 1 ? '' : 's'}. They are kept as they are ` +
-				`and export with the origin, but can't be edited here.`
+				`power${entry.tierPowerCount === 1 ? '' : 's'}. The export keeps the IDs. ` +
+				`NeoOrigins provides the power files.`
 		);
 	}
 	return result;

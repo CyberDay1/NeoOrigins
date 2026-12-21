@@ -1,123 +1,125 @@
 # Mob Origins
 
-Mob origins are to mobs what player origins are to players: a JSON-defined bundle of
-powers attached to a `LivingEntity`, with weighted spawn rules and per-origin drops.
-
-Authored at `data/<ns>/origins/mob_origins/<id>.json`; loaded by `MobOriginDataManager`
-after the player-origin / layer reload pipeline. NeoOrigins-native concept: no
-Origins-mod legacy format.
-
-`classic_mode` does not affect mob origins. It hides player origins and classes;
-`MobOriginDataManager` has no classic layer, so every mob origin a pack ships
-still loads with the mode on. See [CONTENT_CONFIG.md](CONTENT_CONFIG.md#classic-mode).
-
-> 📖 See [`POWER_TYPES.md`](POWER_TYPES.md) for the power list shared with player
-> origins. The `neoorigins:mob_behavior` power (configurable aggression) is mob-only.
-
-> ℹ️ Status: this doc is a Phase-5 outline. Full field tables + examples land
-> alongside Phase 6 and the v2.1.0 release.
+A mob origin gives a living mob a set of powers. You can assign one by command, attach it to a spawn egg or roll for it when the mob spawns. [Classic mode](CONTENT_CONFIG.md#classic-mode) changes the available player origins and classes. Mob origins remain available.
 
 ## File shape
 
+Save the following as `data/example/origins/mob_origins/guard.json`. Its path gives it the ID `example:guard`. The loader supplies the `id` field.
+
 ```json
 {
-  "name": {"text": "Brutal Zombie"},
-  "description": {"text": "A hostile zombie variant"},
-  "icon": "minecraft:zombie_head",
-  "target": {"entity_type": "minecraft:zombie"},
-  "powers": ["neoorigins_custom:brutal_zombie_buffs"],
-  "spawn_rules": { },
-  "drops": { },
-  "hidden": false
+  "name": { "text": "Village guard" },
+  "description": { "text": "A wolf with a persistent speed effect." },
+  "icon": "minecraft:bone",
+  "target": { "entity_type": "minecraft:wolf" },
+  "powers": ["example:guard_speed"],
+  "spawn_rules": {
+    "weight": 0.25,
+    "spawn_reasons": ["natural"]
+  }
 }
 ```
 
-`id` is **injected from the file path**. Do not write it in the JSON. (Same
-convention as player origins.)
+Save the power as `data/example/origins/powers/guard_speed.json`.
+
+```json
+{
+  "type": "neoorigins:persistent_effect",
+  "effects": [
+    { "effect": "minecraft:speed", "amplifier": 0 }
+  ]
+}
+```
+
+[Reload the pack](guides/testing.md#hot-reload) in a test world. Run `/neoorigins mob egg example:guard`, use the egg, then inspect the nearest wolf with `/neoorigins mob get @e[type=minecraft:wolf,sort=nearest,limit=1]`. The egg tests assignment directly. To test the 25% roll, observe naturally spawned wolves separately.
 
 ## Top-level fields
 
-- **`target`**: exactly one of `entity_type` (single id), `entity_tag` (tag id), or
-  `entity_types` (array of ids). _[TODO: examples + validation rules]_
-- **`name`** is required; `description` and `icon` are optional.
-- **`powers`**: list of resolved power ids; unknown ids and powers that aren't
-  mob-applicable are skipped silently (no log line).
-- **`spawn_rules`**: optional. When absent the origin is never rolled at natural
-  spawn (weight `0`); it can still be attached with a spawn egg or
-  `/neoorigins mob apply`. Fields:
-  - `weight` (default `0`): chance from `0` to `1` that the origin attaches when
-    every other rule passes; `1` or more always attaches, `0` or less opts out.
-  - `spawn_reasons`: lowercase vanilla spawn-reason names (`MobSpawnType`);
-    empty or absent means any reason.
-  - `y_range`, `light_range`: `{"min": .., "max": ..}` or a single int. Light is the
-    block-light level at the spawn position.
-  - `time_of_day`: `any` (default), `day` or `night`.
-  - `location`: `dimension`, `biome`, `biome_tag`, `biomes`, `structure`,
-    `structure_tag`. The other location fields (`min_y`, `max_y`, `can_see_sky`,
-    `allow_water_surface`, `allow_ocean_floor`) are parsed but ignored here; use
-    `y_range` for height.
-  - `mutex_group`: recorded on the mob when the origin attaches, and a candidate
-    is skipped if its group is already recorded. Because the roll stops at the
-    first origin that attaches, this has no visible effect today.
-  - `replace` (default `false`): parsed, but the spawn roll does not read it.
+| Field | What the loader uses |
+|---|---|
+| `name` | Required text or component. |
+| `target` | Required. Choose one of the three forms below. |
+| `description`, `icon` | Optional description and item icon. |
+| `powers` | A list of power IDs. Missing or player-only powers are skipped. |
+| `spawn_rules` | Optional. The default weight is zero, so only explicit assignments such as eggs and commands apply. |
+| `drops` | Optional changes to the mob's loot. |
+| `hidden` | Stored flag, default `false`. It does not prevent assignment. |
 
-> **1.21.1 vs 26.x:** `spawn_reasons` takes `MobSpawnType` names on 1.21.1 and `EntitySpawnReason` names on 26.x: `spawn_egg` becomes `spawn_item_use`, and 26.x adds `load` and `dimension_travel`. A name the running version does not know fails to parse.
+### Choose one target
 
-  Candidates whose `target` matches are tried in id order and the first one that
-  passes attaches; a mob gets at most one origin.
-- **`drops`**: optional. Drop table layered onto vanilla loot by the
-  `neoorigins:mob_origin_drops` global loot modifier. `mode`: `additive`
-  (default) or `replace` (vanilla drops cleared). `strategy`:
-  `independent_chance` (default: each entry rolls `rolls` times, default `1`, at
-  `chance`, default `1.0`) or `weighted_pool` (`pool_rolls` picks, default `0`,
-  weighted by each entry's `weight`, default `1`). `entries`:
-  `[{item, count, chance, rolls, weight}]`, where `item` is required and `count`
-  (default `1`) takes the same int-or-range form as `y_range`. The modifier only
-  runs when its carrier files are present in a loaded datapack; the Mob Origin
-  Creator writes them into the world's `neoorigins_custom` pack on save, and on
-  server start they are written there if any loaded mob origin has drops (active
-  after the next reload).
-- **`hidden`** (default `false`): parsed and stored, but nothing reads it yet.
+| Match | Value of `target` |
+|---|---|
+| One entity type | `{"entity_type":"minecraft:zombie"}` |
+| An entity-type tag | `{"entity_tag":"minecraft:undead"}` |
+| A nonempty list of types | `{"entity_types":["minecraft:zombie","minecraft:husk"]}` |
+
+Use lowercase IDs. The editors accept `#minecraft:undead` in the tag field and write `minecraft:undead` to JSON. Keep the other target fields empty. The in-game creator checks the target before saving, and the web editor checks it before exporting.
+
+### Spawn rules
+
+The server tries matching origins in ID order. The first successful roll wins. A mob receives at most one origin per spawn.
+
+- `weight` is a probability per eligible spawn. A value of `0` skips the roll and `1` guarantees success if the candidate is reached. Two matching origins with weight `0.5` have overall chances of 50% and 25% in that order.
+- `spawn_reasons` limits the causes of spawning. An empty list allows any reason. Both version lines support `natural`, `spawner` and `trial_spawner`. Use `spawn_egg` on 1.21.1 or `spawn_item_use` on 26.x. NeoOrigins 3.0.1 reads either spelling. Only 26.x offers `load` and `dimension_travel`. The [web editor](guides/editors.md#edit-a-mob-origin) uses your selected target.
+- `y_range` and `light_range` take an integer or an inclusive range such as `{"min":0,"max":7}`. Light means block light at the spawn position.
+- `time_of_day` accepts `any` (default), `day` or `night`.
+- `location` checks `dimension`, `biome`, `biome_tag`, `biomes`, `structure` and `structure_tag`. Use `y_range` for height. The mob roll ignores location fields for height, sky access, water surfaces and ocean floors.
+- `mutex_group` records a group on assignment. The current roll stops at the first success even without a group. The loader retains `replace` for compatibility and the spawn roll ignores it.
+
+### Drops
+
+Set `drops.mode` to `additive` (default) to keep vanilla loot or `replace` to clear it. For example, this `drops` object gives a 10% chance of one or two extra bones.
+
+```json
+{
+  "mode": "additive",
+  "strategy": "independent_chance",
+  "entries": [
+    { "item": "minecraft:bone", "count": { "min": 1, "max": 2 }, "chance": 0.1 }
+  ]
+}
+```
+
+Each entry requires an `item`. The default `count` is one. With `independent_chance`, each entry rolls `rolls` times (default one) at its own `chance` (default `1`). With `weighted_pool`, set `pool_rolls` above its default of zero. Each pick uses the relative entry weights (default one).
+
+The global loot modifier needs its registration files. The in-game creator writes them to the world's `neoorigins_custom` pack on save. For manually installed packs with drops, the server generates them at startup. Run `/reload` after generation before testing drops.
 
 ## The `neoorigins:mob_behavior` power
 
-Configurable, piglin-style aggression. Three modes: **NEUTRAL** (no targeting),
-**HOSTILE** (always targets), **CONDITIONAL** (targets only while every
-`hostile_when` condition holds for the candidate player).
+Use [mob_behavior](powers/mobs.md#neooriginsmob_behavior) to add targeting goals. For example, a mob with this power can choose players who are sprinting.
 
-Config fields: `aggression`, `hostile_when`, `retaliate`, `anger_linger_ticks`,
-`aggro_range`, `target_type`, `call_for_help`. _[TODO: full field table +
-examples; condition DSL reuses the existing entity-condition surface verbatim.]_
+```json
+{
+  "type": "neoorigins:mob_behavior",
+  "aggression": "conditional",
+  "hostile_when": [{ "type": "neoorigins:sprinting" }],
+  "retaliate": false
+}
+```
 
-## Spawn-egg minting (Phase 4d)
+| Field | Default | Effect |
+|---|---|---|
+| `aggression` | `neutral` | `neutral` adds no proactive targeting. `hostile` seeks matching targets. `conditional` checks `hostile_when`. The mob keeps its existing AI. |
+| `hostile_when` | Empty | One entity condition or a list. All checks run on the prospective player. Non-player targets cannot satisfy a nonempty list. |
+| `target_type` | Players | An exact entity type ID. |
+| `retaliate` | `true` | Adds retaliation to pathfinding mobs, even in neutral mode. |
+| `call_for_help` | `false` | Enables ally alerts on the retaliation goal. |
+| `anger_linger_ticks` | `200` | Grace period after a condition fails, subject to vanilla target checks. |
+| `aggro_range` | `16` | Accepted for compatibility. The current goal uses the mob's normal targeting range. |
 
-Both surfaces target the **saved** origin id. Save the draft first if it's new.
+## Spawn eggs and commands
 
-Other `/neoorigins mob` subcommands (permission level 2): `apply <targets> <origin>`
-attaches an origin to non-player living entities (without checking `target`),
-`clear <targets>` removes it, `get <targets>` reports it, and `editor` opens the
-Mob Origin Creator.
+Open `/neoorigins mob editor`, save the origin, then choose **Give Spawn Egg** on **Identity**. For a tag or list, choose a specific entity type. The egg uses the saved origin. You can also use `/neoorigins mob egg <origin> [entity_type] [count]`. Using the egg on a spawner marks its future spawns with that origin.
 
-- `/neoorigins mob egg <origin> [entity_type] [count]`: mints a vanilla
-  `<type>_spawn_egg` ItemStack with the origin marker baked into `ENTITY_DATA`.
-- "Give Spawn Egg" button in the Mob Origin Creator's Identity tab: same path,
-  prompts for an entity type when the origin's target is a tag or list.
-
-Right-clicking the egg on the ground spawns the mob with the origin pre-attached.
-Right-clicking it on a Spawner reconfigures the spawner's next-spawn data so its
-natural firings also carry the origin.
-
-## Live Mode (Phase 6, pending)
-
-_[TODO: looked-at apply / spawn here / active template. Section drafted when
-Phase 6 lands.]_
+Use [mob commands](COMMANDS.md) with permission level 2 to test an existing mob. `mob apply <targets> <origin>` assigns the origin directly to non-player living entities, bypassing the target and spawn rules. Use `mob get <targets>` to check it and `mob clear <targets>` to remove it.
 
 ## Power compatibility
 
-Not every power type works on mobs (HUD / keybind / food / starting-equipment /
-edible-item / orb-related types are player-only). Powers a mob origin lists are
-filtered through `PowerType.appliesToMobs(config)`; ineligible powers are skipped
-without a log line and the rest are applied via `MobOriginService.applyMobOriginPowers`.
+| Power | Behavior on a mob |
+|---|---|
+| [`neoorigins:persistent_effect`](powers/core.md#neooriginspersistent_effect) | Applies the configured effects with infinite duration on grant and removes them on revoke. Player keybinds and HUD settings have no role here. |
+| [`neoorigins:mob_behavior`](#the-neooriginsmob_behavior-power) | Adds the targeting and retaliation goals described above. |
+| Addon-defined powers | The type must opt in through `PowerType.appliesToMobs(config)` and implement the relevant mob callbacks. |
+| Other built-in player powers | Skipped. A valid power ID alone does not make a player ability run on a mob. |
 
-_[TODO: full appliesToMobs() table (which power types fire on mobs and which are
-filtered out).]_
+If the origin ID appears in `mob get` but the effect is missing, check the power file's namespace, the power type and its mob support before changing the spawn probability.

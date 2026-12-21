@@ -9,6 +9,22 @@ export function isSingularPower(body: unknown): boolean {
 
 type Files = Record<string, Uint8Array>;
 
+export function readPowerFile(
+	files: Files,
+	powerNs: string,
+	powerLocalId: string,
+	parseJson: (files: Files, key: string) => unknown
+): unknown {
+	const root = `data/${powerNs}/`;
+	const file = `/${powerLocalId}.json`;
+	const key = ['origins/powers', 'powers'].map((path) => root + path + file)
+		.find((k) => k in files);
+	const singular = root + 'origins/power' + file;
+	const body = key ? parseJson(files, key)
+		: powerNs !== 'neoorigins' && singular in files ? parseJson(files, singular) : undefined;
+	return key || isSingularPower(body) ? body : undefined;
+}
+
 export function importPowerFiles(
 	draft: { powers: PowerDraft[]; externalPowers?: string[]; externalPowerPositions?: number[] },
 	files: Files,
@@ -32,14 +48,8 @@ export function importPowerFiles(
 		const colon = ref.indexOf(':');
 		const powerNs = ref.slice(0, colon);
 		const powerLocalId = ref.slice(colon + 1);
-		const root = `data/${powerNs}/`;
-		const file = `/${powerLocalId}.json`;
-		const key = ['origins/powers', 'powers'].map((path) => root + path + file)
-			.find((k) => k in files);
-		const singular = root + 'origins/power' + file;
-		const body = key ? parseJson(files, key)
-			: powerNs !== 'neoorigins' && singular in files ? parseJson(files, singular) : undefined;
-		if (!key && !isSingularPower(body)) {
+		const body = readPowerFile(files, powerNs, powerLocalId, parseJson);
+		if (body === undefined) {
 			externalPowerPositions.push(powers.length + externalPowers.length);
 			externalPowers.push(ref);
 			continue;

@@ -385,7 +385,7 @@ Rewrites a **mob origin's** AI so the mob hunts players (or another entity type)
 | `hostile_when` | array | no | `[]` | Conditions (AND-ed) tested against the **prospective player target** (e.g. "player not wearing gold"), not the mob. Only used when `aggression: "conditional"`; an empty list behaves like `hostile`. |
 | `retaliate` | bool | no | `true` | Also fight back against whatever damaged the mob (vanilla hurt-by-target). |
 | `anger_linger_ticks` | int | no | `200` | Keep the target this many ticks after the trigger stops holding, so the mob calms down gradually (200 = 10s). |
-| `aggro_range` | double | no | `16.0` | Max distance to acquire a target. |
+| `aggro_range` | double | no | `16.0` | The codec accepts this value. The current goal uses the mob's normal targeting range. |
 | `target_type` | resource id | no | players | Entity type id to be hostile toward; omitted = players. Conditions only apply to player targets. |
 | `call_for_help` | bool | no | `false` | When retaliating, alert nearby same-type mobs (vanilla pack aggro). |
 
@@ -394,7 +394,6 @@ Rewrites a **mob origin's** AI so the mob hunts players (or another entity type)
 {
   "type": "neoorigins:mob_behavior",
   "aggression": "conditional",
-  "aggro_range": 24.0,
   "anger_linger_ticks": 300,
   "call_for_help": true,
   "hostile_when": [

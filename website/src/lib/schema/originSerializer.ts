@@ -232,6 +232,11 @@ export function serializeOrigin(draft: OriginDraft): SerializedDatapackBundle {
 	// (mod built-ins, other packs); re-emitting them keeps the round trip from
 	// silently revoking abilities on a pack that still loads without them.
 	origin.powers = powerReferences(powers, draft);
+	// Add these to the files only after capturing the base grants.
+	for (const [fullId, json] of Object.entries(draft.tierPowerFiles ?? {})) {
+		const [ns, id] = fullId.split(':');
+		powers.push({ fullId, id, json, path: `data/${ns}/origins/powers/${id}.json` });
+	}
 
 	// `upgrades` is optional in the schema — emit only when authored.
 	if (draft.upgrades && draft.upgrades.length > 0) {

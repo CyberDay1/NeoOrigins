@@ -113,31 +113,6 @@ export const DROP_MODES = ['additive', 'replace'] as const;
 /** Drop roll strategies. */
 export const DROP_STRATEGIES = ['independent_chance', 'weighted_pool'] as const;
 
-/**
- * Canonical spawn-reason list surfaced in the UI. Hard-coded (not reflected
- * off a running enum) and matches the in-game creator's 1.21.1 list. The
- * schema validates leniently (any lowercase token) so 26.1's differing
- * `EntitySpawnReason` names don't trip false errors.
- */
-export const SPAWN_REASONS = [
-	'natural',
-	'spawner',
-	'chunk_generation',
-	'breeding',
-	'reinforcement',
-	'event',
-	'spawn_egg',
-	'command',
-	'structure',
-	'bucket',
-	'dispenser',
-	'mob_summoned',
-	'patrol',
-	'conversion',
-	'jockey',
-	'triggered'
-] as const;
-
 export function createDropRow(): DropRow {
 	return { item: 'minecraft:rotten_flesh', countMin: 1, countMax: 1, chance: 1.0, rolls: 1, weight: 1 };
 }

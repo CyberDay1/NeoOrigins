@@ -10,12 +10,12 @@
 	//                                        → list errors with section prefix
 
 	import { base } from '$app/paths';
-	import { draft } from '$lib/stores/mobOriginDraft';
+	import { draft, targetVersion } from '$lib/stores/mobOriginDraft';
 	import { serializeMobOrigin } from '$lib/schema/mobOriginSerializer';
 	import { getValidator, type ErrorObject } from '$lib/schema/ajv';
 
 	// ── reactive serialization ────────────────────────────────────────────
-	const bundle = $derived(serializeMobOrigin($draft));
+	const bundle = $derived(serializeMobOrigin($draft, $targetVersion));
 
 	// ── async validation ──────────────────────────────────────────────────
 	const bundleKey = $derived(
@@ -167,16 +167,16 @@
 	{#if bundle.powers.length === 0}
 		<p class="empty">No powers yet — add some in the Powers tab.</p>
 	{:else}
-		{#each bundle.powers as p (p.id || p.fullId)}
+		{#each bundle.powers as p, i (i)}
 			<article class="block">
 				<header class="block-head">
 					<code class="path">{p.path}</code>
 					<button
 						type="button"
 						class="copy"
-						onclick={() => copy(formatJson(p.json), `power-${p.id}`)}
+						onclick={() => copy(formatJson(p.json), `power-${i}-${p.fullId}`)}
 					>
-						{copiedKey === `power-${p.id}` ? 'Copied' : 'Copy'}
+						{copiedKey === `power-${i}-${p.fullId}` ? 'Copied' : 'Copy'}
 					</button>
 				</header>
 				<pre><code>{@html highlight(formatJson(p.json))}</code></pre>

@@ -6,6 +6,9 @@
 
 ### Players
 
+- **Optional powers [#185](https://github.com/CyberDay1/NeoOrigins/issues/185).** Origin descriptions and evolution tiers omit powers disabled by missing `required_mods` dependencies. Unknown power IDs keep their fallback labels.
+- **Consistent movement [#186](https://github.com/CyberDay1/NeoOrigins/issues/186).** Use and Attack now deliver the same initial `add_velocity` as a skill slot on a native active ability. Check any values tuned to compensate for ground friction.
+
 - **Origin picker.** Drag the scrollbar in the two-panel list. With Class sort, click a pack name to collapse or expand it. Search finds matches inside closed packs and restores the groups when cleared.
 
 - **Reconnecting.** XP, food and crafting modifiers from a previous session no longer carry over to a player who lost those powers. Saved resources and cooldowns survive the reconnect.
@@ -31,6 +34,8 @@
 - **Changing worlds clears old movement flags.** A previous world's phasing state no longer remains active while the client waits for the next power sync.
 
 ### Pack authors
+
+- **[Creator and editor checks](docs/guides/editors.md).** The creators catch duplicate power files before saving. The web editor retains tier-only files on import and export, and reads modern pack format metadata. Mob editors check the target and offer spawn reasons for the selected Minecraft version, including trial spawners. Both egg reason spellings load.
 
 - **Origin choice callbacks.** Imported `entity_action_chosen` actions run when the player chooses the owning origin. This prevents a reward or teleport from repeating at login on 26.x. Servers can [restore the former grant timing for specific powers](docs/ADMIN_CONFIG.md#legacy-callback-timing).
 

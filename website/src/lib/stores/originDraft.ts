@@ -89,6 +89,8 @@ export interface OriginDraft {
 	 * from scratch serializes exactly as it did before.
 	 */
 	extras?: Record<string, unknown>;
+	/** Tier-only files keyed by full id. These must never become base grants. */
+	tierPowerFiles?: Record<string, { type: string; [key: string]: unknown }>;
 	/**
 	 * Fully-qualified power ids the origin grants that have no power file in the
 	 * imported datapack — powers built into the mod (`neoorigins:*`) or supplied

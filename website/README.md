@@ -25,6 +25,11 @@ npm run preview
 
 The checks cover Svelte diagnostics, catalog drift, schema parsing, field defaults, datapack import and export, mob origins, templates, block states and bar styles. The static build goes into `build/`. Use the production path above when previewing.
 
+Before publishing, try the [round-trip checklist](../docs/guides/testing.md#editor-round-trip)
+in the production preview. Check a class with a tier-only power file, then switch
+a mob draft between 1.21.1 and 26.x. Confirm the downloaded ZIP contains the
+expected files and uses the selected version's spawn reasons.
+
 ## Schemas
 
 The shared editor uses the `1.21.1` schemas for every Minecraft version. Check the parser in the target branch before relying on a field from the editor.

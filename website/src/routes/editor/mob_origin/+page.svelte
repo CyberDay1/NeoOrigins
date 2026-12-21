@@ -210,6 +210,7 @@
 	{:else if $activeTab === 'drops'}
 		<MobDropsTab />
 	{:else if $activeTab === 'powers'}
+		<p>Built-in mob powers are <code>neoorigins:persistent_effect</code> and <code>neoorigins:mob_behavior</code>. Addons can supply more. Mobs skip player-only powers.</p>
 		<PowersTab {powersStore} />
 	{:else}
 		<MobJsonPreviewTab />

@@ -315,10 +315,10 @@ await check('carries editor-less origin fields through a round trip', async () =
 	);
 });
 
-await check('warns about tier_powers referencing powers it cannot load', () => {
+await check('preserves tier-only files without granting them at tier zero or overwriting them', async () => {
 	const enc = new TextEncoder();
 	const zip = zipSync({
-		'pack.mcmeta': enc.encode(JSON.stringify({ pack: { pack_format: 48 } })),
+		'pack.mcmeta': enc.encode(JSON.stringify({ pack: { min_format: [121, 0], max_format: 121 } })),
 		'data/mypack/origins/origins/wizard.json': enc.encode(
 			JSON.stringify({
 				name: 'Wizard',
@@ -326,8 +326,8 @@ await check('warns about tier_powers referencing powers it cannot load', () => {
 				tier_powers: [{ tier: 1, add: ['mypack:archmagery'], remove: [] }]
 			})
 		),
-		'data/mypack/origins/powers/archmagery.json': enc.encode(
-			JSON.stringify({ type: 'neoorigins:flight' })
+		'data/mypack/powers/archmagery.json': enc.encode(
+			JSON.stringify({ type: 'addon:flight', options: {}, flag: false })
 		),
 		'data/mypack/origins/origin_layers/origin.json': enc.encode(
 			JSON.stringify({ replace: false, origins: ['mypack:wizard'] })
@@ -339,6 +339,17 @@ await check('warns about tier_powers referencing powers it cannot load', () => {
 		res.warnings.some((w) => w.includes('mypack:archmagery')),
 		`expected a tier_powers warning, got: ${res.warnings.join(' | ')}`
 	);
+	assert(res.targetVersion === '26.3', 'modern target was lost');
+	const files = unzipSync(await exportBytes(res.draft));
+	const read = (path: string) => JSON.parse(new TextDecoder().decode(files[path]));
+	const origin = read('data/mypack/origins/origins/wizard.json');
+	assert(origin.powers.length === 0 && origin.tier_powers[0].add[0] === 'mypack:archmagery', 'base grants changed');
+	const power = read('data/mypack/origins/powers/archmagery.json');
+	assert(power.type === 'addon:flight' && power.flag === false && Object.keys(power.options).length === 0, 'lost addon data');
+	res.draft.powers.push({ id: 'archmagery', type: 'neoorigins:resource', fields: {} });
+	let refused = false;
+	try { await exportBytes(res.draft); } catch (e) { refused = String(e).includes('archmagery'); }
+	assert(refused, 'overwrote a tier file');
 });
 
 await check('reads single-key { text } components losslessly, with no warning', () => {

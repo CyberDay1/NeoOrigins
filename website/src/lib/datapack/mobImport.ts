@@ -10,7 +10,7 @@
 
 import { importPowerFiles } from './powerFiles';
 import { unzipSync, strFromU8 } from 'fflate';
-import { targetVersionForPackFormat } from './versions';
+import { importedFormat, targetVersionForPackFormat } from './versions';
 
 import type { MobOriginDraft, DropRow, TargetMcVersion } from '$lib/stores/mobOriginDraft';
 
@@ -165,8 +165,7 @@ export function importMobDatapack(bytes: Uint8Array): MobImportResult {
 	// ── target version from pack.mcmeta ───────────────────────────────────
 	let targetVersion: TargetMcVersion = '1.21.1';
 	if ('pack.mcmeta' in files) {
-		const meta = parseJson(files, 'pack.mcmeta') as { pack?: { pack_format?: unknown } } | undefined;
-		const fmt = meta?.pack?.pack_format;
+		const fmt = importedFormat(parseJson(files, 'pack.mcmeta'));
 		const inferred = targetVersionForPackFormat(fmt);
 		if (inferred) targetVersion = inferred;
 		else warnings.push(`Unrecognized pack_format ${JSON.stringify(fmt)}; defaulting to MC 1.21.1.`);

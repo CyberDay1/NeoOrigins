@@ -76,7 +76,7 @@
 				</button>
 			{/each}
 		</div>
-		<small class="hint">Stamps <code>pack.mcmeta</code> at export.</small>
+		<small class="hint">Sets <code>pack.mcmeta</code> and the spawn reasons for this version.</small>
 	</div>
 
 	<div class="row">

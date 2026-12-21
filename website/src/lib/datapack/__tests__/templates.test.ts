@@ -55,6 +55,16 @@ check('every template exports its own origin body, tier_powers included', () => 
 	assert(bad.length === 0, `${bad.length} changed:\n${bad.slice(0, 5).join('\n')}`);
 });
 
+check('bundled tier powers use the mod provider without missing-file warnings', () => {
+	for (const entry of manifest.entries) {
+		if (!entry.tierPowerCount) continue;
+		const { warnings, draft } = loadTemplate(entry, manifest);
+		assert(!warnings.some((w) => w.includes('no usable file')), entry.id + ' reports missing bundled powers');
+		assert(!Object.keys(draft.tierPowerFiles ?? {}).length, entry.id + ' copied bundled tier files');
+		assert(warnings.some((w) => w.includes('tier_powers')), entry.id + ' lost its evolution note');
+	}
+});
+
 check('every template exports its power bodies unchanged', () => {
 	const bad: string[] = [];
 	for (const entry of manifest.entries) {
