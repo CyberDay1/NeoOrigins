@@ -146,6 +146,10 @@ Supported keys:
   own action under its `condition` gate and `cooldown`. Non-continuous bindings
   are **edge-detected**: one activation per press, not once per tick. Set
   `"key": { "key": "key.use", "continuous": true }` for a hold-to-channel ability.
+- For a native `active_ability` bound to a vanilla key, `add_velocity` runs
+  after movement physics in the same tick. Use the same values as for a skill
+  slot. If you increased the impulse to compensate for ground friction, retest
+  that setting. Conditions and cooldowns still run when the server polls the key.
 - `key.use`, `key.attack` and `key.jump` report their **true held state**:
   the client sends the real key state each tick (`VanillaKeyStatePayload`)
   rather than inferring it from swing animations or interaction packets, so

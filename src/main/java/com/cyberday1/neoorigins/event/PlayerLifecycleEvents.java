@@ -17,6 +17,7 @@ import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.api.origin.OriginUpgrade;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
+import com.cyberday1.neoorigins.power.keybind.VanillaKeyMotion;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.cyberday1.neoorigins.service.MinionTracker;
 import net.minecraft.advancements.AdvancementProgress;
@@ -177,6 +178,7 @@ public class PlayerLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerTickPost(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        VanillaKeyMotion.afterTravel(sp);
         var uuid = sp.getUUID();
         boolean onGround = sp.onGround();
         Boolean prev = lastOnGround.put(uuid, onGround);
