@@ -789,17 +789,15 @@ summoner, and they fight back against whatever the summoner is fighting.
 <a id="19-hunting-predator-conditional-mob-aggression-mob-origins"></a>
 ### Hunting predator: conditional mob aggression (mob origins)
 
-`mob_behavior` rewrites a mob origin's AI so the mob hunts players. With
-`aggression: "conditional"` the mob only turns hostile when **all**
-`hostile_when` conditions hold against the prospective target: here, only
-players who are in daylight and *not* sneaking. It still retaliates when
-struck (`retaliate` defaults true) and calls nearby packmates.
+`mob_behavior` adds goals to a mob's existing AI. This example lets the mob
+hunt players in daylight while they are standing or moving without sneaking.
+All `hostile_when` checks must pass to start hunting. The mob also retaliates
+when struck and alerts nearby allies.
 
 ```json
 {
   "type": "neoorigins:mob_behavior",
   "aggression": "conditional",
-  "aggro_range": 24.0,
   "anger_linger_ticks": 300,
   "call_for_help": true,
   "hostile_when": [
@@ -810,9 +808,10 @@ struck (`retaliate` defaults true) and calls nearby packmates.
 }
 ```
 
-Set `aggression: "hostile"` to always hunt (skip `hostile_when`), or leave
-it `"neutral"` to keep vanilla AI and only fight back when hit.
-`target_type` lets the mob hunt another entity type instead of players.
+Use `"hostile"` for unconditional targeting or `"neutral"` to add no proactive
+targeting. For a non-player `target_type`, omit the player conditions.
+The mob uses its normal targeting range. See the [behavior reference](MOB_ORIGINS.md#the-neooriginsmob_behavior-power)
+for defaults and the limits of `aggro_range`.
 
 ---
 

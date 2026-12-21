@@ -113,7 +113,7 @@
       "type": "object",
       "properties": {
         "weight": {
-          "description": "Relative chance this origin is picked at spawn. 0 = never.",
+          "description": "Chance per eligible spawn, from 0 (never) to 1 (always). The first successful roll wins.",
           "type": "number",
           "minimum": 0
         },
@@ -123,7 +123,7 @@
           "enum": ["any", "day", "night"]
         },
         "spawn_reasons": {
-          "description": "Spawn reasons this origin allows (empty/absent = any). Lowercase MobSpawnType / EntitySpawnReason names.",
+          "description": "Spawn reasons this origin allows (empty/absent = any). Use spawn_egg on 1.21.1 or spawn_item_use on 26.x. Both names are accepted.",
           "type": "array",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
         },
@@ -132,7 +132,7 @@
           "type": "string"
         },
         "replace": {
-          "description": "If true, replaces an already-applied origin instead of being skipped.",
+          "description": "Retained in the file for compatibility. The current spawn roll ignores this flag.",
           "type": "boolean"
         },
         "y_range": {
@@ -198,7 +198,7 @@
       "additionalProperties": false
     },
     "hidden": {
-      "description": "If true, hidden from the mob-origin browser but still valid if applied.",
+      "description": "Stored flag. It does not prevent spawning or assignment.",
       "type": "boolean"
     }
   },

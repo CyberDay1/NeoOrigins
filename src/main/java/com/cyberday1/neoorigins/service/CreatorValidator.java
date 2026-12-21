@@ -11,6 +11,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -71,12 +72,17 @@ public final class CreatorValidator {
             return new Result(false, List.of(
                 "target layer path \"" + draft.layerId + "\" is not allowed"));
         }
+        // CustomPackWriter writes every local definition under the same namespace.
+        var powerPaths = new HashSet<String>();
         for (OriginDraft.PowerDraft p : allPowers(draft)) {
             if (p.powerId == null
                     || !CreatorIds.isSafePath(p.powerId.getPath())) {
                 return new Result(false, List.of(
                     "power id \"" + (p.powerId == null ? "(none)" : p.powerId)
                     + "\" is not allowed (lowercase a-z, 0-9, _, - and single / only)"));
+            }
+            if (!powerPaths.add(p.powerId.getPath())) {
+                return new Result(false, List.of("Duplicate power file " + p.powerId.getPath() + ".json"));
             }
         }
 

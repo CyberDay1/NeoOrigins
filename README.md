@@ -44,30 +44,23 @@ Earlier changes are in the [2.2 notes](PATCH_NOTES_2_2.md) and [2.0 notes](PATCH
 
 ---
 
-## Mob Origin System (2.1)
+<a id="mob-origin-system-21"></a>
+## Mob origins
 
-Pack authors can author origins **for mobs** the same way they author origins for
-players. A mob origin is a JSON file under `data/<ns>/origins/mob_origins/<id>.json`
-that bundles powers, weighted spawn rules, drops, and behavior — applied to any
-non-player `LivingEntity`.
+Give a mob powers, custom drops or new targeting behavior with a file at
+`data/<ns>/origins/mob_origins/<id>.json`. Start with the [wolf example](docs/MOB_ORIGINS.md#file-shape)
+or use the [mob editor](docs/guides/editors.md#edit-a-mob-origin).
 
-- **Weighted spawn rules**: apply origins to natural mob spawns with biome,
-  structure, dimension, time-of-day, Y-range and light-range filters
-- **Per-origin drops**: additive or replace, with both per-item independent-chance
-  and weighted-pool strategies, layered onto vanilla loot via a global loot modifier
-- **`neoorigins:mob_behavior` power**: configurable, piglin-style aggression
-  (neutral / hostile / conditional) using the existing entity-condition DSL
-- **Spawn-egg minting**: `/neoorigins mob egg <origin>` produces a vanilla spawn
-  egg that spawns the mob with the origin pre-attached; right-clicking it on a
-  spawner reconfigures the spawner too
-- **Mob Origin Creator GUI**: tabbed in-game authoring tool (Identity / Powers /
-  Spawn Rules / Drops / JSON Preview). Open with `/neoorigins mob editor` (permission level
-  2) or bind the *Open Mob Origin Creator* keybind in Controls → Key Binds →
-  NeoOrigins
-- **Portable output**: written to `<world>/datapacks/neoorigins_custom/`; copy the
-  folder to another instance with NeoOrigins installed and it keeps working
-
-See [`docs/MOB_ORIGINS.md`](docs/MOB_ORIGINS.md) for the pack-author reference.
+- **Spawning** Choose an entity type, a tag or a list of types. The server tries
+  matching origins in ID order. Each `weight` is a probability, and the first
+  successful roll wins. See [spawn filters](docs/MOB_ORIGINS.md#spawn-rules).
+- **Loot** Add to vanilla drops or replace them. Roll items independently or
+  pick from a weighted pool.
+- **Behavior** Use `neoorigins:mob_behavior` to add targeting and retaliation
+  goals to the mob's existing AI.
+- **In-game testing** Run `/neoorigins mob editor` with permission level 2.
+  Save to `<world>/datapacks/neoorigins_custom/` and choose **Give Spawn Egg**,
+  or use [the mob commands](docs/MOB_ORIGINS.md#spawn-eggs-and-commands).
 
 ---
 

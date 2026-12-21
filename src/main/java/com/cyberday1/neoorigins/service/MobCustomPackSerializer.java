@@ -43,7 +43,8 @@ public final class MobCustomPackSerializer {
             d.targetEntityTypes.forEach(arr::add);
             t.add("entity_types", arr);
         } else if (d.targetEntityTag != null && !d.targetEntityTag.isBlank()) {
-            t.addProperty("entity_tag", d.targetEntityTag.trim());
+            String tag = d.targetEntityTag.trim();
+            t.addProperty("entity_tag", tag.startsWith("#") ? tag.substring(1) : tag);
         } else if (d.targetEntityType != null && !d.targetEntityType.isBlank()) {
             t.addProperty("entity_type", d.targetEntityType.trim());
         }
