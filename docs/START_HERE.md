@@ -20,6 +20,7 @@ New to NeoOrigins? Choose an [origin](ORIGINS.md) and [class](CLASS_CATALOG.md),
 | Keep bars together as they hide and reappear | [Link bars in Edit HUD](concepts/cooldowns-and-hud.md#link-resource-bars-in-301) |
 | Place beside a block or check a living target | [Raycast examples](guides/raycasts.md) |
 | Edit a power or combine conditions | [Form, Blocks and JSON](guides/editors.md) |
+| Create a mob origin | [Mob editor](guides/editors.md#edit-a-mob-origin) and [wolf example](MOB_ORIGINS.md#file-shape) |
 | Make my first origin and power | [Getting started](guides/getting-started.md) |
 | Copy a working pattern (diet, dash, aura, projectile...) | [Cookbook](COOKBOOK.md) |
 | Find the power type for an effect | [Power Types](POWER_TYPES.md): one table per category |

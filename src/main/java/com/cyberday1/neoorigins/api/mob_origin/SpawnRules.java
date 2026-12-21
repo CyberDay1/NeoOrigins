@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.api.mob_origin;
 
 import com.cyberday1.neoorigins.api.condition.LocationCondition;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.entity.EntitySpawnReason;
 
@@ -30,8 +31,16 @@ public record SpawnRules(
     boolean replace
 ) {
     /** {@code minecraft:EntitySpawnReason} is a plain enum; code it by lowercase name. */
-    private static final Codec<EntitySpawnReason> SPAWN_TYPE = Codec.STRING.xmap(
-        s -> EntitySpawnReason.valueOf(s.toUpperCase(Locale.ROOT)),
+    private static final Codec<EntitySpawnReason> SPAWN_TYPE = Codec.STRING.comapFlatMap(
+        name -> {
+            // Older creators across versions wrote spawn_egg. Accept either spelling.
+            String key = name.equalsIgnoreCase("spawn_egg") ? "spawn_item_use" : name;
+            try {
+                return DataResult.success(EntitySpawnReason.valueOf(key.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                return DataResult.error(() -> "Unknown mob spawn reason: " + name);
+            }
+        },
         t -> t.name().toLowerCase(Locale.ROOT));
 
     public static final SpawnRules NEVER =

@@ -10,10 +10,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -28,11 +31,6 @@ import java.util.Map;
  *       min Y / max Y / can_see_sky</li>
  * </ol>
  *
- * <p>The {@code spawn_reasons} list is hard-coded rather than reflected off
- * the running enum — its values differ between {@code MobSpawnType} (1.21.1)
- * and {@code EntitySpawnReason} (26.1). The codec rejects names not in the
- * running enum, so the validator catches a bad pick at Save time.
- *
  * <p>Each widget has a fixed logical Y (offset within the scroll content);
  * {@link #layout} translates that to a screen Y via {@code scroll.contentTop()}
  * and toggles {@link AbstractWidget#visible} so off-viewport widgets don't
@@ -43,11 +41,12 @@ public final class MobSpawnRulesTab implements MobCreatorTab {
     private static final List<String> TIME_OF_DAY = List.of("any", "day", "night");
     private static final List<String> YES_NO = List.of("no", "yes");
     private static final List<String> TRISTATE = List.of("any", "true", "false");
-    private static final List<String> SPAWN_REASONS = List.of(
-        "natural", "spawner", "chunk_generation", "breeding",
-        "reinforcement", "event", "spawn_egg", "command",
-        "structure", "bucket", "dispenser", "mob_summoned",
-        "patrol", "conversion", "jockey", "triggered");
+    // Match the running game's codec, including trial spawners and version-specific reasons.
+    private static final List<String> SPAWN_REASONS = Arrays.stream(EntitySpawnReason.values())
+        .map(reason -> reason.name().toLowerCase(Locale.ROOT)).toList();
+    private static final int REASON_COLUMNS = 2;
+    private static final int REASON_ROWS = Math.ceilDiv(SPAWN_REASONS.size(), REASON_COLUMNS);
+
 
     private static final int ROW_H = 22, BOX_H = 14;
     private static final int Y_RULES_HEADER     = 0;
@@ -57,7 +56,7 @@ public final class MobSpawnRulesTab implements MobCreatorTab {
     private static final int Y_LIGHTRANGE       = Y_YRANGE        + ROW_H;
     private static final int Y_REASONS_HEADER   = Y_LIGHTRANGE    + ROW_H;
     private static final int Y_REASONS_GRID     = Y_REASONS_HEADER + 14;
-    private static final int Y_AFTER_GRID       = Y_REASONS_GRID  + 4 * 18 + 4;
+    private static final int Y_AFTER_GRID       = Y_REASONS_GRID  + REASON_ROWS * 18 + 4;
     private static final int Y_MUTEX            = Y_AFTER_GRID;
     private static final int Y_REPLACE          = Y_MUTEX         + ROW_H;
     private static final int Y_LOCATION_HEADER  = Y_REPLACE       + ROW_H + 8;
@@ -139,9 +138,9 @@ public final class MobSpawnRulesTab implements MobCreatorTab {
         place(lightMax.build(font, 0, 0, 56, BOX_H), col1 + 56 + 64, Y_LIGHTRANGE + 2);
 
         int reasonsX = labelDx;
-        int colW = (w - labelDx * 2) / 4;
+        int colW = (w - labelDx * 2) / REASON_COLUMNS;
         for (int i = 0; i < SPAWN_REASONS.size(); i++) {
-            int row = i / 4, col = i % 4;
+            int row = i / REASON_COLUMNS, col = i % REASON_COLUMNS;
             String reason = SPAWN_REASONS.get(i);
             Button b = Button.builder(reasonLabel(reason),
                 btn -> toggleReason(reason, btn))
@@ -291,14 +290,14 @@ public final class MobSpawnRulesTab implements MobCreatorTab {
 
         CreatorStyle.sectionHeader(g, font, "Spawn rules", lx, top + Y_RULES_HEADER, w - 16);
         g.text(font, "Enabled",     lx, top + Y_ENABLED + 6,     CreatorStyle.LABEL, false);
-        g.text(font, "Weight",      lx, top + Y_WEIGHT_TIME + 6, CreatorStyle.LABEL, false);
+        g.text(font, "Chance (0-1)",      lx, top + Y_WEIGHT_TIME + 6, CreatorStyle.LABEL, false);
         g.text(font, "Time of day", x + w / 2 + 6, top + Y_WEIGHT_TIME + 6, CreatorStyle.LABEL, false);
         g.text(font, "Y range",     lx, top + Y_YRANGE + 6,      CreatorStyle.LABEL, false);
         g.text(font, "Light range", lx, top + Y_LIGHTRANGE + 6,  CreatorStyle.LABEL, false);
         CreatorStyle.sectionHeader(g, font, "Spawn reasons (empty = any)",
             lx, top + Y_REASONS_HEADER, w - 16);
         g.text(font, "Mutex group", lx, top + Y_MUTEX + 6,       CreatorStyle.LABEL, false);
-        g.text(font, "Replace existing",
+        g.text(font, "Replace (unused)",
             lx, top + Y_REPLACE + 6, CreatorStyle.LABEL, false);
 
         CreatorStyle.sectionHeader(g, font, "Location filter (optional)",
