@@ -1,76 +1,185 @@
-# NeoOrigins 3.0 patch notes
+# NeoOrigins 3.0 — Patch Notes
 
 ## v3.0.1
 
-Resource bars can now move together as they appear and disappear. Pack authors can switch between visual blocks and JSON while editing a power. If an older pack loads with a missing ability, `/neoorigins diagnose` helps you trace it to its source.
+> If you have three resource bars above one another and the middle one disappears, the top one can now move down to take its place. You can edit a power as JSON in the web editor, switch back to the form or the blocks, and carry on with the same power. A raycast from an Origins pack stops drawing its trail when it hits the wall, and a power that lets you walk on water lets you swim back up if you get underneath it.
+>
+> **Supports:** Minecraft 26.1.x (Java 25) · Minecraft 26.2 (Java 25) · Minecraft 26.3 (Java 25) · Minecraft 26.4 (Java 25, beta) · Minecraft 1.21.1 (Java 21)
 
-This release covers changes since **2.2.48**. Use **Java 21** for Minecraft **1.21.1** and **Java 25** for **26.1.x, 26.2, 26.3 and 26.4**. The 26.4 build targets a beta version of NeoForge. See the [build and loader versions](docs/guides/upgrade.md#choose-the-right-build).
+**You can keep your existing packs.** If your Origins, Apoli, Apace or Apugli pack worked on 2.2.48, try it as it is. You don't have to rename your powers, replace `origins:` with `neoorigins:` or start a new world. Most of the backwards compatibility work in 3.0.1 is for packs that already loaded but had a power that did nothing, ran twice or ran on the wrong player. If you worked around one of those, see **Breaking / Migration Notes** below.
 
-[Player changes](#hud-and-origin-selection) · [Editors](#creating-and-editing-packs) · [Pack changes](#changes-to-check-in-existing-packs) · [Addons](#addons-and-integrations) · [Server tools](#server-tools-performance-and-addon-development)
+**If you use addons, check the version range before updating.** We've kept the 2.2.48 addon API on each Minecraft version. An addon that tells NeoForge it needs a version below 3.0 will still stop the game loading. There's a [scanner](docs/JAVA_API.md#scan-addon-ranges) to check your jars and a [guide to which ones can go in `config/originpacks/`](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder).
 
-### Before you upgrade
+### Compat Improvements
 
-1. **Test a copy of your world.** Back up your world, mods, configs and packs together. Install the matching NeoOrigins build on clients and the server. Keep your current pack order, IDs and namespaces. Check an existing character before changing any selections.
-2. **Check compiled addons.** An addon declaring `[2.0.0,3.0.0)` excludes 3.0.1. NeoForge checks that range before the addon runs. Look for an updated build for your Minecraft version or [scan the entire mods folder](docs/JAVA_API.md#scan-addon-ranges).
-3. **Keep one copy of each pack.** Leave working installations in place. If an addon blocks startup, check the scanner's advice before trying a data-only jar in `config/originpacks/`. Addons that run Java code or supply a required mod ID need a compatible build in `mods/`. [Placement and rollback guide](docs/guides/upgrade.md#can-i-move-an-addon-to-the-compatibility-folder)
+- **A power in an older folder keeps its ID.** A pack can still put `oldpack:leap` in `data/oldpack/powers/leap.json` or `data/oldpack/origins/powers/leap.json`. If it supplies both, the second file wins. NeoOrigins also picks up missing definitions from the singular folders some Origins-NeoForge addons use, including Mythic Origins. Of the 31 files Mythic Origins 1.1.3 puts in `origins/power/`, 29 already had definitions in the preferred folders. The other two supply `illusion_magic` and the `kitsune_weakness` group. See [Imported power IDs](docs/COMPATIBILITY.md#imported-power-ids).
 
-### HUD and origin selection
+- **An addon's own actions and conditions still work inside another action.** If an addon registers `example:heal`, an `if_else` or an `and` that calls `example:heal` gets the addon's action. Without an exact match, `heal`, `origins:heal` and `apoli:heal` can all reach the built-in heal. Keep the namespace the pack came with, particularly on actions that have both a caster and a target. See [Legacy action and condition names](docs/COMPATIBILITY.md#legacy-action-and-condition-names).
 
-- **Link bars in Edit HUD.** Select the bottom bar, choose **Link**, then click the bar that belongs above it. For example, if mana sits between heat and stamina, hiding mana brings the other two bars together. Existing layouts stay independent until you link them.
-- **Arrange bars even when they're inactive.** Temporarily hidden resources appear as dimmed previews. Ready cooldowns keep their place in the stack. Adjust **Gap** from 0 to 32 GUI pixels or reset it to **Auto**. Hold **Shift** while dragging to align bars without linking them. [HUD controls](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301)
-- **Find origins in large packs.** Drag the scrollbar in the two-panel picker. With **Class** sorting, click a pack name to collapse or expand it. Search includes collapsed packs and restores your groups when cleared.
-- **See the powers you can use.** Origin details and evolution tiers hide powers disabled by missing `required_mods` dependencies. Unknown IDs still show fallback names so you can spot a missing definition. [#185](https://github.com/CyberDay1/NeoOrigins/issues/185)
+- **A pack can refer to its own powers with `*:`.** A `change_resource` in a file from `mypack` that names `*:fox/timer` now changes `mypack:fox/timer`. The same lookup works in conditions. `*:*_timer` still refers to a child of the current `multiple` power, and a reference that names another pack still goes to that pack. Older resource and cooldown lookups such as `oldpack:bundle/inner_group/charge` still reach `oldpack:bundle_inner_group_charge`.
 
-### Gameplay fixes
+- **ThDilos Fox Origin can give you its settings book.** We tested Fox v5.1.0 with the original ZIPs in `config/originpacks/`. Choosing Fox now awards the root advancement. Equipping the book in the right slot grants its power and taking it out removes the grant. Both still work after `/reload`. The brush interaction now reads the Fox player's fur limit. Support is still partial. Check the overlays and the links in the book with the pack's assets installed. See [Legacy Origins packs](docs/COMPATIBILITY.md#legacy-origins-packs).
 
-- **Water walking.** Cross surface seagrass, kelp and waterlogged trapdoors without getting caught. Fences and walls still block movement. If you enter water from the side or teleport underwater, you can swim back to the surface. [#183](https://github.com/CyberDay1/NeoOrigins/issues/183) and [#184](https://github.com/CyberDay1/NeoOrigins/issues/184)
-- **Movement abilities.** A native active ability using `add_velocity` now gives the same initial push on Use, Attack and a skill key. Retest values you increased to compensate for ground friction. [#186](https://github.com/CyberDay1/NeoOrigins/issues/186)
-- **Powder snow.** An imported `origins:modify_type_tag` power can let its holder walk on powder snow. Origins previously hidden because this power failed to load can appear again. Minecraft 1.21.1 also honors per-player tags in more breathing, freezing, damage and effect checks. [Supported tag checks](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow)
-- **Shadow Orbs.** Umbral and Darkness Mage keep separate anchors, limits and dimensions. Revoking one leaves the other's orbs intact. On an older save, the first Shadow Orb power to use the shared list adopts it in the current dimension. [Save details](docs/powers/active.md#neooriginsshadow_orb)
-- **Reconnecting and switching worlds.** Disconnecting clears old phasing flags and stale XP, food and crafting modifiers. Minecraft 26.1.x also clears the short delay on named key inputs. Saved resources and cooldowns survive reconnecting.
+- **The Gladiator's second kill counter loads in Origins Classes Ex 1.0.1.** A missing comma in `kill_count_two.json` kept the power from loading. NeoOrigins recognizes that particular file and puts the comma back as it reads it. Your jar stays untouched. A higher-priority pack can still override the counter, so check for the old workaround if you've installed one. See [Classes Ex](docs/COMPATIBILITY.md#classes-ex-gladiator-counter).
 
-### Creating and editing packs
+- **The Retainer's sword keeps its name.** Origins Backgrounds supplies the name as a component object. `starting_equipment` now reads that as well as the SNBT string it already took. The Backgrounds book and Origins Fantasy TNT recipes also use the ingredient format of the Minecraft version you're playing. Fantasy's flat attribute bonuses work again. See [Starting equipment](docs/powers/items.md#neooriginsstarting_equipment) and [older recipes and attributes](docs/COMPATIBILITY.md#compatibility-additions-in-301).
 
-- **Edit a power as JSON.** Switch between **Form**, **Blocks** and **JSON** in the [web editor](https://cyberday1.github.io/NeoOrigins/editor/). Copy a power or duplicate it under a new ID. If an edit leaves invalid JSON, fix it or restore the last valid version before switching views.
-- **Connect nested conditions.** New logical blocks start with two condition slots. For example, drop `has_effect` and `fall_flying` into an `and` block, then add more slots as needed. [Step-by-step example](docs/guides/editors.md#combine-two-checks)
-- **Keep tier powers at the right level.** Web exports retain external power references and files used only by `tier_powers` without granting them at tier zero. The importer reads modern pack format metadata. Each export covers one selected origin or class, so keep unrelated files from the original pack. [Import and export checklist](docs/guides/editors.md#keep-an-existing-pack-intact)
-- **Protect unfinished work.** In-game creators keep text and unfinished JSON when you resize the window or change GUI scale. Scroll inside long conditions to reach nested fields. The editors catch duplicate power filenames before they can overwrite each other.
-- **Choose a mob target and spawn reason.** The mob editors check for one target type, tag or list and offer the spawn reasons for your game version, including trial spawners. Both `spawn_egg` and `spawn_item_use` load. The web editor flags 26.x-only choices when you switch to 1.21.1. [Build a wolf origin](docs/MOB_ORIGINS.md#file-shape)
+### Mod Integrations
 
-### Changes to check in existing packs
+- **A Mermod tail granted by a power shows up in the water.** `mermod:tail_style` sends the style to the player wearing it and to the players looking at them. A tail with an RGB color now draws at full opacity, and an equipped necklace still takes precedence. We checked the tail appearing, going away and coming back with Mermod 3.3.2 on 1.21.1. You'll need Mermod and its dependencies in `mods/` on both sides. Rendering on 26.x still needs checking with a matching Mermod build. See [Mermod tail styles](docs/COMPATIBILITY.md#mermod-tail-styles).
 
-- **Imported raycasts stop at the nearest enabled hit.** With block hits enabled, a wall four blocks away now cuts a 20-block particle trail down to four blocks. This applies to `origins:`, `apoli:`, `apace:` and `apugli:` raycast actions. Set `"stop_at_hit": false` to restore full-range commands before targeting and the previous entity priority. Native `neoorigins:raycast` keeps that behavior by default. [Raycast migration examples](docs/guides/raycasts.md#check-an-old-pack)
-- **Imported cooldown bars are opt-in.** Standalone `origins:cooldown`, `apoli:cooldown` and `apace:cooldown` powers now stay off the HUD when `hud_render` is absent. Add `"hud_render": {}` to display the timer. Native cooldowns keep their default. [Cooldown settings](docs/powers/apoli-compat.md#originscooldown)
-- **Internal counters stay off the HUD.** Inside an Origins or Apoli `multiple` power, a resource with neither `hud_render` nor `hidden` still works as a counter. To show it, add `"hud_render": {"should_render": true}` to the child. [Visibility rules](docs/COMPATIBILITY.md#resource-bars-in-legacy-multiple-powers)
-- **Choices and grants have separate callbacks.** Imported `entity_action_chosen` runs when the player chooses the owning origin. On 26.x, logging back in no longer repeats a choice reward or teleport. For setup that must run on every grant or login, use `entity_action_gained` or list specific power IDs under [`compat_callbacks.chosen_on_grant`](docs/ADMIN_CONFIG.md#legacy-callback-timing).
+- **Jade shows the origin of a mob that was already there when you arrived.** Walk up to a mob with an origin and its tooltip now shows the origin ID. Applying or clearing an origin updates the players watching it. On 26.1.x and 26.2 we've also fixed the `Failed to collect shearable blocks` warning older Jade builds could give on startup and reload, by supplying the current loot tables to the collector. See [Jade mob origins](docs/COMPATIBILITY.md#jade-mob-origins).
 
-### Actions and conditions
+- **Mythic Origins' Valkyrie can require Divine Wings for the slam ([#164](https://github.com/CyberDay1/NeoOrigins/issues/164)).** Mythic Origins 1.1.3 checks whether you're airborne, so a second jump can set off Valkyrie's Wrath with the wings switched off. There's an [optional override](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) you can generate from your own jar to make the slam check the wings too. We've left the addon's behavior alone unless you install the override.
 
-- **Hit the intended target.** Direct `origins:damage` inside a raycast's `bientity_action` damages the target and credits the caster, even inside `origins:and`. Use `origins:actor_action` for intentional self-damage. Nested area actions also keep the actor and target separate. [Damage and fire example](docs/actions/targeted.md#neooriginsraycast)
-- **Place against a block face.** `add_block` checks the adjacent position on the face you hit. `set_block` still changes the hit position. Block filters accept both `replaceable` and `replacable`. Placed fire immediately reflects nearby burnable faces. [Placement example](docs/guides/raycasts.md#place-a-block-on-the-face-you-hit)
-- **Check a living target before spending a resource.** Set both `"entity": true` and `"block": false` on a raycast condition to test the nearest living target's type or membership in the caster's set. A closer mob that fails the condition blocks the check. [#160](https://github.com/CyberDay1/NeoOrigins/issues/160) · [Condition reference](docs/conditions/entity.md#neooriginsraycast)
-- **Resolve legacy references.** Nested origin and resource checks now read the targeted player. In a file from `mypack`, `*:fox/timer` resolves to `mypack:fox/timer`. Explicit namespaces keep their meaning. The importer keeps existing [parser entry points](docs/ARCHITECTURE.md#legacy-parser-entry-points) and supported aliases. [Legacy lookup rules](docs/COMPATIBILITY.md#legacy-action-and-condition-names)
+### New / Changed Powers, Actions & Conditions
 
-### Addons and integrations
+- **`modify_type_tag` can let one player walk on powder snow.** A power with `"type": "origins:modify_type_tag"` and `"tag": "powder_snow_walkable_mobs"` lets its holder walk across the snow. Take the power away and the usual rules apply again. Other players still need their boots. An origin that disappeared from the picker because too few of its powers loaded can show up again now that this one loads. On 1.21.1 we've also covered underwater breathing, freezing, fall damage and several potion effects. A mod checking the shared entity type directly can still get the vanilla answer. See [Entity type tags and powder snow](docs/COMPATIBILITY.md#entity-type-tags-and-powder-snow).
 
-- **ThDilos Fox Origin v5.1.0.** The root advancement and settings book now work through the importer. Brush interactions check the Fox holder's resources. Support is partial. Check client overlays and book links with the pack's assets installed. [#182](https://github.com/CyberDay1/NeoOrigins/issues/182)
-- **Origins Classes Ex 1.0.1.** NeoOrigins repairs the published Gladiator counter's missing comma in memory. The original jar stays intact and higher-priority overrides still win. [Counter details](docs/COMPATIBILITY.md#classes-ex-gladiator-counter)
-- **[Mermod](docs/COMPATIBILITY.md#mermod-tail-styles).** A compatible Mermod installation can display tails from `mermod:tail_style`. RGB colors render at full opacity and an equipped necklace takes priority.
-- **[Jade](docs/COMPATIBILITY.md#jade-mob-origins).** Jade shows assigned mob origins as you enter tracking range. Older builds on 26.1.x and 26.2 can read current loot tables for shears drops.
-- **Origins Fantasy and Backgrounds.** [Legacy attribute bonuses and recipes](docs/COMPATIBILITY.md#compatibility-additions-in-301) load again, including the book and TNT recipes. [Starting equipment](docs/powers/items.md#neooriginsstarting_equipment) keeps custom names from older packs. [Insomnia modifiers](docs/COMPATIBILITY.md#modifying-insomnia) stack and read live resources for phantom checks without changing saved rest time.
-- **[Apoli loot replacements](docs/COMPATIBILITY.md#replacing-loot-tables).** A replacement can roll the original table through `apoli:replaced_loot_table` with either `name` or `value`.
-- **Mythic Origins.** The importer checks older singular folder names for missing definitions. Files in the preferred folders still win. Servers can use an [optional Valkyrie override](docs/COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) to require Divine Wings for the slam. The addon's default behavior is unchanged. [#164](https://github.com/CyberDay1/NeoOrigins/issues/164)
+- **An Apoli loot table can roll the table it replaced.** A fishing power can roll the ordinary fishing loot and add its own catch to it. `apoli:replaced_loot_table` now resolves to the original table when a replacement power selected the new one. Both the older `name` field and the newer `value` work. This also covers the virtual table references in Backgrounds and More Backgrounds. See [Replacing loot tables](docs/COMPATIBILITY.md#replacing-loot-tables).
 
-### Server tools, performance and addon development
+- **Insomnia modifiers work together.** A power can change how long the phantom spawn check thinks you've been awake. NeoOrigins now reads a list of modifiers, combines them across your active powers and reads a resource's current value when a modifier uses one. Origins Fantasy's zero-insomnia power can keep phantoms away without resetting the time since you last slept. See [Modifying insomnia](docs/COMPATIBILITY.md#modifying-insomnia).
 
-- **Trace a missing power.** Run `/neoorigins diagnose` after startup or reload. For example, `/neoorigins diagnose origins_classes_ex:kill_count_two` shows the Gladiator counter and its source packs in priority order. The `FINAL` section of [`logs/neoorigins-compat.log`](docs/COMPATIBILITY.md#reading-the-reload-report) distinguishes recovered powers, missing dependencies and definitions that failed to load.
-- **Inspect addons before launch.** The [standalone scanner](docs/JAVA_API.md#scan-addon-ranges) checks dependency ranges and installation folders. It also flags malformed power JSON, duplicate definitions, virtual loot entries and custom power providers. It leaves the files untouched.
-- **Less repeated work.** Power loaders share overlapping file scans and skip missing ZIP folders. Player ticks reuse the active power list while checking for revocations. Sync updates reuse unchanged data. The [benchmark guide](DEVELOPMENT.md#gameplay-benchmarks-against-2248) separates first loads, reloads and gameplay because results vary by pack size and Minecraft version.
-- **Addon compatibility.** The public network entry points, protocol version and packet formats stay the same. [Cross-version checks](DEVELOPMENT.md#cross-branch-compatibility) compare the addon API against 2.2.48 and check aliases, parsers and schemas across all five builds. Test your [addon's declared range](docs/JAVA_API.md#moving-a-2x-addon-to-30) separately. [Incremental builds](DEVELOPMENT.md#incremental-builds) reuse unchanged verification results.
-- **Power ownership.** A new grant made by a revoke callback survives unrelated origin cleanup. Revoke each grant by its original source. [Runtime grants](docs/JAVA_API.md#granting-powers-at-runtime)
+### Raycasts & Block Actions
+
+- **An Origins ray stops drawing particles at the wall it hits.** A 20-block `origins:raycast` with `"command_step": 0.05` used to run `command_along_ray` 400 times even when the block action hit a wall four blocks away. With block hits enabled it now runs 80 times in that case. The trail and the hit action use the same nearest hit. A miss still uses the full distance. `apoli:`, `apace:` and `apugli:` raycasts follow the same rule. See [Raycast settings for older packs](docs/guides/raycasts.md#check-an-old-pack).
+
+- **`add_block` places a block against the face you hit.** Aim at the side of a block of dirt and you can put glass beside it without losing the dirt. `set_block` still changes the dirt itself. The `replaceable` block condition also takes the older spelling `replacable`. An area action can check each position for a replaceable block and rule out fluids before placing anything. Fire picks up the burnable faces around it as soon as it's placed. See [Placing a block](docs/guides/raycasts.md#place-a-block-on-the-face-you-hit).
+
+- **You can check what you're aiming at before paying for the ability ([#160](https://github.com/CyberDay1/NeoOrigins/issues/160)).** A `raycast` condition with both `"entity": true` and `"block": false` can check the nearest living target's type or whether it's in a set the caster keeps. If you want a zombie and a cow walks in front of it, the check fails. The ordinary block check still works with both fields left out. See [`raycast` as a condition](docs/conditions/entity.md#neooriginsraycast).
+
+### Power Grants & Origin Changes
+
+- **Clearing an origin leaves a new addon grant in place.** An addon listening for `PowerRevokedEvent` can grant a power as the old one goes away. The last part of clearing the origin could then strip the attribute modifier the addon had just given you. The new power now keeps its modifier. If two addons grant the same power, revoking one source still leaves the other in place. See [Granting powers at runtime](docs/JAVA_API.md#granting-powers-at-runtime).
+
+- **Umbral keeps its Shadow Orbs when you lose Darkness Mage.** Both powers used the same list of anchors, so one could use up the other's limit or clear its orbs. Each power now keeps its own positions, dimension and limit. On an old save, the first Shadow Orb power to tick or place an orb takes over the old list in the current dimension. See [Shadow Orb](docs/powers/active.md#neooriginsshadow_orb).
+
+### UI & Theming
+
+- **Resource bars can move out of one another's way.** If you put a mana bar between stamina and heat, hiding mana used to leave a hole in the middle. In **Edit HUD**, select the bottom bar, click **Link** and pick the bar that goes above it. Link the third one the same way. When mana disappears, heat drops down beside stamina. When it comes back, heat moves up again. Your existing bars stay where you put them until you link them. See [Link resource bars](docs/concepts/cooldowns-and-hud.md#link-resource-bars-in-301).
+
+- **You can move a bar before it shows up in play.** A resource waiting for its `hud_render.condition` used to be missing from the editor too. It now shows a dimmed preview you can resize, move and link. A cooldown that's ready when you open the editor keeps the place you picked for it in the stack. A bar explicitly switched off with `"should_render": false` stays out of the editor.
+
+- **You can set the gap between linked bars.** Use **−** and **+** beside **Gap** to set the spacing for that stack from 0 to 32 GUI pixels. Click the number to go back to **Auto**. If you only want to line two bars up, hold **Shift** while dragging. They'll snap into alignment and you can still move them separately.
+
+- **You can collapse a pack in the origin picker.** With **Class** sorting in the two-panel picker, click a pack's name to fold its origins away and click again to show them. Searching still finds an origin in a closed group. Clear the search and the groups go back the way you left them. There's also a scrollbar you can drag through a long list.
+
+### Web Editor & In-Game Creators
+
+- **A power has a JSON view alongside Form and Blocks.** In the [web editor](https://cyberday1.github.io/NeoOrigins/editor/) you can set up a power in the form, copy the JSON into another power, change a couple of values and go back to the blocks. **Duplicate** gives the copy its own ID. If you've left a brace out, you can finish the edit or restore the last valid JSON before switching views.
+
+- **Two conditions fit straight into an `and` block.** The round `has_effect` and `fall_flying` blocks didn't fit the opening the editor gave you for a list of conditions. A new `and` or `or` starts with two condition slots. Drop one check into each, then add another slot if you need a third. Block and item conditions have their own slots too. See [Combine two checks](docs/guides/editors.md#combine-two-checks).
+
+- **An evolution power survives a trip through the editor.** If only a later tier used a power, the editor kept the ID in `tier_powers` but left its file out of the exported ZIP. The file now goes back into the ZIP without giving the player that power at tier zero. Powers supplied by another pack keep their references. The editor also reads `min_format` and `max_format` when a pack leaves out `pack_format`. An export covers the selected origin or class, so keep the other files from your original pack. See [Importing an existing pack](docs/guides/editors.md#keep-an-existing-pack-intact).
+
+- **Resizing the game keeps the edit you were making.** Changing GUI scale or resizing the window in an in-game creator keeps the draft, including unfinished JSON. You can scroll inside a long condition to reach fields at the bottom. The creators also catch two powers that would write to the same file before one overwrites the other.
+
+- **The mob creator offers spawn reasons your version of Minecraft knows.** You can pick a trial spawner, and the editors check that you've picked one target, whether that's a type, tag or list of types. Both `spawn_egg` and `spawn_item_use` load. The web editor writes the spelling for the game you picked and points out 26.x-only reasons if you switch back to 1.21.1. See the [wolf example](docs/MOB_ORIGINS.md#file-shape).
+
+### Bug Fixes
+
+- **A raycast damages the player or mob you hit.** An `origins:damage` inside a raycast's `bientity_action` could hurt the caster as well as the target and leave the player who fired it without credit for the hit. It now damages the target and credits the caster, including when it's one of several actions inside `origins:and`. An area action keeps the two apart when it runs a list of actions too. Use `origins:actor_action` if the caster should take damage. See [Raycast damage and fire](docs/actions/targeted.md#neooriginsraycast).
+
+- **A condition on another player checks that player's origin and resources ([#182](https://github.com/CyberDay1/NeoOrigins/issues/182)).** A nested target check can now read the other player's origin and resource value. A mob with no player resource fails that check, even if the value the power is looking for is zero.
+
+- **Water walkers can cross seagrass and kelp ([#183](https://github.com/CyberDay1/NeoOrigins/issues/183)).** A player walking on the water could drop through where a plant reached the surface or get caught on a waterlogged trapdoor. The surface now carries the player across. A fence or wall sticking up through it still gets in the way.
+
+- **You can swim back up through the surface ([#184](https://github.com/CyberDay1/NeoOrigins/issues/184)).** Walking into water from the side or teleporting into it could leave a player with `walk_on_fluid` trapped under the very surface they could stand on. Once your feet are in the water you can swim up through it again.
+
+- **Powers that need a mod you haven't installed stay out of the origin description ([#185](https://github.com/CyberDay1/NeoOrigins/issues/185)).** A power skipped by `required_mods` could still turn up in the list of abilities, including the ones you'd get at a later tier. Both lists now leave it out. An unknown power ID still gets a fallback name so you can spot a missing file.
+
+- **A jump gets the same push on Use, Attack and a skill key ([#186](https://github.com/CyberDay1/NeoOrigins/issues/186)).** A native active ability that ran `add_velocity` on Use or Attack applied its push early enough for movement that tick to take some of it away. It now gets the same initial push as the skill key. If you turned the value up to make up the difference, try the original value again.
+
+- **Phasing no longer carries over to the next world.** The client could keep phasing while it waited for the next world's first update. The server could also remember an XP, food or crafting modifier after the player had lost the power that gave it. Disconnecting clears that state, including the short delay on named key presses on 26.1.x. Saved resources and cooldowns still survive a reconnect.
+
+### Commands & Config
+
+- **`/neoorigins diagnose` shows what finished loading.** A power can fail the first time NeoOrigins tries to read it and still load through a second handler. The command now gives operators the final counts. Try `/neoorigins diagnose origins_classes_ex:kill_count_two` to see which packs supply the Gladiator counter and in what order. The `FINAL` lines in [`logs/neoorigins-compat.log`](docs/COMPATIBILITY.md#reading-the-reload-report) separate powers recovered this way from missing dependencies and powers that never loaded.
+
+- **Choosing an origin gives you its starting gift once.** On 26.x, an imported `entity_action_chosen` could give you another copy or teleport you again each time you logged in. It now runs when you choose the origin that owns it. Choosing a class doesn't repeat the origin's gift. If a power uses that action to set something up every time it's granted, list its power ID in `chosen_on_grant` under `[compat_callbacks]` in `config/neoorigins/admin.toml` and restart the server. That restores the old timing for just that power. See [Legacy callback timing](docs/ADMIN_CONFIG.md#legacy-callback-timing).
+
+- **You can check addons before starting the game.** Run the [standalone addon scanner](docs/JAVA_API.md#scan-addon-ranges) on the whole `mods/` folder so it can see when one mod needs another. As well as checking the version range, it tells you which jars can move to `config/originpacks/`, which need to stay in `mods/` and which need a closer look. It flags malformed power JSON, duplicate files, virtual loot tables and custom power providers. It reads the files without launching Minecraft or moving the jars.
+
+### Under the Hood
+
+- **NeoOrigins spends less time looking up a player's powers.** Several parts of the same tick used to go back through the player's origins and grants to find out which powers they had. They now share that list and still check whether an earlier action took a power away.
+
+- **The power loaders can share a trip through a pack.** When the native and compatibility loaders ask for the same files at the same time, they share the scan. Each gets its own JSON to work on, so translating a legacy power can't change the copy another loader is reading. Reloading also skips folders a ZIP doesn't contain, and the origin loader gets the files it needs in one listing.
+
+- **The addon API and network formats stay compatible with 2.2.48.** We've split the sync code out of `NeoOriginsNetwork` and moved parts of the action and condition parsers into smaller classes. The public entry points, protocol version and packet formats stay the same. Each build checks its compiled API against that Minecraft version's 2.2.48 baseline. We also check the five builds against one another for differences in the aliases, parsers and schemas. See [Legacy parser entry points](docs/ARCHITECTURE.md#legacy-parser-entry-points), [cross-branch checks](DEVELOPMENT.md#cross-branch-compatibility) and [incremental builds](DEVELOPMENT.md#incremental-builds).
+
+#### Benchmarks against 2.2.48
+
+We ran 2.2.48 and the 3.0.1 development builds on local dedicated servers, with the same test addon compiled against 2.2.48 for each Minecraft version. Read each pair as **2.2.48 → 3.0.1**. Lower is better. We measured these builds during the performance pass, before the later HUD, raycast and editor fixes.
+
+**50 players with eight powers each.** The median time NeoOrigins spent ticking the whole group fell by **54.5% to 61.3%**, depending on the Minecraft version. On 1.21.1 that saved about 0.28 ms per tick. The same code allocated about 94% fewer bytes on the server thread across all five versions.
+
+| Minecraft | Median (ms) | Change | P95 (ms) | Bytes allocated per tick |
+|---|---:|---:|---:|---:|
+| 1.21.1 | 0.4669 → 0.1872 | -59.9% | 0.5988 → 0.2678 | 172,710 → 9,910 |
+| 26.1.2 | 0.4252 → 0.1882 | -55.7% | 0.6052 → 0.2923 | 149,630 → 8,817 |
+| 26.2 | 0.4265 → 0.1649 | -61.3% | 0.9048 → 0.2509 | 149,618 → 8,819 |
+| 26.3 | 0.3599 → 0.1636 | -54.5% | 0.4857 → 0.2954 | 147,232 → 8,832 |
+| 26.4 | 0.4744 → 0.1858 | -60.8% | 1.4022 → 0.5137 | 149,685 → 8,819 |
+
+We used simulated players. Each player landed once every ten ticks, and each power ran five condition checks and an addon action on landing. P95 is the time at or below which 95% of the samples finished. The timer covers NeoOrigins' work for the whole group. It excludes client rendering, live connections and most of the server tick, so these percentages don't tell you how much your FPS or TPS will change.
+
+**One player with eight powers, and clearing an origin.** The median time spent on that player came down on all five versions. The slower ticks were less consistent. Clearing an origin was a separate test on the same player, with 2,000 warmups and 1,000 measured clears per run.
+
+| Minecraft | One player, median (ms) | One player, P95 (ms) | Clear origin, median (µs) |
+|---|---:|---:|---:|
+| 1.21.1 | 0.1956 → 0.1402 | 0.4021 → 0.3498 | 12.60 → 4.65 |
+| 26.1.2 | 0.0416 → 0.0301 | 0.1865 → 0.2561 | 10.60 → 4.35 |
+| 26.2 | 0.0421 → 0.0354 | 0.2081 → 0.3454 | 8.95 → 5.00 |
+| 26.3 | 0.0524 → 0.0373 | 0.4802 → 1.0357 | 10.30 → 4.90 |
+| 26.4 | 0.0481 → 0.0349 | 0.6797 → 0.3295 | 9.00 → 3.90 |
+
+On 26.1.2 the one-player P95 went up in both short comparisons. We repeated that test with 300 measured ticks and it went the other way, from 0.9380 to 0.4773 ms. On 26.2 and 26.3 the two short comparisons disagreed on which build was faster at P95. Across all 30 combinations of player count, power count and Minecraft version with at least one player, 29 had a lower median in both comparisons, 20 had a lower P95 in both and all 30 allocated fewer bytes in both.
+
+**Reloading an older pack.** These are repeat `/reload` times in milliseconds for ZIPs containing Origins, Apoli and Apugli powers. They include Minecraft, NeoForge and the other reload listeners. We timed the first load of each size separately and took the median of the next three reloads. The last column goes back to the small pack after loading the largest one.
+
+| Minecraft | 100 files | 1,000 files | 5,000 files | 100 after 5,000 |
+|---|---:|---:|---:|---:|
+| 1.21.1 | 1,372.6 → 1,140.0 | 1,371.6 → 1,226.6 | 1,622.7 → 995.5 | 1,327.5 → 886.3 |
+| 26.1.2 | 1,360.2 → 1,081.7 | 1,356.8 → 1,052.2 | 1,390.1 → 1,001.2 | 1,117.8 → 1,021.7 |
+| 26.2 | 1,381.7 → 1,290.4 | 1,356.6 → 1,169.8 | 1,389.3 → 1,401.2 | 1,261.2 → 1,267.6 |
+| 26.3 | 1,484.6 → 1,319.5 | 1,273.4 → 1,412.3 | 1,511.4 → 1,335.5 | 1,363.6 → 1,293.8 |
+| 26.4 | 4,425.7 → 2,876.9 | 3,137.0 → 3,009.4 | 3,703.5 → 4,073.3 | 3,596.4 → 2,632.7 |
+
+Repeat reloads took less time in 16 of the 20 comparisons. The 5,000-file pack went from 1.62 seconds to just under a second on 1.21.1, but took 0.9% longer on 26.2 and 10.0% longer on 26.4. The other increases were 10.9% for 1,000 files on 26.3 and 0.5% for the return to 100 files on 26.2. First loads could behave differently. On 26.4 the first load of 5,000 files went from 3.96 to 3.17 seconds.
+
+For the main test we ran each build twice, reversing the order for the second pair. Each workload had 40 warmup ticks and 100 measured ticks. The tables give the median of each build's two results. We calculated percentages before rounding. The machine was busy during parts of the 26.4 tests. For each of the four slower reload results, one pair went each way. See [How to run the benchmarks](DEVELOPMENT.md#gameplay-benchmarks-against-2248).
+
+The 3.0.1 builds measured here were 1.21.1 `d3b2e93c2`, 26.1.2 `9475bf0d5`, 26.2 `f66c098cf`, 26.3 `c0c477167`, 26.4 `beb25243c`.
 
 ### Documentation
 
-The [upgrade guide](docs/guides/upgrade.md), [editor walkthrough](docs/guides/editors.md), [raycast examples](docs/guides/raycasts.md) and [pack testing checklist](docs/guides/testing.md) cover the changes above. The [mob origin guide](docs/MOB_ORIGINS.md) now covers spawn probabilities, drops, targeting and the limits of mob-compatible powers.
+- **There's a guide to bringing a 2.2.48 world across.** The [upgrade guide](docs/guides/upgrade.md) lists the [Minecraft and NeoForge versions](docs/guides/upgrade.md#choose-the-right-build), where each kind of pack goes and what to do if an addon blocks startup. The [testing checklist](docs/guides/testing.md) walks through checking a returning player, a fresh player, a reload and a reconnect.
+
+- **You can follow a power from the editor into a world.** The [editor guide](docs/guides/editors.md) covers the form, blocks, JSON, ZIP imports and the in-game creators. The [raycast examples](docs/guides/raycasts.md) include placing a block and checking a living target. The [mob origin guide](docs/MOB_ORIGINS.md) now explains how a mob gets its origin, what happens when two origins match, how drops roll and which powers work on mobs.
+
+### Breaking / Migration Notes
+
+**Start with a backup of your world, mods, configs and packs.** Try the update on a copy with the same NeoOrigins build on the server and clients. Leave your working packs in place and keep their load order. Check a returning player's origin, class, powers and resources before choosing anything again.
+
+- **An addon with an upper limit of 3.0.0 can block startup.** NeoForge reads `[2.0.0,3.0.0)` as including 2.0.0 and excluding 3.0.0 and everything later. On all five versions our test addon compiled against 2.2.48 failed that check. The same compiled code passed with a range that included 3.0.1. Check for an updated addon for your Minecraft version. See [Moving a 2.x addon to 3.0](docs/JAVA_API.md#moving-a-2x-addon-to-30).
+
+- **Only move a jar if the pack can work without the mod.** The compatibility folder reads data and assets. It can't run Java handlers or supply a mod ID another mod requires. For example, the scanner identified Origins Fantasy 1.1.2 as a candidate for `config/originpacks/`, while Mythic Origins 1.1.3 needs its Java flight code in `mods/`. Keep one active copy. If you still use the old game-root `originpacks/` folder, remember it's a fallback. Once `config/originpacks/` contains packs, NeoOrigins uses that folder on its own. See [Tested addons](docs/COMPATIBILITY.md#addon-placement-examples).
+
+- **Check raycasts that relied on the old range.** Set `"stop_at_hit": false` on an imported raycast to run the whole trail before targeting and give entities the old priority. Native `neoorigins:raycast` keeps that default. Set it to `true` for the nearest enabled hit. Keep block hits on if a wall should shield the target. Review inverted conditions and block actions that used to fail while unsupported.
+
+- **An imported cooldown with no `hud_render` keeps time without showing a bar.** In 2.2.48 a standalone `origins:cooldown` with the field left out drew the native bar. Add `"hud_render": {}` if you want to see it. This also applies to `apoli:cooldown` and `apace:cooldown`. Native cooldowns keep their old default. See [Cooldown bars](docs/powers/apoli-compat.md#originscooldown).
+
+- **Internal counters in a `multiple` power stay off the HUD.** An Origins or Apoli resource inside a `multiple` with neither `hidden` nor `hud_render` set on the child can still be read and changed. This keeps Fox's timers and jump counts from filling the screen. To display one, give that child `"hud_render": {"should_render": true}`. Standalone resources keep their previous default. See [Resource bars in older packs](docs/COMPATIBILITY.md#resource-bars-in-legacy-multiple-powers).
+
+- **Check actions that used to run on every login.** Leave one-time rewards on `entity_action_chosen`. For an action that should run whenever the player gains the power, use `entity_action_gained` or the per-power `chosen_on_grant` setting above.
+
+### Credits
+
+Thanks to everyone who tested the 3.0.1 betas, sent in their packs and reported what happened in game. The examples of bars leaving gaps, conditions that wouldn't fit together and particles going straight through a wall gave us powers we could test the fixes against.
+
+If an older pack still gives you trouble, please [open an issue](https://github.com/CyberDay1/NeoOrigins/issues) with the pack and Minecraft versions, the affected power ID and what you expected it to do. The output of `/neoorigins diagnose` and the relevant lines from `logs/neoorigins-compat.log` help us track it down.
+
+---
 
 [Earlier 2.2 releases](PATCH_NOTES_2_2.md) · [2.0 history](PATCH_NOTES_2_0.md)
