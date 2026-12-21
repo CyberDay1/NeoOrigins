@@ -156,7 +156,7 @@ public final class PowerKeybindRegistry {
         if (b.continuous()) {
             // Every held tick, so the silent entry point: a suppression refusal
             // here would repaint the action bar for as long as the key is down.
-            if (pressed) holder.onActivated(sp);
+            if (pressed) sp.getData(OriginAttachments.originData()).vanillaKeyMotion().activate(sp, holder, true);
             return;
         }
         // Edge detection: fire once on the press tick, re-arm on release.
@@ -164,7 +164,7 @@ public final class PowerKeybindRegistry {
         String edgeKey = holder.id().toString() + ":nvkpress";
         boolean wasPressed = data.getCustomFloat(edgeKey, 0) > 0;
         data.setCustomFloat(edgeKey, pressed ? 1.0F : 0.0F);
-        if (pressed && !wasPressed) holder.onActivatedByKeypress(sp);
+        if (pressed && !wasPressed) data.vanillaKeyMotion().activate(sp, holder, false);
     }
 
     /**

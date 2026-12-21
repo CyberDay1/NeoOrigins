@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.attachment;
 
+import com.cyberday1.neoorigins.power.keybind.VanillaKeyMotion;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -77,6 +78,9 @@ public class PlayerOriginData {
     /** Session-only — not serialized. Bumped on any mutation that affects the active power set;
      *  used by ActiveOriginService's per-player power cache for invalidation. */
     private transient int version = 0;
+
+    private final transient VanillaKeyMotion vanillaKeyMotion = new VanillaKeyMotion();
+
     /** Session-only — true while an orb-of-origin picker is open and the reset hasn't
      *  been committed yet. The first successful ChooseOrigin after this flag is set
      *  performs the actual revoke/XP/stack-shrink; picker-close clears it. */
@@ -444,6 +448,8 @@ public class PlayerOriginData {
     public void incrementOrbUseCount() {
         orbUseCount++;
     }
+
+    public VanillaKeyMotion vanillaKeyMotion() { return vanillaKeyMotion; }
 
     public boolean isPendingOrbCommit() { return pendingOrbCommit; }
     public void setPendingOrbCommit(boolean pending) { this.pendingOrbCommit = pending; }
