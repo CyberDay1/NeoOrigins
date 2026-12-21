@@ -9,7 +9,7 @@ permalink: /guides/upgrade
 
 **Start with an unchanged copy of your current setup.** NeoOrigins still reads supported legacy Origins, Apoli, Apace and Apugli data. Keep the original power IDs and namespaces. A compiled addon has a separate loader check, even if all its JSON is compatible.
 
-This guide compares the 3.0.1 development branches with **2.2.48** on the same Minecraft version. Check the version in the jar you actually installed. The documentation can be ahead of a published release.
+This guide covers upgrading from **2.2.48** to **3.0.1** on the same Minecraft version. Check the version in the jar you installed.
 
 ## Choose the right build
 
