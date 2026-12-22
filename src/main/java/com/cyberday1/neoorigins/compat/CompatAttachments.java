@@ -461,7 +461,11 @@ public class CompatAttachments {
                 .forGetter(s -> Map.copyOf(s.states))
         ).apply(inst, map -> {
             ToggleState state = new ToggleState();
-            state.states.putAll(map);
+            // Older raw actions could save an unresolved sibling selector as a second switch.
+            // It is not a power id. Never copy its value over the player's real toggle.
+            map.forEach((key, value) -> {
+                if (!key.startsWith("*:*_")) state.states.put(key, value);
+            });
             return state;
         }));
 
