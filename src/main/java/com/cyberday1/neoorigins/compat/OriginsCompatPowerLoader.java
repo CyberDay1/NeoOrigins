@@ -1298,6 +1298,15 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         }
         final EntityCondition fRenderCondition = renderCondition;
 
+        // Login and respawn both restore progress. Only a new grant resets a bar or its backing.
+        java.util.function.Consumer<ServerPlayer> restore = player -> {
+            if (!ResourceBackingRouter.isBacked(key)) {
+                var state = player.getData(CompatAttachments.resourceState());
+                if (!state.has(key)) state.set(key, startValue);
+            }
+            CompatAttachments.syncResourcesToClient(player);
+        };
+
         return CompatPower.Config.builder()
             .onGranted(player -> {
                 // Backed bars have no internal store to seed; the pool is authoritative.
@@ -1308,18 +1317,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 }
                 CompatAttachments.syncResourcesToClient(player);
             })
-            .onLogin(player -> {
-                // A relog is not a re-grant: the stored value is the player's
-                // progress (levels, stored energy, a kill count), so seed only when
-                // nothing round-tripped. Without this the whole bar went back to
-                // start_value on every world join, which also made any power reading
-                // it read the floor. Mirrors ResourcePower.onLogin (GitHub #90).
-                if (!ResourceBackingRouter.isBacked(key)) {
-                    var state = player.getData(CompatAttachments.resourceState());
-                    if (!state.has(key)) state.set(key, startValue);
-                }
-                CompatAttachments.syncResourcesToClient(player);
-            })
+            .onLogin(restore)
+            .onRespawn(restore)
             .onRevoked(player -> {
                 // Meta, render condition and backing are shared by every holder; a reload clears them.
                 player.getData(CompatAttachments.resourceState()).remove(key);
