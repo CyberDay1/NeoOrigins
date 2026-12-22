@@ -68,11 +68,11 @@ namespace's.
 
 For a new world datapack, copy the [complete metadata for your Minecraft version](guides/upgrade.md#world-datapack-metadata). The example below matches this source branch.
 
-Minecraft 26.4 uses data-pack format `129` (major `129`, minor `0`)
+Minecraft 26.4 and 26.4.1 use data-pack format `129` (major `129`, minor `0`)
 and resource-pack format `104` (the `pack_version` in the 26.4 game jar's
 `version.json`).
 
-> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2, `121` / `97.1` on 26.3 and `129` / `104` on 26.4. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
+> **1.21.1 vs 26.x:** data and resource pack formats are `48` / `34` on 1.21.1, `101.1` / `84` on 26.1.2, `107.1` / `88` on 26.2, `121` / `97.1` on 26.3 and `129` / `104` on 26.4 and 26.4.1. 1.21.1 reads `pack_format` (plus an optional `supported_formats`), while 26.x requires `min_format` and `max_format` and rejects `supported_formats`.
 
 ```json
 {
