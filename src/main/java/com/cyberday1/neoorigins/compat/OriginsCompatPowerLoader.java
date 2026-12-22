@@ -1484,7 +1484,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
 
     private CompatPower.Config parseToggle(Identifier id, JsonObject json) {
         String stateKey = id.toString();
-        boolean defaultActive = !json.has("active") || json.get("active").getAsBoolean();
+        // Earlier NeoOrigins packs use "active". Keep it authoritative if both spellings appear.
+        boolean defaultActive = json.has("active") ? json.get("active").getAsBoolean()
+            : !json.has("active_by_default") || json.get("active_by_default").getAsBoolean();
 
         EntityAction activeAction   = parseActionField(json, "active_action",   stateKey);
         EntityAction inactiveAction = parseActionField(json, "inactive_action", stateKey);
@@ -1502,6 +1504,16 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // Activation gate + fail feedback (fail_action is a NeoOrigins extension):
         // condition blocks the flip; fail_action runs on a blocked attempt.
         EntityCondition condition = parseConditionField(json, "condition", stateKey);
+        // A non-retaining toggle drops out when its gate closes, even without another key press.
+        if (json.has("condition") && json.has("retain_state") && !json.get("retain_state").getAsBoolean()) {
+            builder.onTick(player -> {
+                var states = player.getData(CompatAttachments.toggleState());
+                if (states.isActive(stateKey, defaultActive) && !condition.test(player)) {
+                    states.set(stateKey, false);
+                    inactiveAction.execute(player);
+                }
+            });
+        }
         EntityAction failAction = json.has("fail_action")
             ? parseActionField(json, "fail_action", stateKey) : null;
 
