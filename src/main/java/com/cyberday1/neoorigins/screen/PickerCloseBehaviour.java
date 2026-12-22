@@ -46,6 +46,7 @@ final class PickerCloseBehaviour {
     }
 
     static void onPickerClosed(boolean isOrb, OriginSelectionPresenter presenter) {
+        ClientOriginState.onPickerClosed();
         // If the player escaped out with their primary origin picked but no
         // class, auto-assign the nitwit class (no-effect default) so the
         // server sees `hadAllOrigins` flip true and runs grantAllPending.

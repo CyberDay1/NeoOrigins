@@ -131,6 +131,10 @@ public final class DragonAltarSuppressor {
         replayPending = false;
     }
 
+    static boolean handlesSpeciesScreen(Screen screen) {
+        return isSpeciesScreen(screen) && DragonSurvivalCompat.isLoaded();
+    }
+
     /** Only the species-choice UIs. NOT DragonEditorScreen (the appearance editor). */
     private static boolean isSpeciesScreen(@Nullable Screen screen) {
         if (screen == null) return false;

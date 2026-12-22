@@ -26,6 +26,12 @@ The 3.0.1 network refactor keeps the public methods on `NeoOriginsNetwork` and t
 
 Addon code should use the public methods. The private handler implementations have moved. A mixin targeting an internal method needs a separate check against its Minecraft version.
 
+## First join with another setup screen
+
+If another mod has a setup screen open when you join, finish that setup first. For example, you can choose your Townstead settings before picking an origin. If setup opens over the origin picker, NeoOrigins waits until the screen clears and then checks which layers still need a choice. You keep the choices you already confirmed.
+
+The client drops a waiting prompt when the server marks selection complete or you disconnect. Orb use, forced reselection and requests for specific layers still open immediately. [Dragon Survival's species screens](#dragon-survival) keep their separate client setting.
+
 ## Datapack formats
 
 | Mod / format | What NeoOrigins does | Notes |
