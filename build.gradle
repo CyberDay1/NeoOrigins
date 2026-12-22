@@ -19,7 +19,7 @@ tasks.register('checkAddonRanges', JavaExec) {
     description = 'Check NeoOrigins ranges and jar placement for -PaddonPath=<jar or directory> and -PaddonTarget=<version>.'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.cyberday1.neoorigins.tools.AddonRangeCheck'
-    args providers.gradleProperty('addonPath').getOrElse(''), providers.gradleProperty('addonTarget').getOrElse('3.0.1')
+    args providers.gradleProperty('addonPath').getOrElse(''), providers.gradleProperty('addonTarget').orElse(providers.gradleProperty('mod_version')).get()
 }
 
 // Opt-in dedicated-server integration fixture; never included in release jars.
