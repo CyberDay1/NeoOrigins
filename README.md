@@ -2,13 +2,15 @@
 
 Choose an origin and a class in Minecraft, or build your own with JSON powers, actions and conditions. NeoOrigins runs on **NeoForge** and imports supported Origins, Apoli, Apace and Apugli data.
 
-**This checkout targets Minecraft 26.1.x with Java 25.** Builds cover 1.21.1 and 26.1.x through 26.4. Check the [version table](docs/guides/upgrade.md#choose-the-right-build) before installing a jar. The 26.4 loader is in beta.
+**This checkout targets Minecraft 26.1.x with Java 25.** Builds cover 1.21.1 and 26.1.x through 26.4.1. Check the [version table](docs/guides/upgrade.md#choose-the-right-build) before installing a jar. The 26.4 loader is in beta.
 
 [Start here](docs/START_HERE.md) · [First origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Web editor](https://cyberday1.github.io/NeoOrigins/editor/) · [Releases](https://github.com/CyberDay1/NeoOrigins/releases)
 
-## NeoOrigins 3.0.1
+## NeoOrigins 3.0.2
 
-Upgrading from 2.2.48? Start with a copy of the world and your existing pack files. Keep custom IDs and namespaces intact. See the [upgrade checklist](docs/guides/upgrade.md) and [3.0.1 patch notes](PATCH_NOTES_3_0.md).
+Minecraft 26.4 and 26.4.1 share the `+26.4` JAR. Existing worlds keep stored resource values across ordinary respawns. See the [Fox Origin setup and toggle notes](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) for the matching client resource pack.
+
+Upgrading from 2.2.48? Start with a copy of the world and your existing pack files. Keep custom IDs and namespaces intact. See the [upgrade checklist](docs/guides/upgrade.md) and [3.0 patch notes](PATCH_NOTES_3_0.md).
 
 | I want to… | Where to start |
 |---|---|

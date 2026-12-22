@@ -1,15 +1,15 @@
 ---
-title: Upgrade to 3.0.1
+title: Upgrade to 3.0.2
 parent: Guides
 nav_order: 1.5
 permalink: /guides/upgrade
 ---
 
-# Upgrade to NeoOrigins 3.0.1
+# Upgrade to NeoOrigins 3.0.2
 
 **Start with an unchanged copy of your current setup.** NeoOrigins still reads supported legacy Origins, Apoli, Apace and Apugli data. Keep the original power IDs and namespaces. A compiled addon has a separate loader check, even if all its JSON is compatible.
 
-This guide covers upgrading from **2.2.48** to **3.0.1** on the same Minecraft version. Check the version in the jar you installed.
+This guide covers upgrading from **2.2.48** or **3.0.1** to **3.0.2** on the same Minecraft version. Check the version in the jar you installed.
 
 ## Choose the right build
 
@@ -21,16 +21,18 @@ Match the Minecraft version on the server and clients. These are the declared Ne
 | 26.1.x | 25 | `26.1.2.29-beta` | `26.1.2.107` | `master` |
 | 26.2 | 25 | `26.2.0.3-beta` | `26.2.0.81` | `26.2` |
 | 26.3 | 25 | `26.3.0.83` | `26.3.0.95` | `26.3` |
-| 26.4 (beta) | 25 | `26.4.0.6-beta` | `26.4.0.9-beta` | `26.4` |
+| 26.4 and 26.4.1 (beta) | 25 | `26.4.0.6-beta` | `26.4.0.9-beta` | `26.4` |
 
 The 26.1.x build targets Minecraft 26.1.2. The mod's Minecraft version range alone cannot establish compatibility with a particular loader build. A Java addon built for 1.21.1 still needs a corresponding build to run on 26.x.
+
+Use the same `+26.4` JAR for 26.4 and 26.4.1. Choose a NeoForge build for the exact Minecraft version you run. The listed compile target keeps the JAR compatible with earlier 26.4 loaders. For 26.4.1 we tested NeoForge `26.4.1.5-beta`.
 
 ## Upgrade a world
 
 1. Stop the game or server. Back up the world, `mods/`, `config/` and any packs outside those folders together. Test on a copy, especially when a world has existing grants, class choices or evolution progress.
 2. Replace the old NeoOrigins jar in `mods/`. Keep one copy for the correct Minecraft version. Use the same NeoOrigins build on clients and the server. Leave pack order and config values unchanged for the first test.
 3. Start the copy. Check a returning player's origin, class and active powers before using an Orb of Origin or reassigning anything. Join with a fresh player to check the picker, unless the server intentionally skips it.
-4. Activate a power with a cost. Run `/reload` while it cools down. Compare the cooldown and resource cost with 2.2.48, then trigger one event and check for one effect. Temporary [delay timers](../conditions/meta.md#neooriginsdelay) reset on reload. Reconnect and check the saved choices and resource values again.
+4. Activate a power with a cost. Run `/reload` while it cools down. Compare the cooldown and resource cost with your previous version, then trigger one event and check for one effect. Temporary [delay timers](../conditions/meta.md#neooriginsdelay) reset on reload. Reconnect and check the saved choices and resource values again.
 5. If a check fails, record the mod, Minecraft, loader and addon versions, the affected power ID, the pack order and the relevant log lines. To roll back, stop the instance and restore the matching backup, including the world.
 
 ## Put each file in one place
@@ -77,7 +79,7 @@ For a world datapack, save the line for your game as `pack.mcmeta` next to `data
 | 26.1.2 | `{"pack":{"description":"My origins","min_format":101,"max_format":101}}` |
 | 26.2 | `{"pack":{"description":"My origins","min_format":107,"max_format":107}}` |
 | 26.3 | `{"pack":{"description":"My origins","min_format":121,"max_format":121}}` |
-| 26.4 | `{"pack":{"description":"My origins","min_format":129,"max_format":129}}` |
+| 26.4 and 26.4.1 | `{"pack":{"description":"My origins","min_format":129,"max_format":129}}` |
 
 Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Changing the metadata alone cannot port a recipe, command or Java addon between Minecraft versions.
 
@@ -85,6 +87,8 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 
 | Area | Existing behavior and upgrade checks |
 |---|---|
+| Respawn | Native and imported resources keep their last stored value, including zero. A missing value starts at the configured amount. Explicit death actions and switching to a different origin can still change a resource. Progress already overwritten in an older save can only be recovered from a backup. |
+| Fox Origin | Existing players can keep their origin. Enable the matching client resources and check the Hunt key after login. [Setup and toggle behavior](../COMPATIBILITY.md#fox-origin-and-legacy-toggles) |
 | Imported cooldowns | An omitted `hud_render` now hides the timer in play and Edit HUD. To keep a visible bar, add `"hud_render": {}` or use `neoorigins:cooldown` for the native style. [Cooldown examples](../powers/apoli-compat.md#originscooldown) |
 | Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
 | Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
@@ -95,9 +99,11 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 | Raycasts | Imported raycast actions now stop at the nearest enabled hit. Add `"stop_at_hit": false` for full-range commands and entity priority. Native raycasts keep their existing behavior. Entity-only conditions and previously unsupported block operations can now succeed. [Check affected powers](raycasts.md) before enabling them on a live server. |
 | Mythic Origins | The optional [Valkyrie override](../COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) ties the slam to Divine Wings. The addon retains its own behavior by default. |
 
-## If an addon excludes 3.0.1
+<a id="if-an-addon-excludes-301"></a>
 
-Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.1 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.1, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
+## If an addon excludes 3.0.2
+
+Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.2 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.1, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
 
 Check [where the scanner recommends installing the jar](#can-i-move-an-addon-to-the-compatibility-folder). A data-only candidate can be tested in the compatibility folder without a loader override. For an addon that needs to stay in `mods/`, the author should test both releases before updating the dependency range.
 
@@ -123,7 +129,7 @@ In the five test environments the loader rejected an addon restricted to version
 
 | Symptom | First check |
 |---|---|
-| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-301) before changing any files. |
+| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-302) before changing any files. |
 | Origin missing from the picker | Check the layer entry and `[Compat] Hiding origin` in the server log. The [starter guide](getting-started.md#4-check-your-work) explains the default filter. |
 | Origin loads but an ability is missing | Follow the power ID through `logs/neoorigins-compat.log` and the server log. A first-pass skip can be followed by a successful translation. [Check an imported pack](testing.md#checking-an-imported-pack). |
 | Power is held but does nothing | Check its key, condition, cost and cooldown. For Sword Immortal, test a vanilla sword in the main hand, then the addon item and its `minecraft:swords` tag. |

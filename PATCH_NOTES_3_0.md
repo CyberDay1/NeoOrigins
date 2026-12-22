@@ -1,5 +1,20 @@
 # NeoOrigins 3.0 — Patch Notes
 
+## v3.0.2
+
+> You can keep your current world, origins and packs. If you had 73 energy before dying, you should still have 73 when you respawn, unless one of your powers changes it.
+
+### Fixes and compatibility
+
+- **Resources survive respawn.** Native and imported resource powers keep the saved amount, including zero. A first grant still uses the starting value. A power that spends or resets a resource on death still works. Values already lost to an earlier reset cannot be reconstructed from the current save.
+- **Fox Origin's Hunt starts off.** Double-tap Sneak and hold the second press to prepare Hunt. Let go to end it. Returning players can keep their existing origin. If the power list shows `fox.thdash.name`, install the [matching resource pack](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) on the client.
+- **Legacy toggles honor `active_by_default` and `retain_state`.** Existing packs using `active` keep their setting. Saves with a stray literal `*:*_switch` entry can load without that entry overriding a real switch.
+- **First join (#187).** Finish another mod's setup screen before choosing your origin. The picker waits for that screen to close.
+
+### Minecraft 26.4.1
+
+Use the same `+26.4` JAR on 26.4 and 26.4.1 with the matching NeoForge version. The 1.21.1, 26.1.x, 26.2 and 26.3 builds keep their usual filenames. See the [upgrade guide](docs/guides/upgrade.md) for loader and Java requirements.
+
 ## v3.0.1
 
 > If you have three resource bars above one another and the middle one disappears, the top one can now move down to take its place. You can edit a power as JSON in the web editor, switch back to the form or the blocks, and carry on with the same power. A raycast from an Origins pack stops drawing its trail when it hits the wall, and a power that lets you walk on water lets you swim back up if you get underneath it.
