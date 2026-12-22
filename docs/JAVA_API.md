@@ -13,7 +13,7 @@ or exempt summoned minions from their own logic.
 
 The public Java API follows semantic versioning. Patch releases preserve the API surface. Minor releases can add members while keeping existing signatures. Breaking changes belong in a major release, with deprecations honored for at least one minor cycle beforehand.
 
-For **3.0.1**, the compatibility baseline is the public `com.cyberday1.neoorigins.api` surface from **2.2.48 on the same Minecraft line**. Keep an existing addon binary for the first test. Confirm that the loader accepts its dependency range, then check the behavior of its registrations in a copied world.
+For **3.0.2**, the compatibility baseline is the public `com.cyberday1.neoorigins.api` surface from **2.2.48 on the same Minecraft line**. Keep an existing addon binary for the first test. Confirm that the loader accepts its dependency range, then check the behavior of its registrations in a copied world.
 
 | Check | What it establishes |
 |---|---|
@@ -74,10 +74,10 @@ addon depends on NeoOrigins. For an optional integration, check
 
 ### Scan addon ranges
 
-**Standalone scanner.** Extract the entire `NeoOrigins-Addon-Scanner.zip` into a separate folder, keeping `lib/` next to the scanner jar. Run from that folder with Java 21 or newer. The optional final argument sets the NeoOrigins target and defaults to 3.0.1.
+**Standalone scanner.** Extract the entire `NeoOrigins-Addon-Scanner.zip` into a separate folder, keeping `lib/` next to the scanner jar. Run from that folder with Java 21 or newer. The default target is the NeoOrigins version the scanner was built with. Set the optional final argument to check another version.
 
 ```sh
-java -jar NeoOrigins-Addon-Scanner.jar "/path/to/instance/mods" 3.0.1
+java -jar NeoOrigins-Addon-Scanner.jar "/path/to/instance/mods" 3.0.2
 ```
 
 Build the archive with `./gradlew addonScannerZip` in a source checkout. The result is in `build/distributions/`. The scanner accepts a single jar or ZIP and checks top-level archives in a directory.
@@ -85,10 +85,10 @@ Build the archive with `./gradlew addonScannerZip` in a source checkout. The res
 **Gradle check.** Run this read-only check from a NeoOrigins source checkout. Point `addonPath` at the full `mods` directory so the scanner can check whether another mod requires an addon's ID. It reads jars directly in that folder. A single jar also works, with no information about its neighbors. Quote the entire property when the path contains spaces.
 
 ```sh
-./gradlew checkAddonRanges "-PaddonPath=/path/to/instance/mods" -PaddonTarget=3.0.1
+./gradlew checkAddonRanges "-PaddonPath=/path/to/instance/mods" -PaddonTarget=3.0.2
 ```
 
-On Windows use `.\gradlew.bat`. Run with `-PaddonTarget=2.2.48` to compare. The scanner reads archive entries and top-level `META-INF/neoforge.mods.toml` metadata without loading, editing or moving the inspected jars.
+On Windows use `.\gradlew.bat`. Without an override the Gradle check uses `mod_version`. Run with `-PaddonTarget=2.2.48` to compare. The scanner reads archive entries and top-level `META-INF/neoforge.mods.toml` metadata without loading, editing or moving the inspected jars.
 
 **Range results** use Maven version ranges and apply when NeoForge loads the jar from `mods/`.
 
