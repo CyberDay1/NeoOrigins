@@ -502,6 +502,7 @@ public class CompatAttachments {
         // Only collect previews for clients that negotiated the optional channel.
         // In particular, old clients must never see placeholders as live bars.
         var previews = !RESOURCE_RENDER_CONDITIONS.isEmpty() && player.connection != null
+            && !(player instanceof net.neoforged.neoforge.common.util.FakePlayer)
             && player.connection.hasChannel(SyncResourcePreviewsPayload.TYPE)
             ? new HashMap<String, SyncResourcePayload.Entry>() : null;
         var live = new SyncResourcePayload(fullSyncEntries(player, previews));
