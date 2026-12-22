@@ -169,6 +169,7 @@ public final class ApiSmokeMod {
                             "parent revoke must remove its owned child grant");
                         checkLegacyActions(player, initialHealth);
                         checkImportedPowers(player);
+                        checkResourceRespawn(server, player);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
@@ -252,6 +253,35 @@ public final class ApiSmokeMod {
             player.setPos(start.x, start.y, start.z);
             require(removed, "revoking water walking restores the plant shape");
         }
+    }
+
+    /** Use the same clone path as a death so the test covers both attachment copy and callbacks. */
+    private static void checkResourceRespawn(MinecraftServer server, ServerPlayer sink) {
+        var profile = new GameProfile(UUID.randomUUID(), "resource_test");
+        var info = net.minecraft.server.level.ClientInformation.createDefault();
+        var original = new ServerPlayer(server, server.overworld(), profile, info);
+        original.connection = sink.connection;
+        NeoOriginsAPI.grantPower(original, id("ui_resource"), SOURCE);
+        NeoOriginsAPI.grantPower(original, id("legacy_bundle"), SOURCE);
+        var nativeBar = id("ui_resource/_embedded/child");
+        var legacyBar = id("legacy_bundle_inner_group_charge");
+        var attachment = com.cyberday1.neoorigins.compat.CompatAttachments.resourceState();
+        var state = original.getData(attachment);
+        require(state.get(nativeBar.toString(), -1) == 42 && state.get(legacyBar.toString(), -1) == 4,
+            "both resources should be initialized on grant");
+        state.set(nativeBar.toString(), 73);
+        state.set(legacyBar.toString(), 0);
+
+        var copy = new ServerPlayer(server, server.overworld(), profile, info);
+        copy.connection = sink.connection;
+        copy.restoreFrom(original, false);
+        var powers = ActiveOriginService.activePowerIds(copy);
+        require(powers.contains(nativeBar) && powers.contains(legacyBar), "copy should retain the grants");
+        com.cyberday1.neoorigins.event.PlayerLifecycleEvents.onPlayerRespawn(
+            new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(copy, false));
+        var saved = copy.getData(attachment);
+        require(saved.get(nativeBar.toString(), -1) == 73, "native value should survive death");
+        require(saved.get(legacyBar.toString(), -1) == 0, "a legacy resource set to zero must stay zero");
     }
 
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */
