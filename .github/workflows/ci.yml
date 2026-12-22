@@ -78,3 +78,8 @@ jobs:
       # if the build ever gets reconfigured or invoked with -x check.
       - name: Build and verify
         run: ./gradlew build check
+
+      # The release JAR stays on the original 26.4 API for older NeoForge loaders.
+      - name: Verify the same sources on Minecraft 26.4.1
+        if: github.ref_name == '26.4' || github.base_ref == '26.4'
+        run: ./gradlew -Pminecraft_version=26.4.1 -Pdeps.neoforge=26.4.1.5-beta check

@@ -34,6 +34,8 @@ The report task still runs the existing schema and parser verification. It write
 ./gradlew crossBranchCheck -PcompatReports=/absolute/path/to/reports
 ```
 
+Minecraft 26.4.1 shares the 26.4 compatibility contract. On the `26.4` branch, run `./gradlew -Pminecraft_version=26.4.1 -Pdeps.neoforge=26.4.1.5-beta check` separately. Keep release builds on the pins in `gradle.properties`. Compiling against the newer player event getters would require method signatures that older 26.4 loaders lack.
+
 A missing or mislabeled report fails the comparison. The task compares the files you supply. Use a fresh directory to avoid stale reports. For branches on GitHub, the manual [Cross-branch compatibility workflow](.github/workflows/branch-compatibility.yml) collects all five from the same run. Leave the prefix empty for release branches. For a set of branches such as `codex/3.0.1-master` and `codex/3.0.1-26.2`, enter `codex/3.0.1-`. The dispatch branch supplies the contract for the comparison.
 
 ### What differs by Minecraft version
