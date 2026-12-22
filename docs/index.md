@@ -8,7 +8,7 @@ permalink: /
 # NeoOrigins
 {: .fs-9 }
 
-Choose an origin and a class, run a NeoForge server or build powers from JSON. Find instructions for Minecraft 1.21.1 and 26.1.x through 26.4.
+Choose an origin and a class, run a NeoForge server or build powers from JSON. Find instructions for Minecraft 1.21.1 and 26.1.x through 26.4.1.
 {: .fs-5 .fw-300 }
 
 [Get Started](START_HERE){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
@@ -19,7 +19,7 @@ Choose an origin and a class, run a NeoForge server or build powers from JSON. F
 
 ## Start here
 
-**NeoOrigins 3.0.1** · [Upgrade from 2.2.48](guides/upgrade) · [Match your loader and Java version](guides/upgrade#choose-the-right-build)
+**NeoOrigins 3.0.2** · [Upgrade from 2.2.48](guides/upgrade) · [Match your loader and Java version](guides/upgrade#choose-the-right-build)
 
 | If you are… | Start with | Then try |
 |---|---|---|
