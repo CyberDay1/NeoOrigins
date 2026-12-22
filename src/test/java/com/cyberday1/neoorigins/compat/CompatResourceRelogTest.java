@@ -2,9 +2,11 @@ package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.power.builtin.ResourcePower;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -97,5 +99,44 @@ class CompatResourceRelogTest {
         sp.getData(CompatAttachments.resourceState()).set(KEY, 7);
         power.onGranted(sp);
         assertEquals(0, stored(sp));
+    }
+
+    @Test
+    void importedRespawnRestoresTheCopiedState() {
+        checkRespawn(holder(", \"start_value\": 5"));
+    }
+
+    @Test
+    void nativeRespawnRestoresTheCopiedState() {
+        var json = JsonParser.parseString("""
+            {"type":"neoorigins:resource","min":0,"max":20,"start_value":5}
+            """);
+        var config = ResourcePower.Config.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().withPowerId(KEY);
+        checkRespawn(new PowerHolder<>(ResourceLocation.parse(KEY), new ResourcePower(), config,
+            Component.empty(), Component.empty()));
+    }
+
+    private static void checkRespawn(PowerHolder<?> power) {
+        ServerPlayer original = PlayerLifecycle.realPlayer();
+        power.onGranted(original);
+        assertEquals(5, stored(original));
+        var state = original.getData(CompatAttachments.resourceState());
+        state.set(KEY, 13);
+        var codec = CompatAttachments.ResourceState.CODEC;
+        var saved = codec.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
+        ServerPlayer copy = PlayerLifecycle.realPlayer();
+        copy.setData(CompatAttachments.resourceState(), codec.parse(JsonOps.INSTANCE, saved).getOrThrow());
+        power.onRespawn(copy);
+        assertEquals(13, stored(copy));
+        copy.getData(CompatAttachments.resourceState()).set(KEY, 0);
+        power.onRespawn(copy);
+        assertEquals(0, stored(copy), "a death action may deliberately set zero");
+        copy.getData(CompatAttachments.resourceState()).remove(KEY);
+        power.onRespawn(copy);
+        assertEquals(5, stored(copy), "older saves may not have this resource yet");
+        copy.getData(CompatAttachments.resourceState()).set(KEY, 9);
+        power.onRevoked(copy);
+        power.onGranted(copy);
+        assertEquals(5, stored(copy), "a new grant should still initialize its own value");
     }
 }

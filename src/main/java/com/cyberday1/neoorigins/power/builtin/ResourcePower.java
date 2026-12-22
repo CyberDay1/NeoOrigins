@@ -252,6 +252,12 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
     }
 
     @Override
+    public void onRespawn(ServerPlayer player, Config config) {
+        // The attachment was copied from the previous player, including any death action.
+        onLogin(player, config);
+    }
+
+    @Override
     public void onLogin(ServerPlayer player, Config config) {
         if (ContentTogglesConfig.isResourceBarsDisabled()) return;
         String key = storageKey(player, config);
