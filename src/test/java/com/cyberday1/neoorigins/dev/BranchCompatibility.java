@@ -122,6 +122,12 @@ record BranchCompatibility(String lane, Map<String, Map<String, String>> section
         return report;
     }
 
+    static String laneFor(String version) {
+        if (version.startsWith("26.1.")) return "26.1";
+        if (version.equals("26.4.1")) return "26.4";
+        return version;
+    }
+
     public static void main(String[] args) throws IOException {
         Path folder = Path.of(args[1]);
         var reports = new ArrayList<BranchCompatibility>();
@@ -129,7 +135,7 @@ record BranchCompatibility(String lane, Map<String, Map<String, String>> section
             for (String version : LANES) reports.add(read(folder, version));
         } else {
             String version = args[3];
-            String lane = version.startsWith("26.1.") ? "26.1" : version;
+            String lane = laneFor(version);
             var report = CompatibilitySnapshot.collect(lane, Path.of(args[4]), Path.of(args[5]),
                 Path.of(args[6]), Path.of(args[7]));
             Files.createDirectories(folder);
