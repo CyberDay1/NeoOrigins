@@ -60,6 +60,26 @@ public final class Toggles {
             && toggle.hasToggle(holder.config());
     }
 
+    /**
+     * Multiple expansion resolves sibling ids before dispatch. A raw addon action can still
+     * contain a selector. Only a unique stored match is safe without a parent.
+     */
+    public static void applyAction(Player player, String powerId, Boolean value) {
+        if (powerId.startsWith("*:*_")) {
+            String suffix = powerId.substring(3);
+            String match = null;
+            for (String id : player.getData(CompatAttachments.toggleState()).getStates().keySet()) {
+                if (id.indexOf('*') >= 0 || !id.endsWith(suffix)) continue;
+                if (match != null) return;
+                match = id;
+            }
+            if (match == null) return;
+            powerId = match;
+        }
+        if (value == null) flip(player, powerId);
+        else setOn(player, powerId, value);
+    }
+
     /** Force the toggle to a specific value. */
     public static void setOn(Player player, String powerId, boolean value) {
         player.getData(CompatAttachments.toggleState()).set(CompatAttachments.resolveLegacySyntheticId(powerId), value);

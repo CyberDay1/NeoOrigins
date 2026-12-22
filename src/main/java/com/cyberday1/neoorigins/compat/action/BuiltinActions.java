@@ -1115,11 +1115,7 @@ public final class BuiltinActions {
                     return ActionParser.failNoop("neoorigins:toggle", "root", "missing 'power' field");
                 }
                 final Boolean explicit = json.has("value") ? json.get("value").getAsBoolean() : null;
-                final String key = powerId;
-                return player -> {
-                    if (explicit != null) com.cyberday1.neoorigins.compat.Toggles.setOn(player, key, explicit);
-                    else com.cyberday1.neoorigins.compat.Toggles.flip(player, key);
-                };
+                return player -> com.cyberday1.neoorigins.compat.Toggles.applyAction(player, powerId, explicit);
             },
             List.of(
                 new FieldSpec("power", FormFieldSpec.Kind.STRING, true)
