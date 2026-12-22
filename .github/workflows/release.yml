@@ -51,9 +51,9 @@ on:
 #   - `26.3` branch builds a single jar at `build/libs/` for MC 26.3,
 #     declared compatible with [26.3, 26.4) via minecraft_version_range,
 #     and published under 26.3.
-#   - `26.4` branch builds a single jar at `build/libs/` for MC 26.4,
+#   - `26.4` branch builds a single jar at `build/libs/` for MC 26.4 and 26.4.1,
 #     declared compatible with [26.4, 26.5) via minecraft_version_range,
-#     and published under 26.4 as a beta (see its publish step).
+#     and published under 26.4 and 26.4.1 as a beta (see its publish step).
 #
 # Each line has a `skip_<line>_publish` dispatch input (1.21.1 excepted) to
 # hold its platform upload on a re-run after a partial release.
@@ -537,7 +537,7 @@ jobs:
           body: |
             ## NeoOrigins ${{ steps.version.outputs.tag }}
 
-            Built for **Minecraft 26.1 / 26.1.1 / 26.1.2**, **26.2**, **26.3**, **26.4**, and **1.21.1** with **NeoForge**.
+            Built for **Minecraft 26.1 / 26.1.1 / 26.1.2**, **26.2**, **26.3**, **26.4 / 26.4.1**, and **1.21.1** with **NeoForge**.
 
             ${{ steps.notes.outputs.changelog }}
 
@@ -546,7 +546,7 @@ jobs:
             - `${{ steps.jars.outputs.name_26_1 }}` — for MC 26.1, 26.1.1, and 26.1.2
             - `${{ steps.jars.outputs.name_26_2 }}` — for MC 26.2
             - `${{ steps.jars.outputs.name_26_3 }}` — for MC 26.3
-            - `${{ steps.jars.outputs.name_26_4 }}` — for MC 26.4 (beta)
+            - `${{ steps.jars.outputs.name_26_4 }}` — for MC 26.4 and 26.4.1 (beta)
             - `${{ steps.jars.outputs.name_1_21_1 }}` — for MC 1.21.1
 
             ### Origins Compatibility
@@ -644,7 +644,7 @@ jobs:
           retry-delay: 10000
           fail-mode: warn
 
-      - name: Publish MC 26.4 jar (CurseForge + Modrinth)
+      - name: Publish MC 26.4 and 26.4.1 jar (CurseForge + Modrinth)
         if: (vars.CURSEFORGE_PROJECT_ID != '' || vars.MODRINTH_PROJECT_ID != '') && inputs.skip_26_4_publish != true
         continue-on-error: true
         uses: Kir-Antipov/mc-publish@v3.3
@@ -654,7 +654,7 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: ${{ steps.jars.outputs.jar_26_4 }}
-          name: NeoOrigins ${{ steps.version.outputs.tag }} (MC 26.4)
+          name: NeoOrigins ${{ steps.version.outputs.tag }} (MC 26.4 / 26.4.1)
           version: ${{ steps.version.outputs.tag }}+26.4
           # Beta while NeoForge 26.4 is in beta (the jar needs 26.4.0.6-beta+).
           # Switch to release once NeoForge 26.4 goes stable.
@@ -663,6 +663,7 @@ jobs:
           loaders: neoforge
           game-versions: |
             26.4
+            26.4.1
           java: |
             25
           retry-attempts: 2

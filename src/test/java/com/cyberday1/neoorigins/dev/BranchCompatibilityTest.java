@@ -142,4 +142,12 @@ class BranchCompatibilityTest {
         Files.writeString(file, "{\"lane\":\"26.4\",\"sections\":{\"aliases\":{}}}");
         assertThrows(IllegalArgumentException.class, () -> BranchCompatibility.read(dir, "26.3"));
     }
+
+    @Test
+    void patchVersionsUseTheirDeclaredCompatibilityLane() {
+        assertEquals("26.4", BranchCompatibility.laneFor("26.4.1"));
+        assertEquals("26.4", BranchCompatibility.laneFor("26.4"));
+        assertEquals("26.1", BranchCompatibility.laneFor("26.1.2"));
+        assertEquals("26.4.10", BranchCompatibility.laneFor("26.4.10"));
+    }
 }
