@@ -106,9 +106,8 @@ final class ClientPayloadHandlers {
     }
 
     static void handleOpenScreen(OpenOriginScreenPayload payload, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            com.cyberday1.neoorigins.client.ClientOriginState.openSelectionScreen(payload.isOrb(), payload.forceReselect(), payload.scopedLayers());
-        });
+        ctx.enqueueWork(() ->
+            com.cyberday1.neoorigins.client.ClientOriginState.handleSelectionRequest(payload));
     }
 
     static void handleSyncCooldown(SyncCooldownPayload payload, IPayloadContext ctx) {
