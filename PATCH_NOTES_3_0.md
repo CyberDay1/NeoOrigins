@@ -2,7 +2,7 @@
 
 ## v3.0.2
 
-> If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin. The `+26.4` jar also works with Minecraft 26.4.1.
+> If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin.
 >
 > **Java 25** for Minecraft 26.1.x, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
 
@@ -15,6 +15,8 @@
 - **The origin picker waits for Townstead ([#187](https://github.com/CyberDay1/NeoOrigins/issues/187)).** On first join, the picker could close another mod's one-time setup screen. If setup opens partway through your choices, the picker resumes where you left off once setup closes. Using an Orb of Origin still opens the picker immediately.
 
 ### Compat Improvements
+
+- **The `+26.4` jar now supports Minecraft 26.4.1.**
 
 - **Imported toggles follow the pack's settings.** `active_by_default` sets the starting state. If a pack also supplies `active`, that older setting takes precedence. With `"retain_state": false`, the toggle switches off and runs its `inactive_action` when its condition stops passing. Packs that omit `retain_state` keep the previous behavior.
 
