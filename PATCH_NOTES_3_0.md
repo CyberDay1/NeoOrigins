@@ -6,11 +6,9 @@
 >
 > **Java 25** for Minecraft 26.1.x, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
 
-**You can keep your world, origins and packs.** Back up your world and update NeoOrigins on the server and clients. There's no need to rename powers or change namespaces. If an older version already reset a resource and saved over the previous amount, you'll need a backup to recover it. See the [upgrade guide](docs/guides/upgrade.md#upgrade-a-world).
-
 ### Bug Fixes
 
-- **Resources keep their value through death.** Respawning could put a resource back at its starting value, wiping out a kill count or refilling an empty bar. Both `neoorigins:resource` and imported `origins:resource` powers now use the saved amount, including zero. New grants still use the starting value, and a pack can still spend energy or reset a counter on death.
+- **Resources keep their value through death.** Respawning could put a resource back at its starting value, wiping out a kill count or refilling an empty bar. Both `neoorigins:resource` and imported `origins:resource` powers now use the saved amount, including zero. New grants still use the starting value. If an earlier version saved over a resource value, you'll need a backup to recover it.
 
 - **Fox Hunt switches off when you let go of Sneak.** In ThDilos Fox Origin v5.1.0, Hunt could leave you invisible and show mobs through walls even when you weren't sneaking. Hunt now starts off, even if you already chose Fox. Double-tap Sneak and hold the second press to prepare Hunt. Release Sneak to clear its effects. If you see `fox.thdash.name` in the power list, enable the [matching Fox resource pack](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) on each client.
 
@@ -20,11 +18,11 @@
 
 - **Imported toggles follow the pack's settings.** `active_by_default` sets the starting state. If a pack also supplies `active`, that older setting takes precedence. With `"retain_state": false`, the toggle switches off and runs its `inactive_action` when its condition stops passing. Packs that omit `retain_state` keep the previous behavior.
 
-- **Older saves keep the player's toggle settings.** An action could store `*:*_switch` as a separate switch. NeoOrigins now ignores those stray entries when loading a save. Inside a `multiple` power, the shorthand still refers to a sibling power. Outside one, it works only if exactly one saved switch matches.
+- **Older saves keep the player's toggle settings.** An action could store `*:*_switch` as a separate switch. NeoOrigins now ignores those stray entries when loading a save. Outside a `multiple` power, that shorthand now works only if exactly one saved switch matches.
 
 - **HUD previews skip fake players.** Fake players created by other mods can have no network connection. NeoOrigins now skips the connection check for these players when syncing resource bars.
 
-- **The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks 3.0.2 by default.** The standalone scanner and Gradle check now use the version they were built with. You can still specify another version. We tested an addon compiled against 2.2.48 on each of the five Minecraft builds. NeoForge still checks the version range each addon declares.
+- **The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks 3.0.2 by default.** The standalone scanner and Gradle check now use the version they were built with unless you specify another one.
 
 ### Minecraft 26.4.1
 
