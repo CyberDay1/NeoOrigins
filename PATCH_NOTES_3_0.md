@@ -2,18 +2,33 @@
 
 ## v3.0.2
 
-> You can keep your current world, origins and packs. If you had 73 energy before dying, you should still have 73 when you respawn, unless one of your powers changes it.
+> If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin. The 26.4 jar now supports Minecraft 26.4.1 too.
+>
+> **Java 25** for Minecraft 26.1.x, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
 
-### Fixes and compatibility
+**You can keep your world, origins and packs.** Back up your world and update NeoOrigins on the server and clients. There's no need to rename powers or change namespaces. If an older version already reset a resource and saved over the previous amount, you'll need a backup to recover it. See the [upgrade guide](docs/guides/upgrade.md#upgrade-a-world).
 
-- **Resources survive respawn.** Native and imported resource powers keep the saved amount, including zero. A first grant still uses the starting value. A power that spends or resets a resource on death still works. Values already lost to an earlier reset cannot be reconstructed from the current save.
-- **Fox Origin's Hunt starts off.** Double-tap Sneak and hold the second press to prepare Hunt. Let go to end it. Returning players can keep their existing origin. If the power list shows `fox.thdash.name`, install the [matching resource pack](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) on the client.
-- **Legacy toggles honor `active_by_default` and `retain_state`.** Existing packs using `active` keep their setting. Saves with a stray literal `*:*_switch` entry can load without that entry overriding a real switch.
-- **First join (#187).** Finish another mod's setup screen before choosing your origin. The picker waits for that screen to close.
+### Bug Fixes
+
+- **Resources keep their value through death.** Respawning could put a resource back at its starting value, wiping out a kill count or refilling an empty bar. Both `neoorigins:resource` and imported `origins:resource` powers now use the saved amount, including zero. New grants still use the starting value, and a pack can still spend energy or reset a counter on death.
+
+- **Fox Hunt switches off when you let go of Sneak.** In ThDilos Fox Origin v5.1.0, Hunt could leave you invisible and show mobs through walls even when you weren't sneaking. Hunt now starts off, even if you already chose Fox. Double-tap Sneak and hold the second press to prepare Hunt. Release Sneak to clear its effects. If you see `fox.thdash.name` in the power list, enable the [matching Fox resource pack](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) on each client.
+
+- **The origin picker waits for Townstead ([#187](https://github.com/CyberDay1/NeoOrigins/issues/187)).** On first join, the picker could close another mod's one-time setup screen. If setup opens partway through your choices, the picker resumes where you left off once setup closes. Using an Orb of Origin still opens the picker immediately.
+
+### Compat Improvements
+
+- **Imported toggles follow the pack's settings.** `active_by_default` sets the starting state. If a pack also supplies `active`, that older setting takes precedence. With `"retain_state": false`, the toggle switches off and runs its `inactive_action` when its condition stops passing. Packs that omit `retain_state` keep the previous behavior.
+
+- **Older saves keep the player's toggle settings.** An action could store `*:*_switch` as a separate switch. NeoOrigins now ignores those stray entries when loading a save. Inside a `multiple` power, the shorthand still refers to a sibling power. Outside one, it works only if exactly one saved switch matches.
+
+- **HUD previews skip fake players.** Fake players created by other mods can have no network connection. NeoOrigins now skips the connection check for these players when syncing resource bars.
+
+- **The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks 3.0.2 by default.** The standalone scanner and Gradle check now use the version they were built with. You can still specify another version. We tested an addon compiled against 2.2.48 on each of the five Minecraft builds. NeoForge still checks the version range each addon declares.
 
 ### Minecraft 26.4.1
 
-Use the same `+26.4` JAR on 26.4 and 26.4.1 with the matching NeoForge version. The 1.21.1, 26.1.x, 26.2 and 26.3 builds keep their usual filenames. See the [upgrade guide](docs/guides/upgrade.md) for loader and Java requirements.
+Use the same `+26.4` jar for 26.4 and 26.4.1 with [NeoForge for your Minecraft version](docs/guides/upgrade.md#choose-the-right-build). The shared jar is marked beta for both versions. On a 26.4.1 server with NeoForge `26.4.1.5-beta`, we loaded 1,180 powers, 121 origins and six layers at startup and got the same counts after `/reload`.
 
 ## v3.0.1
 
