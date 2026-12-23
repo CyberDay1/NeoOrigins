@@ -2,7 +2,7 @@
 
 ## v3.0.2
 
-> If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin. The 26.4 jar now supports Minecraft 26.4.1 too.
+> If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin. The `+26.4` jar also works with Minecraft 26.4.1.
 >
 > **Java 25** for Minecraft 26.1.x, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
 
@@ -23,10 +23,6 @@
 - **HUD previews skip fake players.** Fake players created by other mods can have no network connection. NeoOrigins now skips the connection check for these players when syncing resource bars.
 
 - **The [addon scanner](docs/JAVA_API.md#scan-addon-ranges) checks 3.0.2 by default.** The standalone scanner and Gradle check now use the version they were built with unless you specify another one.
-
-### Minecraft 26.4.1
-
-Use the same `+26.4` jar for 26.4 and 26.4.1 with [NeoForge for your Minecraft version](docs/guides/upgrade.md#choose-the-right-build). The shared jar is marked beta for both versions. On a 26.4.1 server with NeoForge `26.4.1.5-beta`, we loaded 1,180 powers, 121 origins and six layers at startup and got the same counts after `/reload`.
 
 ## v3.0.1
 
