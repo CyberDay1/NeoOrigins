@@ -1,10 +1,13 @@
 package com.cyberday1.neoorigins.network;
 
+import com.cyberday1.neoorigins.api.origin.ConditionedOrigin;
 import com.cyberday1.neoorigins.api.origin.Origin;
+import com.cyberday1.neoorigins.api.origin.OriginCondition;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.client.ClientOriginClaims;
 import com.cyberday1.neoorigins.client.ClientOriginState;
+import com.cyberday1.neoorigins.compat.CompatAttachments;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.LayerDataManager;
@@ -42,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -137,6 +141,55 @@ class UniqueOriginClaimsTest {
     }
 
     // ── Server: the authority ───────────────────────────────────────────
+
+    @Test
+    void scopedPickerCannotReplaceAnUnrelatedLayerOrClaimALockedForm() throws Exception {
+        var manager = LayerDataManager.INSTANCE;
+        var layers = manager.getLayers();
+        var sorted = manager.getSortedLayers();
+        var main = manager.getLayer(ORIGIN);
+        var lock = new OriginCondition.Resource(Identifier.parse("test:fire_lock"), "==", 0, false);
+        var gated = new OriginLayer(ORIGIN, main.order(), List.of(
+            new ConditionedOrigin(HUMAN, Optional.empty()), new ConditionedOrigin(MERLING, Optional.of(lock))),
+            true, main.name(), false, Optional.empty(), false, false, List.of());
+        try {
+            manager.setClientData(Map.of(ORIGIN, gated, id("class"), layers.get(id("class"))),
+                List.of(gated, layers.get(id("class"))));
+            ServerPlayer player = join();
+            var data = player.getData(OriginAttachments.originData());
+            data.setPendingAdminReselect(List.of(id("class")));
+            choose(player, HUMAN);
+            assertNull(origin(player), "an unrelated scope must not authorize even a first pick");
+            data.setPendingAdminReselect(List.of(ORIGIN));
+            var counters = player.getData(CompatAttachments.resourceState());
+            counters.set("test:fire_lock", 1);
+            choose(player, MERLING);
+            assertNull(origin(player));
+            assertTrue(sent(player).stream().anyMatch(packet -> packet instanceof OpenOriginScreenPayload open
+                && open.forceReselect() && open.scopedLayers().equals(List.of(ORIGIN))));
+            counters.set("test:fire_lock", 0);
+            choose(player, MERLING);
+            assertEquals(MERLING, origin(player));
+            assertFalse(data.isPendingAdminReselect(), "an unrelated empty layer must not extend the grant");
+        } finally {
+            manager.setClientData(layers, sorted);
+        }
+    }
+
+    @Test
+    void scopedConfirmationOfTheCurrentChoiceCannotBeReplayed() throws Exception {
+        ServerPlayer player = join();
+        var data = player.getData(OriginAttachments.originData());
+        data.setOrigin(ORIGIN, HUMAN);
+        data.setHadAllOrigins(true);
+        data.setPendingAdminReselect(List.of(ORIGIN));
+        choose(player, HUMAN);
+        assertFalse(data.isPendingAdminReselect());
+        int confirmed = sent(player).size();
+        assertTrue(confirmed > 0, "confirming the current form must still take the normal CHOSEN path");
+        choose(player, HUMAN);
+        assertEquals(confirmed, sent(player).size(), "a subsequent packet must not trigger another choice");
+    }
 
     @Test
     void aClaimedOriginIsRefusedServerSide() throws Exception {

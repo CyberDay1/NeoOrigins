@@ -32,6 +32,7 @@ import java.util.Set;
  * a tag entry names its tag under {@code items}, and a criterion's entity fields take a
  * loot condition, so a legacy condition list or bare entity predicate there is converted.
  * Item, block and entity tags get the ids 26.x renamed or split.
+ * Advancement location predicates use {@code biomes} in place of {@code biome}.
  */
 public final class LegacyDataShapeRewriter {
 
@@ -86,11 +87,12 @@ public final class LegacyDataShapeRewriter {
         String tagKind = tagKind(path);
         if (tagKind != null) return rewriteTag(tagKind, json);
         boolean loot = isLoot(path);
-        boolean originAdvancement = startsWithAny(path, ADVANCEMENT_DIRS)
+        boolean advancement = startsWithAny(path, ADVANCEMENT_DIRS);
+        boolean originAdvancement = advancement
             && (json.contains("origins:chose_origin") || json.contains("origins:choose_origin")
                 || json.contains("origins:orb_of_origin"));
         if (!originAdvancement && !loot && !json.contains("\"item\"") && !json.contains("\"tag\"") && !json.contains("\"background\"")
-                && !(startsWithAny(path, ADVANCEMENT_DIRS) && json.contains("\"conditions\""))) {
+                && !(advancement && json.contains("\"conditions\""))) {
             return null;
         }
         JsonElement root;
@@ -100,21 +102,25 @@ public final class LegacyDataShapeRewriter {
             return null; // malformed JSON is vanilla's to report
         }
         if (loot) {
+            // These repairs read the legacy keys, so they run before the walk renames them.
+            boolean modifiers = LegacyItemModifier.matches(json) && LegacyItemModifier.rewrite(root);
             LootWalk walk = new LootWalk();
             JsonElement out;
             if (startsWithAny(path, PREDICATE_DIRS)) out = walk.condition(root);
             else if (startsWithAny(path, ITEM_MODIFIER_DIRS)) out = walk.function(root);
             else out = root instanceof JsonObject table ? walk.table(table) : root;
-            return walk.changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(out) : null;
+            return walk.changed || modifiers ? new GsonBuilder().disableHtmlEscaping().create().toJson(out) : null;
         }
         if (!root.isJsonObject()) return null;
         JsonObject obj = root.getAsJsonObject();
         boolean changed = false;
         if (startsWithAny(path, RECIPE_DIRS)) changed = rewriteRecipe(obj);
-        else if (startsWithAny(path, ADVANCEMENT_DIRS)) {
-                changed = rewriteAdvancement(obj);
-                if (originAdvancement) changed |= rewriteOriginChoice(obj);
-            }
+        else if (advancement) {
+            // Before rewriteAdvancement, which re-keys the conditions this reads.
+            changed = json.contains("\"biome\"") && rewriteAdvancementBiomes(obj);
+            changed |= rewriteAdvancement(obj);
+            if (originAdvancement) changed |= rewriteOriginChoice(obj);
+        }
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
 
@@ -233,6 +239,53 @@ public final class LegacyDataShapeRewriter {
         return changed;
     }
 
+    // The 1.21 location codec silently ignores the old singular field. An
+    // advancement requiring a particular biome would then pass everywhere.
+    private static boolean rewriteAdvancementBiomes(JsonObject advancement) {
+        if (!(advancement.get("criteria") instanceof JsonObject criteria)) return false;
+        boolean changed = false;
+        for (var entry : criteria.entrySet()) {
+            if (!(entry.getValue() instanceof JsonObject criterion)) continue;
+            String trigger = stringOrNull(criterion.get("trigger"));
+            if (trigger == null || (trigger.contains(":") && !trigger.startsWith("minecraft:"))) continue;
+            changed |= rewriteLocations(criterion.get("conditions"));
+        }
+        return changed;
+    }
+
+    private static boolean rewriteLocations(@Nullable JsonElement node) {
+        boolean changed = false;
+        if (node instanceof JsonArray list) {
+            for (var value : list) changed |= rewriteLocations(value);
+        } else if (node instanceof JsonObject obj) {
+            String condition = stringOrNull(obj.get("condition"));
+            if (condition != null && condition.contains(":") && !condition.startsWith("minecraft:")) return false;
+            if ("minecraft:location_check".equals(condition) || "location_check".equals(condition)) {
+                changed |= rewriteBiome(obj.get("predicate"));
+            }
+            changed |= rewriteBiome(obj.get("location"));
+            changed |= rewriteBiome(obj.get("stepping_on"));
+            // Follow entity predicates and vanilla loot-condition wrappers only.
+            // An item's components or custom data can have their own location.
+            for (var entry : obj.entrySet()) {
+                switch (entry.getKey()) {
+                    case "player", "entity", "victim", "vehicle", "passenger", "targeted_entity",
+                         "source_entity", "direct_entity", "damage", "killing_blow", "location",
+                         "predicate", "term", "terms" -> changed |= rewriteLocations(entry.getValue());
+                }
+            }
+        }
+        return changed;
+    }
+
+    private static boolean rewriteBiome(@Nullable JsonElement location) {
+        if (!(location instanceof JsonObject obj) || obj.has("biomes") || stringOrNull(obj.get("biome")) == null) {
+            return false;
+        }
+        renameKey(obj, "biome", "biomes");
+        return true;
+    }
+
     /**
      * {@code {"item":X}} → {@code {"id":X}}, in place. A recipe result carrying
      * legacy {@code nbt} is left alone: dropping it would craft the wrong item.
@@ -259,6 +312,28 @@ public final class LegacyDataShapeRewriter {
             if (!e.getKey().equals(from)) obj.add(e.getKey(), e.getValue());
             else if (value != null) obj.add(to, value);
         }
+    }
+
+    // Entity predicate keys are sub-predicate ids now, and an unknown one rejects the file.
+    private static boolean upgradeEntity(@Nullable JsonElement element) {
+        if (!(element instanceof JsonObject predicate)) return false;
+        boolean changed = false;
+        if (predicate.has("type") && !predicate.has("entity_type") && !predicate.has("minecraft:entity_type")) {
+            renameKey(predicate, "type", "entity_type");
+            changed = true;
+        }
+        if (predicate.get("type_specific") instanceof JsonObject specific
+                && !predicate.has("type_specific/player") && !predicate.has("minecraft:type_specific/player")) {
+            String type = stringOrNull(specific.get("type"));
+            if ("player".equals(type) || "minecraft:player".equals(type)) {
+                specific.remove("type");
+                renameKey(predicate, "type_specific", "type_specific/player");
+                changed = true;
+            }
+        }
+        changed |= upgradeEntity(predicate.get("vehicle"));
+        changed |= upgradeEntity(predicate.get("passenger"));
+        return changed;
     }
 
     // ── loot data (26.3) ────────────────────────────────────────────────────
@@ -369,6 +444,7 @@ public final class LegacyDataShapeRewriter {
                 obj.add("terms", mapConditions(terms));
             }
             if ("random_chance".equals(type)) number(obj, "chance");
+            if ("entity_properties".equals(type)) changed |= upgradeEntity(obj.get("predicate"));
             return obj;
         }
 

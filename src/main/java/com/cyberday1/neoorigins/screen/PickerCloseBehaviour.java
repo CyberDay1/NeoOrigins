@@ -5,6 +5,7 @@ import com.cyberday1.neoorigins.client.ClientOriginState;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.network.payload.ChooseOriginPayload;
+import com.cyberday1.neoorigins.service.OriginLayerChoices;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -32,8 +33,8 @@ final class PickerCloseBehaviour {
      * <ul>
      *   <li>{@code isOrb} — an orb re-roll is voluntary and
      *       {@link #onPickerClosed} refunds/cancels it.</li>
-     *   <li>the player already has all origins (voluntary re-selection via the
-     *       editor / {@code /neoorigins} command / VIEW_INFO recovery once done).</li>
+     *   <li>the player already has all origins and is not midway through a
+     *       transformation requiring confirmation of a form.</li>
      *   <li>the local selection is already complete ({@code presenter.isDone()})
      *       — by then {@code confirm()} normally closes the screen anyway; this
      *       is just a safety net.</li>
@@ -41,7 +42,7 @@ final class PickerCloseBehaviour {
      */
     static boolean shouldCloseOnEsc(boolean isOrb, OriginSelectionPresenter presenter) {
         if (isOrb) return true;
-        if (ClientOriginState.isHadAllOrigins()) return true;
+        if (ClientOriginState.isHadAllOrigins()) return !presenter.requiresFormConfirmation();
         return presenter.isDone();
     }
 
@@ -67,7 +68,7 @@ final class PickerCloseBehaviour {
         // silently locking in nitwit; the Orb of Origin clears every layer so
         // hasAnyOrigin is already false here anyway.
         boolean nitwitAssigned = false;
-        if (!isOrb && hasAnyOrigin && !hasClass && isNitwitAssignable()) {
+        if (!isOrb && !presenter.isScoped() && hasAnyOrigin && !hasClass && isNitwitAssignable()) {
             ClientPacketDistributor.sendToServer(new ChooseOriginPayload(CLASS_LAYER_ID, NITWIT_ORIGIN_ID));
             nitwitAssigned = true;
         }
@@ -87,7 +88,9 @@ final class PickerCloseBehaviour {
         // relog. The nitwit auto-assign above can complete the class layer; pass
         // that through so a legitimate completion isn't falsely reported as
         // abandoned (ClientOriginState won't reflect the just-sent packet yet).
-        if (!isOrb && !isPickComplete(nitwitAssigned)) {
+        // A player leaving a scoped GUI can already have a complete origin set.
+        // End that grant too, so it cannot block the next orb or authorize a later pick.
+        if (!isOrb && (presenter.cancelledReselection() || !isPickComplete(nitwitAssigned))) {
             ClientPacketDistributor.sendToServer(new com.cyberday1.neoorigins.network.payload.PickerAbandonedPayload());
         }
         Minecraft.getInstance().gui.setScreen(null);
@@ -113,10 +116,8 @@ final class PickerCloseBehaviour {
         var choices = ClientOriginState.getOrigins();
         for (var l : LayerDataManager.INSTANCE.getSortedLayers()) {
             if (l.hidden()) continue;
-            boolean hasAnyOrigin = l.origins().stream()
-                .anyMatch(co -> co.isAvailable(choices)
-                             && OriginDataManager.INSTANCE.hasOrigin(co.origin()));
-            if (!hasAnyOrigin) continue;
+            var offered = OriginLayerChoices.offered(l, choices, ClientOriginState::isUnlocked);
+            if (offered.isEmpty() || OriginLayerChoices.automatic(l, offered)) continue;
             boolean filled = choices.containsKey(l.id());
             if (!filled && nitwitAssigned && l.id().equals(CLASS_LAYER_ID)) filled = true;
             if (!filled) return false;
@@ -135,7 +136,7 @@ final class PickerCloseBehaviour {
         var choices = ClientOriginState.getOrigins();
         for (var co : layer.origins()) {
             if (!co.origin().equals(NITWIT_ORIGIN_ID)) continue;
-            if (!co.isAvailable(choices)) return false;
+            if (!co.isAvailable(choices, ClientOriginState::isUnlocked)) return false;
             if (ContentTogglesConfig.isOriginDisabled(co.origin())) return false;
             if (!OriginDataManager.INSTANCE.hasOrigin(co.origin())) return false;
             var origin = OriginDataManager.INSTANCE.getOrigin(co.origin());

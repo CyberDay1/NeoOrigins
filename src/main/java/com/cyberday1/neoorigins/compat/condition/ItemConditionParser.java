@@ -192,8 +192,10 @@ public final class ItemConditionParser {
      * {@code {a:1}} matches both {@code {a:1}} and {@code {a:1, b:2}}.
      */
     private static ItemCondition parseNbt(JsonObject json) {
-        String snbt = json.has("nbt") ? json.get("nbt").getAsString() : null;
-        if (snbt == null) return ItemCondition.alwaysFalse();
+        JsonElement nbt = json.get("nbt");
+        if (nbt == null || (!nbt.isJsonObject() && !nbt.isJsonPrimitive())) return ItemCondition.alwaysFalse();
+        // 1.21 custom_data conditions can write a compound inline. SNBT accepts quoted JSON keys.
+        String snbt = nbt.isJsonObject() ? nbt.toString() : nbt.getAsString();
         final CompoundTag expected;
         try {
             // 26.1: TagParser.parseTag is gone; use parseCompoundFully.

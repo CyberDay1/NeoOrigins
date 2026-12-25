@@ -44,8 +44,9 @@ one at a time. The second command changes your origin.
 |---|---|
 | `list [layer]` | List loaded origins, optionally for one layer. |
 | `gui <player> [layers]` | Allow a fresh selection for this picker session. Separate multiple layer IDs with spaces or commas. |
-| `set <player> <layer> <origin>` | Assign a choice directly. The built-in layers are `neoorigins:origin` and `neoorigins:class`. |
+| `set <player> <layer> <origin>` | Assign a choice directly. The built-in layers are `neoorigins:origin` and `neoorigins:class`. Imported packs can use `origins:origin` for the main layer and `origins:empty` to clear the named choice. |
 | `has <player> <power>` | Check the base power lists of the player's selected origins. This check misses tier-only and separately granted powers and does not test whether a condition is passing. |
+| `has <players> <layer> <origin>` | Count players with that choice on the given layer. For example, `/origin has @s origins:origin thorigins:fox` returns 1 for a Fox player and 0 otherwise. |
 | `reset <player> [layer]` | Clear a single layer or, if omitted, reset all selections and dynamic grants. Use the layer argument to keep the other choices. |
 | `claims [layer]` | List [unique origin claims](ADMIN_CONFIG.md#unique_origin_layers-one-player-per-origin). |
 | `unlock <layer> <origin>` | Release that claim so another player can choose it. |

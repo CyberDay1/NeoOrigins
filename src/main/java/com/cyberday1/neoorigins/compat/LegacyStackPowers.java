@@ -3,24 +3,31 @@ package com.cyberday1.neoorigins.compat;
 import com.cyberday1.neoorigins.api.NeoOriginsAPI;
 import com.cyberday1.neoorigins.service.PowerGrantService;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
-/** Apoli item powers from imported give commands. Every equipment slot owns only its own grants. */
+/** Apoli item powers from imported give commands and loot functions. Each slot owns its own grants. */
 public final class LegacyStackPowers {
     private LegacyStackPowers() {}
 
@@ -43,16 +50,51 @@ public final class LegacyStackPowers {
         var components = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, "neoorigins");
         components.register("stack_powers", () -> POWERS);
         components.register(bus);
+        var functions = DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE, "neoorigins");
+        functions.register("add_power", () -> AddPower.MAP_CODEC);
+        functions.register(bus);
         NeoForge.EVENT_BUS.addListener(LegacyStackPowers::changed);
         NeoForge.EVENT_BUS.addListener(LegacyStackPowers::login);
         NeoForge.EVENT_BUS.addListener(LegacyStackPowers::respawn);
     }
 
-    public static boolean has(ItemStack stack, Identifier power) {
-        var entries = stack.get(POWERS);
-        if (entries != null) {
-            for (var entry : entries) if (entry.power().equals(power)) return true;
+    /** A modifier may add several powers to the same item, including the same power in both hands. */
+    static final class AddPower extends LootItemConditionalFunction {
+        static final MapCodec<AddPower> MAP_CODEC =
+            RecordCodecBuilder.mapCodec(i -> commonFields(i).and(i.group(
+                EquipmentSlot.CODEC.fieldOf("slot").forGetter(f -> f.slot),
+                Identifier.CODEC.fieldOf("power").forGetter(f -> f.power)
+            )).apply(i, AddPower::new));
+
+        private final EquipmentSlot slot;
+        private final Identifier power;
+
+        private AddPower(Optional<Holder<LootItemCondition>> condition, EquipmentSlot slot, Identifier power) {
+            super(condition);
+            this.slot = slot;
+            this.power = power;
         }
+
+        @Override public MapCodec<AddPower> codec() { return MAP_CODEC; }
+
+        @Override protected ItemStack run(ItemStack stack, LootContext context) {
+            var entry = new Entry(slot.getName(), power);
+            var current = entries(stack);
+            if (!current.contains(entry)) {
+                var next = new ArrayList<>(current);
+                next.add(entry);
+                stack.set(POWERS, List.copyOf(next));
+            }
+            return stack;
+        }
+    }
+
+    static List<Entry> entries(ItemStack stack) {
+        return stack.getOrDefault(POWERS, List.of());
+    }
+
+    public static boolean has(ItemStack stack, Identifier power) {
+        for (var entry : entries(stack)) if (entry.power().equals(power)) return true;
         return false;
     }
 
@@ -90,9 +132,9 @@ public final class LegacyStackPowers {
         String name = slot.getName();
         var source = Identifier.fromNamespaceAndPath("neoorigins", "equipped/" + name);
         var previous = PowerGrantService.granted(player, source);
-        var entries = stack.get(POWERS);
-        if (entries == null && previous.isEmpty()) return;
-        var next = entries == null ? Set.<Identifier>of() : matching(entries, name);
+        var entries = entries(stack);
+        if (entries.isEmpty() && previous.isEmpty()) return;
+        var next = matching(entries, name);
         for (var power : previous) {
             if (!next.contains(power)) NeoOriginsAPI.revokePower(player, power, source);
         }

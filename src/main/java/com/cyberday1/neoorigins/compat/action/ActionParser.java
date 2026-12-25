@@ -1430,7 +1430,7 @@ public final class ActionParser {
      */
     public record AreaOriginContext(net.minecraft.world.phys.Vec3 pos) {}
 
-    static net.minecraft.core.BlockPos extractCommandBlockPos(Object ctx) {
+    public static net.minecraft.core.BlockPos extractCommandBlockPos(Object ctx) {
         if (ctx instanceof RaycastBlockContext rbc) {
             return rbc.pos();
         }
@@ -1553,19 +1553,22 @@ public final class ActionParser {
         };
     }
 
+    /** The block state codec switched from Name/Properties to id/properties in 26.3. */
+    public static JsonObject modernBlockState(JsonObject block) {
+        if (!block.has("Name") || block.has("id")) return block;
+        JsonObject state = block.deepCopy();
+        state.add("id", state.remove("Name"));
+        if (state.has("Properties")) state.add("properties", state.remove("Properties"));
+        return state;
+    }
+
     // Some Apoli actions wrap a simple particle in a type object, including target actions.
     static net.minecraft.core.particles.ParticleOptions blockParticle(JsonObject action) {
         if (!(action.get("particle") instanceof JsonObject particle)
                 || !particle.has("type") || !"minecraft:block".equals(particle.get("type").getAsString())) return null;
         JsonObject state;
         if (particle.get("params") instanceof JsonObject params && params.get("block_state") instanceof JsonObject block) {
-            // The block state codec switched from Name/Properties to id/properties in 26.3.
-            state = block;
-            if (block.has("Name") && !block.has("id")) {
-                state = block.deepCopy();
-                state.add("id", state.remove("Name"));
-                if (state.has("Properties")) state.add("properties", state.remove("Properties"));
-            }
+            state = modernBlockState(block);
         } else if (particle.get("params") instanceof com.google.gson.JsonPrimitive params && params.isString()) {
             var id = Identifier.tryParse(params.getAsString());
             if (id == null || id.getPath().isBlank()) return null;

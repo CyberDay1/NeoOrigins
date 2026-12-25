@@ -124,7 +124,7 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
             }
         };
 
-        private static ParticleOptions parseParticle(JsonElement el) {
+        public static ParticleOptions parseParticle(JsonElement el) {
             if (el == null || el.isJsonNull()) return null;
             // String form: a registry id ("minecraft:end_rod"), or — in 1.20-era
             // packs — the whole particle with its arguments inline, exactly as it
@@ -151,6 +151,19 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
                               : pobj.has("id")   ? pobj.get("id").getAsString()
                               : null;
                 if (typeId == null) return null;
+                // Origins wraps vanilla options in params. Older releases use
+                // the positional /particle arguments as a single string.
+                if (pobj.get("params") instanceof JsonObject params) {
+                    var options = params.deepCopy();
+                    options.addProperty("type", typeId);
+                    if (options.get("block_state") instanceof JsonObject state) {
+                        options.add("block_state", com.cyberday1.neoorigins.compat.action.ActionParser.modernBlockState(state));
+                    }
+                    return ParticleTypes.CODEC.parse(JsonOps.INSTANCE, options).result().orElse(null);
+                }
+                if (pobj.get("params") instanceof com.google.gson.JsonPrimitive params && params.isString()) {
+                    return parseLegacyArgs(typeId, params.getAsString().trim().split("\\s+"));
+                }
                 if ("minecraft:dust".equals(typeId)) {
                     int packedColor = parseColorPacked(pobj.get("color"));
                     float scale = pobj.has("scale") ? pobj.get("scale").getAsFloat() : 1.0f;
@@ -185,6 +198,9 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
             }
             if (type == null) return null;
             try {
+                if (type == ParticleTypes.SHRIEK && args.length >= 1) {
+                    return new ShriekParticleOption(Integer.parseInt(args[0]));
+                }
                 if (type == ParticleTypes.DUST && args.length >= 4) {
                     return new DustParticleOptions(
                         packRgb(Float.parseFloat(args[0]), Float.parseFloat(args[1]), Float.parseFloat(args[2])),
@@ -324,6 +340,11 @@ public class ParticlePower extends PowerType<ParticlePower.Config> {
         private static float clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
 
         private static float[] parseFloat3(JsonElement el, float dx, float dy, float dz) {
+            if (el instanceof JsonObject vec) {
+                return new float[]{vec.has("x") ? vec.get("x").getAsFloat() : dx,
+                    vec.has("y") ? vec.get("y").getAsFloat() : dy,
+                    vec.has("z") ? vec.get("z").getAsFloat() : dz};
+            }
             if (el != null && el.isJsonArray()) {
                 var arr = el.getAsJsonArray();
                 if (arr.size() >= 3) {

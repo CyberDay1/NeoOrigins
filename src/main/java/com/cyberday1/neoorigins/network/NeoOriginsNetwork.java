@@ -36,6 +36,7 @@ import com.cyberday1.neoorigins.network.payload.SyncGlowingEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncHiddenEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncInvisibilityArmorPayload;
 import com.cyberday1.neoorigins.network.payload.SyncKeybindRegistryPayload;
+import com.cyberday1.neoorigins.network.payload.SyncLayerUnlocksPayload;
 import com.cyberday1.neoorigins.network.payload.SyncMobOriginPayload;
 import com.cyberday1.neoorigins.network.payload.SyncMoisturePayload;
 import com.cyberday1.neoorigins.network.payload.SyncNightVisionPayload;
@@ -110,6 +111,8 @@ public class NeoOriginsNetwork {
             ClientPayloadHandlers::handleOriginTemplates);
         registrar.playToClient(SyncActiveThemePayload.TYPE, SyncActiveThemePayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncActiveTheme);
+        registrar.optional().playToClient(SyncLayerUnlocksPayload.TYPE, SyncLayerUnlocksPayload.STREAM_CODEC,
+            ClientPayloadHandlers::handleSyncLayerUnlocks);
         registrar.playToClient(SyncPlayerMorphPayload.TYPE, SyncPlayerMorphPayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncPlayerMorph);
         registrar.playToClient(TriggerMorphAnimationPayload.TYPE, TriggerMorphAnimationPayload.STREAM_CODEC,

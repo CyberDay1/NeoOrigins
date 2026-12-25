@@ -86,12 +86,12 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
         detail.setBounds(panelX, PANEL_TOP, panelW, panelBottom - PANEL_TOP);
 
         presenter.buildRows();
-        rebuildBrowseIds(false);
+        rebuildBrowseIds();
         refreshWidgets();
     }
 
-    private void rebuildBrowseIds(boolean keepSelection) {
-        Identifier prev = keepSelection ? presenter.selectedOriginId() : null;
+    private void rebuildBrowseIds() {
+        Identifier prev = presenter.selectedOriginId();
         List<Identifier> ids = new ArrayList<>();
         for (OriginListEntry row : presenter.filteredRows()) {
             if (!row.isSectionHeader()) ids.add(row.id());
@@ -144,7 +144,7 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
 
     private void advanceLayer() {
         presenter.buildRows();
-        rebuildBrowseIds(false);
+        rebuildBrowseIds();
         refreshWidgets();
     }
 
@@ -164,7 +164,7 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
             lastSortMode = nextMode;
             presenter.setSortMode(nextMode);
             presenter.buildRows();
-            rebuildBrowseIds(false);
+            rebuildBrowseIds();
             refreshWidgets();
         }).bounds(width - 10 - 110, 8, 110, 22).shortStyle(true).build());
 
@@ -175,7 +175,7 @@ public class OriginCarouselSelectionScreen extends Screen implements PickerScree
         search.setTextColor(UITheme.current().descriptionColor());
         search.setValue(presenter.searchText());
         // No refreshWidgets() here: rebuilding the box mid-keystroke would drop focus.
-        search.setResponder(text -> { if (presenter.setSearch(text)) rebuildBrowseIds(true); });
+        search.setResponder(text -> { if (presenter.setSearch(text)) rebuildBrowseIds(); });
         addRenderableWidget(search);
 
         if (browseIds.size() > 1) {

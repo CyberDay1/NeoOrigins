@@ -75,6 +75,21 @@ class LegacyCallbackLifecycleTest {
     }
 
     @Test
+    void addedInitializesSettingsOnGrantAndLoginWithoutWaitingForChoice() {
+        var power = callback("setup", "origins", """
+            {"entity_action_added":{"type":"origins:heal","amount":1},
+             "entity_action_chosen":{"type":"origins:heal","amount":2}}
+            """);
+        PlayerLifecycle.grant(power, player);
+        verify(player).heal(1f);
+        verify(player, never()).heal(2f);
+        EventPowerIndex.dispatch(player, CHOSEN);
+        PlayerLifecycle.relog(power, player);
+        verify(player, times(2)).heal(1f);
+        verify(player).heal(2f);
+    }
+
+    @Test
     void deferredChoiceFollowsTheOwningLayerAndCurrentTier() {
         var originId = id("origin");
         var classId = id("class");

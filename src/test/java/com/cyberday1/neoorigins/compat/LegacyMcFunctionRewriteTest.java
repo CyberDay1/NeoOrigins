@@ -1,5 +1,7 @@
 package com.cyberday1.neoorigins.compat;
 
+import com.cyberday1.neoorigins.command.OriginsCompatCommands;
+import com.cyberday1.neoorigins.rig.RealCommands;
 import com.mojang.brigadier.StringReader;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
@@ -99,6 +101,42 @@ class LegacyMcFunctionRewriteTest {
         assertEquals(expected.x(), actual.x(), CHANNEL, what + " red");
         assertEquals(expected.y(), actual.y(), CHANNEL, what + " green");
         assertEquals(expected.z(), actual.z(), CHANNEL, what + " blue");
+    }
+
+    @Test
+    void legacyTitleBoldIsAStyleBooleanAndStillRequiresPermission() {
+        var source = RealCommands.source();
+        String legacy = """
+            /title @s actionbar {"translate":"origins.thorigins.unlock.ice","color":"yellow","bold":"true"}
+            """.strip();
+        String modern = legacy.replace("\"true\"", "true");
+        assertFalse(OriginsCompatCommands.parsesCleanly(source, legacy));
+        assertTrue(LegacyCommandRewriter.needsRewrite(legacy));
+        assertEquals(modern, LegacyCommandRewriter.rewrite(legacy));
+        assertEquals(modern.substring(1), LegacyCommandRewriter.rewriteForCompile(legacy.substring(1)));
+        assertTrue(OriginsCompatCommands.parsesCleanly(source, modern));
+        assertFalse(OriginsCompatCommands.parsesCleanly(source.withPermission(net.minecraft.server.permissions.PermissionSet.NO_PERMISSIONS), modern));
+        assertFalse(LegacyCommandRewriter.needsRewrite(modern));
+    }
+
+    @Test
+    void titleRepairOnlyTouchesStyleFieldsOfComponents() {
+        String legacy = """
+            title @s subtitle [{"translate":"pack.message","with":[{"text":"true","bold":"false"}],"extra":[{"text":"false","bold":"true"}]}]
+            """.strip();
+        assertEquals(legacy.replace("\"bold\":\"true\"", "\"bold\":true").replace("\"bold\":\"false\"", "\"bold\":false"),
+            LegacyCommandRewriter.rewriteForCompile(legacy));
+        for (String untouched : new String[] {
+            "title @s title { \"text\": \"true\", \"bold\": true }",
+            "title @s actionbar {\"text\":\"true\",\"bold\":\"on\"}",
+            "title @s actionbar {\"text\":\"true\",\"bold\":\"true\"",
+            "title @s title {\"text\":\"ok\",\"clickEvent\":{\"bold\":\"true\"}}",
+            "tellraw @s {\"text\":\"ok\",\"bold\":\"true\"}",
+            "say title @s title {\"text\":\"ok\",\"bold\":\"true\"}"
+        }) {
+            assertEquals(untouched, LegacyCommandRewriter.rewrite(untouched));
+            assertEquals(untouched, LegacyCommandRewriter.rewriteForCompile(untouched));
+        }
     }
 
     // ── rule 6: positional particle arguments ────────────────────────────
