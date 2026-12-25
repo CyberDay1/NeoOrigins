@@ -84,6 +84,48 @@ class LegacyDataShapeRewriterTest {
     }
 
     @Test
+    void legacyBiomeStaysRequiredInsidePlayerAndLocationPredicates() throws Exception {
+        String legacy = """
+            {"criteria":{
+              "frozen_river":{"trigger":"minecraft:location","conditions":{"player":[
+                {"condition":"minecraft:entity_properties","entity":"this","predicate":{
+                  "location":{"biome":"minecraft:frozen_river","dimension":"minecraft:overworld"},
+                  "nbt":"{Tags:['foxie']}","type_specific":{"type":"player","advancements":{"pack:root":true}}}}
+              ]}},
+              "snow":{"trigger":"minecraft:location","conditions":{"player":{"location":{"biome":"minecraft:snowy_plains"}}}},
+              "ice":{"trigger":"minecraft:tick","conditions":{"player":[
+                {"condition":"minecraft:inverted","term":{"condition":"minecraft:location_check",
+                  "predicate":{"biome":"minecraft:ice_spikes"}}}
+              ]}}
+            }}
+            """;
+        var pack = new FakePack();
+        pack.files.put("advancements/unlock_ice.json", legacy);
+        String output = get(new LegacyFolderPackResources(pack, true), "advancement/unlock_ice.json");
+        assertJson(legacy.replace("\"biome\"", "\"biomes\""), output);
+        assertNull(LegacyDataShapeRewriter.rewrite("advancements/unlock_ice.json", output));
+        assertEquals(legacy, get(new LegacyFolderPackResources(pack), "advancement/unlock_ice.json"));
+    }
+
+    @Test
+    void modernLocationsAndUnrelatedBiomeKeysStayUntouched() {
+        assertNull(LegacyDataShapeRewriter.rewrite("advancement/check.json", """
+            {"display":{"title":{"location":{"biome":"text"}}},"criteria":{
+              "a":{"trigger":"minecraft:location","conditions":{"player":{
+                "location":{"biomes":["minecraft:snowy_plains"],"biome":"old"},
+                "equipment":{"mainhand":{"components":{"minecraft:custom_data":{"location":{"biome":"item"}}}}}}}},
+              "b":{"trigger":"other:travel","conditions":{"location":{"biome":"other:valley"}}},
+              "c":{"trigger":"minecraft:tick","conditions":{"player":{"biome":"unrelated"}}},
+              "d":{"trigger":"minecraft:tick","conditions":{"player":[
+                {"condition":"other:weather","predicate":{"location":{"biome":"other:valley"}}}]}}
+            }}
+            """));
+        assertNull(LegacyDataShapeRewriter.rewrite("predicate/x.json", """
+            {"condition":"minecraft:location_check","predicate":{"biome":"minecraft:frozen_river"}}
+            """));
+    }
+
+    @Test
     void modernAdvancementAndCriteriaItemsAreUnchanged() {
         assertNull(LegacyDataShapeRewriter.rewrite("advancement/a.json", """
             {"display":{"title":"t","description":"d","icon":{"id":"minecraft:bone"}},
@@ -158,6 +200,49 @@ class LegacyDataShapeRewriterTest {
             LegacyDataShapeRewriter.rewrite("advancement/x.json", """
                 {"criteria":{"a":{"trigger":"minecraft:tick","conditions":{"player":[
                   {"condition":"minecraft:alternative","terms":[]}]}}}}"""));
+    }
+
+    @Test
+    void oldItemModifiersKeepLoreGuardsAttributeAndEnchantmentLimits() throws Exception {
+        FakePack inner = new FakePack();
+        inner.files.put("item_modifiers/bless.json", """
+            [
+              {"function":"minecraft:set_lore","lore":[],"conditions":[{"condition":"minecraft:inverted","term":{
+                "condition":"minecraft:entity_properties","entity":"this","predicate":{"equipment":{"mainhand":{
+                  "nbt":"{blessed:true}","enchantments":[{"enchantment":"minecraft:fortune","levels":{"min":5}}]
+                }}}}}]},
+              {"function":"minecraft:set_attributes","modifiers":[{"attribute":"minecraft:generic.luck","name":"Lucky Charm",
+                "operation":"addition","amount":5,"slot":["mainhand","offhand"]}]},
+              {"function":"apoli:add_power","slot":"offhand","power":"pack:charm"},
+              {"function":"minecraft:set_nbt","tag":"{blessed:true}"}
+            ]
+            """);
+        String out = get(new LegacyFolderPackResources(inner, true), "item_modifier/bless.json");
+        assertJson("""
+            [
+              {"function":"minecraft:set_lore","mode":"append","lore":[],"conditions":[{"condition":"minecraft:inverted","term":{
+                "condition":"minecraft:entity_properties","entity":"this","predicate":{"equipment":{"mainhand":{"predicates":{
+                  "minecraft:custom_data":"{blessed:true}","minecraft:enchantments":[{"enchantments":"minecraft:fortune","levels":{"min":5}}]
+                }}}}}}]},
+              {"function":"minecraft:set_attributes","replace":false,"modifiers":[{"attribute":"minecraft:generic.luck","name":"Lucky Charm",
+                "id":"neoorigins:legacy/lucky_charm_0","operation":"add_value","amount":5,"slot":["mainhand","offhand"]}]},
+              {"function":"neoorigins:add_power","slot":"offhand","power":"pack:charm"},
+              {"function":"minecraft:set_custom_data","tag":"{blessed:true}"}
+            ]
+            """, out);
+        assertNull(LegacyDataShapeRewriter.rewrite("item_modifier/bless.json", out));
+    }
+
+    @Test
+    void addPowerRewriteFollowsLootFunctionsAndPreservesEmbeddedData() {
+        String json = """
+            {"pools":[{"entries":[{"functions":[
+              {"function":"apoli:add_power","slot":"mainhand","power":"pack:flame","conditions":[]},
+              {"function":"minecraft:set_custom_data","tag":{"function":"apoli:add_power"}}
+            ]}]}]}
+            """;
+        assertJson(json.replaceFirst("apoli:add_power", "neoorigins:add_power"),
+            LegacyDataShapeRewriter.rewrite("loot_table/treasure.json", json));
     }
 
     @Test

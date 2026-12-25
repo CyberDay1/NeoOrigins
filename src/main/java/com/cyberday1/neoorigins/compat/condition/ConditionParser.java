@@ -1,10 +1,13 @@
 package com.cyberday1.neoorigins.compat.condition;
 
-import com.cyberday1.neoorigins.config.GameplayConfig;
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.compat.CompatAttachments;
 import com.cyberday1.neoorigins.compat.CompatPolicy;
 import com.cyberday1.neoorigins.compat.util.JsonHelpers;
+import com.cyberday1.neoorigins.config.GameplayConfig;
+import com.cyberday1.neoorigins.data.LayerDataManager;
+import com.cyberday1.neoorigins.service.PowerGrantService;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
@@ -70,7 +73,7 @@ public final class ConditionParser {
         "neoorigins:damage_tag", "neoorigins:damage_type", "neoorigins:daytime",
         "neoorigins:delay", "neoorigins:dimension", "neoorigins:distance",
         "neoorigins:distance_from_coordinates", "neoorigins:enchantment",
-        "neoorigins:entity_type", "neoorigins:equal", "neoorigins:equipped_item",
+        "neoorigins:entity_group", "neoorigins:entity_type", "neoorigins:equal", "neoorigins:equipped_item",
         "neoorigins:exists", "neoorigins:exposed_to_sky", "neoorigins:exposed_to_sun",
         "neoorigins:fall_distance", "neoorigins:fall_flying", "neoorigins:fluid_height",
         "neoorigins:food_item_id", "neoorigins:food_item_in_config_list",
@@ -273,8 +276,19 @@ public final class ConditionParser {
     /** A missing branch condition takes the else path. Optional power gates default to true. */
     public static EntityCondition parseBranch(JsonObject parent, String contextId) {
         JsonObject condition = JsonHelpers.branchCondition(parent);
-        return condition == null ? com.cyberday1.neoorigins.compat.CompatPolicy.FALSE_CONDITION
-            : parse(condition, contextId);
+        if (condition == null) return CompatPolicy.FALSE_CONDITION;
+        // Block actions use the same if_else parser. An offset in this slot
+        // must inspect the same block as its matching offset action.
+        if ("neoorigins:offset".equals(TargetConditionParser.canonicalType(condition))) {
+            var predicate = compileInBlockPredicate(condition, contextId);
+            if (predicate == null) return failClosed("neoorigins:offset", contextId, "invalid block condition");
+            return actor -> {
+                var pos = com.cyberday1.neoorigins.compat.action.ActionParser.extractCommandBlockPos(
+                    com.cyberday1.neoorigins.service.ActionContextHolder.get());
+                return pos != null && predicate.test(actor.level(), pos);
+            };
+        }
+        return parse(condition, contextId);
     }
 
     static EntityCondition parseNot(JsonObject json, String ctx) {
@@ -816,14 +830,14 @@ public final class ConditionParser {
      *   <li>{@code comparison} / {@code compare_to} — default {@code >} 0
      *       ("has at least one match").</li>
      * </ul>
-     * Apoli's {@code power} field (counting slots inside an apoli:inventory
-     * POWER's virtual container) is not supported — fails closed with a warn.
+     * The power inventory can be filtered to specific container slots, e.g.
+     * the four corners of a nine-slot crafting pattern.
      */
     static EntityCondition parseInventory(JsonObject json, String contextId) {
-        if (json.has("power")) {
-            return failClosed("neoorigins:inventory", contextId,
-                "'power' (virtual inventory-power containers) not supported");
-        }
+        ResourceLocation inventoryPower = json.has("power")
+            ? ResourceLocation.tryParse(json.get("power").getAsString()) : null;
+        if (json.has("power") && inventoryPower == null)
+            return failClosed("neoorigins:inventory", contextId, "invalid inventory power");
         boolean checkInventory = true, checkEnderChest = false;
         if (json.has("inventory_types") && json.get("inventory_types").isJsonArray()) {
             checkInventory = false;
@@ -845,20 +859,41 @@ public final class ConditionParser {
         int target = json.has("compare_to") ? json.get("compare_to").getAsInt() : 0;
         ComparisonType cmp = ComparisonType.fromString(comp);
         final boolean fInv = checkInventory, fEnder = checkEnderChest;
+        if (inventoryPower != null) {
+            java.util.Set<Integer> slots = new java.util.HashSet<>();
+            if (json.has("slot")) slots.add(containerSlot(json.get("slot")));
+            if (json.has("slots")) {
+                for (JsonElement el : json.getAsJsonArray("slots")) slots.add(containerSlot(el));
+            }
+            if (slots.contains(-1)) return failClosed("neoorigins:inventory", contextId, "invalid container slot");
+            return player -> com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.matches(player, inventoryPower,
+                    container -> cmp.test(countMatching(container, itemCond, countItems, slots), target));
+        }
         return player -> {
             int count = 0;
-            if (fInv)   count += countMatching(player.getInventory(), itemCond, countItems);
-            if (fEnder) count += countMatching(player.getEnderChestInventory(), itemCond, countItems);
+            if (fInv)   count += countMatching(player.getInventory(), itemCond, countItems, java.util.Set.of());
+            if (fEnder) count += countMatching(player.getEnderChestInventory(), itemCond, countItems, java.util.Set.of());
             return cmp.test(count, target);
         };
+    }
+
+    private static int containerSlot(JsonElement el) {
+        String slot = el.getAsString();
+        if (slot.startsWith("container.")) slot = slot.substring(10);
+        try {
+            return Math.max(-1, Integer.parseInt(slot));
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
     }
 
     /** Counts stacks (or summed item counts) in a container matching the item condition (null → any non-empty). */
     private static int countMatching(net.minecraft.world.Container container,
                                      com.cyberday1.neoorigins.compat.condition.ItemCondition cond,
-                                     boolean countItems) {
+                                     boolean countItems, java.util.Set<Integer> slots) {
         int count = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
+            if (!slots.isEmpty() && !slots.contains(i)) continue;
             net.minecraft.world.item.ItemStack stack = container.getItem(i);
             if (stack.isEmpty()) continue;
             if (cond != null && !cond.test(stack)) continue;
@@ -2297,15 +2332,7 @@ public final class ConditionParser {
         String powerId = json.has("power") ? json.get("power").getAsString() : null;
         if (powerId == null) return failClosed("neoorigins:power", contextId, "missing 'power' field");
         ResourceLocation id = ResourceLocation.parse(powerId);
-        return p -> {
-            var data = p.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
-            for (var entry : data.getOrigins().entrySet()) {
-                var origin = com.cyberday1.neoorigins.data.OriginDataManager.INSTANCE.getOrigin(entry.getValue());
-                if (origin != null && origin.powers().contains(id)) return true;
-            }
-            // Also check dynamic grants
-            return data.hasDynamicGrant(id);
-        };
+        return p -> PowerGrantService.holdsPower(p.getData(OriginAttachments.originData()), id);
     }
 
     /**
@@ -2319,7 +2346,8 @@ public final class ConditionParser {
         String originStr = json.has("origin") ? json.get("origin").getAsString() : null;
         if (originStr == null) return failClosed("neoorigins:origin", contextId, "missing 'origin' field");
         ResourceLocation wantOrigin = ResourceLocation.parse(originStr);
-        ResourceLocation wantLayer = json.has("layer") ? ResourceLocation.parse(json.get("layer").getAsString()) : null;
+        ResourceLocation wantLayer = json.has("layer")
+            ? LayerDataManager.canonicalLayerId(ResourceLocation.parse(json.get("layer").getAsString())) : null;
         return p -> {
             var data = p.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
             for (var entry : data.getOrigins().entrySet()) {

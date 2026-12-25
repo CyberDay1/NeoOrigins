@@ -146,6 +146,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         "origins:swimming",              "apace:swimming",
         "origins:modify_type_tag",       "apace:modify_type_tag",
         "origins:action_on_being_used",  "apace:action_on_being_used",
+        "origins:item_on_item",          "apace:item_on_item",
+        "origins:prevent_feature_render", "apace:prevent_feature_render",
+        "origins:prevent_entity_collision", "apace:prevent_entity_collision",
         "origins:prevent_block_selection", "apace:prevent_block_selection"
     );
 
@@ -163,6 +166,16 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
      */
     public static boolean compilesForTest(ResourceLocation id, String type, JsonObject json) {
         return INSTANCE.parseRouteB(id, type, json) != null;
+    }
+
+    /** Check the same damage expression as the loader without constructing the power's actions. */
+    public static String damageConditionIssue(JsonObject power) {
+        try {
+            LegacyDamageCondition.parse(power, "compat:damage_check");
+            return null;
+        } catch (RuntimeException ex) {
+            return "invalid damage_condition: " + ex.getMessage();
+        }
     }
 
     /** As {@link #compilesForTest}, returning the compiled Config so a test can grant it. */
@@ -198,6 +211,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         com.cyberday1.neoorigins.service.InlineRecipeRegistry.resetPending();
         com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry.clear();
         TypeTagPower.clear();
+        LegacyItemOnItem.clear();
+        LegacyPrevention.clear();
 
         // Inline-expand any origins:multiple entries so sub-power JSONs are accessible.
         Map<ResourceLocation, ResourceLocation> syntheticParentage = new HashMap<>();
@@ -434,6 +449,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 .capability(MermodTailStyle.parse(json).tag(), condition::test).build();
         }
         return switch (type) {
+            case "origins:item_on_item", "apace:item_on_item" -> LegacyItemOnItem.parse(id, json);
+            case "origins:prevent_entity_collision", "apace:prevent_entity_collision" -> LegacyPrevention.collision(id, json);
+            case "origins:prevent_feature_render", "apace:prevent_feature_render" -> LegacyPrevention.features(id, json);
             case "origins:active_self",                "apace:active_self"                -> parseActiveSelf(id, json);
             case "origins:action_over_time",           "apace:action_over_time"           -> parseActionOverTime(id, json);
             case "origins:action_on_callback",         "apace:action_on_callback"         -> LegacyCallbackPower.compile(id, json);
@@ -477,6 +495,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             case "origins:modify_lava_speed",          "apace:modify_lava_speed"          -> parseNumericModifier(id, json, NumericModifierRegistry.Kind.LAVA_SPEED);
             case "origins:modify_xp_gain",             "apace:modify_xp_gain"             -> parseNumericModifier(id, json, NumericModifierRegistry.Kind.XP_GAIN);
             // Conditioned modify_damage_taken/dealt — only dispatched here when a condition is present.
+            case "origins:invulnerability",            "apace:invulnerability"            -> parseConditionedInvulnerability(id, json);
             case "origins:modify_damage_taken",        "apace:modify_damage_taken"        -> parseConditionedModifyDamageTaken(id, json);
             case "origins:modify_damage_dealt",        "apace:modify_damage_dealt"        -> parseConditionedModifyDamageDealt(id, json);
             case "origins:shaking",                    "apace:shaking"                    -> parseShaking(id, json);
@@ -513,159 +532,109 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         };
     }
 
-    /**
-     * The Route B types that are CONDITIONALLY dispatched: {@code parseRouteB} has a
-     * case for each, but {@link #apply} only routes them here when the power carries a
-     * {@code condition} (native {@code ModifyDamagePower} has no condition support).
-     * Without one they are Route A types instead — {@code origins:modify_damage_taken}
-     * / {@code origins:modify_damage_dealt} have Route A cases, so those load either
-     * way; the {@code apace:} spellings do not, so an UNconditioned
-     * {@code apace:modify_damage_taken} is still dropped.
-     *
-     * <p>They are part of the schema's authorable surface regardless, since a JSON
-     * Schema {@code type} enum cannot express "valid only when a sibling key is
-     * present". The narrow over-advertisement is the unconditioned {@code apace:}
-     * pair; the alternative is rejecting every conditioned file, of which the legacy
-     * corpus has plenty.
-     */
+    /** Damage powers that need Route B when their filters cannot be represented natively. */
     public static final Set<String> CONDITIONED_ROUTE_B_TYPES = Set.of(
+        "origins:invulnerability", "apace:invulnerability",
         "origins:modify_damage_taken", "apace:modify_damage_taken",
         "origins:modify_damage_dealt", "apace:modify_damage_dealt"
     );
 
-    /** Only conditioned damage modifiers need the compatibility handler. */
+    /** A successful native translation still takes precedence in {@link #apply}. */
     public static boolean isConditionedRouteBType(String type, JsonObject json) {
-        return CONDITIONED_ROUTE_B_TYPES.contains(type) && json.has("condition");
+        if (!CONDITIONED_ROUTE_B_TYPES.contains(type)) return false;
+        if (json.has("condition")) return true;
+        if (type.endsWith(":invulnerability")) return json.has("damage_condition");
+        return LegacyDamageCondition.requiresDamageHandler(json);
+    }
+
+    private CompatPower.Config parseConditionedInvulnerability(ResourceLocation id, JsonObject json) {
+        var condition = checkedCondition(json, id.toString());
+        var damage = LegacyDamageCondition.parse(json, id.toString());
+        return CompatPower.Config.builder()
+            .onIncomingDamage(event -> {
+                if (event.getEntity() instanceof ServerPlayer player && condition.test(player)
+                        && damage.test(player, event.getSource(), event.getAmount())) {
+                    event.setCanceled(true);
+                }
+            }).build();
     }
 
     private CompatPower.Config parseConditionedModifyDamageTaken(ResourceLocation id, JsonObject json) {
         String idStr = id.toString();
-
-        // Extract the multiplier from the Origins modifier(s). All operations
-        // collapse to (1 + value) — same lossy mapping as Route A's translateModifyDamage.
-        // parseModifierList accepts both singular "modifier" and plural "modifiers";
-        // parseSingleModifier accepts both "value" and "amount" per entry. Mirrors
-        // the precedent set by parseModifyFood / parseNumericModifier so real
-        // Apoli packs (which commonly emit `modifiers`/`amount`) don't silently no-op.
-        DamageMath dmgMath = collapseDamageMath(parseModifierList(json, "modifier"));
-
-        // Optional damage type filter — msgId-based, mirrors native ModifyDamagePower.
-        String damageTypeFilter = null;
-        ResourceLocation damageTypeKeyFilter = null;
-        DamageAmountFilter amountFilter = null;
-        if (json.has("damage_condition") && json.get("damage_condition").isJsonObject()) {
-            JsonObject dc = json.getAsJsonObject("damage_condition");
-            String dcType = dc.has("type") ? dc.get("type").getAsString() : "";
-            if (("origins:name".equals(dcType) || "apace:name".equals(dcType)) && dc.has("name")) {
-                damageTypeFilter = dc.get("name").getAsString();
-            } else if (("origins:type".equals(dcType) || "apace:type".equals(dcType)) && dc.has("damage_type")) {
-                damageTypeKeyFilter = ResourceLocation.parse(dc.get("damage_type").getAsString());
-            } else if ("origins:amount".equals(dcType) || "apace:amount".equals(dcType)) {
-                amountFilter = parseDamageAmountFilter(dc);
-            }
-        }
-
-        EntityCondition condition = parseConditionField(json, "condition", idStr);
-
-        final DamageMath finalMath    = dmgMath;
-        final String finalDmgFilter  = damageTypeFilter;
-        final ResourceLocation finalDmgTypeKey = damageTypeKeyFilter;
-        final DamageAmountFilter finalAmountFilter = amountFilter;
-
+        var condition = checkedCondition(json, idStr);
+        var damage = LegacyDamageCondition.parseIncoming(json, idStr);
+        // Keep the native clamp and overflow behavior for static modifiers. A resource
+        // reference or nested modifier must instead be evaluated on each hit.
+        var dynamic = LegacyDamageCondition.dynamicModifier(json) ? InsomniaModifiers.parse(json) : null;
+        var math = dynamic == null ? collapseDamageMath(parseModifierList(json, "modifier")) : null;
+        var self = parseActionField(json, "self_action", idStr);
+        var hit = parseBiEntityActionField(json, "bientity_action", idStr);
+        var running = new java.util.HashSet<java.util.UUID>();
         return CompatPower.Config.builder()
             .onIncomingDamage(event -> {
-                if (!(event.getEntity() instanceof ServerPlayer sp)) return;
-                if (!condition.test(sp)) return;
-                if (finalDmgFilter != null
-                        && !event.getSource().getMsgId().equalsIgnoreCase(finalDmgFilter)) {
-                    return;
-                }
-                if (finalDmgTypeKey != null) {
-                    var typeKey = event.getSource().typeHolder().unwrapKey().orElse(null);
-                    if (typeKey == null || !typeKey.location().equals(finalDmgTypeKey)) return;
-                }
-                // origins:amount damage_condition — gate on the incoming damage value.
-                if (finalAmountFilter != null && !finalAmountFilter.test(event.getAmount())) return;
-                // Overflow-safe multiply + Apoli total-clamp (set/max/min_total),
-                // identical math to native ModifyDamagePower.Config.apply.
-                float scaled = finalMath.apply(event.getAmount());
-                event.setAmount(scaled);
-                // A 0-result effectively cancels the hit; callers commonly rely on that.
-                if (scaled <= 0.0f) event.setCanceled(true);
-            })
-            .build();
+                if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) return;
+                if (!condition.test(player) || !damage.test(player, event.getSource(), event.getAmount())) return;
+                double scaled = dynamic == null ? math.apply(event.getAmount())
+                    : InsomniaModifiers.apply(dynamic, event.getAmount(), player);
+                if (Double.isNaN(scaled)) return;
+                event.setAmount((float) Math.clamp(scaled, 0, Float.MAX_VALUE));
+                if (scaled <= 0) event.setCanceled(true);
+                runOnce(running, player, () -> {
+                    self.execute(player);
+                    runOnAttacker(hit, player, event.getSource());
+                });
+            }).build();
+    }
+
+    /** Actor = holder, target = whoever hit them. Damage without another living attacker has no pair to act on. */
+    private static void runOnAttacker(com.cyberday1.neoorigins.compat.action.BiEntityAction action, ServerPlayer holder,
+                                      net.minecraft.world.damagesource.DamageSource source) {
+        if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker && attacker != holder) {
+            action.execute(holder, attacker);
+        }
+    }
+
+    /** Actions run inside the damage event, before vanilla's hit cooldown, so damage they deal must not run them again. */
+    private static void runOnce(Set<java.util.UUID> running, ServerPlayer holder, Runnable actions) {
+        if (!running.add(holder.getUUID())) return;
+        try { actions.run(); }
+        finally { running.remove(holder.getUUID()); }
     }
 
     private CompatPower.Config parseConditionedModifyDamageDealt(ResourceLocation id, JsonObject json) {
-        String idStr = id.toString();
-
-        // See parseConditionedModifyDamageTaken — same singular/plural and value/amount
-        // tolerance for symmetry with Apoli.
-        DamageMath dmgMath = collapseDamageMath(parseModifierList(json, "modifier"));
-
-        String damageTypeFilter = null;
-        ResourceLocation damageTypeKeyFilter = null;
-        DamageAmountFilter amountFilter = null;
-        if (json.has("damage_condition") && json.get("damage_condition").isJsonObject()) {
-            JsonObject dc = json.getAsJsonObject("damage_condition");
-            String dcType = dc.has("type") ? dc.get("type").getAsString() : "";
-            if (("origins:name".equals(dcType) || "apace:name".equals(dcType)) && dc.has("name")) {
-                damageTypeFilter = dc.get("name").getAsString();
-            } else if (("origins:type".equals(dcType) || "apace:type".equals(dcType)) && dc.has("damage_type")) {
-                damageTypeKeyFilter = ResourceLocation.parse(dc.get("damage_type").getAsString());
-            } else if ("origins:amount".equals(dcType) || "apace:amount".equals(dcType)) {
-                amountFilter = parseDamageAmountFilter(dc);
-            }
+        String key = id.toString();
+        var condition = checkedCondition(json, key);
+        var damage = LegacyDamageCondition.parse(json, key);
+        var target = json.has("target_condition")
+            ? com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parse(json.getAsJsonObject("target_condition"), key)
+            : null;
+        var pair = json.has("bientity_condition")
+            ? com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parseBiEntity(json.getAsJsonObject("bientity_condition"), key)
+            : null;
+        if ((json.has("target_condition") && target == null) || (json.has("bientity_condition") && pair == null)) {
+            throw new IllegalArgumentException("Invalid damage target predicate for " + key);
         }
-
-        EntityCondition condition = parseConditionField(json, "condition", idStr);
-
-        final DamageMath finalMath = dmgMath;
-        final String finalDmgFilter = damageTypeFilter;
-        final ResourceLocation finalDmgTypeKey = damageTypeKeyFilter;
-        final DamageAmountFilter finalAmountFilter = amountFilter;
-
-        // Outgoing damage: the player is the ATTACKER, not the victim.
-        // We hook LivingIncomingDamageEvent and check event.getSource().getEntity().
+        var dynamic = LegacyDamageCondition.dynamicModifier(json) ? InsomniaModifiers.parse(json) : null;
+        var math = dynamic == null ? collapseDamageMath(parseModifierList(json, "modifier")) : null;
+        var self = parseActionField(json, "self_action", key);
+        var hit = parseBiEntityActionField(json, "bientity_action", key);
+        var running = new java.util.HashSet<java.util.UUID>();
         return CompatPower.Config.builder()
-            .onIncomingDamage(event -> {
-                if (!(event.getSource().getEntity() instanceof ServerPlayer sp)) return;
-                if (!condition.test(sp)) return;
-                if (finalDmgFilter != null
-                        && !event.getSource().getMsgId().equalsIgnoreCase(finalDmgFilter)) {
-                    return;
-                }
-                if (finalDmgTypeKey != null) {
-                    var typeKey = event.getSource().typeHolder().unwrapKey().orElse(null);
-                    if (typeKey == null || !typeKey.location().equals(finalDmgTypeKey)) return;
-                }
-                // origins:amount damage_condition — gate on the damage value itself
-                // (the most recent damage being dealt to the target).
-                if (finalAmountFilter != null && !finalAmountFilter.test(event.getAmount())) return;
-                float scaled = finalMath.apply(event.getAmount());
-                event.setAmount(scaled);
-                if (scaled <= 0.0f) event.setCanceled(true);
-            })
-            .build();
-    }
-
-    /**
-     * An {@code origins:amount} damage_condition: a comparison + threshold tested
-     * against the damage value of the current hit. Mirrors Apoli's
-     * {@code AmountCondition} (DamageCondition registry), where {@code comparison}
-     * is one of {@code <,<=,==,!=,>=,>} and {@code compare_to} is the threshold.
-     */
-    private record DamageAmountFilter(com.cyberday1.neoorigins.compat.condition.ComparisonType comparison,
-                                      double compareTo) {
-        boolean test(float amount) { return comparison.test(amount, compareTo); }
-    }
-
-    /** Parse an {@code origins:amount} damage_condition object into a {@link DamageAmountFilter}. */
-    private DamageAmountFilter parseDamageAmountFilter(JsonObject dc) {
-        String comp = dc.has("comparison") ? dc.get("comparison").getAsString() : ">=";
-        double compareTo = dc.has("compare_to") ? dc.get("compare_to").getAsDouble() : 0.0;
-        return new DamageAmountFilter(
-            com.cyberday1.neoorigins.compat.condition.ComparisonType.fromString(comp), compareTo);
+            .onOutgoingDamage((attacker, event) -> {
+                var victim = event.getEntity();
+                if (!condition.test(attacker) || !damage.test(attacker, event.getSource(), event.getAmount())) return;
+                if (target != null && !target.test(victim, attacker)) return;
+                if (pair != null && !pair.test(attacker, victim)) return;
+                double scaled = dynamic == null ? math.apply(event.getAmount())
+                    : InsomniaModifiers.apply(dynamic, event.getAmount(), attacker);
+                if (Double.isNaN(scaled)) return;
+                event.setAmount((float) Math.clamp(scaled, 0, Float.MAX_VALUE));
+                if (scaled <= 0) event.setCanceled(true);
+                runOnce(running, attacker, () -> {
+                    self.execute(attacker);
+                    hit.execute(attacker, victim);
+                });
+            }).build();
     }
 
     /**
@@ -1028,7 +997,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             base.cooldownTicks(),
             base.hotkeyless(),
             base.capabilities(),
-            base.capabilityCondition());
+            base.capabilityCondition(),
+            base.onOutgoingDamage());
     }
 
     private CompatPower.Config parseActionOverTime(ResourceLocation id, JsonObject json) {
@@ -2646,31 +2616,25 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
     private CompatPower.Config parseSelfActionWhenHit(ResourceLocation id, JsonObject json) {
         String idStr = id.toString();
         EntityAction action = parseActionField(json, "entity_action", idStr);
-        // bientity_action: (actor=player, target=attacker). The attacker is
-        // resolved from HitTakenContext, which CombatPowerEvents publishes to
-        // ActionContextHolder around the onHit dispatch.
-        com.cyberday1.neoorigins.compat.action.BiEntityAction biAction =
-            parseBiEntityActionField(json, "bientity_action", idStr);
+        var damage = LegacyDamageCondition.parseIncoming(json, idStr);
+        var biAction = parseBiEntityActionField(json, "bientity_action", idStr);
         int cooldown = json.has("cooldown") ? json.get("cooldown").getAsInt() : 0;
         EntityCondition condition = parseConditionField(json, "condition", idStr);
         return CompatPower.Config.builder()
             .cooldownTicks(cooldown)
             .onHit(player -> {
                 if (!condition.test(player)) return;
+                // Test the actual hit before spending cooldown or running either action.
+                var hit = ActionContextHolder.get() instanceof EventPowerIndex.HitTakenContext ctx ? ctx : null;
+                if (damage != LegacyDamageCondition.ALWAYS
+                        && (hit == null || !damage.test(player, hit.source(), hit.amount()))) return;
                 if (cooldown > 0) {
                     PlayerOriginData data = player.getData(OriginAttachments.originData());
                     if (data.isOnCooldown(player, idStr)) return;
                     data.setCooldown(idStr, player.tickCount, cooldown);
                 }
                 action.execute(player);
-                if (biAction != com.cyberday1.neoorigins.compat.action.BiEntityAction.NOOP) {
-                    Object ctx = com.cyberday1.neoorigins.service.ActionContextHolder.get();
-                    if (ctx instanceof com.cyberday1.neoorigins.service.EventPowerIndex.HitTakenContext hitCtx
-                            && hitCtx.source().getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker
-                            && attacker != player) {
-                        biAction.execute(player, attacker);
-                    }
-                }
+                if (hit != null) runOnAttacker(biAction, player, hit.source());
             })
             .build();
     }
@@ -2684,6 +2648,14 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
      */
     private CompatPower.Config parseSelfActionOnHit(ResourceLocation id, JsonObject json) {
         String idStr = id.toString();
+        var damage = LegacyDamageCondition.parse(json, idStr);
+        var pair = json.has("bientity_condition")
+            ? com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parseBiEntity(
+                json.getAsJsonObject("bientity_condition"), idStr)
+            : null;
+        if (json.has("bientity_condition") && pair == null) {
+            throw new IllegalArgumentException("Unsupported on-hit pair condition for " + idStr);
+        }
         EntityAction action = parseActionField(json, "entity_action", idStr);
         com.cyberday1.neoorigins.compat.action.BiEntityAction biAction =
             parseBiEntityActionField(json, "bientity_action", idStr);
@@ -2693,6 +2665,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             .cooldownTicks(cooldown)
             .onDealDamage((player, target) -> {
                 if (!condition.test(player)) return;
+                if (damage != LegacyDamageCondition.ALWAYS
+                        && (!(ActionContextHolder.get() instanceof EventPowerIndex.HitDealtContext hit)
+                            || hit.target() != target || !damage.test(player, hit.source(), hit.amount()))) return;
+                if (pair != null && !pair.test(player, target)) return;
                 if (cooldown > 0) {
                     PlayerOriginData data = player.getData(OriginAttachments.originData());
                     if (data.isOnCooldown(player, idStr)) return;
@@ -3089,7 +3065,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             .build();
     }
 
-    private static EntityCondition checkedCondition(JsonObject json, String id) {
+    static EntityCondition checkedCondition(JsonObject json, String id) {
         JsonElement gate = json.get("condition");
         if (gate != null) {
             if (gate.isJsonArray()) {

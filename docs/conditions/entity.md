@@ -46,7 +46,7 @@ True while the invisible flag is set. No fields.
 
 ## `neoorigins:moving`
 
-True while horizontal delta-movement is nonzero. No fields.
+True when the player moves horizontally, including walking reported by the client and motion applied by the server. Vertical motion alone does not count. No fields.
 
 ## `neoorigins:in_rain`
 
@@ -793,7 +793,7 @@ Synonym of [`neoorigins:resource`](#neooriginsresource): same factory and fields
 
 ## `neoorigins:power`
 
-True when the entity has the given power granted, either through any of its chosen origins' power lists or as a dynamic grant. Distinct from `power_active` (which tests whether a toggle power is currently on) and `power_type` (which matches by power *type* ID rather than power ID).
+True when the player holds the power through an origin at its current tier, a dynamic grant, a global set or a Java addon. As with [`/power has`](../COMMANDS.md#power-commands-for-datapacks), a `multiple` matches if the player holds any of its children. Use `power_active` to check whether a power is active or `power_type` to check its type.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

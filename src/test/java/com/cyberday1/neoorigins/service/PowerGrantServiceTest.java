@@ -8,6 +8,8 @@ import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.command.OriginsCompatCommands;
 import com.cyberday1.neoorigins.compat.OriginsMultipleExpander;
+import com.cyberday1.neoorigins.compat.action.ActionParser;
+import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.LayerDataManager;
@@ -15,6 +17,7 @@ import com.cyberday1.neoorigins.data.OriginClaimsData;
 import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import com.cyberday1.neoorigins.rig.RealDatapack;
+import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -140,6 +143,44 @@ class PowerGrantServiceTest {
             assertEquals(0, dispatcher.execute("power has @s " + parent, source));
             assertEquals(1, dispatcher.execute("power revoke @s " + parent, source));
             assertEquals(20.0, sp.getMaxHealth(), 1e-6);
+        } finally {
+            map.remove(parent);
+        }
+    }
+
+    @Test
+    void legacyActionsAndPowerConditionResolveMultiplesAtExecutionTime() {
+        ServerPlayer sp = join();
+        var parent = id("test_action_multiple");
+        var grant = ActionParser.parse(JsonParser.parseString("""
+            {"type":"origins:grant_power","power":"%s","source":"test:settings"}
+            """.formatted(parent)).getAsJsonObject(), "test");
+        var revoke = ActionParser.parse(JsonParser.parseString("""
+            {"type":"origins:revoke_power","power_id":"%s","source":"test:settings"}
+            """.formatted(parent)).getAsJsonObject(), "test");
+        var has = ConditionParser.parse(JsonParser.parseString("""
+            {"type":"origins:power","power":"%s"}
+            """.formatted(parent)).getAsJsonObject(), "test");
+
+        var map = OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP;
+        map.put(parent, List.of(PLUS_SIX, OTHER_SIX));
+        try {
+            assertFalse(has.test(sp));
+            grant.execute(sp);
+            assertTrue(has.test(sp));
+            assertEquals(32.0, sp.getMaxHealth(), 1e-6);
+            revoke.execute(sp);
+            assertFalse(has.test(sp));
+            assertEquals(20.0, sp.getMaxHealth(), 1e-6);
+
+            // The same parent still matches when an addon owns only one leaf.
+            NeoOriginsAPI.grantPower(sp, PLUS_SIX, MOD_A);
+            grant.execute(sp);
+            revoke.execute(sp);
+            assertTrue(has.test(sp));
+            assertEquals(26.0, sp.getMaxHealth(), 1e-6);
+            NeoOriginsAPI.revokePower(sp, PLUS_SIX, MOD_A);
+            assertFalse(has.test(sp));
         } finally {
             map.remove(parent);
         }

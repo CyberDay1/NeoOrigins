@@ -104,7 +104,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (119)
+[condition] (120)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -140,6 +140,7 @@
   neoorigins:distance_from_coordinates
   neoorigins:elytra_flight_possible
   neoorigins:enchantment
+  neoorigins:entity_group
   neoorigins:entity_type
   neoorigins:equal
   neoorigins:equipped_item
@@ -321,7 +322,7 @@ neoorigins:enchantment	x2	recognized=condition,item_condition	fields={compare_to
 neoorigins:ender_gaze_immunity	x1	recognized=-	fields={description,name}
 neoorigins:enhanced_vision	x5	recognized=-	fields={condition,description,exposure,name}
 neoorigins:entity_glow	x1	recognized=-	fields={description,entity_condition,hidden,name}
-neoorigins:entity_group	x7	recognized=-	fields={description,group,hidden,name}
+neoorigins:entity_group	x7	recognized=condition	fields={description,group,hidden,name}
 neoorigins:entity_type	x4	recognized=condition	fields={entity_type}
 neoorigins:equipped_item	x10	recognized=condition	fields={equipment_slot,item_condition}
 neoorigins:exhaust	x1	recognized=action	fields={amount}
@@ -551,7 +552,7 @@ neoorigins:entity_model	fields={arm,entity_sounds,entity_type,first_person,hitbo
 neoorigins:become_dragon	fields={species,stage}
 neoorigins:bounce_on_land	fields={max_velocity,min_velocity,restitution}
 neoorigins:breath_in_fluid	fields={air_loss_per_second,drain_interval_ticks,drain_rate,fluid}
-neoorigins:attribute_modifier	fields={amount,attribute,condition,equipment_condition{item,slot,tag},location_condition{allow_ocean_floor,allow_water_surface,biome,biome_tag,biomes,can_see_sky,dimension,max_y,min_y,structure,structure_tag},operation,resource}
+neoorigins:attribute_modifier	fields={amount,attribute,condition,equipment_condition{item,slot,tag},location_condition{allow_ocean_floor,allow_water_surface,biome,biome_tag,biomes,can_see_sky,dimension,max_y,min_y,structure,structure_tag},operation,resource,resource_scale}
 neoorigins:action_on_event	fields={block_condition,condition,cooldown_ticks,effect,effect_tag,entity_action,event,hand,hands,immunity_ticks,item_action,item_condition,modifier,power}
 neoorigins:mob_behavior	fields={aggression,aggro_range,anger_linger_ticks,call_for_help,hostile_when,retaliate,target_type}
 neoorigins:modify_damage	fields={condition,damage_type,direction,max_total,min_total,multiplier,set_total,target_group}
@@ -577,6 +578,6 @@ neoorigins:tick_action	fields={action_type,interval}
 neoorigins:conditional	fields={condition,inner_power}
 neoorigins:prevent_action	fields={action,active_when,chest,feet,head,legs}
 neoorigins:entity_glow	fields={bientity_condition,blue,entity_condition,green,red,use_teams}
-neoorigins:prevent_entity_render	fields={entity_condition}
+neoorigins:prevent_entity_render	fields={bientity_condition,entity_condition}
 neoorigins:resource	fields={backing,hidden,hud_render{always_render,animated,color,dynamic,inverted,label,should_render,text_color,text_outline,tint,tint_end},max,max_action,min,min_action,regen_condition,regen_interval,regen_rate,start_value}
 neoorigins:variable	fields={max,min,start}

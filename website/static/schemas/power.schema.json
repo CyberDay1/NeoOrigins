@@ -55,6 +55,8 @@
         "apace:ignore_water",
         "apace:inventory",
         "apace:invisibility",
+        "apace:invulnerability",
+        "apace:item_on_item",
         "apace:keep_inventory",
         "apace:launch",
         "apace:lava_vision",
@@ -91,8 +93,10 @@
         "apace:prevent_block_use",
         "apace:prevent_death",
         "apace:prevent_elytra_flight",
+        "apace:prevent_entity_collision",
         "apace:prevent_entity_render",
         "apace:prevent_entity_use",
+        "apace:prevent_feature_render",
         "apace:prevent_game_event",
         "apace:prevent_item_use",
         "apace:prevent_sleep",
@@ -166,6 +170,7 @@
         "apoli:inventory",
         "apoli:invisibility",
         "apoli:invulnerability",
+        "apoli:item_on_item",
         "apoli:keep_inventory",
         "apoli:launch",
         "apoli:lava_vision",
@@ -201,8 +206,10 @@
         "apoli:prevent_block_use",
         "apoli:prevent_death",
         "apoli:prevent_elytra_flight",
+        "apoli:prevent_entity_collision",
         "apoli:prevent_entity_render",
         "apoli:prevent_entity_use",
+        "apoli:prevent_feature_render",
         "apoli:prevent_game_event",
         "apoli:prevent_item_use",
         "apoli:prevent_sleep",
@@ -279,6 +286,7 @@
         "apugli:inventory",
         "apugli:invisibility",
         "apugli:invulnerability",
+        "apugli:item_on_item",
         "apugli:keep_inventory",
         "apugli:launch",
         "apugli:lava_vision",
@@ -314,8 +322,10 @@
         "apugli:prevent_block_use",
         "apugli:prevent_death",
         "apugli:prevent_elytra_flight",
+        "apugli:prevent_entity_collision",
         "apugli:prevent_entity_render",
         "apugli:prevent_entity_use",
+        "apugli:prevent_feature_render",
         "apugli:prevent_game_event",
         "apugli:prevent_item_use",
         "apugli:prevent_sleep",
@@ -548,6 +558,7 @@
         "origins:inventory",
         "origins:invisibility",
         "origins:invulnerability",
+        "origins:item_on_item",
         "origins:keep_inventory",
         "origins:launch",
         "origins:lava_vision",
@@ -584,8 +595,10 @@
         "origins:prevent_block_use",
         "origins:prevent_death",
         "origins:prevent_elytra_flight",
+        "origins:prevent_entity_collision",
         "origins:prevent_entity_render",
         "origins:prevent_entity_use",
+        "origins:prevent_feature_render",
         "origins:prevent_game_event",
         "origins:prevent_item_use",
         "origins:prevent_sleep",
@@ -790,6 +803,108 @@
         "hud_render": {
           "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apace:invulnerability",
+      "properties": {
+        "type": {
+          "const": "apace:invulnerability"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "damage_condition": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "description": "Restricts immunity to matching damage sources, including nested and/or predicates."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apace:item_on_item",
+      "properties": {
+        "type": {
+          "const": "apace:item_on_item"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "click_type": {
+          "enum": [
+            "primary",
+            "secondary",
+            0,
+            1
+          ],
+          "default": "secondary"
+        },
+        "using_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "on_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "using_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "on_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_stack": {
+          "type": "object"
+        },
+        "entity_action": {
+          "$ref": "action.schema.json"
         }
       },
       "required": [
@@ -1107,6 +1222,63 @@
       ]
     },
     {
+      "$comment": "apace:prevent_entity_collision",
+      "properties": {
+        "type": {
+          "const": "apace:prevent_entity_collision"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "bientity_condition": {
+          "type": "object",
+          "description": "The holder is the actor and the colliding entity is the target."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apace:prevent_feature_render",
+      "properties": {
+        "type": {
+          "const": "apace:prevent_feature_render"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "feature": {
+          "type": "string",
+          "description": "Hide a cape, elytra, held_item, head or armor layer."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "feature"
+          ]
+        },
+        {
+          "required": [
+            "features"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "apace:replace_loot_table",
       "properties": {
         "type": {
@@ -1257,6 +1429,108 @@
         "hud_render": {
           "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apoli:invulnerability",
+      "properties": {
+        "type": {
+          "const": "apoli:invulnerability"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "damage_condition": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "description": "Restricts immunity to matching damage sources, including nested and/or predicates."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apoli:item_on_item",
+      "properties": {
+        "type": {
+          "const": "apoli:item_on_item"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "click_type": {
+          "enum": [
+            "primary",
+            "secondary",
+            0,
+            1
+          ],
+          "default": "secondary"
+        },
+        "using_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "on_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "using_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "on_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_stack": {
+          "type": "object"
+        },
+        "entity_action": {
+          "$ref": "action.schema.json"
         }
       },
       "required": [
@@ -1574,6 +1848,63 @@
       ]
     },
     {
+      "$comment": "apoli:prevent_entity_collision",
+      "properties": {
+        "type": {
+          "const": "apoli:prevent_entity_collision"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "bientity_condition": {
+          "type": "object",
+          "description": "The holder is the actor and the colliding entity is the target."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apoli:prevent_feature_render",
+      "properties": {
+        "type": {
+          "const": "apoli:prevent_feature_render"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "feature": {
+          "type": "string",
+          "description": "Hide a cape, elytra, held_item, head or armor layer."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "feature"
+          ]
+        },
+        {
+          "required": [
+            "features"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "apoli:replace_loot_table",
       "properties": {
         "type": {
@@ -1822,6 +2153,108 @@
         "hud_render": {
           "description": "Optional HUD block (not neoorigins:resource's): label (text or a translation key; default the file name), color (hex fill of the native bar), should_render (false hides the bar), condition (an entity condition gating bar visibility), and the Apoli sprite fields sprite_location, bar_index and icon_index. With the block present, origins:/apace: draw the sprite bar (indices default 0); neoorigins:cooldown keeps the native bar unless a sprite field is set. inverted: true reverses the fill: origins:/apace: bars fill up while the timer runs, as in Apoli, and drain when inverted; the neoorigins:cooldown bar drains, and fills when inverted. Omit for the native bar.",
           "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apugli:invulnerability",
+      "properties": {
+        "type": {
+          "const": "apugli:invulnerability"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "damage_condition": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "description": "Restricts immunity to matching damage sources, including nested and/or predicates."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apugli:item_on_item",
+      "properties": {
+        "type": {
+          "const": "apugli:item_on_item"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "click_type": {
+          "enum": [
+            "primary",
+            "secondary",
+            0,
+            1
+          ],
+          "default": "secondary"
+        },
+        "using_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "on_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "using_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "on_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_stack": {
+          "type": "object"
+        },
+        "entity_action": {
+          "$ref": "action.schema.json"
         }
       },
       "required": [
@@ -2136,6 +2569,63 @@
       },
       "required": [
         "type"
+      ]
+    },
+    {
+      "$comment": "apugli:prevent_entity_collision",
+      "properties": {
+        "type": {
+          "const": "apugli:prevent_entity_collision"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "bientity_condition": {
+          "type": "object",
+          "description": "The holder is the actor and the colliding entity is the target."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apugli:prevent_feature_render",
+      "properties": {
+        "type": {
+          "const": "apugli:prevent_feature_render"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "feature": {
+          "type": "string",
+          "description": "Hide a cape, elytra, held_item, head or armor layer."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "feature"
+          ]
+        },
+        {
+          "required": [
+            "features"
+          ]
+        }
       ]
     },
     {
@@ -3468,6 +3958,11 @@
           "description": "Power id of a resource whose current value becomes this modifier's value, re-applied every 5 ticks as the resource changes (Apoli's resource-driven modifier). A resource never written reads 0.",
           "type": "string",
           "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+        },
+        "resource_scale": {
+          "description": "Multiply the resource value by this number before applying the modifier.",
+          "type": "number",
+          "default": 1.0
         },
         "operation": {
           "description": "How amount applies: add_value, add_multiplied_base, or add_multiplied_total.",
@@ -7418,6 +7913,20 @@
         "type": {
           "const": "neoorigins:prevent_entity_render"
         },
+        "bientity_condition": {
+          "description": "Filters targets relative to the holder. Type and NBT checks can also select projectiles.",
+          "oneOf": [
+            {
+              "$ref": "condition.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "condition.schema.json"
+              }
+            }
+          ]
+        },
         "entity_condition": {
           "description": "Condition evaluated against each nearby LIVING entity: every one that satisfies it becomes invisible to the holder. Only living entities are candidates, so boats, minecarts, item frames, dropped items and projectiles are never hidden. Omit it to hide every living entity. An array is read as its members AND-combined. Because it is tested against an arbitrary entity rather than the holder, only entity-general verbs apply — entity_type, in_tag, target_group, living, on_fire, health, relative_health, status_effect/has_effect, nbt, in_block_anywhere, constant, and and/or/not over those. A condition using any other verb still loads, but warns and hides nothing rather than hiding everything.",
           "oneOf": [
@@ -9690,6 +10199,108 @@
       ]
     },
     {
+      "$comment": "origins:invulnerability",
+      "properties": {
+        "type": {
+          "const": "origins:invulnerability"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "damage_condition": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "description": "Restricts immunity to matching damage sources, including nested and/or predicates."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "origins:item_on_item",
+      "properties": {
+        "type": {
+          "const": "origins:item_on_item"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "click_type": {
+          "enum": [
+            "primary",
+            "secondary",
+            0,
+            1
+          ],
+          "default": "secondary"
+        },
+        "using_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "on_item_condition": {
+          "$ref": "item_condition.schema.json"
+        },
+        "using_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "on_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_item_action": {
+          "oneOf": [
+            {
+              "$ref": "item_action.schema.json"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "item_action.schema.json"
+              }
+            }
+          ]
+        },
+        "result_stack": {
+          "type": "object"
+        },
+        "entity_action": {
+          "$ref": "action.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
       "$comment": "origins:modify_fall_damage",
       "properties": {
         "type": {
@@ -10000,6 +10611,63 @@
       ]
     },
     {
+      "$comment": "origins:prevent_entity_collision",
+      "properties": {
+        "type": {
+          "const": "origins:prevent_entity_collision"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "bientity_condition": {
+          "type": "object",
+          "description": "The holder is the actor and the colliding entity is the target."
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "origins:prevent_feature_render",
+      "properties": {
+        "type": {
+          "const": "origins:prevent_feature_render"
+        },
+        "condition": {
+          "description": "Alias for power_condition with mode ALLOW: the power only acts while this condition holds. Takes one condition object. Prefer power_condition in new packs.",
+          "$ref": "condition.schema.json"
+        },
+        "feature": {
+          "type": "string",
+          "description": "Hide a cape, elytra, held_item, head or armor layer."
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "feature"
+          ]
+        },
+        {
+          "required": [
+            "features"
+          ]
+        }
+      ]
+    },
+    {
       "$comment": "origins:replace_loot_table",
       "properties": {
         "type": {
@@ -10034,34 +10702,46 @@
               "apace:action_on_death",
               "apace:attribute_modifier",
               "apace:cooldown",
+              "apace:invulnerability",
+              "apace:item_on_item",
               "apace:modify_fall_damage",
               "apace:modify_healing",
               "apace:modify_insomnia_ticks",
               "apace:modify_status_effect_duration",
               "apace:modify_type_tag",
               "apace:modify_xp_gain",
+              "apace:prevent_entity_collision",
+              "apace:prevent_feature_render",
               "apace:replace_loot_table",
               "apoli:action_on_death",
               "apoli:attribute_modifier",
               "apoli:cooldown",
+              "apoli:invulnerability",
+              "apoli:item_on_item",
               "apoli:modify_fall_damage",
               "apoli:modify_healing",
               "apoli:modify_insomnia_ticks",
               "apoli:modify_status_effect_duration",
               "apoli:modify_type_tag",
               "apoli:modify_xp_gain",
+              "apoli:prevent_entity_collision",
+              "apoli:prevent_feature_render",
               "apoli:replace_loot_table",
               "apugli:action_on_death",
               "apugli:action_on_jump",
               "apugli:action_on_target_death",
               "apugli:attribute_modifier",
               "apugli:cooldown",
+              "apugli:invulnerability",
+              "apugli:item_on_item",
               "apugli:modify_fall_damage",
               "apugli:modify_healing",
               "apugli:modify_insomnia_ticks",
               "apugli:modify_status_effect_duration",
               "apugli:modify_type_tag",
               "apugli:modify_xp_gain",
+              "apugli:prevent_entity_collision",
+              "apugli:prevent_feature_render",
               "apugli:replace_loot_table",
               "neoorigins:action_on_event",
               "neoorigins:action_on_hit",
@@ -10222,12 +10902,16 @@
               "origins:action_on_death",
               "origins:attribute_modifier",
               "origins:cooldown",
+              "origins:invulnerability",
+              "origins:item_on_item",
               "origins:modify_fall_damage",
               "origins:modify_healing",
               "origins:modify_insomnia_ticks",
               "origins:modify_status_effect_duration",
               "origins:modify_type_tag",
               "origins:modify_xp_gain",
+              "origins:prevent_entity_collision",
+              "origins:prevent_feature_render",
               "origins:replace_loot_table"
             ]
           }

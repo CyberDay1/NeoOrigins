@@ -171,7 +171,7 @@ For imported `action_on_callback` powers, an action field accepts one object or 
 | Trigger | Fields in execution order |
 | --- | --- |
 | Player chooses the owning origin | `entity_action_chosen` |
-| Power is granted or restored on login | `entity_action_gained`, `added_action` |
+| Power is granted or restored on login | `entity_action_gained`, `entity_action_added`, `added_action` |
 | Player respawns | `respawn_entity_action`, `respawn_action` |
 | Power is revoked | `entity_action_lost`, `entity_action_removed`, `removed_action` |
 
@@ -272,11 +272,23 @@ Legacy action and condition fields named `power` or `resource` can use `*:path` 
 
 For [Fox v5.1.0](https://github.com/ThDilos/ThDilos.Fox.Origin/releases/tag/V5.1.0), put the datapack ZIP in `config/originpacks/`. Keep one copy. A copy in the world's datapack folder can fail while Minecraft reads the original Origins advancement. If you see `fox.thdash.name` or similar labels, enable the [matching resource pack](https://github.com/ThDilos/ThDilos.Fox.Origin/releases/download/V5.1.0/ThDilos.Fox.Origin_V5.1.0_ResourcePack.zip) in each client's Resource Packs menu.
 
-Hunt starts off. Double-tap Sneak and hold the second press to prepare it. Release Sneak to end Hunt. Its invisibility and mob outlines have separate preparation thresholds. Other powers, such as the pack's AFK invisibility, have their own conditions.
+Hunt starts off. Double-tap Sneak and hold the second press to prepare it. Release Sneak to end Hunt. Its invisibility and mob outlines have separate preparation thresholds.
+
+With the default Fox settings on 1.21.1, standing still for about a minute hides the player and summons a sleeping fox. Walk away to wake up. The pack checks your origin with `/origin has @s origins:origin thorigins:fox`. That check reads your choice on `neoorigins:origin`, the layer NeoOrigins uses for the imported picker.
 
 On login, imported toggles use the declared initial state. The importer accepts `active_by_default` and gives the older `active` field precedence if both are present. With `retain_state: false`, losing the condition switches the power off. Omitting the field keeps the previous behavior. Loading a save discards invalid literal `*:*_...` toggle entries left by raw actions. Other stored IDs are untouched by that cleanup. A multiple resolves sibling references within its parent. Outside a multiple, a raw toggle action with that selector needs one unambiguous match.
 
-**Fox support is partial.** Use the 1.21.1 ZIP on Minecraft 1.21.1 through 26.2 and the 26.3 ZIP on 26.3, 26.4 and 26.4.1. Earlier headless server tests covered Fox selection, the root advancement and the settings book before and after `/reload`. The book grants its power when equipped in the matching slot and removes that grant when unequipped. The nested brush interaction reads the Fox holder's fur limit. A mob lacks player resources, so it fails that check even if the expected value is zero. The magnet icons and hunt hits counters remain available. Cooldowns may appear separately. Check the overlay textures and book links in a client with the pack's assets installed.
+**Fox support is partial.** Use the 1.21.1 ZIP on Minecraft 1.21.1 through 26.2 and the 26.3 ZIP on 26.3, 26.4 and 26.4.1. Earlier headless server tests covered Fox selection, the root advancement and the settings book before and after `/reload`. The book grants its power when equipped in the matching slot and removes that grant when unequipped. The nested brush interaction reads the Fox holder's fur limit. A mob lacks player resources, so it fails that check even if the expected value is zero. On 1.21.1, the Hunt hit counter and Pounce direction indicator show only icons and disappear at zero. Cooldowns may appear separately. Check the overlay textures and book links in a client with the pack's assets installed.
+
+#### Fox Expanded 4.1.0 on Minecraft 1.21.1
+
+Keep Fox 5.1.0 in `config/originpacks/` and add **one** copy of [Fox Expanded 4.1.0](https://modrinth.com/mod/thdilos-fox-origin-expanded/version/WNGKuUf3). Use the 1.21.1 datapack ZIP when available. NeoOrigins can also read the 1.19.4–1.20.x JAR as a datapack in that folder. Keep the older JAR out of `mods/`. Enable both the base and Expanded resource packs on each client for the form names, descriptions and textures.
+
+Choose Fox first. Default Fox is initially the only available form. Earn the corresponding advancement to unlock Fire, Ice, Lightning, Kitsune or Ninetails. Press **Load Hotbar Activator** (X by default) to open the form picker when the ability is ready. The pack gives transformations a 30-second cooldown. Choosing Default Fox returns you to the base origin and keeps your unlocks.
+
+The form layer is `thorigins:origin`. The main selection stays on `neoorigins:origin`. The pack switches that main selection between `thorigins:fox` and its hidden parent `thorigins:element_fox`. To inspect a player's eligible forms as an operator, use `/origin gui <player> thorigins:origin`.
+
+#### Imported advancements and items
 
 When loading a pack from `config/originpacks/`, the importer translates `origins:chose_origin` and `origins:choose_origin` advancement triggers. They match the origin applied to the player and respect an optional layer. A direct `give` function command with `apoli:powers` or `apoli:stack_powers` as its first item component uses `neoorigins:stack_powers` at runtime. These translations leave the original files untouched.
 

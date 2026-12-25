@@ -190,6 +190,10 @@ public final class PowerSchemaGenerator {
             tagPower.getAsJsonObject("properties").add("condition", conditionAlias());
             tagPower.getAsJsonArray("required").add("tag");
             branches.add(new Branch(tagId, tagPower));
+            for (String path : List.of("item_on_item", "prevent_entity_collision", "prevent_feature_render", "invulnerability")) {
+                String id = ns + ":" + path;
+                branches.add(new Branch(id, legacyInteraction(id, path)));
+            }
             for (String path : List.of("attribute_modifier", "modify_insomnia_ticks")) {
                 String id = ns + ":" + path;
                 branches.add(new Branch(id, legacyModifier(id, path.equals("modify_insomnia_ticks"))));
@@ -347,6 +351,51 @@ public final class PowerSchemaGenerator {
             + "condition holds. Takes one condition object. Prefer power_condition in new packs.");
         node.addProperty("$ref", "condition.schema.json");
         return node;
+    }
+
+    private static JsonObject legacyInteraction(String id, String path) {
+        JsonObject branch = buildPowerBranch(id, List.of());
+        JsonObject props = branch.getAsJsonObject("properties");
+        props.add("condition", conditionAlias());
+        switch (path) {
+            case "invulnerability" ->
+                props.add("damage_condition", com.google.gson.JsonParser.parseString("""
+                    {"type":"object","required":["type"],"properties":{"type":{"type":"string"}},
+                     "description":"Restricts immunity to matching damage sources, including nested and/or predicates."}
+                    """));
+            case "prevent_entity_collision" ->
+                props.add("bientity_condition", com.google.gson.JsonParser.parseString("""
+                    {"type":"object","description":"The holder is the actor and the colliding entity is the target."}
+                    """));
+            case "prevent_feature_render" -> {
+                props.add("feature", com.google.gson.JsonParser.parseString("""
+                    {"type":"string","description":"Hide a cape, elytra, held_item, head or armor layer."}
+                    """));
+                props.add("features", com.google.gson.JsonParser.parseString("""
+                    {"type":"array","items":{"type":"string"},"minItems":1}
+                    """));
+                branch.add("anyOf", com.google.gson.JsonParser.parseString("""
+                    [{"required":["feature"]},{"required":["features"]}]
+                    """));
+            }
+            case "item_on_item" -> {
+                props.add("click_type", com.google.gson.JsonParser.parseString("""
+                    {"enum":["primary","secondary",0,1],"default":"secondary"}
+                    """));
+                for (String key : List.of("using_item_condition", "on_item_condition")) {
+                    props.add(key, com.google.gson.JsonParser.parseString("{\"$ref\":\"item_condition.schema.json\"}"));
+                }
+                for (String key : List.of("using_item_action", "on_item_action", "result_item_action")) {
+                    props.add(key, com.google.gson.JsonParser.parseString("""
+                        {"oneOf":[{"$ref":"item_action.schema.json"},{"type":"array","items":{"$ref":"item_action.schema.json"}}]}
+                        """));
+                }
+                props.add("result_stack", com.google.gson.JsonParser.parseString("{\"type\":\"object\"}"));
+                props.add("entity_action", com.google.gson.JsonParser.parseString("{\"$ref\":\"action.schema.json\"}"));
+            }
+            default -> throw new IllegalArgumentException(path);
+        }
+        return branch;
     }
 
     private static JsonObject legacyModifier(String id, boolean insomnia) {

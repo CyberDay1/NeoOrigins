@@ -2,9 +2,11 @@ package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.power.builtin.ActionOnEventPower;
+import com.cyberday1.neoorigins.power.builtin.AttributeModifierPower;
 import com.cyberday1.neoorigins.power.registry.LegacyPowerTypeAliases;
 import com.cyberday1.neoorigins.rig.RealDatapack;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
+import com.cyberday1.neoorigins.service.PowerGrantService;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterAll;
@@ -45,6 +47,13 @@ class ImportedPowerPackTest {
              "entity_action":{"type":"origins:apply_effect","effect":"minecraft:speed"}}
             """);
         Files.writeString(powers.resolve("bundle.json"), BUNDLE);
+        Files.writeString(powers.resolve("thfluffy6.json"), """
+            {"type":"origins:multiple","hidden":true,
+             "hardened_fur":{"type":"origins:attribute","modifiers":[
+               {"attribute":"minecraft:generic.armor","operation":"add_value","amount":6},
+               {"attribute":"minecraft:generic.armor_toughness","operation":"addition","value":6}]},
+             "other":{"type":"neoorigins:prevent_action","action":"FALL_DAMAGE"}}
+            """);
         Files.writeString(powers.resolve("collision.json"), """
             {"type":"origins:multiple",
              "charge":{"type":"apoli:resource","min":0,"max":5},
@@ -85,6 +94,22 @@ class ImportedPowerPackTest {
             assertInstanceOf(ActionOnEventPower.Config.class, power.config()).event());
         assertEquals(List.of(id("bundle_inner_group_reward"), id("bundle_inner_group_charge")),
             OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP.get(id("bundle")));
+    }
+
+    @Test
+    void multipleGrantsBothAttributeModifiersAndPreservesSiblingOrder() {
+        var armor = id("thfluffy6_hardened_fur/mod_0");
+        var toughness = id("thfluffy6_hardened_fur/mod_1");
+        assertEquals(List.of(armor, toughness), PowerGrantService.expand(id("thfluffy6_hardened_fur")));
+        assertEquals(List.of(armor, toughness, id("thfluffy6_other")), PowerGrantService.expand(id("thfluffy6")));
+        for (var entry : Map.of(armor, "generic.armor", toughness, "generic.armor_toughness").entrySet()) {
+            var holder = PowerDataManager.INSTANCE.getPower(entry.getKey());
+            assertNotNull(holder);
+            assertTrue(holder.hidden());
+            var modifier = assertInstanceOf(AttributeModifierPower.Config.class, holder.config());
+            assertEquals(ResourceLocation.withDefaultNamespace(entry.getValue()), modifier.attribute());
+            assertEquals(6.0, modifier.amount());
+        }
     }
 
     @Test

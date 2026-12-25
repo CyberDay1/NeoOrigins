@@ -17,7 +17,7 @@ final class LegacyCallbackPower {
 
     static CompatPower.Config compile(ResourceLocation id, JsonObject json) {
         String key = id.toString();
-        EntityAction gained = actions(json, key, "entity_action_gained", "added_action");
+        EntityAction gained = actions(json, key, "entity_action_gained", "entity_action_added", "added_action");
         EntityAction lost = actions(json, key, "entity_action_lost", "entity_action_removed", "removed_action");
         EntityAction respawn = actions(json, key, "respawn_entity_action", "respawn_action");
         EntityAction chosen = ActionParser.parseField(json, "entity_action_chosen", key);

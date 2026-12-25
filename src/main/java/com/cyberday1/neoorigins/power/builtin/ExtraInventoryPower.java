@@ -47,6 +47,17 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
     private static final String NBT_KEY = "neoorigins:extra_inventory";
     private static final Map<UUID, SimpleContainer> CONTAINERS = new ConcurrentHashMap<>();
 
+    /** Evaluate a power-inventory condition without opening or creating a menu. */
+    public static boolean matches(ServerPlayer player, ResourceLocation power,
+                                  java.util.function.Predicate<Container> predicate) {
+        var container = CONTAINERS.get(player.getUUID());
+        if (container == null) return false;
+        var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(power);
+        return holder != null && holder.type() instanceof ExtraInventoryPower
+            && com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIds(player).contains(power)
+            && predicate.test(container);
+    }
+
     public record Config(int size, boolean dropOnDeath, String type, String title,
                          int hungerCost, String resourceCost, int resourceCostAmount,
                          int upkeepInterval) implements PowerConfiguration {

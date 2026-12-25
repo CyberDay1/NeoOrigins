@@ -1,17 +1,20 @@
 package com.cyberday1.neoorigins.client;
 
 import com.cyberday1.neoorigins.network.payload.OpenOriginScreenPayload;
+import com.cyberday1.neoorigins.api.origin.OriginCondition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 public class ClientOriginState {
 
     private static Map<ResourceLocation, ResourceLocation> origins = new HashMap<>();
     private static boolean hadAllOrigins = false;
+    private static Set<String> layerUnlocks = Set.of();
     static final JoinPicker JOIN_PICKER = new JoinPicker();
 
     public static void setOrigins(Map<ResourceLocation, ResourceLocation> newOrigins, boolean hadAll) {
@@ -30,10 +33,17 @@ public class ClientOriginState {
 
     public static boolean isHadAllOrigins() { return hadAllOrigins; }
 
+    public static void setLayerUnlocks(Set<String> passed) { layerUnlocks = Set.copyOf(passed); }
+
+    public static boolean isUnlocked(OriginCondition.PlayerCheck check) {
+        return layerUnlocks.contains(check.toJson().toString());
+    }
+
     static void endSession() {
         // Never use the last server's completion flag or layers to classify a fresh join.
         JOIN_PICKER.clear();
         origins = Map.of();
+        layerUnlocks = Set.of();
         hadAllOrigins = false;
     }
 

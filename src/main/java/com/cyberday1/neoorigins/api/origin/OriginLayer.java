@@ -49,4 +49,13 @@ public record OriginLayer(
             .map(ConditionedOrigin::origin)
             .toList();
     }
+
+    /** Server-side choices include live advancement and resource checks. */
+    public List<ResourceLocation> getAvailableOriginIds(java.util.Map<ResourceLocation, ResourceLocation> choices,
+                                                       net.minecraft.server.level.ServerPlayer player) {
+        return origins.stream()
+            .filter(co -> co.isAvailable(choices, check -> check.matches(player)))
+            .map(ConditionedOrigin::origin)
+            .toList();
+    }
 }

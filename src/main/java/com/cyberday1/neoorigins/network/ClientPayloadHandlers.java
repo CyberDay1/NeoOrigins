@@ -21,6 +21,7 @@ import com.cyberday1.neoorigins.network.payload.SyncGlowingEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncHiddenEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncInvisibilityArmorPayload;
 import com.cyberday1.neoorigins.network.payload.SyncKeybindRegistryPayload;
+import com.cyberday1.neoorigins.network.payload.SyncLayerUnlocksPayload;
 import com.cyberday1.neoorigins.network.payload.SyncMobOriginPayload;
 import com.cyberday1.neoorigins.network.payload.SyncMoisturePayload;
 import com.cyberday1.neoorigins.network.payload.SyncNightVisionPayload;
@@ -126,6 +127,11 @@ final class ClientPayloadHandlers {
         ctx.enqueueWork(() ->
             com.cyberday1.neoorigins.client.ClientOriginClaims.applySync(payload.claims())
         );
+    }
+
+    static void handleSyncLayerUnlocks(SyncLayerUnlocksPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() ->
+            com.cyberday1.neoorigins.client.ClientOriginState.setLayerUnlocks(payload.passed()));
     }
 
     static void handleSyncResource(SyncResourcePayload payload, IPayloadContext ctx) {

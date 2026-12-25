@@ -77,7 +77,7 @@ public final class InsomniaModifiers {
             throw new IllegalArgumentException("Expected an insomnia resource ID");
         }
         String resource = ref == null ? null : ResourceLocation.parse(ref.getAsString()).toString();
-        JsonElement raw = mod.get("value");
+        JsonElement raw = mod.has("value") ? mod.get("value") : mod.get("amount");
         if ((resource == null && raw == null) || raw != null && (!raw.isJsonPrimitive()
                 || !raw.getAsJsonPrimitive().isNumber() || !Double.isFinite(raw.getAsDouble()))) {
             throw new IllegalArgumentException("Expected a finite insomnia value or resource");

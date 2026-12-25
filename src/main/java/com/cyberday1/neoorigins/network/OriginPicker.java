@@ -7,13 +7,14 @@ import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginClaimsData;
-import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.network.payload.CancelOrbPayload;
 import com.cyberday1.neoorigins.network.payload.ChooseOriginPayload;
 import com.cyberday1.neoorigins.network.payload.OpenOriginScreenPayload;
 import com.cyberday1.neoorigins.network.payload.PickerAbandonedPayload;
 import com.cyberday1.neoorigins.network.payload.SyncOriginClaimsPayload;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.service.OriginChangeService;
+import com.cyberday1.neoorigins.service.OriginLayerChoices;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,7 +64,7 @@ final class OriginPicker {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             PlayerOriginData data = sp.getData(OriginAttachments.originData());
-            data.setPickerAbandoned(true);
+            data.setPickerAbandoned(!data.isHadAllOrigins());
             // Abandoning the picker also ends any OP-granted re-selection.
             data.setPendingAdminReselect(false);
         });
@@ -82,14 +83,17 @@ final class OriginPicker {
                 return;
             }
 
-            PlayerOriginData validationData = sp.getData(OriginAttachments.originData());
-            if (!layer.getAvailableOriginIds(validationData.getOrigins()).contains(originId)) {
-                NeoOrigins.LOGGER.warn("Player {} tried to choose origin {} not in layer {}", sp.getName().getString(), originId, layerId);
+            PlayerOriginData data = sp.getData(OriginAttachments.originData());
+            if (!layer.enabled() || (layer.hidden() && !data.hasScopedAdminReselect())
+                    || (data.hasScopedAdminReselect() && !data.isPendingAdminReselect(layerId))
+                    || (data.isPendingOrbCommit() && !com.cyberday1.neoorigins.content.OrbOfOriginItem.ORIGIN_LAYER.equals(layerId))) {
+                NeoOrigins.LOGGER.warn("Player {} chose outside the requested layers: {}", sp.getName().getString(), layerId);
                 return;
             }
-
-            if (!OriginDataManager.INSTANCE.hasOrigin(originId)) {
-                NeoOrigins.LOGGER.warn("Player {} tried to choose non-existent origin {}", sp.getName().getString(), originId);
+            // Evaluate again at commit, even when the client saw an unlocked option earlier.
+            if (!OriginLayerChoices.offered(layer, data.getOrigins(), check -> check.matches(sp)).contains(originId)) {
+                NeoOrigins.LOGGER.warn("Player {} tried to choose origin {} not in layer {}", sp.getName().getString(), originId, layerId);
+                reopenAfterRefusal(sp, data);
                 return;
             }
 
@@ -105,11 +109,9 @@ final class OriginPicker {
                 sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                         "That origin has already been claimed by another player on this server.")
                     .withStyle(net.minecraft.ChatFormatting.RED));
-                reopenAfterRefusal(sp, validationData);
+                reopenAfterRefusal(sp, data);
                 return;
             }
-
-            PlayerOriginData data = sp.getData(OriginAttachments.originData());
 
             // First commit after an orb-of-origin use: perform the deferred
             // destructive work now (revoke prior powers, reset flags, deduct
@@ -163,12 +165,12 @@ final class OriginPicker {
             // (hadAllOrigins still false, incl. back-button re-picks) are
             // always allowed. Without this a non-OP player could reset their
             // origin for free via /neoorigins gui or a crafted ChooseOrigin packet.
-            boolean isReselection = oldOrigin != null
-                && data.isHadAllOrigins()
-                && !oldOrigin.equals(originId);
+            // Re-confirming the same origin still fires CHOSEN callbacks. This
+            // needs the same permission as changing it, including on forms.
+            boolean isReselection = oldOrigin != null && data.isHadAllOrigins();
             if (isReselection
                     && !data.isPendingOrbCommit()
-                    && !data.isPendingAdminReselect()
+                    && !data.isPendingAdminReselect(layerId)
                     && !sp.hasPermissions(2)) {
                 NeoOrigins.LOGGER.warn(
                     "Player {} attempted unauthorized origin re-selection in layer {} ({} -> {}); rejected",
@@ -177,9 +179,12 @@ final class OriginPicker {
             }
 
             // Event, data, claims and this layer's powers; the handler syncs once below.
-            var outcome = com.cyberday1.neoorigins.service.OriginChangeService.change(sp, layerId, originId,
-                com.cyberday1.neoorigins.service.OriginChangeService.Mode.NORMAL, false);
-            if (outcome.origin() == null) return;
+            var outcome = OriginChangeService.change(sp, layerId, originId, OriginChangeService.Mode.NORMAL, false);
+            if (outcome.origin() == null) {
+                if (data.hasScopedAdminReselect()) reopenAfterRefusal(sp, data);
+                return;
+            }
+            data.consumeScopedAdminReselect(layerId);
             final ResourceLocation chosenOrigin = outcome.origin();
             // CHOSEN runs the origin's entity_action_chosen callbacks
             // (action_on_callback). During the initial multi-layer walkthrough
@@ -212,7 +217,8 @@ final class OriginPicker {
                 if (!data.hasOriginForLayer(otherLayer.id())) continue;
                 ResourceLocation chosenInOther = data.getOrigin(otherLayer.id());
                 boolean stillValid = otherLayer.origins().stream()
-                    .anyMatch(co -> co.origin().equals(chosenInOther) && co.isAvailable(cascadeChoices));
+                    .anyMatch(co -> co.origin().equals(chosenInOther)
+                        && co.isAvailable(cascadeChoices, check -> check.matches(sp)));
                 if (!stillValid) {
                     ActiveOriginService.applyOriginPowers(sp, otherLayer.id(), chosenInOther, null);
                     data.removeOrigin(otherLayer.id());
@@ -224,15 +230,18 @@ final class OriginPicker {
             // passes the current choices (conditioned sub-layers for a
             // different parent race, etc.). Must match
             // OriginSelectionPresenter.skipEmptyLayers logic.
-            final Map<ResourceLocation, ResourceLocation> filledChoices = data.getOrigins();
             boolean allFilled = true;
             for (var l : LayerDataManager.INSTANCE.getSortedLayers()) {
-                if (l.hidden()) continue;
-                boolean hasAnyOrigin = l.origins().stream()
-                    .anyMatch(co -> co.isAvailable(filledChoices)
-                                 && OriginDataManager.INSTANCE.hasOrigin(co.origin()));
-                if (!hasAnyOrigin) continue;
-                if (!data.hasOriginForLayer(l.id())) { allFilled = false; break; }
+                if (l.hidden() || data.hasOriginForLayer(l.id())) continue;
+                var offered = OriginLayerChoices.offered(l, data.getOrigins(), check -> check.matches(sp));
+                if (offered.isEmpty()) continue;
+                // The parent's callbacks may have already assigned the default form.
+                // Otherwise apply a sole auto-choice through normal claims and events.
+                if (!data.isHadAllOrigins() && l.order() > layer.order() && OriginLayerChoices.automatic(l, offered)) {
+                    OriginChangeService.change(sp, l.id(), offered.getFirst(), OriginChangeService.Mode.NORMAL, false);
+                    if (data.hasOriginForLayer(l.id())) continue;
+                }
+                allFilled = false;
             }
             // First-pick teleport gate: only fire spawn_location teleport on the
             // pick that *first* completes every layer. Re-picks (via /neoorigins gui)
@@ -242,10 +251,9 @@ final class OriginPicker {
             boolean firstTimeAllFilled = allFilled && !data.isHadAllOrigins();
             if (allFilled) {
                 data.setHadAllOrigins(true);
-                // An OP-granted re-selection session ends once every layer is
-                // filled again — consume the grant so it can't be reused for
-                // a later free re-pick.
-                data.setPendingAdminReselect(false);
+                // Unscoped grants end with the walk. A scoped grant is instead
+                // consumed one layer at a time on a successful choice above.
+                if (!data.hasScopedAdminReselect()) data.setPendingAdminReselect(false);
                 // Fire any StartingEquipmentPower grants that were deferred during
                 // the picker walk-through. The power's onGranted gates on
                 // hadAllOrigins to prevent back-button dupes (issue #22).
@@ -297,6 +305,7 @@ final class OriginPicker {
 
     static void openSelectionScreen(ServerPlayer player, boolean isOrb, boolean forceReselect,
                                     List<ResourceLocation> scopedLayers) {
+        PlayerSync.syncLayerUnlocks(player);
         syncClaimsToPlayer(player);
         PacketDistributor.sendToPlayer(player, new OpenOriginScreenPayload(isOrb, forceReselect,
             scopedLayers == null ? List.of() : scopedLayers));
@@ -339,6 +348,10 @@ final class OriginPicker {
         if (data.isPendingOrbCommit()) {
             openSelectionScreen(sp, true, true,
                 List.of(com.cyberday1.neoorigins.content.OrbOfOriginItem.ORIGIN_LAYER));
+        } else if (data.hasScopedAdminReselect()) {
+            var remaining = LayerDataManager.INSTANCE.getSortedLayers().stream().map(OriginLayer::id)
+                .filter(data::isPendingAdminReselect).toList();
+            openSelectionScreen(sp, false, true, remaining);
         } else {
             // A deferred layer picker keeps its free cancel; its layers are already cleared.
             openSelectionScreen(sp, data.isPendingLayerPickerCommit(), false);
@@ -423,6 +436,7 @@ final class OriginPicker {
             valid.add(id);
         }
         if (valid.isEmpty()) return;
+        data.setPendingAdminReselect(false);
 
         // Clear each scoped layer (revoking its powers) and remember the prior
         // origin of layers that HAD one, so a cancelled pick can roll them back.

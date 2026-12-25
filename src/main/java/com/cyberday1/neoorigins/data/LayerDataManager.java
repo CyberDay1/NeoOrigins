@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.data;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.api.origin.OriginCondition;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -30,6 +31,12 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
     private static final ResourceLocation NEO_ORIGIN = ResourceLocation.fromNamespaceAndPath(NeoOrigins.MOD_ID, "origin");
     private static final ResourceLocation NEO_CLASS  = ResourceLocation.fromNamespaceAndPath(NeoOrigins.MOD_ID, "class");
 
+    /** Legacy references must match the main layer id used for saved choices and the picker. */
+    public static ResourceLocation canonicalLayerId(ResourceLocation layer) {
+        return ORIGINS_ORIGIN.equals(layer) || ("apace".equals(layer.getNamespace()) && "origin".equals(layer.getPath()))
+            ? NEO_ORIGIN : layer;
+    }
+
     /**
      * Built-in layer paths NeoOrigins recognises. Any foreign layer whose
      * path matches one of these auto-merges into the canonical destination
@@ -41,6 +48,7 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
 
     private Map<ResourceLocation, OriginLayer> layers = new HashMap<>();
     private List<OriginLayer> sortedLayers = new ArrayList<>();
+    private Set<OriginCondition.PlayerCheck> playerChecks = Set.of();
 
     @Override
     protected Map<ResourceLocation, JsonObject> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
@@ -157,7 +165,7 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
      * {@code neoorigins:origin} (the canonical destination for "origin").
      * The class layer stays at {@code neoorigins:class}.
      */
-    private static void mergeForeignSamePathLayers(Map<ResourceLocation, JsonObject> map) {
+    static void mergeForeignSamePathLayers(Map<ResourceLocation, JsonObject> map) {
         java.util.List<ResourceLocation> toRemove = new java.util.ArrayList<>();
         for (var entry : map.entrySet()) {
             ResourceLocation id = entry.getKey();
@@ -180,6 +188,17 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
                 continue;
             }
 
+            // Some legacy packs give the main layer order 0 and a dependent form
+            // layer order 1. Keep that form separate and after our order-1 parent,
+            // including for cascade invalidation when the parent changes.
+            if (!sourceObj.has("standalone") && isChildLayer(sourceObj, dest)) {
+                int parentOrder = layerOrder(destObj);
+                if (layerOrder(sourceObj) <= parentOrder && parentOrder < Integer.MAX_VALUE) {
+                    sourceObj.addProperty("order", parentOrder + 1);
+                }
+                continue;
+            }
+
             // A layer file from our own in-game-creator pack must never use
             // "replace": true to wipe the canonical origin/class list when it
             // folds in — creator output is only ever additive
@@ -199,6 +218,30 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
             toRemove.add(id);
         }
         for (ResourceLocation id : toRemove) map.remove(id);
+    }
+
+    private static boolean isChildLayer(JsonObject source, ResourceLocation parent) {
+        if (!source.has("origins") || !source.get("origins").isJsonArray()) return false;
+        JsonArray entries = source.getAsJsonArray("origins");
+        if (entries.isEmpty()) return false;
+        for (JsonElement entry : entries) {
+            if (!entry.isJsonObject()) return false;
+            var condition = entry.getAsJsonObject().get("condition");
+            if (condition == null || !condition.isJsonObject()) return false;
+            try {
+                var parsed = OriginCondition.parse(condition.getAsJsonObject());
+                if (parsed == null || !parsed.requiresParent(parent::equals)) return false;
+            } catch (RuntimeException malformed) {
+                // Leave reporting bad entries to the normal per-entry layer codec.
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int layerOrder(JsonObject layer) {
+        return layer.has("order") && layer.get("order").isJsonPrimitive()
+            && layer.getAsJsonPrimitive("order").isNumber() ? layer.get("order").getAsInt() : 0;
     }
 
     private static int countOriginEntries(JsonObject obj) {
@@ -249,6 +292,7 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
             .filter(OriginLayer::enabled)
             .sorted(Comparator.comparingInt(OriginLayer::order))
             .toList();
+        collectPlayerChecks();
         NeoOrigins.LOGGER.info("Loaded {} origin layers", loaded.size());
     }
 
@@ -342,7 +386,24 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Resourc
     public void setClientData(Map<ResourceLocation, OriginLayer> clientLayers, List<OriginLayer> clientSortedLayers) {
         this.layers = Collections.unmodifiableMap(new HashMap<>(clientLayers));
         this.sortedLayers = List.copyOf(clientSortedLayers);
+        collectPlayerChecks();
     }
+
+    private void collectPlayerChecks() {
+        var checks = new HashSet<OriginCondition.PlayerCheck>();
+        for (var layer : sortedLayers) {
+            for (var entry : layer.origins()) entry.condition().ifPresent(c -> collectChecks(c, checks));
+        }
+        playerChecks = Set.copyOf(checks);
+    }
+
+    private static void collectChecks(OriginCondition condition, Set<OriginCondition.PlayerCheck> checks) {
+        if (condition instanceof OriginCondition.PlayerCheck check) checks.add(check);
+        if (condition instanceof OriginCondition.And and) and.conditions().forEach(c -> collectChecks(c, checks));
+        if (condition instanceof OriginCondition.Or or) or.conditions().forEach(c -> collectChecks(c, checks));
+    }
+
+    public Set<OriginCondition.PlayerCheck> getPlayerChecks() { return playerChecks; }
 
     public Map<ResourceLocation, OriginLayer> getLayers() { return layers; }
     public List<OriginLayer> getSortedLayers() { return sortedLayers; }

@@ -150,6 +150,43 @@ class LegacyImportTest {
     }
 
     @Test
+    void talismanLootFunctionsAppendWithoutDuplicatingPowersOrSharingSlots() {
+        var stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+        var context = mock(net.minecraft.world.level.storage.loot.LootContext.class);
+        var functions = JsonParser.parseString(LegacyDataShapeRewriter.rewrite("item_modifier/talisman.json", """
+            [
+              {"function":"apoli:add_power","power":"pack:evocation","slot":"mainhand","hidden":true},
+              {"function":"apoli:add_power","power":"pack:fox","slot":"mainhand","hidden":true},
+              {"function":"apoli:add_power","power":"pack:fox","slot":"offhand","hidden":true}
+            ]
+            """)).getAsJsonArray();
+        for (var function : functions) {
+            assertEquals("neoorigins:add_power", function.getAsJsonObject().get("function").getAsString());
+            var add = LegacyStackPowers.AddPower.TYPE.codec().codec().parse(JsonOps.INSTANCE, function).getOrThrow();
+            add.apply(stack, context);
+            add.apply(stack, context);
+        }
+        var entries = LegacyStackPowers.entries(stack);
+        assertEquals(3, entries.size());
+        assertTrue(LegacyStackPowers.has(stack, FOX));
+        assertEquals(Set.of(FOX, ResourceLocation.parse("pack:evocation")), LegacyStackPowers.matching(entries, "mainhand"));
+        assertEquals(Set.of(FOX), LegacyStackPowers.matching(entries, "offhand"));
+        assertTrue(LegacyStackPowers.matching(entries, "head").isEmpty());
+    }
+
+    @Test
+    void inlineBlessingConditionMatchesTheSameCustomDataAsLegacySnbt() {
+        var stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+        var condition = com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(json("""
+            {"type":"origins:custom_data","inverted":true,"nbt":{"kitsune_blessed":true}}
+            """));
+        assertTrue(condition.test(stack));
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            stack, tag -> tag.putBoolean("kitsune_blessed", true));
+        assertFalse(condition.test(stack));
+    }
+
+    @Test
     void relativeLookChecksAndMultipliersUseTheAuthoredValues() {
         var actor = mock(ServerPlayer.class);
         var target = mock(ServerPlayer.class);

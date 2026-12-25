@@ -1,23 +1,29 @@
 package com.cyberday1.neoorigins.api.origin;
 
+import com.cyberday1.neoorigins.compat.CompatAttachments;
+import com.cyberday1.neoorigins.compat.condition.ComparisonType;
+import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Condition that gates origin visibility in the picker based on previous
- * layer choices. Evaluated purely against the player's chosen-origins map
- * (no entity dependency), so it works identically on client and server.
+ * layer choices and player-specific unlocks. The server checks live player
+ * data, while the picker uses the results sent for that player.
  *
  * <p>Parsed from the {@code "condition"} field of conditioned origin entries
- * in layer JSON. Supports three condition types:
+ * in layer JSON. Supports these condition types:
  * <ul>
  *   <li>{@code origins:origin} — checks if a specific origin was chosen in a specific layer</li>
+ *   <li>{@code origins:advancement} and {@code origins:resource} — player unlocks</li>
  *   <li>{@code origins:and} — all sub-conditions must pass</li>
  *   <li>{@code origins:or} — any sub-condition must pass</li>
  * </ul>
@@ -42,6 +48,20 @@ public sealed interface OriginCondition {
      */
     boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins);
 
+    default boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins, Predicate<PlayerCheck> unlocked) {
+        return test(chosenOrigins);
+    }
+
+    /** A parent is required only when every path through the condition needs it. */
+    default boolean requiresParent(Predicate<ResourceLocation> matches) {
+        return switch (this) {
+            case OriginCheck check -> !check.inverted() && matches.test(check.layer());
+            case And and -> and.conditions().stream().anyMatch(c -> c.requiresParent(matches));
+            case Or or -> or.conditions().stream().allMatch(c -> c.requiresParent(matches));
+            case PlayerCheck ignored -> false;
+        };
+    }
+
     /**
      * Parse an OriginCondition from a JSON object. Returns null if the
      * condition type is unrecognized (caller should treat as always-false
@@ -57,7 +77,7 @@ public sealed interface OriginCondition {
         return switch (type) {
             case "origins:origin", "apace:origin", "neoorigins:origin" -> {
                 ResourceLocation layer = json.has("layer")
-                    ? canonicalizeLayerId(ResourceLocation.parse(json.get("layer").getAsString()))
+                    ? LayerDataManager.canonicalLayerId(ResourceLocation.parse(json.get("layer").getAsString()))
                     : ResourceLocation.fromNamespaceAndPath("neoorigins", "origin");
                 ResourceLocation origin = json.has("origin")
                     ? ResourceLocation.parse(json.get("origin").getAsString())
@@ -70,30 +90,20 @@ public sealed interface OriginCondition {
                 List<OriginCondition> subs = parseSubConditions(json);
                 yield subs.isEmpty() ? null : new And(subs);
             }
+            case "origins:advancement", "apoli:advancement", "neoorigins:advancement" ->
+                new Advancement(ResourceLocation.parse(json.get("advancement").getAsString()),
+                    json.has("inverted") && json.get("inverted").getAsBoolean());
+            case "origins:resource", "apoli:resource", "neoorigins:resource" ->
+                new Resource(ResourceLocation.parse(json.get("resource").getAsString()),
+                    json.has("comparison") ? json.get("comparison").getAsString() : ">=",
+                    json.has("compare_to") ? json.get("compare_to").getAsInt() : 0,
+                    json.has("inverted") && json.get("inverted").getAsBoolean());
             case "origins:or", "apace:or", "neoorigins:or" -> {
                 List<OriginCondition> subs = parseSubConditions(json);
                 yield subs.isEmpty() ? null : new Or(subs);
             }
             default -> null;
         };
-    }
-
-    /**
-     * Canonicalize a layer ID referenced in a condition so it matches the
-     * layer ID used by the chosen-origins map at runtime. {@code origins:origin}
-     * and {@code apace:origin} are always folded into {@code neoorigins:origin}
-     * by {@code LayerDataManager.mergeCompatOriginIntoNeo}, so a condition that
-     * references the compat ID must be rewritten to look up the canonical ID.
-     * Other namespaces are left as-is — foreign layers only fold when not marked
-     * standalone (see {@code LayerDataManager.mergeForeignSamePathLayers}), and
-     * we don't have that visibility at parse time.
-     */
-    private static ResourceLocation canonicalizeLayerId(ResourceLocation layer) {
-        String ns = layer.getNamespace();
-        if (("origins".equals(ns) || "apace".equals(ns)) && "origin".equals(layer.getPath())) {
-            return ResourceLocation.fromNamespaceAndPath("neoorigins", "origin");
-        }
-        return layer;
     }
 
     private static List<OriginCondition> parseSubConditions(JsonObject json) {
@@ -140,12 +150,70 @@ public sealed interface OriginCondition {
         }
     }
 
+    sealed interface PlayerCheck extends OriginCondition {
+        boolean matches(ServerPlayer player);
+
+        @Override
+        default boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins) {
+            // Without a player there is no evidence of an unlock.
+            return false;
+        }
+
+        @Override
+        default boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins, Predicate<PlayerCheck> unlocked) {
+            return unlocked.test(this);
+        }
+    }
+
+    record Advancement(ResourceLocation id, boolean inverted) implements PlayerCheck {
+        @Override
+        public boolean matches(ServerPlayer player) {
+            var advancement = player.server.getAdvancements().get(id);
+            return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone() != inverted;
+        }
+
+        @Override
+        public JsonObject toJson() {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "origins:advancement");
+            obj.addProperty("advancement", id.toString());
+            if (inverted) obj.addProperty("inverted", true);
+            return obj;
+        }
+    }
+
+    record Resource(ResourceLocation id, String comparison, int target, boolean inverted) implements PlayerCheck {
+        @Override
+        public boolean matches(ServerPlayer player) {
+            var state = player.getData(CompatAttachments.resourceState());
+            String key = id.toString();
+            // A lock counter often starts at 1. An absent counter is not an explicit zero.
+            return state.has(key) && ComparisonType.fromString(comparison).test(state.get(key, 0), target) != inverted;
+        }
+
+        @Override
+        public JsonObject toJson() {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "origins:resource");
+            obj.addProperty("resource", id.toString());
+            obj.addProperty("comparison", comparison);
+            obj.addProperty("compare_to", target);
+            if (inverted) obj.addProperty("inverted", true);
+            return obj;
+        }
+    }
+
     /** All sub-conditions must pass. */
     record And(List<OriginCondition> conditions) implements OriginCondition {
         @Override
         public boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins) {
+            return test(chosenOrigins, check -> false);
+        }
+
+        @Override
+        public boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins, Predicate<PlayerCheck> unlocked) {
             for (OriginCondition c : conditions) {
-                if (!c.test(chosenOrigins)) return false;
+                if (!c.test(chosenOrigins, unlocked)) return false;
             }
             return true;
         }
@@ -165,8 +233,13 @@ public sealed interface OriginCondition {
     record Or(List<OriginCondition> conditions) implements OriginCondition {
         @Override
         public boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins) {
+            return test(chosenOrigins, check -> false);
+        }
+
+        @Override
+        public boolean test(Map<ResourceLocation, ResourceLocation> chosenOrigins, Predicate<PlayerCheck> unlocked) {
             for (OriginCondition c : conditions) {
-                if (c.test(chosenOrigins)) return true;
+                if (c.test(chosenOrigins, unlocked)) return true;
             }
             return false;
         }

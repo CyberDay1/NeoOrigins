@@ -39,6 +39,12 @@ public final class BuiltinConditions {
 
     private BuiltinConditions() {}
 
+    static boolean moving(net.minecraft.world.entity.LivingEntity entity) {
+        return entity.getDeltaMovement().horizontalDistanceSqr() > 0
+            || entity instanceof net.minecraft.server.level.ServerPlayer player
+                && player.getKnownMovement().horizontalDistanceSqr() > 0;
+    }
+
     /** Resource-location-shaped scalar-list hint ({@code namespace:path}). */
     private static final String RESOURCE_LOCATION_PATTERN = "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$";
     /** Looser hint allowing an optional {@code #} tag prefix on a resource location. */
@@ -153,11 +159,9 @@ public final class BuiltinConditions {
         define("elytra_flight_possible", (json, ctx) -> ConditionParser::canStartGliding, List.of());
         // climbing — player is on a climbable block.
         define("climbing", (json, ctx) -> p -> p.onClimbable(), List.of());
-        // moving — player has nonzero horizontal delta movement.
-        define("moving", (json, ctx) -> p -> {
-            var dm = p.getDeltaMovement();
-            return dm.x != 0 || dm.z != 0;
-        }, List.of());
+        // Walking arrives in movement packets. Server velocity alone can stay
+        // vertical for the entire walk, letting an AFK timer run while moving.
+        define("moving", (json, ctx) -> BuiltinConditions::moving, List.of());
         // collided_horizontally — entity ran into a wall this tick (Apoli reads
         // the same Entity.horizontalCollision flag). Origins++'s conditioned
         // climbing powers gate on this inside their climbing_gate condition
@@ -501,6 +505,13 @@ public final class BuiltinConditions {
                     new FieldSpec("at", FormFieldSpec.Kind.ENUM, false).def("eyes")
                         .options("eyes", "feet")
                         .doc("Where the fluid must be: eyes (default) or feet, where any fluid in the hitbox counts, so wading in 1-deep fluid passes. Any other value reads eyes.")));
+        define("entity_group",
+            (json, ctx) -> {
+                var group = TargetConditionParser.parseEntityGroup(json);
+                return player -> group.test(player, player);
+            },
+            List.of(new FieldSpec("group", FormFieldSpec.Kind.STRING, true)
+                .doc("Legacy mob group such as undead, including groups granted by entity_group powers.")));
         define("entity_type",
             (json, ctx) -> ConditionParser.parseEntityType(json),
             List.of(new FieldSpec("entity_type", FormFieldSpec.Kind.STRING, false)
@@ -745,7 +756,13 @@ public final class BuiltinConditions {
         define("inventory",
             (json, ctx) -> ConditionParser.parseInventory(json, ctx),
             List.of(new FieldSpec("inventory_types", FormFieldSpec.Kind.ARRAY, false)
-                        .doc("Inventories to scan: `inventory` (main inventory incl. hotbar, armor, offhand) and/or `ender_chest`. Default: inventory only."),
+                        .doc("Scan inventory, ender_chest or the named power inventory. Defaults to the player inventory."),
+                    new FieldSpec("power", FormFieldSpec.Kind.STRING, false)
+                        .doc("Inventory power whose stored items should be counted."),
+                    new FieldSpec("slot", FormFieldSpec.Kind.STRING, false)
+                        .doc("Limit a power inventory check to a slot such as container.4."),
+                    new FieldSpec("slots", FormFieldSpec.Kind.ARRAY, false)
+                        .doc("Count only these slots in a power inventory."),
                     new FieldSpec("process_mode", FormFieldSpec.Kind.ENUM, false)
                         .options("stacks", "items").def("stacks")
                         .doc("`stacks` counts matching stacks; `items` sums their stack counts."),

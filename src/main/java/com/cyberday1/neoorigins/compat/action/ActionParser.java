@@ -578,10 +578,8 @@ public final class ActionParser {
         };
     }
 
-    // Package-private so the migrated execute_command / drop_items descriptors in
-    // BuiltinActions can resolve the dispatch BlockPos identically (same pattern as
-    // failNoop / extractBientityTarget).
-    static net.minecraft.core.BlockPos extractCommandBlockPos(Object ctx) {
+    /** Shared block origin for commands, offset actions and their branch conditions. */
+    public static BlockPos extractCommandBlockPos(Object ctx) {
         if (ctx instanceof net.neoforged.neoforge.event.level.BlockEvent be) {
             return be.getPos();
         }

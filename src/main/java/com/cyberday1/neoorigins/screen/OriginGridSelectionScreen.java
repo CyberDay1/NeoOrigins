@@ -154,15 +154,14 @@ public class OriginGridSelectionScreen extends Screen implements PickerScreen {
     private int perPage()   { return cols * rows; }
     private int pageCount() { return Math.max(1, (browseIds.size() + perPage() - 1) / perPage()); }
 
-    private void rebuildBrowseIds(boolean keepSelection) {
-        ResourceLocation prev = keepSelection ? presenter.selectedOriginId() : null;
+    private void rebuildBrowseIds(boolean keepView) {
+        ResourceLocation prev = presenter.selectedOriginId();
         List<ResourceLocation> ids = new ArrayList<>();
         for (OriginListEntry row : presenter.filteredRows()) {
             if (!row.isSectionHeader()) ids.add(row.id());
         }
         browseIds = ids;
-        if (!keepSelection) {
-            presenter.select(null);
+        if (!keepView) {
             detail.clear();
             detailView = false;
         }

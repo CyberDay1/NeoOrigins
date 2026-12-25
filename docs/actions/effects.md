@@ -823,9 +823,9 @@ Mutates the target's food/saturation levels. **Gotcha:** upstream Apoli's `modif
 
 ## `neoorigins:grant_power`
 
-Sets a dynamic grant for one registered power. The first grant applies the power, posts `PowerGrantedEvent` and syncs the player. Repeating the action does nothing. If an origin or Java addon already supplies the power, the action records the grant without applying the effect again.
+Sets a dynamic grant for a registered power. As with [`/power grant`](../COMMANDS.md#power-commands-for-datapacks), naming a `multiple` grants each of its child powers, including nested children. Use a child's ID to grant it alone.
 
-Use a leaf ID here. To grant every child of a `multiple` power, use [`/power grant`](../COMMANDS.md#power-commands-for-datapacks).
+The first grant applies the power, posts `PowerGrantedEvent` and syncs the player. Repeating the action does nothing. If an origin or Java addon already supplies the power, the action records the grant without applying the effect again.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -841,7 +841,7 @@ Use a leaf ID here. To grant every child of a `multiple` power, use [`/power gra
 
 ## `neoorigins:revoke_power`
 
-Clears the dynamic grant for one power. If an origin or Java addon still supplies it, the player keeps the effect. Otherwise the action removes the effect and posts `PowerRevokedEvent`. Clearing a missing grant does nothing.
+Clears the dynamic grant for a power or each child of a `multiple`. If an origin or Java addon still supplies a power, the player keeps its effect. Otherwise the action removes the effect and posts `PowerRevokedEvent`. Clearing a missing grant does nothing.
 
 This also clears a grant set by [`/power grant`](../COMMANDS.md#power-commands-for-datapacks). A matching [global set](../GLOBAL_POWERS.md) can restore it on login or reload.
 

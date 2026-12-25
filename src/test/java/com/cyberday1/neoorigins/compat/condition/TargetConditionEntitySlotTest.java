@@ -152,6 +152,23 @@ class TargetConditionEntitySlotTest {
     }
 
     @Test
+    void legacyEntityGroupReadsTheUndeadTagInBothTargetSlots() {
+        var legacy = json("""
+            {"type":"origins:target_condition","condition":{"type":"origins:entity_group","group":"undead"}}
+            """);
+        var condition = ConditionParser.parse(legacy, "test:cleanse");
+        var pair = TargetConditionParser.parseBiEntity(legacy, "test:cleanse");
+        assertNotNull(pair);
+        var caster = player();
+        var zombie = mob(Zombie.class, EntityType.ZOMBIE);
+        var sheep = mob(Sheep.class, EntityType.SHEEP);
+        assertTrue(testUnder(projectileHit(zombie), condition, caster));
+        assertFalse(testUnder(projectileHit(sheep), condition, caster));
+        assertTrue(pair.test(caster, zombie));
+        assertFalse(pair.test(caster, sheep));
+    }
+
+    @Test
     void aMissingInnerConditionFailsClosed() {
         EntityCondition c = cond("{\"type\": \"neoorigins:target_condition\"}");
         assertFalse(testUnder(projectileHit(mob(Sheep.class, EntityType.SHEEP)), c, player()));

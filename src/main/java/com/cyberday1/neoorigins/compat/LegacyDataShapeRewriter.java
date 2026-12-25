@@ -12,13 +12,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Rewrites legacy JSON shapes in originpack recipes and advancements that the
- * 1.21.1 codecs reject. Only the invalid shape is touched; valid files come back null.
+ * Rewrites legacy JSON shapes in originpack recipes, loot and advancements that the
+ * 1.21.1 codecs reject or ignore. Valid files come back null.
  *
  * <p>1.21.1 subset: an item stack written {@code {"item":...}} where the codec
  * requires {@code id} (recipe {@code result}, advancement {@code display.icon}).
  * Ingredients still accept {@code {"item":...}} on this line, so they are left alone.
  * Loot data and advancements also get the {@code alternative} condition renamed {@code any_of}.
+ * Advancement location predicates use {@code biomes} in place of {@code biome}.
  */
 public final class LegacyDataShapeRewriter {
 
@@ -50,10 +51,14 @@ public final class LegacyDataShapeRewriter {
         boolean alternative = json.contains(ALTERNATIVE);
         boolean table = (path.startsWith("loot_table/") || path.startsWith("loot_tables/"))
             && json.contains("loot_table") && (json.contains("\"name\"") || json.contains("apoli:replaced_loot_table"));
-        boolean originAdvancement = startsWithAny(path, ADVANCEMENT_DIRS)
+        boolean advancement = startsWithAny(path, ADVANCEMENT_DIRS);
+        boolean legacyBiome = advancement && json.contains("\"biome\"");
+        boolean originAdvancement = advancement
             && (json.contains("origins:chose_origin") || json.contains("origins:choose_origin")
                 || json.contains("origins:orb_of_origin"));
-        if (!originAdvancement && !alternative && !table && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\""))) return null;
+        boolean modifiers = startsWithAny(path, LOOT_DIRS) && LegacyItemModifier.matches(json);
+        if (!modifiers && !originAdvancement && !legacyBiome && !alternative && !table
+                && (startsWithAny(path, LOOT_DIRS) || !json.contains("\"item\""))) return null;
         JsonElement root;
         try {
             root = JsonParser.parseString(json);
@@ -68,11 +73,13 @@ public final class LegacyDataShapeRewriter {
                 }
             }
             if (startsWithAny(path, RECIPE_DIRS)) changed = rewriteRecipe(obj);
-            else if (startsWithAny(path, ADVANCEMENT_DIRS)) {
+            else if (advancement) {
                 changed = rewriteAdvancement(obj);
                 if (originAdvancement) changed |= rewriteOriginChoice(obj);
+                if (legacyBiome) changed |= rewriteAdvancementBiomes(obj);
             }
         }
+        if (modifiers) changed |= LegacyItemModifier.rewrite(root);
         if (alternative && !startsWithAny(path, RECIPE_DIRS)) changed |= alternativeToAnyOf(root);
         return changed ? new GsonBuilder().disableHtmlEscaping().create().toJson(root) : null;
     }
@@ -143,6 +150,53 @@ public final class LegacyDataShapeRewriter {
         JsonElement display = adv.get("display");
         if (display == null || !display.isJsonObject()) return false;
         return itemToId(display.getAsJsonObject().get("icon"), true);
+    }
+
+    // The 1.21 location codec silently ignores the old singular field. An
+    // advancement requiring a particular biome would then pass everywhere.
+    private static boolean rewriteAdvancementBiomes(JsonObject advancement) {
+        if (!(advancement.get("criteria") instanceof JsonObject criteria)) return false;
+        boolean changed = false;
+        for (var entry : criteria.entrySet()) {
+            if (!(entry.getValue() instanceof JsonObject criterion)) continue;
+            String trigger = stringOrNull(criterion.get("trigger"));
+            if (trigger == null || (trigger.contains(":") && !trigger.startsWith("minecraft:"))) continue;
+            changed |= rewriteLocations(criterion.get("conditions"));
+        }
+        return changed;
+    }
+
+    private static boolean rewriteLocations(@Nullable JsonElement node) {
+        boolean changed = false;
+        if (node instanceof JsonArray list) {
+            for (var value : list) changed |= rewriteLocations(value);
+        } else if (node instanceof JsonObject obj) {
+            String condition = stringOrNull(obj.get("condition"));
+            if (condition != null && condition.contains(":") && !condition.startsWith("minecraft:")) return false;
+            if ("minecraft:location_check".equals(condition) || "location_check".equals(condition)) {
+                changed |= rewriteBiome(obj.get("predicate"));
+            }
+            changed |= rewriteBiome(obj.get("location"));
+            changed |= rewriteBiome(obj.get("stepping_on"));
+            // Follow entity predicates and vanilla loot-condition wrappers only.
+            // An item's components or custom data can have their own location.
+            for (var entry : obj.entrySet()) {
+                switch (entry.getKey()) {
+                    case "player", "entity", "victim", "vehicle", "passenger", "targeted_entity",
+                         "source_entity", "direct_entity", "damage", "killing_blow", "location",
+                         "predicate", "term", "terms" -> changed |= rewriteLocations(entry.getValue());
+                }
+            }
+        }
+        return changed;
+    }
+
+    private static boolean rewriteBiome(@Nullable JsonElement location) {
+        if (!(location instanceof JsonObject obj) || obj.has("biomes") || stringOrNull(obj.get("biome")) == null) {
+            return false;
+        }
+        renameKey(obj, "biome", "biomes");
+        return true;
     }
 
     /**

@@ -193,7 +193,9 @@ public final class CompatTestHarness {
         return scanned;
     }
 
-    private static void processJson(ResourceLocation id, JsonObject json, String path, List<Finding> findings) {
+    static void processJson(ResourceLocation id, JsonObject json, String path, List<Finding> findings) {
+        // Match PowerFileReader before inspecting conditions or expanding a multiple.
+        OriginsMultipleExpander.resolveRelativePowerIds(json, id.getNamespace());
         ResourceLocation authored = ResourceLocation.tryParse(OriginsFormatDetector.getType(json));
         String type = OriginsFormatDetector.canonicalizePowerType(json);
         if (type == null || type.isBlank()) {
@@ -210,9 +212,15 @@ public final class CompatTestHarness {
         // expand and recurse. This MUST run before the native-prefix branch
         // below, otherwise neoorigins:multiple matches startsWith(NEO_PREFIX)
         // and is handed to validateNativeStructure, which doesn't know it.
-        if (OriginsMultipleExpander.isMultipleType(type)) {
+        boolean multiAttribute = OriginsMultipleExpander.isAttributeMulti(type, json);
+        if (multiAttribute || OriginsMultipleExpander.isMultipleType(type)) {
             try {
-                Map<ResourceLocation, JsonObject> expanded = OriginsMultipleExpander.expandForLoading(id, json);
+                Map<ResourceLocation, JsonObject> expanded = multiAttribute
+                    ? OriginsMultipleExpander.expandAttributeMulti(id, json)
+                    : OriginsMultipleExpander.expandForLoading(id, json);
+                if (multiAttribute && expanded.size() != json.getAsJsonArray("modifiers").size()) {
+                    findings.add(new Finding(Result.WARN, path, type, "some attribute modifiers failed to expand"));
+                }
                 for (var entry : expanded.entrySet()) {
                     String subPath = path + "#" + entry.getKey().getPath();
                     processJson(entry.getKey(), entry.getValue(), subPath, findings);
@@ -518,8 +526,10 @@ public final class CompatTestHarness {
     private static List<String> detectFieldLoss(String type, JsonObject input, JsonObject output) {
         List<String> losses = new ArrayList<>();
 
-        // damage_condition dropped
-        if (input.has("damage_condition") && !output.has("damage_type") && !output.has("damage_condition")) {
+        // Native immunity and projectile vulnerability use lists rather than damage_type.
+        if (input.has("damage_condition") && !output.has("damage_type") && !output.has("damage_condition")
+                && !output.has("msg_ids") && !output.has("damage_tags") && !output.has("damage_types")
+                && !output.has("projectiles")) {
             losses.add("damage_condition dropped — modifier will apply to ALL damage types");
         }
 
@@ -569,8 +579,8 @@ public final class CompatTestHarness {
             checkItemConditions(path, type, json, findings);
         }
 
-        // Any power with damage_condition
-        if (json.has("damage_condition")) {
+        // Compiled filters are already checked by validateRouteBStructure.
+        if (json.has("damage_condition") && !usesDamageFilter(type)) {
             JsonElement dc = json.get("damage_condition");
             if (dc.isJsonObject()) {
                 String dcType = getNestedType(dc.getAsJsonObject());
@@ -621,7 +631,7 @@ public final class CompatTestHarness {
                 String powerId = cond.get("power").getAsString();
                 if (powerId.contains("*")) {
                     findings.add(new Finding(Result.WARN, path, type,
-                        "power_active uses wildcard '" + powerId + "' — ResourceLocation.parse will throw, condition returns false"));
+                        "power_active retains wildcard '" + powerId + "' and only checks matching toggle keys"));
                 }
             }
         }
@@ -666,7 +676,20 @@ public final class CompatTestHarness {
         return false;
     }
 
+    private static boolean usesDamageFilter(String type) {
+        return switch (type.substring(type.indexOf(':') + 1)) {
+            case "invulnerability", "modify_damage_taken", "modify_damage_dealt", "action_on_being_hit",
+                 "action_on_hit", "self_action_on_hit",
+                 "self_action_when_hit", "action_when_hit", "action_when_damage_taken", "attacker_action_when_hit" -> true;
+            default -> false;
+        };
+    }
+
     private static String validateRouteBStructure(String type, JsonObject json) {
+        if (json.has("damage_condition") && usesDamageFilter(type)) {
+            String issue = OriginsCompatPowerLoader.damageConditionIssue(json);
+            if (issue != null) return issue;
+        }
         String base = type.contains(":") ? type.substring(type.indexOf(':') + 1) : type;
         return switch (base) {
             case "active_self" -> {

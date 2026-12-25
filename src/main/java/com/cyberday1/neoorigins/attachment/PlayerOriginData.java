@@ -103,13 +103,9 @@ public class PlayerOriginData {
      *  itself here; the {@code open_layer_picker} action stores the held item when
      *  {@code consume_item} is set. Null = consume nothing. */
     private transient net.minecraft.world.item.Item pendingLayerPickerConsumeItem = null;
-    /** Session-only — true while an OP-initiated re-selection picker is open
-     *  ({@code /neoorigins gui <player>}). Authorizes the target (a non-OP player)
-     *  to change an already-chosen origin for the duration of that picker
-     *  session; cleared when the picker is abandoned or selection re-completes.
-     *  Without it, a non-OP could reset their own origin for free via the
-     *  picker or a crafted ChooseOrigin packet. */
-    private transient boolean pendingAdminReselect = false;
+    /** Session-only permission for /origin gui <player> [layers]. Null means no permission,
+     *  an empty set means all layers, and a scoped picker may change only the named layers. */
+    private transient Set<ResourceLocation> pendingAdminReselectLayers;
     /** Set when the player closes the origin picker without committing any
      *  origin. Disables first-pick invulnerability so they can't stay
      *  immortal forever by dismissing the picker. Persisted so the flag
@@ -446,7 +442,10 @@ public class PlayerOriginData {
     public VanillaKeyMotion vanillaKeyMotion() { return vanillaKeyMotion; }
 
     public boolean isPendingOrbCommit() { return pendingOrbCommit; }
-    public void setPendingOrbCommit(boolean pending) { this.pendingOrbCommit = pending; }
+    public void setPendingOrbCommit(boolean pending) {
+        if (pending) setPendingAdminReselect(false);
+        this.pendingOrbCommit = pending;
+    }
 
     public boolean isPendingLayerPickerCommit() { return pendingLayerPickerCommit; }
     public void setPendingLayerPickerCommit(boolean pending) { this.pendingLayerPickerCommit = pending; }
@@ -462,8 +461,26 @@ public class PlayerOriginData {
     public net.minecraft.world.item.Item getPendingLayerPickerConsumeItem() { return pendingLayerPickerConsumeItem; }
     public void setPendingLayerPickerConsumeItem(net.minecraft.world.item.Item item) { this.pendingLayerPickerConsumeItem = item; }
 
-    public boolean isPendingAdminReselect() { return pendingAdminReselect; }
-    public void setPendingAdminReselect(boolean pending) { this.pendingAdminReselect = pending; }
+    public boolean isPendingAdminReselect() { return pendingAdminReselectLayers != null; }
+    public boolean hasScopedAdminReselect() {
+        return pendingAdminReselectLayers != null && !pendingAdminReselectLayers.isEmpty();
+    }
+    public boolean isPendingAdminReselect(ResourceLocation layer) {
+        return pendingAdminReselectLayers != null
+            && (pendingAdminReselectLayers.isEmpty() || pendingAdminReselectLayers.contains(layer));
+    }
+    public void setPendingAdminReselect(boolean pending) {
+        pendingAdminReselectLayers = pending ? Set.of() : null;
+    }
+    public void setPendingAdminReselect(List<ResourceLocation> layers) {
+        pendingAdminReselectLayers = new LinkedHashSet<>(layers);
+    }
+    /** A scoped GUI grants one confirmation per requested layer. */
+    public void consumeScopedAdminReselect(ResourceLocation layer) {
+        if (!hasScopedAdminReselect()) return;
+        pendingAdminReselectLayers.remove(layer);
+        if (pendingAdminReselectLayers.isEmpty()) pendingAdminReselectLayers = null;
+    }
 
     public boolean isPickerAbandoned() { return pickerAbandoned; }
     public void setPickerAbandoned(boolean abandoned) { this.pickerAbandoned = abandoned; }
@@ -759,7 +776,7 @@ public class PlayerOriginData {
     public void clear() {
         origins.clear();
         hadAllOrigins = false;
-        pendingAdminReselect = false;
+        pendingAdminReselectLayers = null;
         grantedEquipmentPowers.clear();
         shadowOrbs.clear();
         orbGroups.clear();
