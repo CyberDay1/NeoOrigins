@@ -1430,7 +1430,7 @@ public final class ActionParser {
      */
     public record AreaOriginContext(net.minecraft.world.phys.Vec3 pos) {}
 
-    static net.minecraft.core.BlockPos extractCommandBlockPos(Object ctx) {
+    public static net.minecraft.core.BlockPos extractCommandBlockPos(Object ctx) {
         if (ctx instanceof RaycastBlockContext rbc) {
             return rbc.pos();
         }

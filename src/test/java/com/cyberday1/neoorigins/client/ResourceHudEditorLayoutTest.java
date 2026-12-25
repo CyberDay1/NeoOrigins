@@ -142,6 +142,44 @@ class ResourceHudEditorLayoutTest {
 
     static int[] at(ResourceHudOverlay.Placed p) { return new int[]{p.x(), p.y()}; }
 
+    private static SyncResourcePayload.Entry points(int row) {
+        return new SyncResourcePayload.Entry(0, 0, 7, "Points", 0xFF55AAFF, row, 0,
+            "origins:textures/gui/community/spiderkolo/resource_bar_points_01.png", "", 0, 0, true, false);
+    }
+
+    @Test
+    void onlyTheTwoFoxIndicatorsHideAtZeroAndShowWholeIconsWithoutText() {
+        String hits = "thorigins:fox/thhunt_hit_counter", magnets = "thorigins:fox/thdash_magnet_icons";
+        String other = "other:fox/thhunt_hit_counter";
+        ClientResourceState.apply(Map.of(hits, points(10), magnets, points(15), other, points(10)));
+        var empty = hud();
+        assertEquals(List.of(other), empty.stream().map(ResourceHudOverlay.Placed::key).toList());
+        assertTrue(empty.getFirst().bar().label());
+        assertTrue(empty.getFirst().bar().readout());
+
+        Editor editor = new Editor();
+        editor.select(hits);
+        assertTrue(editor.button("screen.neoorigins.hud_editor.link").visible, "empty preview is selectable");
+        assertFalse(editor.button("screen.neoorigins.hud_editor.name").visible);
+        assertFalse(editor.button("screen.neoorigins.hud_editor.count").visible);
+
+        ClientResourceState.applyValues(Map.of(hits, 1, magnets, 7));
+        var active = hud();
+        assertEquals(3, active.size());
+        for (var p : active) {
+            if (p.key().equals(other)) continue;
+            assertFalse(p.bar().label());
+            assertFalse(p.bar().readout());
+            int width = p.key().equals(hits) ? 10 : 70;
+            assertArrayEquals(new int[]{0, -2, width, 6},
+                ResourceHudOverlay.barBounds(editor.textFont(), p.res(), p.bar(), 0, 0));
+        }
+        ClientResourceState.applyValues(Map.of(hits, 0));
+        assertEquals(List.of(other, magnets), hud().stream().map(ResourceHudOverlay.Placed::key).toList());
+        ClientResourceState.applyValues(Map.of(magnets, 0));
+        assertEquals(empty, hud());
+    }
+
     @Test
     void visibleBarsSitWhereTheHudDrawsThemAndAHiddenOneMovesNothing() {
         threeBarsMiddleHidden();

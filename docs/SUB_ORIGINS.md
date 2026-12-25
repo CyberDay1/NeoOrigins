@@ -151,7 +151,32 @@ The primary condition type. Checks if a specific origin was chosen in a specific
 | `origin` | string | required | The origin ID the player must have chosen |
 | `inverted` | boolean | `false` | When `true`, passes when the origin was NOT chosen |
 
-A condition the parser can't use (an unknown `type`, an `origins:origin` without `origin`, or an `and` / `or` whose `conditions` yield nothing usable) is dropped without a warning, and the entry is then shown unconditionally.
+The parser drops unknown condition types, `origins:origin` without an `origin`, and empty `and` or `or` groups. An entry with no remaining condition is shown unconditionally.
+
+### `origins:advancement` and `origins:resource` — Unlock a choice
+
+Use `origins:and` to require a parent origin and an unlock. This example offers High Elf to an Elf who has completed the advancement or whose stored lock counter is zero.
+
+```json
+{
+  "condition": {
+    "type": "origins:and",
+    "conditions": [
+      { "type": "origins:origin", "layer": "origins:origin", "origin": "mypack:elf" },
+      {
+        "type": "origins:or",
+        "conditions": [
+          { "type": "origins:advancement", "advancement": "mypack:unlock_high_elf" },
+          { "type": "origins:resource", "resource": "mypack:high_elf_lock", "comparison": "==", "compare_to": 0 }
+        ]
+      }
+    ]
+  },
+  "origins": ["mypack:elf/high"]
+}
+```
+
+The server sends each player their unlock results when the picker opens and checks them again when they confirm. An unset resource fails the check, even when comparing against zero. Both condition types accept `inverted`. For a resource comparison, use `<`, `<=`, `==`, `!=`, `>=` or `>`.
 
 ### `origins:and`: All conditions must pass
 
@@ -191,6 +216,10 @@ order: 3  → "Cantrip"        (only if Lineage=High Elf)
 ```
 
 Multiple sub-layers can share the same `order` value, but their relative order is then undefined: the loader sorts layers by `order` alone. Layers with no visible origins are automatically skipped.
+
+An imported layer such as `mypack:origin` may share the main layer's path. If every entry requires a choice in `origins:origin` and the pack omits `standalone`, NeoOrigins keeps the child separate and moves it after the parent when needed. A conditioned child with `"auto_choose": true` and one eligible option can skip the initial picker. To revisit that choice, an operator can run `/neoorigins gui <player> mypack:origin`.
+
+Some transformations move the player to an unchoosable parent before opening a single child layer with `auto_choose`. When a form is available, the player must confirm one to complete that transition. Confirming the current form still runs its `entity_action_chosen` callback.
 
 ---
 
@@ -283,6 +312,6 @@ A sub-layer that appears for multiple parent choices:
 
 ## Compatibility
 
-This system is fully compatible with Origins mod's conditioned layer format. Packs written for Origins (like `digs_dnd_origins`) work without modification. NeoOrigins parses the same JSON structure and evaluates the same condition types.
+Layer conditions support the types listed above. All accept the `neoorigins:` prefix. Parent and logical checks also accept `apace:`. Advancement and resource checks also accept `apoli:`.
 
-The `apace:` and `neoorigins:` type prefixes are accepted as aliases alongside `origins:`.
+Unknown checks are ignored. If a condition contains no recognized checks, the entry can appear unconditionally. Test both locked and unlocked players when importing a pack.

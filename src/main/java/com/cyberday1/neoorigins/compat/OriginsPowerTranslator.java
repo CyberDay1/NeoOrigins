@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -357,7 +358,7 @@ public final class OriginsPowerTranslator {
         "origins:effect_immunity", "apace:effect_immunity",
         "origins:modify_damage_taken",
         "origins:modify_damage_dealt",
-        "origins:invulnerability",
+        "origins:invulnerability", "apace:invulnerability",
         "origins:prevent_death", "apace:prevent_death",
         "origins:disable_regen",
         "origins:slow_falling",
@@ -419,7 +420,7 @@ public final class OriginsPowerTranslator {
             case "origins:effect_immunity",        "apace:effect_immunity"        -> translateEffectImmunity(src);
             case "origins:modify_damage_taken"                                    -> translateModifyDamageTaken(src);
             case "origins:modify_damage_dealt"                                    -> translateModifyDamage(src, "out");
-            case "origins:invulnerability"                                        -> translateInvulnerability(src);
+            case "origins:invulnerability",        "apace:invulnerability"        -> translateInvulnerability(src);
             case "origins:prevent_death",          "apace:prevent_death"          -> translatePreventDeath(src);
             case "origins:disable_regen"                                          -> translateSimplePrevent("SPRINT_FOOD");
             case "origins:slow_falling"                                           -> translateSimplePrevent("FALL_DAMAGE");
@@ -549,6 +550,16 @@ public final class OriginsPowerTranslator {
         JsonObject out = new JsonObject();
         out.addProperty("type", "neoorigins:particle");
         out.add("particle", src.get("particle"));
+        for (String key : List.of("count", "speed", "spread", "offset")) {
+            if (src.has(key)) out.add(key, src.get(key));
+        }
+        if (!src.has("offset") && (src.has("offset_x") || src.has("offset_y") || src.has("offset_z"))) {
+            JsonObject offset = new JsonObject();
+            for (String axis : List.of("x", "y", "z")) {
+                if (src.has("offset_" + axis)) offset.add(axis, src.get("offset_" + axis));
+            }
+            out.add("offset", offset);
+        }
         if (src.has("frequency")) out.add("frequency", src.get("frequency"));
         if (src.has("visible_in_first_person")) out.add("visible_to_self", src.get("visible_in_first_person"));
         return Optional.of(out);
@@ -1022,8 +1033,7 @@ public final class OriginsPowerTranslator {
      * <p>A modifier carrying a {@code resource} key takes its value from that resource
      * power, which is how an Apoli pack makes an attribute track a counter. The key is
      * carried onto the native type's own {@code resource} field, which follows the value
-     * as it changes. Apoli's nested modifiers over that value are not applied, and the
-     * load warns when a pack uses them.
+     * as it changes. A nested constant multiplier scales that resource first.
      */
     private static Optional<JsonObject> translateModifyAttribute(Identifier id, JsonObject src) {
         JsonObject out = new JsonObject();
@@ -1059,10 +1069,14 @@ public final class OriginsPowerTranslator {
             if (mod.has("resource")) {
                 out.addProperty("resource", mod.get("resource").getAsString());
                 if (!mod.has("value") && !mod.has("amount")) out.addProperty("amount", 0.0);
-                // Apoli can run further modifiers over the resource value before it
-                // reaches the attribute. Nothing here does that, so the attribute
-                // tracks the raw value and a pack scaling it gets the unscaled one.
-                if (mod.has("modifier") || mod.has("modifiers")) {
+                if (mod.get("modifier") instanceof JsonObject nested && !mod.has("modifiers")
+                        && !nested.has("resource") && !nested.has("modifier") && !nested.has("modifiers")
+                        && nested.has("operation") && OriginsOperationMapper.mapOperation(
+                            nested.get("operation").getAsString()).startsWith("add_multiplied_")
+                        && (nested.has("amount") || nested.has("value"))) {
+                    double multiplier = nested.get(nested.has("amount") ? "amount" : "value").getAsDouble();
+                    out.addProperty("resource_scale", 1.0 + multiplier);
+                } else if (mod.has("modifier") || mod.has("modifiers")) {
                     NeoOrigins.LOGGER.warn(
                         "OriginsCompat: {} modifies {} from the resource '{}' and nests further "
                         + "modifiers over that value. The attribute tracks the resource's raw "
@@ -1273,11 +1287,13 @@ public final class OriginsPowerTranslator {
      * {@code modify_damage_taken} with a lone projectile-type damage_condition and
      * a flat add (Blazeborn's damage_from_snowballs) goes to the native
      * {@code projectile_vulnerability}: a snowball hit deals 0, so no damage event
-     * fires for {@code modify_damage} to change. Every other shape is unchanged.
+     * fires for {@code modify_damage} to change. Complex gates use Route B.
      */
     private static Optional<JsonObject> translateModifyDamageTaken(JsonObject src) {
         Optional<JsonObject> projectile = projectileVulnerability(src);
-        return projectile.isPresent() ? projectile : translateModifyDamage(src, "in");
+        if (projectile.isPresent()) return projectile;
+        if (LegacyDamageCondition.requiresDamageHandler(src)) return Optional.empty();
+        return translateModifyDamage(src, "in");
     }
 
     static Optional<JsonObject> projectileVulnerability(JsonObject src) {
@@ -1329,6 +1345,7 @@ public final class OriginsPowerTranslator {
     }
 
     private static Optional<JsonObject> translateModifyDamage(JsonObject src, String direction) {
+        if ("out".equals(direction) && LegacyDamageCondition.requiresDamageHandler(src)) return Optional.empty();
         // Conditional damage modifiers cannot be expressed by native ModifyDamagePower,
         // so we leave them for Route B (OriginsCompatPowerLoader.parseConditionedModifyDamageTaken)
         // to compile. Returning empty here ensures Route A doesn't create an
@@ -1385,7 +1402,12 @@ public final class OriginsPowerTranslator {
             String tcType = tc.has("type") ? tc.get("type").getAsString() : "";
             if (("origins:entity_group".equals(tcType) || "apace:entity_group".equals(tcType))
                 && tc.has("group")) {
-                out.addProperty("target_group", tc.get("group").getAsString());
+                out.addProperty("target_group", (tc.has("inverted") && tc.get("inverted").getAsBoolean() ? "!" : "")
+                    + tc.get("group").getAsString());
+            } else if (("origins:in_tag".equals(tcType) || "apace:in_tag".equals(tcType)) && tc.has("tag")) {
+                Identifier tag = Identifier.tryParse(tc.get("tag").getAsString());
+                if (tag == null) return Optional.empty();
+                out.addProperty("target_group", (tc.has("inverted") && tc.get("inverted").getAsBoolean() ? "!" : "") + tag);
             } else {
                 // Unsupported target_condition shape -> skip to avoid silent mis-apply.
                 return Optional.empty();
@@ -1396,55 +1418,12 @@ public final class OriginsPowerTranslator {
     }
 
     private static Optional<JsonObject> translateInvulnerability(JsonObject src) {
-        // Native neoorigins:invulnerability supports damage_types / damage_tags / msg_ids filters.
-        // If the Origins power has a damage_condition sub-object, try to project it into those fields;
-        // otherwise emit an unconditional invulnerability (blocks all damage).
         JsonObject out = new JsonObject();
         out.addProperty("type", "neoorigins:invulnerability");
-
-        if (src.has("damage_condition") && src.get("damage_condition").isJsonObject()) {
-            JsonObject dc = src.getAsJsonObject("damage_condition");
-            String type = dc.has("type") ? dc.get("type").getAsString() : "";
-
-            JsonArray msgIds   = new JsonArray();
-            JsonArray dmgTypes = new JsonArray();
-            JsonArray dmgTags  = new JsonArray();
-
-            switch (type) {
-                case "origins:name", "apace:name" -> {
-                    if (dc.has("name")) msgIds.add(dc.get("name").getAsString());
-                }
-                case "origins:in_tag", "apace:in_tag", "origins:tag", "apace:tag" -> {
-                    if (dc.has("tag")) dmgTags.add(dc.get("tag").getAsString());
-                }
-                case "origins:fire", "apace:fire" -> {
-                    dmgTags.add("minecraft:is_fire");
-                }
-                case "origins:projectile", "apace:projectile" -> {
-                    dmgTags.add("minecraft:is_projectile");
-                }
-                case "origins:fall", "apace:fall" -> {
-                    dmgTags.add("minecraft:is_fall");
-                }
-                case "origins:explosive", "apace:explosive", "origins:explosion", "apace:explosion" -> {
-                    dmgTags.add("minecraft:is_explosion");
-                }
-                case "origins:attacker", "apace:attacker" -> {
-                    // [LOSSY] attacker sub-conditions can't be projected into damage-source filters.
-                    // Fall back to blocking nothing — let the power act as all-damage-block if
-                    // the author intended that, or be pruned if they didn't.
-                }
-                default -> {
-                    // Unknown sub-condition — fall back to no filter (block-all), matching
-                    // Origins' behaviour when damage_condition is absent.
-                }
-            }
-
-            if (!msgIds.isEmpty())   out.add("msg_ids", msgIds);
-            if (!dmgTypes.isEmpty()) out.add("damage_types", dmgTypes);
-            if (!dmgTags.isEmpty())  out.add("damage_tags", dmgTags);
-        }
-
+        // Empty native filters mean immunity to everything. Only omit them when the
+        // source actually had no predicate. More complex predicates go to Route B.
+        if (src.has("damage_condition")
+                && !LegacyDamageCondition.project(src.get("damage_condition"), out)) return Optional.empty();
         return Optional.of(out);
     }
 
@@ -1575,16 +1554,12 @@ public final class OriginsPowerTranslator {
      * passes straight through (the native codec compiles it with the same
      * TargetConditionParser the compat layer uses everywhere else).
      *
-     * <p>Apoli also accepts a {@code bientity_condition} — actor-and-target pair
-     * verbs such as {@code can_see}. Returning empty for those defers to Route B
-     * rather than silently discarding the pair half, which on a <em>prevention</em>
-     * would widen it to "hide everything the entity_condition allows, ignoring the
-     * relationship" — strictly worse than not translating it.
+     * The actor-and-target predicate can also select projectiles.
      */
     private static Optional<JsonObject> translatePreventEntityRender(JsonObject src) {
-        if (src.has("bientity_condition")) return Optional.empty();
         JsonObject out = new JsonObject();
         out.addProperty("type", "neoorigins:prevent_entity_render");
+        if (src.has("bientity_condition")) out.add("bientity_condition", src.get("bientity_condition"));
         if (src.has("entity_condition")) out.add("entity_condition", src.get("entity_condition"));
         return Optional.of(out);
     }

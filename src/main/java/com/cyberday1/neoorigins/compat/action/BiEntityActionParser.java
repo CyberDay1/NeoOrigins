@@ -2,6 +2,7 @@ package com.cyberday1.neoorigins.compat.action;
 
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.compat.CompatWarningCollector;
+import com.cyberday1.neoorigins.compat.condition.TargetConditionParser;
 import com.cyberday1.neoorigins.service.ActionContextHolder;
 import com.cyberday1.neoorigins.service.BlockPlacementGuard;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
@@ -69,6 +70,7 @@ public final class BiEntityActionParser {
                 case "origins:mount",          "apoli:mount",          "apace:mount"          ->
                     (actor, target) -> actor.startRiding(target, true, true);
                 case "origins:if_else",        "apoli:if_else",        "apace:if_else"        -> parseIfElse(json, contextId);
+                case "origins:if_else_list",   "apoli:if_else_list",   "apace:if_else_list"   -> parseIfElseList(json, contextId);
                 case "origins:nothing",        "apoli:nothing"                                -> BiEntityAction.noop();
                 default -> {
                     // Loose packs nest plain entity-actions directly in a bientity
@@ -105,9 +107,7 @@ public final class BiEntityActionParser {
      */
     private static BiEntityAction parseIfElse(JsonObject json, String contextId) {
         JsonObject condJson = JsonHelpers.branchCondition(json);
-        var cond = condJson == null ? null
-            : com.cyberday1.neoorigins.compat.condition.TargetConditionParser
-                .parseBiEntity(condJson, contextId);
+        var cond = condJson == null ? null : TargetConditionParser.parseBiEntity(condJson, contextId);
         if (cond == null) {
             CompatWarningCollector.recordUnsupportedAction("neoorigins:if_else", contextId,
                 "bientity if_else condition cannot be evaluated against a non-player target"
@@ -120,6 +120,32 @@ public final class BiEntityActionParser {
         return (actor, target) -> {
             if (fCond.test(actor, target)) ifAction.execute(actor, target);
             else elseAction.execute(actor, target);
+        };
+    }
+
+    // Preserve the pair through the selected branch: a direct damage action
+    // in its sequence must hit the nearby entity, not the caster.
+    private static BiEntityAction parseIfElseList(JsonObject json, String contextId) {
+        record Branch(java.util.function.BiPredicate<ServerPlayer, net.minecraft.world.entity.Entity> condition,
+                      BiEntityAction action) {}
+        var branches = new java.util.ArrayList<Branch>();
+        for (var value : JsonHelpers.asArray(json, "actions")) {
+            if (!value.isJsonObject()) continue;
+            var branch = value.getAsJsonObject();
+            var condition = JsonHelpers.branchCondition(branch);
+            if (condition == null) continue;
+            var predicate = TargetConditionParser.parseBiEntity(condition, contextId);
+            // Loose packs also use plain actor conditions in this slot.
+            if (predicate == null) return onActor(ActionParser.parse(json, contextId));
+            branches.add(new Branch(predicate, parseField(branch, "action", contextId)));
+        }
+        return (actor, target) -> {
+            for (var branch : branches) {
+                if (branch.condition().test(actor, target)) {
+                    branch.action().execute(actor, target);
+                    return;
+                }
+            }
         };
     }
 
@@ -178,7 +204,7 @@ public final class BiEntityActionParser {
 
     private static BiEntityAction parseChance(JsonObject json, String contextId) {
         float chance = json.has("chance") ? json.get("chance").getAsFloat() : 0.5f;
-        BiEntityAction action = parseField(json, "action", contextId);
+        BiEntityAction action = parseField(json, json.has("action") ? "action" : "success_action", contextId);
         BiEntityAction fail = parseField(json, "fail_action", contextId);
         return (actor, target) -> {
             if (actor.getRandom().nextFloat() < chance) action.execute(actor, target);

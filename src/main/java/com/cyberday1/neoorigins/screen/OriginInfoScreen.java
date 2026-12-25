@@ -197,7 +197,7 @@ public class OriginInfoScreen extends Screen {
         Map<Identifier, Identifier> choices = ClientOriginState.getOrigins();
         List<Identifier> ids = new ArrayList<>();
         for (var co : layer.origins()) {
-            if (!co.isAvailable(choices)) continue;
+            if (!co.isAvailable(choices, ClientOriginState::isUnlocked)) continue;
             if (com.cyberday1.neoorigins.config.ContentTogglesConfig.isOriginDisabled(co.origin())) continue;
             if (!OriginDataManager.INSTANCE.hasOrigin(co.origin())) continue;
             Origin o = OriginDataManager.INSTANCE.getOrigin(co.origin());

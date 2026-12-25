@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|attribute|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|elytra_flight_possible|enchantment|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|gamemode|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_snow|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|attribute|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|elytra_flight_possible|enchantment|entity_group|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|gamemode|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_snow|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -1026,6 +1026,28 @@
       ]
     },
     {
+      "$comment": "neoorigins:entity_group",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:entity_group",
+            "apace:entity_group",
+            "origins:entity_group",
+            "apoli:entity_group",
+            "apugli:entity_group"
+          ]
+        },
+        "group": {
+          "description": "Legacy mob group such as undead, including groups granted by entity_group powers.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "group"
+      ]
+    },
+    {
       "$comment": "neoorigins:entity_type",
       "properties": {
         "type": {
@@ -1855,7 +1877,20 @@
           ]
         },
         "inventory_types": {
-          "description": "Inventories to scan: `inventory` (main inventory incl. hotbar, armor, offhand) and/or `ender_chest`. Default: inventory only.",
+          "description": "Scan inventory, ender_chest or the named power inventory. Defaults to the player inventory.",
+          "type": "array",
+          "items": {}
+        },
+        "power": {
+          "description": "Inventory power whose stored items should be counted.",
+          "type": "string"
+        },
+        "slot": {
+          "description": "Limit a power inventory check to a slot such as container.4.",
+          "type": "string"
+        },
+        "slots": {
+          "description": "Count only these slots in a power inventory.",
           "type": "array",
           "items": {}
         },
@@ -3468,6 +3503,7 @@
               "apace:distance_from_coordinates",
               "apace:elytra_flight_possible",
               "apace:enchantment",
+              "apace:entity_group",
               "apace:entity_type",
               "apace:equal",
               "apace:equipped_item",
@@ -3597,6 +3633,7 @@
               "apoli:distance_from_coordinates",
               "apoli:elytra_flight_possible",
               "apoli:enchantment",
+              "apoli:entity_group",
               "apoli:entity_type",
               "apoli:equal",
               "apoli:equipped_item",
@@ -3726,6 +3763,7 @@
               "apugli:distance_from_coordinates",
               "apugli:elytra_flight_possible",
               "apugli:enchantment",
+              "apugli:entity_group",
               "apugli:entity_type",
               "apugli:equal",
               "apugli:equipped_item",
@@ -3855,6 +3893,7 @@
               "neoorigins:distance_from_coordinates",
               "neoorigins:elytra_flight_possible",
               "neoorigins:enchantment",
+              "neoorigins:entity_group",
               "neoorigins:entity_type",
               "neoorigins:equal",
               "neoorigins:equipped_item",
@@ -3984,6 +4023,7 @@
               "origins:distance_from_coordinates",
               "origins:elytra_flight_possible",
               "origins:enchantment",
+              "origins:entity_group",
               "origins:entity_type",
               "origins:equal",
               "origins:equipped_item",

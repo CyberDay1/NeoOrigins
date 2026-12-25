@@ -62,12 +62,19 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
         // Apoli's resource-driven modifier: the value is read from this resource
         // power every few ticks instead of staying at `amount`.
         Optional<String> resource,
+        double resourceScale,
         AttributeModifier.Operation operation,
         Optional<EntityCondition> condition,
         Optional<EquipmentCondition> equipmentCondition,
         Optional<LocationCondition> locationCondition,
         String type
     ) implements PowerConfiguration {
+        public Config(Identifier attribute, double amount, Optional<String> resource,
+                      AttributeModifier.Operation operation, Optional<EntityCondition> condition,
+                      Optional<EquipmentCondition> equipmentCondition, Optional<LocationCondition> locationCondition,
+                      String type) {
+            this(attribute, amount, resource, 1.0, operation, condition, equipmentCondition, locationCondition, type);
+        }
 
         private static AttributeModifier.Operation parseOp(String s) {
             return switch (s) {
@@ -156,7 +163,8 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
                 Optional<EquipmentCondition> eq = parseEquipment(obj);
                 Optional<LocationCondition> loc = parseLocation(obj);
                 return DataResult.success(Pair.of(
-                    new Config(attr, amount, resource, op, cond, eq, loc, t),
+                    new Config(attr, amount, resource, obj.has("resource_scale") ? obj.get("resource_scale").getAsDouble() : 1.0,
+                        op, cond, eq, loc, t),
                     ops.empty()));
             }
 
@@ -262,7 +270,7 @@ public class AttributeModifierPower extends PowerType<AttributeModifierPower.Con
             }
             return 0.0;
         }
-        return player.getData(
+        return config.resourceScale() * player.getData(
             com.cyberday1.neoorigins.compat.CompatAttachments.resourceState()).get(key, 0);
     }
 

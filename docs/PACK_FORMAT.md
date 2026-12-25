@@ -294,8 +294,8 @@ Layers are the selection groups shown to the player when they first join. Most p
 | `origins` | list | no | `[]` | Origins available in this layer (plain IDs, or conditioned entries — see [Sub-Origins](SUB_ORIGINS.md)). `#tag` entries are not supported. |
 | `allow_random` | bool | no | `false` | Show the Random button |
 | `exclude_random` | list | no | `[]` | Origin IDs the Random roll never lands on, in the picker and in server-side random assignment. Still pickable directly. |
-| `auto_choose` | bool | no | `false` | Accepted for Origins compatibility but currently has no effect: nothing reads it. |
-| `hidden` | bool | no | `false` | Leave the layer out of the picker; it does not count toward completing the pick. An origin set on it another way (e.g. by command) still applies. |
+| `auto_choose` | bool | no | `false` | During initial selection, a conditioned child layer with just one eligible choice takes that choice automatically. An explicit request to choose again still shows the layer. |
+| `hidden` | bool | no | `false` | Skip the layer during normal selection and when checking completion. An operator can open it explicitly with `/neoorigins gui <player> <layer>`. |
 | `enabled` | bool | no | `true` | Whether the layer is active at all |
 
 ### Adding origins to the built-in layer
@@ -308,7 +308,7 @@ data/neoorigins/origins/origin_layers/origin.json
 
 By default this **merges additively** into the built-in layer. Your `origins` array is appended (deduplicated by ID) to the shipped one. You don't have to re-list every built-in origin.
 
-Alternatively, create your own layer with a different namespace and ID. Same-path layers (e.g. `mypack:origin`) auto-fold into `neoorigins:origin` unless you opt out with `"standalone": true`.
+Layers such as `mypack:origin` usually merge into `neoorigins:origin`. Set `"standalone": true` to keep a layer separate. For older packs that omit this field, NeoOrigins also keeps a [conditioned child layer](SUB_ORIGINS.md#layer-ordering) separate when every entry requires a choice in the main layer. This lets the player change forms while keeping their base origin.
 
 ### Replacing or editing the built-in layer
 

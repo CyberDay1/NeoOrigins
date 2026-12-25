@@ -112,4 +112,9 @@ public record ConditionedOrigin(
     public boolean isAvailable(Map<Identifier, Identifier> chosenOrigins) {
         return condition.map(c -> c.test(chosenOrigins)).orElse(true);
     }
+
+    public boolean isAvailable(Map<Identifier, Identifier> choices,
+                               java.util.function.Predicate<OriginCondition.PlayerCheck> unlocked) {
+        return condition.map(c -> c.test(choices, unlocked)).orElse(true);
+    }
 }
