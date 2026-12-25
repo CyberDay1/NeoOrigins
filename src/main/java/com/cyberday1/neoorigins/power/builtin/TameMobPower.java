@@ -329,7 +329,7 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
         // Follow the owner at medium priority. Leash is intentionally loose
         // (24-block teleport, 8-block follow-start) so the pet has room to
         // engage enemies without snapping back to the owner every few steps.
-        mob.goalSelector.addGoal(2, new FollowOwnerGoal(mob, ownerUuid, 24.0, 8.0, 1.0));
+        mob.goalSelector.addGoal(2, new FollowOwnerGoal(mob, ownerUuid, 24.0, 8.0, 1.0, false));
     }
 
     /**
@@ -445,41 +445,51 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
     }
 
     /**
-     * Simple follow-owner goal for tamed hostile mobs.
+     * Simple follow-owner goal for tamed hostile mobs and summoned minions.
      * The mob walks toward the owner when farther than startDist and teleports if too far.
      *
      * <p>Holds the owner's UUID, not a ServerPlayer: the instance is re-resolved
      * from the player list on every activation check, so the goal survives the
      * owner logging out (idles), logging back in (rebinds to the new instance
      * automatically), dying/respawning, and being in another dimension.
+     *
+     * <p>With {@code yieldsToCombat} the mob finishes its fight first. Summons pick up
+     * the owner's target at any distance, so a leash would drag them out of it.
      */
-    private static class FollowOwnerGoal extends Goal {
+    static class FollowOwnerGoal extends Goal {
         private final Mob mob;
         private final java.util.UUID ownerUuid;
         private final double teleportDist;
         private final double startDist;
         private final double speed;
+        private final boolean yieldsToCombat;
         /** Resolved by canUse/canContinueToUse; non-null while the goal runs. */
         private ServerPlayer owner;
 
-        FollowOwnerGoal(Mob mob, java.util.UUID ownerUuid, double teleportDist, double startDist, double speed) {
+        FollowOwnerGoal(Mob mob, java.util.UUID ownerUuid, double teleportDist, double startDist, double speed,
+                        boolean yieldsToCombat) {
             this.mob = mob;
             this.ownerUuid = ownerUuid;
             this.teleportDist = teleportDist;
             this.startDist = startDist;
             this.speed = speed;
+            this.yieldsToCombat = yieldsToCombat;
+        }
+
+        private boolean fartherThan(double distance) {
+            if (yieldsToCombat && mob.getTarget() != null && mob.getTarget().isAlive()) return false;
+            this.owner = resolveOwner(mob, ownerUuid);
+            return owner != null && mob.distanceToSqr(owner) > distance * distance;
         }
 
         @Override
         public boolean canUse() {
-            this.owner = resolveOwner(mob, ownerUuid);
-            return owner != null && mob.distanceToSqr(owner) > startDist * startDist;
+            return fartherThan(startDist);
         }
 
         @Override
         public boolean canContinueToUse() {
-            this.owner = resolveOwner(mob, ownerUuid);
-            return owner != null && mob.distanceToSqr(owner) > (startDist - 1) * (startDist - 1);
+            return fartherThan(startDist - 1);
         }
 
         @Override
