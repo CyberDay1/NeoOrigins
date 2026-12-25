@@ -186,9 +186,9 @@ class OriginsCompatTargetMappingTest {
         }
     }
 
-    /** Any other modify_damage_taken shape keeps the modify_damage translation. */
+    /** Non-flat or filtered projectile powers must retain their damage predicate. */
     @Test
-    void otherModifyDamageTakenShapesAreUntouched() {
+    void otherModifyDamageTakenShapesKeepTheirFilters() {
         for (String json : new String[] {
                 // multiplicative, not a flat add
                 """
@@ -228,8 +228,18 @@ class OriginsCompatTargetMappingTest {
                   "modifier": { "value": 3, "operation": "addition" },
                   "damage_condition": { "type": "origins:name", "name": "inFire" } }
                 """ }) {
-            JsonObject out = translate("compat:other", json);
-            assertEquals("neoorigins:modify_damage", out.get("type").getAsString(), json);
+            JsonObject power = JsonParser.parseString(json).getAsJsonObject();
+            var id = Identifier.parse("compat:other");
+            var out = OriginsPowerTranslator.translate(id, power);
+            if ("origins:name".equals(power.getAsJsonObject("damage_condition").get("type").getAsString())) {
+                assertEquals("neoorigins:modify_damage", out.orElseThrow().get("type").getAsString(), json);
+                assertEquals("inFire", out.get().get("damage_type").getAsString());
+            } else {
+                assertTrue(out.isEmpty(), json);
+                String type = power.get("type").getAsString();
+                assertTrue(OriginsCompatPowerLoader.isConditionedRouteBType(type, power), json);
+                assertTrue(OriginsCompatPowerLoader.compilesForTest(id, type, power), json);
+            }
         }
         // a power-level condition still defers to Route B
         assertTrue(OriginsPowerTranslator.translate(Identifier.parse("compat:gated"),

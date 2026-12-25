@@ -104,8 +104,13 @@ public class PreventEntityRenderPower extends PowerType<PreventEntityRenderPower
      */
     public record Config(
         Optional<TargetCondition> entityCondition,
+        Optional<java.util.function.BiPredicate<ServerPlayer, Entity>> pair,
         String type
     ) implements PowerConfiguration {
+
+        public Config(Optional<TargetCondition> entityCondition, String type) {
+            this(entityCondition, Optional.empty(), type);
+        }
 
         public static final Codec<Config> CODEC = codecFor("prevent_entity_render", "hide");
 
@@ -125,6 +130,16 @@ public class PreventEntityRenderPower extends PowerType<PreventEntityRenderPower
                 JsonObject obj = json.getAsJsonObject();
                 String t = obj.has("type") ? obj.get("type").getAsString()
                     : "neoorigins:" + label;
+                if (label.equals("prevent_entity_render") && obj.has("bientity_condition")) {
+                    if (!(obj.get("bientity_condition") instanceof JsonObject raw))
+                        return DataResult.error(() -> "Expected a bientity_condition object");
+                    var pair = TargetConditionParser.parsePrevention(raw, t);
+                    if (pair == null) return DataResult.error(() -> "Unsupported render prevention condition");
+                    var rest = obj.deepCopy();
+                    rest.remove("bientity_condition");
+                    return parse(JsonOps.INSTANCE, rest).map(base -> Pair.of(
+                        new Config(base.entityCondition(), Optional.of(pair), t), ops.empty()));
+                }
 
                 if (!obj.has("entity_condition") || obj.get("entity_condition").isJsonNull()) {
                     // Apoli: no condition = applies to everything.
@@ -192,11 +207,10 @@ public class PreventEntityRenderPower extends PowerType<PreventEntityRenderPower
         AABB box = player.getBoundingBox().inflate(range);
         List<Entity> candidates = ((ServerLevel) player.level()).getEntities(player, box);
         for (Entity e : candidates) {
-            if (!(e instanceof LivingEntity le)) continue; // see TargetConditionParser
-            if (config.entityCondition().isPresent()
-                    && !config.entityCondition().get().test(le, player)) {
-                continue;
-            }
+            if (config.pair().isPresent() && !config.pair().get().test(player, e)) continue;
+            if (config.entityCondition().isPresent()) {
+                if (!(e instanceof LivingEntity le) || !config.entityCondition().get().test(le, player)) continue;
+            } else if (config.pair().isEmpty() && !(e instanceof LivingEntity)) continue;
             hidden.add(e.getId());
             if (hidden.size() >= MAX_HIDDEN) break;
         }

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:bedrock",
+    "minecraft:barrier",
+    "minecraft:crying_obsidian",
+    "minecraft:obsidian"
+  ]
+}

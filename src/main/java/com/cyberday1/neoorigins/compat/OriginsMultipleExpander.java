@@ -75,6 +75,15 @@ public final class OriginsMultipleExpander {
         return type.endsWith(":multiple") && MULTIPLE_TYPES.contains(OriginsFormatDetector.canonicalPowerType(type));
     }
 
+    /** Standalone and nested legacy attributes both need one native power per modifier. */
+    public static boolean isAttributeMulti(String type, JsonObject json) {
+        if (!(json.get("modifiers") instanceof com.google.gson.JsonArray modifiers) || modifiers.size() < 2) return false;
+        return switch (OriginsFormatDetector.canonicalPowerType(type)) {
+            case "origins:attribute", "apace:attribute", "origins:attribute_modifier", "apace:attribute_modifier" -> true;
+            default -> false;
+        };
+    }
+
     /** True if {@code json} carries a boolean {@code "hidden": true}. */
     public static boolean readHiddenFlag(JsonObject json) {
         return json.has("hidden") && json.get("hidden").isJsonPrimitive()
@@ -156,6 +165,12 @@ public final class OriginsMultipleExpander {
                     NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand nested multiple {}: {}", childId, reason);
                     CompatTranslationLog.fail(childId, "nested origins:multiple expansion error: " + reason);
                 }
+            } else if (!routeB && isAttributeMulti(childType, child)) {
+                // Both the attribute and its enclosing groups must grant the actual
+                // leaves. Origin lists only follow one expansion map entry.
+                var modifiers = expandAttributeMulti(childId, child);
+                leaves.putAll(modifiers);
+                ids.addAll(modifiers.keySet());
             } else {
                 // Legacy multiple powers often use resources as private counters.
                 // Suppress only the implicit bar, keeping the power and its value accessible.
@@ -201,7 +216,7 @@ public final class OriginsMultipleExpander {
         com.google.gson.JsonArray modifiers = src.getAsJsonArray("modifiers");
         if (modifiers.size() < 2) return Map.of();
 
-        Map<Identifier, JsonObject> result = new HashMap<>();
+        Map<Identifier, JsonObject> result = new java.util.LinkedHashMap<>();
         List<Identifier> syntheticIds = new ArrayList<>();
 
         MULTIPLE_DISPLAY_MAP.put(id, buildDisplay(id, id.getPath(), src));
@@ -222,12 +237,15 @@ public final class OriginsMultipleExpander {
             sub.add("modifier", el);
             // Carry top-level condition / equipment_condition / location_condition
             // through verbatim — they apply to every modifier in the original.
-            for (String passthrough : new String[] {"condition", "equipment_condition", "location_condition"}) {
+            for (String passthrough : new String[] {"condition", "equipment_condition", "location_condition",
+                    "hidden", "required_mods"}) {
                 if (src.has(passthrough)) sub.add(passthrough, src.get(passthrough));
             }
 
-            syntheticIds.add(syntheticId);
-            OriginsPowerTranslator.translate(syntheticId, sub).ifPresent(out -> result.put(syntheticId, out));
+            OriginsPowerTranslator.translate(syntheticId, sub).ifPresent(out -> {
+                syntheticIds.add(syntheticId);
+                result.put(syntheticId, out);
+            });
         }
 
         if (!syntheticIds.isEmpty()) {

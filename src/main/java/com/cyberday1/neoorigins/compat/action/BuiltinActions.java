@@ -960,15 +960,19 @@ public final class BuiltinActions {
                     NeoOrigins.LOGGER.warn("[CompatB] grant_power: missing power id — action will no-op");
                     return EntityAction.noop();
                 }
-                final net.minecraft.resources.Identifier pid = net.minecraft.resources.Identifier.parse(powerId);
+                final Identifier pid = Identifier.parse(powerId);
                 return player -> {
                     var data = player.getData(OriginAttachments.originData());
-                    var result = PowerGrantService.grantDynamic(player, data, pid);
-                    if (result == PowerGrantService.DynamicGrantResult.UNKNOWN && !data.hasDynamicGrant(pid)) {
-                        NeoOrigins.LOGGER.warn("[CompatB] grant_power: unknown power '{}'", pid);
-                    } else if (result == PowerGrantService.DynamicGrantResult.APPLIED) {
-                        NeoOriginsNetwork.syncToPlayer(player);
+                    // A referenced multiple can be loaded after this action is compiled.
+                    boolean applied = false;
+                    for (Identifier id : PowerGrantService.expand(pid)) {
+                        var result = PowerGrantService.grantDynamic(player, data, id);
+                        if (result == PowerGrantService.DynamicGrantResult.UNKNOWN && !data.hasDynamicGrant(id)) {
+                            NeoOrigins.LOGGER.warn("[CompatB] grant_power: unknown power '{}'", id);
+                        }
+                        applied |= result == PowerGrantService.DynamicGrantResult.APPLIED;
                     }
+                    if (applied) NeoOriginsNetwork.syncToPlayer(player);
                 };
             },
             List.of(
@@ -988,12 +992,14 @@ public final class BuiltinActions {
                     NeoOrigins.LOGGER.warn("[CompatB] revoke_power: missing power id — action will no-op");
                     return EntityAction.noop();
                 }
-                final net.minecraft.resources.Identifier pid = net.minecraft.resources.Identifier.parse(powerId);
+                final Identifier pid = Identifier.parse(powerId);
                 return player -> {
                     var data = player.getData(OriginAttachments.originData());
-                    if (PowerGrantService.revokeDynamic(player, data, pid)) {
-                        NeoOriginsNetwork.syncToPlayer(player);
+                    boolean changed = false;
+                    for (Identifier id : PowerGrantService.expand(pid)) {
+                        changed |= PowerGrantService.revokeDynamic(player, data, id);
                     }
+                    if (changed) NeoOriginsNetwork.syncToPlayer(player);
                 };
             },
             List.of(
@@ -1208,8 +1214,7 @@ public final class BuiltinActions {
         // (the server unconditionally broadcasts).
         define("spawn_particles",
             (json, ctx) -> {
-                var block = ActionParser.blockParticle(json);
-                String particleId = block == null ? ActionParser.simpleParticleId(json) : "minecraft:block";
+                var particle = json.get("particle");
                 int count = json.has("count") ? json.get("count").getAsInt() : 1;
                 double speed = json.has("speed") ? json.get("speed").getAsDouble() : 0.0;
                 double offsetY = json.has("offset_y") ? json.get("offset_y").getAsDouble() : 0.0;
@@ -1220,9 +1225,10 @@ public final class BuiltinActions {
                     sy = sp.has("y") ? sp.get("y").getAsDouble() : 0.0;
                     sz = sp.has("z") ? sp.get("z").getAsDouble() : 0.0;
                 }
-                var options = block != null ? block : ActionParser.actionParticle(particleId);
+                var options = particle == null ? net.minecraft.core.particles.ParticleTypes.POOF
+                    : com.cyberday1.neoorigins.power.builtin.ParticlePower.Config.parseParticle(particle);
                 if (options == null) {
-                    NeoOrigins.LOGGER.warn("[CompatB] spawn_particles: unsupported/unknown particle '{}' — no-op", particleId);
+                    NeoOrigins.LOGGER.warn("[CompatB] spawn_particles: unsupported/unknown particle '{}' — no-op", particle);
                     return EntityAction.noop();
                 }
                 final net.minecraft.core.particles.ParticleOptions fOpts = options;
@@ -2011,6 +2017,7 @@ public final class BuiltinActions {
                             com.cyberday1.neoorigins.command.CommandPowerGuard.warnBlocked(finalCmd, "execute_command");
                             return;
                         }
+                        if (initializeLevelScore(player, finalCmd)) return;
                         com.cyberday1.neoorigins.command.CommandPowerGuard.checkParses(
                             src, finalCmd, ctx, "execute_command", true);
                         player.level().getServer().getCommands().performPrefixedCommand(src, finalCmd);
@@ -2489,6 +2496,25 @@ public final class BuiltinActions {
      * {@code LivingEntity}. Unknown verbs are skipped (logged at debug) — never
      * re-routed onto the shooter, which was the bug.
      */
+    private static final java.util.regex.Pattern MISSING_LEVEL_HOLDER = java.util.regex.Pattern.compile(
+        "/?scoreboard players add ([A-Za-z0-9_.-]+) 0");
+
+    /**
+     * Some callbacks create a level objective after the player's last XP change, then try
+     * to seed it with a zero-add missing the score holder. Vanilla updates that criterion
+     * only on the next level change. Mirror that update for this player and objective.
+     */
+    static boolean initializeLevelScore(ServerPlayer player, String command) {
+        if (!command.startsWith("scoreboard players add ") && !command.startsWith("/scoreboard players add ")) return false;
+        var match = MISSING_LEVEL_HOLDER.matcher(command);
+        if (!match.matches()) return false;
+        var board = player.level().getServer().getScoreboard();
+        var objective = board.getObjective(match.group(1));
+        if (objective == null || objective.getCriteria() != net.minecraft.world.scores.criteria.ObjectiveCriteria.LEVEL) return false;
+        board.getOrCreatePlayerScore(player, objective, true).set(player.experienceLevel);
+        return true;
+    }
+
     /**
      * Run the legacy command rewriter over {@code command} only when the command
      * is genuinely broken, and return the original otherwise.

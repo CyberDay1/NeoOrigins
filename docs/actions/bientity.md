@@ -20,7 +20,11 @@ Bientity actions are how a single power can affect *both* sides of an interactio
 - `action_on_hit.bientity_action`: actor = the attacker (you), target = the entity you hit
 - `action_on_hit_taken.bientity_action`: actor = you, target = the entity that hit you
 - `action_when_hit.bientity_action`: actor = you, target = the entity that hit you
+- `modify_damage_taken.bientity_action`: actor = you, target = the entity that hit you
+- `modify_damage_dealt.bientity_action`: actor = you, target = the entity you hit
 - entity-interact powers: actor = you, target = the entity you interacted with
+
+When something hits you, the action roles differ from the original Apoli mod, where the actor is the attacker and the target is you. An imported pack's `target_action` therefore affects the attacker here. The `bientity_condition` on `action_when_hit` and `modify_damage_taken` keeps Apoli's order: `actor_condition` tests the attacker and `target_condition` tests you. Damage with no living attacker, such as a fall, runs no bientity action.
 
 Both the caster and the target are available at the same time. To route an effect to one side or the other, wrap it in `actor_action` or `target_action`.
 

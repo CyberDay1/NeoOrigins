@@ -120,10 +120,6 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
             JsonObject json = entry.getValue().getAsJsonObject();
             // Inspect containers without erasing the authored alias before resolvePowerType.
             String typeStr = OriginsFormatDetector.getType(json);
-            // Only multi-modifier attributes need a second container check. Most powers are leaves.
-            if (typeStr.endsWith(":attribute") || typeStr.endsWith(":attribute_modifier")) {
-                typeStr = OriginsFormatDetector.canonicalPowerType(typeStr);
-            }
             if (OriginsMultipleExpander.isMultipleType(typeStr)) {
                 working.remove(id);
                 try {
@@ -145,11 +141,7 @@ public class PowerDataManager extends SimplePreparableReloadListener<Map<Identif
                     NeoOrigins.LOGGER.warn("OriginsCompat: Failed to expand origins:multiple {}: {}", id, reason);
                     CompatTranslationLog.fail(id, "origins:multiple expansion error: " + reason);
                 }
-            } else if (("origins:attribute".equals(typeStr) || "apace:attribute".equals(typeStr)
-                || "origins:attribute_modifier".equals(typeStr) || "apace:attribute_modifier".equals(typeStr))
-                && json.has("modifiers")
-                && json.get("modifiers").isJsonArray()
-                && json.getAsJsonArray("modifiers").size() > 1) {
+            } else if (OriginsMultipleExpander.isAttributeMulti(typeStr, json)) {
                 // Multi-modifier origins:attribute — Apoli-style packs commonly
                 // ship 5–7 modifiers in one power (MoR Pixie pixie_properties).
                 // Pre-expand into one single-modifier synthetic per entry so

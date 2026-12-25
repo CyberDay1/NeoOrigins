@@ -1,6 +1,5 @@
 package com.cyberday1.neoorigins.screen;
 
-import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.api.origin.Impact;
 import com.cyberday1.neoorigins.api.origin.Origin;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
@@ -11,6 +10,7 @@ import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.network.payload.ChooseOriginPayload;
 import com.cyberday1.neoorigins.screen.model.OriginListEntry;
 import com.cyberday1.neoorigins.service.RandomOriginPool;
+import com.cyberday1.neoorigins.service.OriginLayerChoices;
 import net.minecraft.resources.Identifier;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -60,7 +60,7 @@ public class OriginSelectionPresenter {
 
     /**
      * Restrict the picker to an author-specified allowlist of layer ids before
-     * calling init(). When non-empty the walk shows exactly these (non-hidden)
+     * calling init(). When non-empty the walk shows exactly these
      * layers regardless of whether they're already filled — a scoped picker can
      * re-show a filled layer. Empty (the default) = unscoped.
      */
@@ -76,12 +76,12 @@ public class OriginSelectionPresenter {
      */
     public boolean init() {
         if (!scopedLayerIds.isEmpty()) {
-            // Scoped picker: exactly the allowlisted (non-hidden) layers, in sorted
-            // order, ignoring the unfilled filter so an already-chosen layer can be
-            // re-shown. Applies regardless of forceReselect.
-            var allow = new java.util.HashSet<>(scopedLayerIds);
+            // An explicit /gui may target a normally hidden layer.
+            // Imported /origin gui commands can still name the old layer.
+            Set<Identifier> allow = new HashSet<>();
+            for (var id : scopedLayerIds) allow.add(LayerDataManager.canonicalLayerId(id));
             pendingLayers = LayerDataManager.INSTANCE.getSortedLayers().stream()
-                .filter(l -> !l.hidden())
+                .filter(l -> forceReselect || !l.hidden())
                 .filter(l -> allow.contains(l.id()))
                 .toList();
         } else if (forceReselect) {
@@ -98,7 +98,7 @@ public class OriginSelectionPresenter {
         return !pendingLayers.isEmpty() && currentLayerIndex < pendingLayers.size();
     }
 
-    /** Rebuild row data for the current layer, resetting scroll and search. */
+    /** Rebuild the current layer, keeping a valid selection in view. */
     public void buildRows() {
         allRows.clear();
         allOriginIds.clear();
@@ -107,16 +107,8 @@ public class OriginSelectionPresenter {
 
         OriginLayer layer = currentLayer();
 
-        List<Identifier> rawIds = new ArrayList<>();
         var choices = ClientOriginState.getOrigins();
-        for (var co : layer.origins()) {
-            if (!co.isAvailable(choices)) continue;
-            if (ContentTogglesConfig.isOriginDisabled(co.origin())) continue;
-            if (!OriginDataManager.INSTANCE.hasOrigin(co.origin())) continue;
-            var origin = OriginDataManager.INSTANCE.getOrigin(co.origin());
-            if (origin != null && origin.unchoosable()) continue;
-            rawIds.add(co.origin());
-        }
+        var rawIds = OriginLayerChoices.offered(layer, choices, ClientOriginState::isUnlocked);
 
         switch (sortMode) {
             case MANUAL     -> buildRowsFlatByManualOrder(rawIds);
@@ -127,6 +119,23 @@ public class OriginSelectionPresenter {
         }
 
         applySearch();
+
+        // The orb and /gui re-open filled layers. Start on the player's own
+        // choice, but never re-insert a removed, disabled or unavailable origin.
+        // On sort or resize, the player's in-progress selection takes precedence.
+        if (selectedOriginId == null || !allOriginIds.contains(selectedOriginId)) {
+            Identifier held = choices.get(layer.id());
+            selectedOriginId = allOriginIds.contains(held) ? held : null;
+        }
+        if (selectedOriginId != null) {
+            // The list includes pack headings. Grid and carousel use only cards.
+            for (int i = 0; i < filteredRows.size(); i++) {
+                if (selectedOriginId.equals(filteredRows.get(i).id())) {
+                    listScrollOffset = i;
+                    break;
+                }
+            }
+        }
     }
 
     private void buildRowsGroupedByNamespace(List<Identifier> rawIds) {
@@ -268,9 +277,11 @@ public class OriginSelectionPresenter {
 
     /** Go back one layer. Returns true if successful. */
     public boolean back() {
-        if (currentLayerIndex <= 0) return false;
+        int previous = currentLayerIndex - 1;
+        while (previous >= 0 && !needsChoice(pendingLayers.get(previous))) previous--;
+        if (previous < 0) return false;
         sections.reset();
-        currentLayerIndex--;
+        currentLayerIndex = previous;
         selectedOriginId = null;
         return true;
     }
@@ -303,22 +314,32 @@ public class OriginSelectionPresenter {
      * Advances currentLayerIndex past any empty layers.
      */
     private void skipEmptyLayers() {
-        var choices = ClientOriginState.getOrigins();
-        while (currentLayerIndex < pendingLayers.size()) {
-            OriginLayer layer = pendingLayers.get(currentLayerIndex);
-            boolean hasAny = layer.origins().stream()
-                .anyMatch(co -> {
-                    if (!co.isAvailable(choices)) return false;
-                    if (ContentTogglesConfig.isOriginDisabled(co.origin())) return false;
-                    var o = OriginDataManager.INSTANCE.getOrigin(co.origin());
-                    return o != null && !o.unchoosable();
-                });
-            if (hasAny) break;
-            currentLayerIndex++;
-        }
+        while (!isDone() && !needsChoice(currentLayer())) currentLayerIndex++;
+    }
+
+    private boolean needsChoice(OriginLayer layer) {
+        var offered = OriginLayerChoices.offered(layer, ClientOriginState.getOrigins(), ClientOriginState::isUnlocked);
+        return !offered.isEmpty() && (forceReselect || !scopedLayerIds.isEmpty()
+            || !OriginLayerChoices.automatic(layer, offered));
+    }
+
+    /**
+     * Some packs switch to an unchoosable parent before opening the form picker.
+     * Confirming even the current form runs the callback that finishes that switch.
+     * Never lock the screen if every form has been claimed by another player.
+     */
+    boolean requiresFormConfirmation() {
+        if (!forceReselect || scopedLayerIds.size() != 1 || isDone() || !currentLayer().autoChoose()) return false;
+        return OriginLayerChoices.requiresParent(currentLayer(), id -> {
+            var parent = ClientOriginState.getOrigin(id);
+            var origin = parent == null ? null : OriginDataManager.INSTANCE.getOrigin(parent);
+            return origin != null && origin.unchoosable();
+        }) && allOriginIds.stream().anyMatch(id -> claimedBy(id) == null);
     }
 
     public boolean isDone()                    { return currentLayerIndex >= pendingLayers.size(); }
+    boolean isScoped()                         { return !scopedLayerIds.isEmpty(); }
+    boolean cancelledReselection()             { return forceReselect && (!isDone() || allOriginIds.isEmpty()); }
     public OriginLayer currentLayer()          { return pendingLayers.get(currentLayerIndex); }
     public int currentLayerIndex()             { return currentLayerIndex; }
     public int totalLayers()                   { return pendingLayers.size(); }

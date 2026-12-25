@@ -4866,7 +4866,7 @@
   neoorigins:attribute_modifier
     Passive | Shipped powers: 314 | AttributeModifierPower
     Fields: amount, attribute, condition, equipment_condition,
-    location_condition, operation, resource
+    location_condition, operation, resource, resource_scale
     (hand-written parser: the keys it read from an empty object and from 358
     shipped powers; a branch those never reach may read more)
 
@@ -5220,7 +5220,7 @@
 
   neoorigins:prevent_entity_render
     Passive | Shipped powers: 1 | PreventEntityRenderPower
-    Fields: entity_condition
+    Fields: bientity_condition, entity_condition
     (hand-written parser: the keys it read from an empty object and from 1
     shipped power; a branch those never reach may read more)
 

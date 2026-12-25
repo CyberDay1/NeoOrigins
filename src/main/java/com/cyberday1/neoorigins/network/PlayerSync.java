@@ -13,6 +13,7 @@ import com.cyberday1.neoorigins.network.payload.SyncActiveThemePayload;
 import com.cyberday1.neoorigins.network.payload.SyncEvolutionConfigPayload;
 import com.cyberday1.neoorigins.network.payload.SyncEvolutionProgressPayload;
 import com.cyberday1.neoorigins.network.payload.SyncKeybindRegistryPayload;
+import com.cyberday1.neoorigins.network.payload.SyncLayerUnlocksPayload;
 import com.cyberday1.neoorigins.network.payload.SyncMobOriginPayload;
 import com.cyberday1.neoorigins.network.payload.SyncNightVisionPayload;
 import com.cyberday1.neoorigins.network.payload.SyncOriginRegistryPayload;
@@ -134,5 +135,16 @@ final class PlayerSync {
             com.cyberday1.neoorigins.compat.OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP,
             com.cyberday1.neoorigins.compat.OriginsMultipleExpander.MULTIPLE_DISPLAY_MAP
         ));
+        syncLayerUnlocks(player);
+    }
+
+    static void syncLayerUnlocks(ServerPlayer player) {
+        var checks = LayerDataManager.INSTANCE.getPlayerChecks();
+        // Fake players have a packet sink but no negotiated Netty channel.
+        if (!checks.isEmpty() && player.connection != null
+                && !(player.connection.player instanceof net.neoforged.neoforge.common.util.FakePlayer)
+                && player.connection.hasChannel(SyncLayerUnlocksPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, SyncLayerUnlocksPayload.capture(player, checks));
+        }
     }
 }

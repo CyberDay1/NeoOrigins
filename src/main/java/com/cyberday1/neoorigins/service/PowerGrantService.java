@@ -160,6 +160,20 @@ public final class PowerGrantService {
         return false;
     }
 
+    /** Both /power has and the power condition accept the id itself or any leaf of a multiple. */
+    public static boolean holdsPower(PlayerOriginData data, Identifier power) {
+        if (holdsId(data, power)) return true;
+        if (!OriginsMultipleExpander.MULTIPLE_EXPANSION_MAP.containsKey(power)) return false;
+        for (Identifier leaf : expand(power)) {
+            if (holdsId(data, leaf)) return true;
+        }
+        return false;
+    }
+
+    private static boolean holdsId(PlayerOriginData data, Identifier id) {
+        return data.hasDynamicGrant(id) || data.hasGlobalGrant(id) || ActiveOriginService.originGrants(data, id);
+    }
+
     // Actions, /power and global sets share one dynamic flag per id. These paths
     // post the NeoForge event only. Each caller keeps its own sync policy.
     public enum DynamicGrantResult {

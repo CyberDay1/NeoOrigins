@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.command;
 
+import com.cyberday1.neoorigins.api.origin.SetOriginResult;
 import com.cyberday1.neoorigins.compat.CompatTranslationLog;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
@@ -13,9 +14,11 @@ import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.data.PowerFileReader;
 import com.cyberday1.neoorigins.evolution.EssenceEvolutionManager;
+import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.cyberday1.neoorigins.service.MountConsentManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
 import com.cyberday1.neoorigins.service.MobOriginService;
+import com.cyberday1.neoorigins.service.OriginChangeService;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -63,9 +66,10 @@ public class OriginCommand {
         (ctx, builder) -> SharedSuggestionProvider.suggestResource(
             OriginDataManager.INSTANCE.getOrigins().keySet(), builder);
 
-    private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS =
+    private static final SuggestionProvider<CommandSourceStack> SUGGEST_POWERS_OR_LAYERS =
         (ctx, builder) -> SharedSuggestionProvider.suggestResource(
-            PowerDataManager.INSTANCE.getAllPowers().keySet(), builder);
+            java.util.stream.Stream.concat(PowerDataManager.INSTANCE.getAllPowers().keySet().stream(),
+                LayerDataManager.INSTANCE.getLayers().keySet().stream()), builder);
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_MOB_ORIGINS =
         (ctx, builder) -> SharedSuggestionProvider.suggestResource(
@@ -143,7 +147,7 @@ public class OriginCommand {
                         .executes(ctx -> executeGet(ctx, null))
                         .then(Commands.argument("layer", IdentifierArgument.id())
                             .suggests(SUGGEST_LAYERS)
-                            .executes(ctx -> executeGet(ctx, IdentifierArgument.getId(ctx, "layer"))))))
+                            .executes(ctx -> executeGet(ctx, layerArgument(ctx))))))
                 .then(Commands.literal("set")
                     .requires(REQUIRE_GM)
                     .then(Commands.argument("player", EntityArgument.player())
@@ -158,20 +162,20 @@ public class OriginCommand {
                         .executes(ctx -> executeReset(ctx, null))
                         .then(Commands.argument("layer", IdentifierArgument.id())
                             .suggests(SUGGEST_LAYERS)
-                            .executes(ctx -> executeReset(ctx, IdentifierArgument.getId(ctx, "layer"))))))
+                            .executes(ctx -> executeReset(ctx, layerArgument(ctx))))))
                 .then(Commands.literal("list")
                     .requires(REQUIRE_GM)
                     .executes(ctx -> executeList(ctx, null))
                     .then(Commands.argument("layer", IdentifierArgument.id())
                         .suggests(SUGGEST_LAYERS)
-                        .executes(ctx -> executeList(ctx, IdentifierArgument.getId(ctx, "layer")))))
+                        .executes(ctx -> executeList(ctx, layerArgument(ctx)))))
                 // ── Unique-origin claim management (permission 2) ──────────────
                 .then(Commands.literal("claims")
                     .requires(REQUIRE_GM)
                     .executes(ctx -> executeClaims(ctx, null))
                     .then(Commands.argument("layer", IdentifierArgument.id())
                         .suggests(SUGGEST_LAYERS)
-                        .executes(ctx -> executeClaims(ctx, IdentifierArgument.getId(ctx, "layer")))))
+                        .executes(ctx -> executeClaims(ctx, layerArgument(ctx)))))
                 .then(Commands.literal("unlock")
                     .requires(REQUIRE_GM)
                     .then(Commands.argument("layer", IdentifierArgument.id())
@@ -181,10 +185,13 @@ public class OriginCommand {
                             .executes(OriginCommand::executeUnlock))))
                 .then(Commands.literal("has")
                     .requires(REQUIRE_GM)
-                    .then(Commands.argument("player", EntityArgument.player())
-                        .then(Commands.argument("power", IdentifierArgument.id())
-                            .suggests(SUGGEST_POWERS)
-                            .executes(ctx -> executeHas(ctx)))))
+                    .then(Commands.argument("player", EntityArgument.players())
+                        .then(Commands.argument("power_or_layer", IdentifierArgument.id())
+                            .suggests(SUGGEST_POWERS_OR_LAYERS)
+                            .executes(ctx -> executeHas(ctx))
+                            .then(Commands.argument("origin", IdentifierArgument.id())
+                                .suggests(SUGGEST_ORIGINS)
+                                .executes(OriginCommand::executeHasOrigin)))))
                 .then(Commands.literal("gui")
                     .executes(ctx -> executeGui(ctx, null))
                     .then(Commands.argument("player", EntityArgument.player())
@@ -344,6 +351,10 @@ public class OriginCommand {
 
     // ── Origin management commands ──────────────────────────────────────
 
+    private static Identifier layerArgument(CommandContext<CommandSourceStack> ctx) {
+        return LayerDataManager.canonicalLayerId(IdentifierArgument.getId(ctx, "layer"));
+    }
+
     private static int executeGet(CommandContext<CommandSourceStack> ctx, Identifier layerId) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
         PlayerOriginData data = player.getData(OriginAttachments.originData());
@@ -379,25 +390,41 @@ public class OriginCommand {
 
     private static int executeSet(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
-        Identifier layerId = IdentifierArgument.getId(ctx, "layer");
+        Identifier layerId = layerArgument(ctx);
         Identifier originId = IdentifierArgument.getId(ctx, "origin");
 
-        if (!LayerDataManager.INSTANCE.hasLayer(layerId)) {
+        var layer = LayerDataManager.INSTANCE.getLayer(layerId);
+        if (layer == null) {
             ctx.getSource().sendFailure(Component.literal("Unknown layer: " + layerId));
             return 0;
         }
-        if (!OriginDataManager.INSTANCE.hasOrigin(originId)) {
+        // Imported powers use the empty sentinel to drop a dependent layer on leaving
+        // its parent. A reset would reopen the picker while the player is changing form.
+        if (originId.getPath().equals("empty")
+                && (originId.getNamespace().equals("origins") || originId.getNamespace().equals("apace"))) {
+            OriginChangeService.clear(player, layerId);
+            ctx.getSource().sendSuccess(() -> Component.literal(
+                "Cleared " + player.getName().getString() + "'s origin in " + layerId), true);
+            return 1;
+        }
+        var origin = OriginDataManager.INSTANCE.getOrigin(originId);
+        if (origin == null) {
             ctx.getSource().sendFailure(Component.literal("Unknown origin: " + originId));
             return 0;
         }
 
         // Admin override: listeners can't cancel it, and in a unique layer it takes
         // over the claim from any prior holder.
-        com.cyberday1.neoorigins.service.OriginChangeService.set(player, layerId, originId,
-            com.cyberday1.neoorigins.service.OriginChangeService.Mode.ADMIN);
-
-        var origin = OriginDataManager.INSTANCE.getOrigin(originId);
-        String name = origin != null ? origin.name().getString() : originId.toString();
+        var result = OriginChangeService.set(player, layerId, originId, OriginChangeService.Mode.ADMIN);
+        // The initial picker dispatches every layer once at completion. Later, a pack can
+        // choose an automatic sub-layer from the parent's added callback. Reasserting the
+        // same choice (including from its own callback) must never repeat the callback.
+        var data = player.getData(OriginAttachments.originData());
+        if (result == SetOriginResult.SUCCESS && layer.autoChoose() && !origin.unchoosable()
+                && data.isHadAllOrigins() && originId.equals(data.getOrigin(layerId))) {
+            EventPowerIndex.dispatch(player, EventPowerIndex.Event.CHOSEN, originId);
+        }
+        String name = origin.name().getString();
         ctx.getSource().sendSuccess(() -> Component.literal(
             "Set " + player.getName().getString() + "'s origin in " + layerId + " to " + name), true);
         return 1;
@@ -409,9 +436,9 @@ public class OriginCommand {
         // A single-layer reset touches only that layer's powers; a full reset revokes
         // everything, dynamic grants included. Both release the player's claims.
         if (layerId != null) {
-            com.cyberday1.neoorigins.service.OriginChangeService.clear(player, layerId);
+            OriginChangeService.clear(player, layerId);
         } else {
-            com.cyberday1.neoorigins.service.OriginChangeService.clearAll(player);
+            OriginChangeService.clearAll(player);
         }
 
         NeoOriginsNetwork.syncRegistryToPlayer(player);
@@ -466,7 +493,7 @@ public class OriginCommand {
 
     /** /neoorigins unlock &lt;layer&gt; &lt;origin&gt; — release a claim so it can be picked again. */
     private static int executeUnlock(CommandContext<CommandSourceStack> ctx) {
-        Identifier layerId = IdentifierArgument.getId(ctx, "layer");
+        Identifier layerId = layerArgument(ctx);
         Identifier originId = IdentifierArgument.getId(ctx, "origin");
         boolean released = OriginClaimsData.get(ctx.getSource().getServer()).release(layerId, originId);
         if (released) {
@@ -516,7 +543,7 @@ public class OriginCommand {
 
     private static int executeHas(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
-        Identifier powerId = IdentifierArgument.getId(ctx, "power");
+        Identifier powerId = IdentifierArgument.getId(ctx, "power_or_layer");
 
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         boolean hasPower = false;
@@ -533,6 +560,17 @@ public class OriginCommand {
         return result ? 1 : 0;
     }
 
+    /** Imported packs use the matched player count in command conditions. */
+    private static int executeHasOrigin(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        var layer = LayerDataManager.canonicalLayerId(IdentifierArgument.getId(ctx, "power_or_layer"));
+        var origin = IdentifierArgument.getId(ctx, "origin");
+        int matches = 0;
+        for (ServerPlayer player : EntityArgument.getPlayers(ctx, "player")) {
+            if (origin.equals(player.getData(OriginAttachments.originData()).getOrigin(layer))) matches++;
+        }
+        return matches;
+    }
+
     private static int executeGui(CommandContext<CommandSourceStack> ctx, ServerPlayer player) throws CommandSyntaxException {
         return executeGui(ctx, player, java.util.List.of());
     }
@@ -543,7 +581,7 @@ public class OriginCommand {
         for (String tok : raw.split("[,\\s]+")) {
             if (tok.isBlank()) continue;
             Identifier id = Identifier.tryParse(tok.trim());
-            if (id != null) out.add(id);
+            if (id != null) out.add(LayerDataManager.canonicalLayerId(id));
         }
         return out;
     }
@@ -557,10 +595,9 @@ public class OriginCommand {
             // (non-OP) player to re-select for this picker session. The
             // self path (permission 0) intentionally gets no grant, so a
             // normal player cannot reset their own origin for free.
-            target.getData(OriginAttachments.originData()).setPendingAdminReselect(true);
+            target.getData(OriginAttachments.originData()).setPendingAdminReselect(scopedLayers);
         }
-        NeoOriginsNetwork.openSelectionScreen(target, false, true,
-            scopedLayers == null ? java.util.List.of() : scopedLayers);
+        NeoOriginsNetwork.openSelectionScreen(target, false, true, scopedLayers);
         if (player != null) {
             ctx.getSource().sendSuccess(() -> Component.literal(
                 "Opened origin selection for " + target.getName().getString()), true);
