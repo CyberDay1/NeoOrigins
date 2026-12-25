@@ -16,10 +16,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ItemStackedOnOtherEvent;
+
+import javax.annotation.Nullable;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,7 +33,7 @@ public final class LegacyItemOnItem {
     private LegacyItemOnItem() {}
 
     private record Rule(ClickAction click, EntityCondition condition, ItemCondition using, ItemCondition on,
-                        ItemAction usingAction, ItemAction onAction, ItemStack result, ItemAction resultAction,
+                        ItemAction usingAction, ItemAction onAction, @Nullable ItemStackTemplate result, ItemAction resultAction,
                         EntityAction entityAction) {}
 
     private static final Map<Identifier, Rule> RULES = new ConcurrentHashMap<>();
@@ -73,13 +76,14 @@ public final class LegacyItemOnItem {
             }, actions -> (stack, player) -> actions.forEach(action -> action.execute(stack, player)));
     }
 
-    private static ItemStack result(JsonObject json) {
+    /** A template, because items have no components yet when powers first load. */
+    private static @Nullable ItemStackTemplate result(JsonObject json) {
         String field = json.has("result_stack") ? "result_stack" : "result";
-        if (!json.has(field)) return ItemStack.EMPTY;
+        if (!json.has(field)) return null;
         JsonObject stack = json.getAsJsonObject(field).deepCopy();
         if (stack.has("item") && !stack.has("id")) stack.add("id", stack.remove("item"));
         if (stack.has("amount")) stack.add("count", stack.remove("amount"));
-        return ItemStack.CODEC.parse(JsonOps.INSTANCE, stack).getOrThrow();
+        return ItemStackTemplate.CODEC.parse(JsonOps.INSTANCE, stack).getOrThrow();
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -100,7 +104,7 @@ public final class LegacyItemOnItem {
 
         ItemStack using = event.getCarriedItem().copy();
         ItemStack on = event.getStackedOnItem().copy();
-        ItemStack result = rule.result().copy();
+        ItemStack result = rule.result() == null ? ItemStack.EMPTY : rule.result().create();
         rule.usingAction().execute(using, player);
         rule.onAction().execute(on, player);
         if (!result.isEmpty()) rule.resultAction().execute(result, player);

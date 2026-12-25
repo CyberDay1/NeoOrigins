@@ -54,7 +54,7 @@ public final class LegacyDataShapeRewriter {
     // Entity predicate keys whose 26.3 sub-predicate id is the same word, so wrapping keeps them valid.
     private static final Set<String> ENTITY_PREDICATE_KEYS = Set.of(
         "location", "stepping_on", "movement_affected_by", "distance", "movement", "effects", "nbt", "flags",
-        "equipment", "periodic_tick", "team", "slots");
+        "equipment", "periodic_tick", "team", "slots", "vehicle", "passenger", "targeted_entity", "type_specific");
     // Number-provider fields of the vanilla loot functions legacy packs use.
     private static final Map<String, String> FUNCTION_NUMBER_FIELDS = Map.of(
         "set_count", "count", "set_damage", "damage",
@@ -418,6 +418,7 @@ public final class LegacyDataShapeRewriter {
             wrapped.addProperty("type", "minecraft:entity_properties");
             wrapped.addProperty("entity", "this");
             wrapped.add("predicate", obj);
+            upgradeEntity(obj);
             changed = true;
             return wrapped;
         }
