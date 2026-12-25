@@ -666,6 +666,14 @@ Here `in_set` checks the hit entity's UUID in the caster's `marked` set, includi
 
 `neoorigins:bonemealable` is a block condition that is true where bone meal would be accepted right now: the block takes bone meal and is not fully grown. It is the check `grow` makes before it rolls. It cannot see the roll itself: a sapling grows only some of the time, as it does with real bone meal, and an attempt that rolls badly is still charged.
 
+## `neoorigins:entity_group`
+
+True when the entity belongs to a legacy mob group. On a player it reads the groups granted by [`entity_group`](../powers/mobs.md#neooriginsentity_group) powers. On a mob, inside `target_condition` for example, it reads the `minecraft:<group>` entity-type tag.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `group` | string | yes | — | `undead`, `arthropod`, `illager`, `aquatic` or a custom group. `water` is read as `aquatic`. A blank group never matches. |
+
 ## `neoorigins:entity_type`
 
 Checks the entity's type against an entity-type ID or a `#tag`. A bare ID means `minecraft:`, so `player` and `minecraft:player` are the same. On the holder, which is always a player, this matches only `minecraft:player` or a tag that contains it. Where the entity under test is another entity (inside [`target_condition`](meta.md#neooriginstarget_condition), an `area_of_effect` `entity_condition` or `entity_action`, `prevent_entity_render`, and similar slots), it tests that entity.
@@ -706,12 +714,15 @@ Counts inventory contents matching an item condition and compares the count agai
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `inventory_types` | list of string | no | `["inventory"]` | Inventories to scan: `inventory` (the player's main inventory, including hotbar, armor and offhand slots) and/or `ender_chest` |
+| `power` | resource location | no | — | Count the items stored by this inventory power instead. `inventory_types` is then ignored. |
+| `slot` | string or int | no | every slot | With `power`: count only this slot, written `container.4` or `4`. The first slot is 0. |
+| `slots` | list | no | every slot | As `slot`, for several slots. |
 | `process_mode` | string | no | `"stacks"` | `"stacks"` counts matching stacks; `"items"` sums their stack counts |
 | `item_condition` | item condition | no | any non-empty stack | Per-stack predicate: the full item-condition vocabulary (see [Item conditions](item.md)) |
 | `comparison` | string | no | `">"` | Comparison operator against the count |
 | `compare_to` | int | no | `0` | Count threshold |
 
-Apoli's `power` field (counting slots inside an `apoli:inventory` power's virtual container) is **not supported**: a condition using it fails closed with a load warning.
+With `power`, the condition is false for a player who does not hold that inventory power. An invalid power ID or slot fails closed with a load warning.
 
 **Example: carrying at least 16 bones in total**
 ```json

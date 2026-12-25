@@ -231,6 +231,11 @@ Start with [Power basics](concepts/power-basics.md) for the fields every power a
 | <a id="apugliaction_on_jump"></a>[`apugli:action_on_jump`](powers/apoli-compat.md#apugliaction_on_jump) | Fires when the holder jumps. |
 | <a id="apugliaction_on_target_death"></a>[`apugli:action_on_target_death`](powers/apoli-compat.md#apugliaction_on_target_death) | Fires when the holder lands the killing blow on another entity. |
 | <a id="originscooldown"></a>[`origins:cooldown`](powers/apoli-compat.md#originscooldown) | A readable cooldown timer. |
+| <a id="originsaction_when_hit"></a>[`origins:action_when_hit`](powers/apoli-compat.md#originsaction_when_hit) | Runs actions when something damages the holder. |
+| <a id="originsmodify_damage_taken"></a>[`origins:modify_damage_taken`](powers/apoli-compat.md#originsmodify_damage_taken) | Changes damage the holder takes or deals, with Apoli conditions and actions. |
+| <a id="originsitem_on_item"></a>[`origins:item_on_item`](powers/apoli-compat.md#originsitem_on_item) | Combines two stacks in an inventory screen. |
+| <a id="originsprevent_entity_collision"></a>[`origins:prevent_entity_collision`](powers/apoli-compat.md#originsprevent_entity_collision) | Stops the holder and other entities from pushing each other. |
+| <a id="originsprevent_feature_render"></a>[`origins:prevent_feature_render`](powers/apoli-compat.md#originsprevent_feature_render) | Hides parts of the holder's player model. |
 
 ## Retired ids
 

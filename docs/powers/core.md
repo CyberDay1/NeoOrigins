@@ -352,6 +352,7 @@ Adds or multiplies a player attribute while the origin is active. Optionally gat
 | `attribute` | Identifier | yes | — | Attribute to modify, e.g. `minecraft:generic.movement_speed` |
 | `amount` | double | yes | — | Value to add, or the fraction to scale by (see **Operations**). Ignored while `resource` is set, which supplies the value instead, so write `0`. |
 | `resource` | Identifier | no | — | Power id of a `resource` power (native or Apoli-format) whose current value becomes this modifier's value. See below. |
+| `resource_scale` | double | no | `1.0` | Multiplies the resource's value before it is applied. `0.5` makes each point count for half. |
 | `operation` | string | no | `add_value` | `add_value`, `add_multiplied_base`, or `add_multiplied_total` (exact lowercase). Any other string, including Apoli's `addition` / `multiply_base`, is treated as `add_value` without a warning. |
 | `condition` | string or EntityCondition | no | — | Environment gate: `in_water`, `on_land`, or `in_lava`, or any entity condition object. Tick-driven apply/remove. An unknown string logs a warning and the modifier stays on unconditionally. See the note below on what `on_land` counts. |
 | `equipment_condition` | object | no | — | Equipment gate (see below). Tick-driven apply/remove. |
@@ -371,7 +372,7 @@ Adds or multiplies a player attribute while the origin is active. Optionally gat
 }
 ```
 
-Apoli can nest further modifiers over the resource value before it reaches the attribute. That is not supported: the attribute tracks the raw value, and the load warns when a pack nests them. To scale a counter, keep the scaled number in the resource itself.
+Apoli can nest further modifiers over the resource value before it reaches the attribute. One constant `multiply_*` modifier is imported as `resource_scale`. With any other nesting the attribute tracks the raw value and the load warns.
 
 **Operations:**
 - `add_value`: flat addition to base value
@@ -516,7 +517,7 @@ Multiplies damage dealt or received, optionally filtered to a specific damage ty
 | `direction` | string | no | `in` | `in` (damage received) or `out` (damage dealt) |
 | `multiplier` | float | no | `1.0` | Damage multiplier (e.g. `2.0` = double, `0.5` = half) |
 | `damage_type` | string | no | _(all types)_ | Optional damage type to filter, e.g. `drown`, `in_fire`, `fall`, or a damage-type tag such as `#minecraft:is_fire` |
-| `target_group` | string | no | _(any)_ | Outgoing only. Restrict to targets in this entity group: `undead`, `arthropod`, `illager`, `aquatic`. Resolved as the vanilla `minecraft:<group>` entity-type tag. |
+| `target_group` | string | no | _(any)_ | Outgoing only. Restrict to targets in this entity group: `undead`, `arthropod`, `illager`, `aquatic`. Resolved as the vanilla `minecraft:<group>` entity-type tag. A full tag ID such as `mypack:prey` works too, and a leading `!` matches everything outside the group. |
 | `condition` | condition | no | _(always)_ | Only applies while this DSL condition passes. |
 | `set_total` | float | no | — | Replaces the damage with this exact value after `multiplier` is applied. |
 | `max_total` | float | no | — | Damage cap. |
