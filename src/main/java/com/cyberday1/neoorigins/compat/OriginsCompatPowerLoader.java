@@ -568,7 +568,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         var dynamic = LegacyDamageCondition.dynamicModifier(json) ? InsomniaModifiers.parse(json) : null;
         var math = dynamic == null ? collapseDamageMath(parseModifierList(json, "modifier")) : null;
         var self = parseActionField(json, "self_action", idStr);
-        var hit = parseBiEntityActionField(json, "bientity_action", idStr);
+        var hit = LegacyHitAction.parse(json, idStr);
         var running = new java.util.HashSet<java.util.UUID>();
         return CompatPower.Config.builder()
             .onIncomingDamage(event -> {
@@ -581,17 +581,9 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 if (scaled <= 0) event.setCanceled(true);
                 runOnce(running, player, () -> {
                     self.execute(player);
-                    runOnAttacker(hit, player, event.getSource());
+                    hit.execute(player, event.getSource());
                 });
             }).build();
-    }
-
-    /** Actor = holder, target = whoever hit them. Damage without another living attacker has no pair to act on. */
-    private static void runOnAttacker(com.cyberday1.neoorigins.compat.action.BiEntityAction action, ServerPlayer holder,
-                                      net.minecraft.world.damagesource.DamageSource source) {
-        if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker && attacker != holder) {
-            action.execute(holder, attacker);
-        }
     }
 
     /** Actions run inside the damage event, before vanilla's hit cooldown, so damage they deal must not run them again. */
@@ -2617,7 +2609,8 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         String idStr = id.toString();
         EntityAction action = parseActionField(json, "entity_action", idStr);
         var damage = LegacyDamageCondition.parseIncoming(json, idStr);
-        var biAction = parseBiEntityActionField(json, "bientity_action", idStr);
+        var biAction = LegacyHitAction.parse(json, idStr);
+        var running = new java.util.HashSet<java.util.UUID>();
         int cooldown = json.has("cooldown") ? json.get("cooldown").getAsInt() : 0;
         EntityCondition condition = parseConditionField(json, "condition", idStr);
         return CompatPower.Config.builder()
@@ -2634,7 +2627,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                     data.setCooldown(idStr, player.tickCount, cooldown);
                 }
                 action.execute(player);
-                if (hit != null) runOnAttacker(biAction, player, hit.source());
+                // Unlike modify_damage_taken, Apoli runs this pair only when something dealt the damage.
+                if (hit != null && hit.source().getEntity() != null) {
+                    runOnce(running, player, () -> biAction.execute(player, hit.source()));
+                }
             })
             .build();
     }
