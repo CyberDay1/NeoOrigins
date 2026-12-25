@@ -140,6 +140,20 @@ class LegacyDamageConditionTest {
         verify(event).setAmount(12.5F);
     }
 
+    @Test void bareAttackerConditionOnlyAsksForAnAttacker() {
+        var cfg = compiled("""
+            {"type":"origins:modify_damage_taken","damage_condition":{"type":"origins:attacker"},
+             "modifier":{"operation":"multiply_base","value":0.5}}
+            """);
+        var source = mock(DamageSource.class);
+        var event = hit(mock(ServerPlayer.class), source);
+        cfg.onIncomingDamage().accept(event);
+        verify(event, never()).setAmount(anyFloat());
+        when(source.getEntity()).thenReturn(mock(LivingEntity.class));
+        cfg.onIncomingDamage().accept(event);
+        verify(event).setAmount(15F);
+    }
+
     @Test void freezeScalesSpeedAndOutgoingDamageWithTheHoldersTimer() {
         var speed = OriginsPowerTranslator.translate(ID, json("""
             {"type":"origins:modify_attribute","attribute":"minecraft:generic.movement_speed",

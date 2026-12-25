@@ -156,7 +156,9 @@ interface LegacyDamageCondition {
                 yield (player, source, amount) -> comparison.test(amount, threshold);
             }
             case "neoorigins:projectile" -> projectile(dc);
-            case "neoorigins:attacker" -> attacker(dc.getAsJsonObject("entity_condition"), id);
+            // The inner condition is optional: bare, this only asks that something dealt the damage.
+            case "neoorigins:attacker" -> dc.has("entity_condition") ? attacker(dc.getAsJsonObject("entity_condition"), id)
+                : (player, source, amount) -> source.getEntity() != null;
             default -> throw new IllegalArgumentException("Unsupported damage condition " + verb(dc));
         };
     }
