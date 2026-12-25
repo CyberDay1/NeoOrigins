@@ -412,15 +412,16 @@ This is the native type the Apoli compat layer maps `origins:invisibility` (and 
 
 ## `neoorigins:prevent_entity_render`
 
-Hides other entities from the holder. Every living entity matching `entity_condition` stops being drawn for this player only — everyone else still sees it normally, and the entity is otherwise untouched: it still moves, still attacks, and still collides. Only living entities are candidates, so boats, minecarts, item frames, dropped items and projectiles are never hidden. Pair it with a power that applies glowing to build a "you only see what you have revealed" origin.
+Hides other entities from the holder. Every living entity matching `entity_condition` stops being drawn for this player only — everyone else still sees it normally, and the entity is otherwise untouched: it still moves, still attacks, and still collides. With `entity_condition` alone, only living entities are candidates, so boats, minecarts, item frames, dropped items and projectiles are never hidden. A `bientity_condition` can also hide those. Pair it with a power that applies glowing to build a "you only see what you have revealed" origin.
 
 The condition is evaluated on the server, which then tells the client which entities to skip. That is what lets verbs like `status_effect` and `nbt` work here, since a client never receives another entity's effects or full NBT.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `entity_condition` | [condition](../schema/condition.schema.json) | no | — | Tested against each nearby living entity; every one that passes becomes invisible to the holder. Omit it to hide every living entity. Because the subject is an arbitrary entity rather than the holder, only entity-general verbs apply: `entity_type`, `in_tag`, `target_group`, `living`, `tamed`, `owner` (that entity is the holder's pet), `on_fire`, `health`, `relative_health`, `status_effect` / `has_effect`, `nbt`, `in_block_anywhere`, `equipped_item` (any of the six vanilla slots, reading that entity's own equipment; the `accessory` slot is not general), `constant`, `always_active`, `target_condition` (its inner condition, read on that entity), and `and` / `or` / `not` over those. A condition using anything else is not refused — the power loads, warns, and hides nothing rather than hiding everything. Takes one condition object, or an array of them, which is read as all of them AND-combined. |
+| `bientity_condition` | [condition](../schema/condition.schema.json) | no | — | Pair condition with the holder as actor and the candidate as target. An entity must pass both conditions when both are set. A `target_condition` holding a single `entity_type` or `nbt` check can match any entity, projectiles included; other target checks match living entities only. Takes the [pair verbs](../conditions/context.md#bientity-conditions). A condition using anything else stops the power from loading. |
 
-**Refresh rate and scope.** The hidden set is recomputed every 5 ticks, over the living entities within the server's view distance and no further than 256 blocks. An entity that starts or stops matching therefore appears or disappears up to a quarter of a second later. At most 1024 entities are hidden from one player at a time; past that, the remainder stay visible.
+**Refresh rate and scope.** The hidden set is recomputed every 5 ticks, over the entities within the server's view distance and no further than 256 blocks. An entity that starts or stops matching therefore appears or disappears up to a quarter of a second later. At most 1024 entities are hidden from one player at a time; past that, the remainder stay visible.
 
 **Example: only glowing creatures are visible**
 ```json
@@ -438,7 +439,7 @@ The condition is evaluated on the server, which then tells the client which enti
 }
 ```
 
-This is the native type the Apoli compat layer maps `origins:prevent_entity_render` (and `apace:prevent_entity_render`) onto, carrying `entity_condition` through. Apoli's `bientity_condition` variant is not translated, because half of the pair it compares is the observer.
+This is the native type the Apoli compat layer maps `origins:prevent_entity_render` (and `apace:prevent_entity_render`) onto, carrying both conditions through.
 
 ---
 
@@ -484,12 +485,12 @@ Spawns vanilla particles on the player at a fixed cadence. Server-side `ServerLe
 | `particle` | string \| object | yes | — | Registry id of any `SimpleParticleType` (e.g. `"minecraft:end_rod"`). For parameterized particles use the object form: `{ "type": "minecraft:dust", "color": [1.0, 0.85, 0.2], "scale": 0.6 }` |
 | `frequency` | int | no | `8` | Emit every N server ticks. Lower = denser. |
 | `count` | int | no | `1` | Particles per emission. |
-| `spread` | `[x, y, z]` floats | no | `[0.25, 0.5, 0.25]` | Random offset spread per particle. |
-| `offset` | `[x, y, z]` floats | no | `[0.0, 1.0, 0.0]` | Origin offset from player feet (defaults to ~chest height). |
+| `spread` | `[x, y, z]` floats, or `{x, y, z}` | no | `[0.25, 0.5, 0.25]` | Random offset spread per particle. |
+| `offset` | `[x, y, z]` floats, or `{x, y, z}` | no | `[0.0, 1.0, 0.0]` | Origin offset from player feet (defaults to ~chest height). |
 | `speed` | float | no | `0.0` | Vanilla "speed" parameter: passes through to `sendParticles`. Most particle types use this as initial-velocity scale; some ignore it. |
 | `condition` | EntityCondition | no | always-true | Optional gate evaluated each emission tick. |
 
-The Origins/Apoli `particle` power type is auto-translated to this: packs that already use `origins:particle`, `apoli:particle`, `apace:particle`, or `apugli:particle` work without modification (`frequency` and `particle` fields map 1:1).
+The Origins/Apoli `particle` power type is auto-translated to this: packs that already use `origins:particle`, `apoli:particle`, `apace:particle`, or `apugli:particle` work without modification (`particle`, `frequency`, `count`, `speed`, `spread` and `offset` carry over; `offset_x`, `offset_y` and `offset_z` become `offset`).
 
 **Example: ambient sparkle aura**
 ```json

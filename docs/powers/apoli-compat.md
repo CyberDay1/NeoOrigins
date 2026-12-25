@@ -12,7 +12,7 @@ permalink: /powers/apoli-compat
 
 Fields every power accepts (`name`, `hidden`, `power_condition`, ...) are on [Power basics](../concepts/power-basics.md). See also: [Mod Compatibility](../COMPATIBILITY.md), [Migration Guide](../MIGRATION.md).
 
-Types on this page: [`origins:modify_xp_gain`](#originsmodify_xp_gain) · [`origins:modify_fall_damage`](#originsmodify_fall_damage) · [`origins:modify_healing`](#originsmodify_healing) · [`origins:modify_status_effect_duration`](#originsmodify_status_effect_duration) · [`origins:action_on_death`](#originsaction_on_death) · [`apugli:action_on_jump`](#apugliaction_on_jump) · [`apugli:action_on_target_death`](#apugliaction_on_target_death) · [`origins:cooldown`](#originscooldown).
+Types on this page: [`origins:modify_xp_gain`](#originsmodify_xp_gain) · [`origins:modify_fall_damage`](#originsmodify_fall_damage) · [`origins:modify_healing`](#originsmodify_healing) · [`origins:modify_status_effect_duration`](#originsmodify_status_effect_duration) · [`origins:action_on_death`](#originsaction_on_death) · [`apugli:action_on_jump`](#apugliaction_on_jump) · [`apugli:action_on_target_death`](#apugliaction_on_target_death) · [`origins:cooldown`](#originscooldown) · [`origins:action_when_hit`](#originsaction_when_hit) · [`origins:modify_damage_taken`](#originsmodify_damage_taken) · [`origins:item_on_item`](#originsitem_on_item) · [`origins:prevent_entity_collision`](#originsprevent_entity_collision) · [`origins:prevent_feature_render`](#originsprevent_feature_render).
 
 ---
 
@@ -237,3 +237,93 @@ The duration and bar settings are shared by every holder of the power, and losin
   "hud_render": { "should_render": false }
 }
 ```
+
+---
+
+## `origins:action_when_hit`
+
+Runs actions when something damages the holder. For a new pack, prefer [`action_on_event`](core.md#neooriginsaction_on_event) with `hit_taken`.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `bientity_action` | bientity action | no | — | Runs on the attacker and the holder. Needs an attacker. The two sides depend on the namespace you write: see [Hits you take](../actions/bientity.md#hits-you-take). |
+| `entity_action` | entity action | no | — | Runs on the holder |
+| `damage_condition` | damage condition | no | any damage | See [damage conditions](#originsmodify_damage_taken) |
+| `bientity_condition` | bientity condition | no | always | `actor_condition` tests the attacker, `target_condition` tests the holder. `can_see` also works. |
+| `condition` | entity condition | no | always | Tested on the holder |
+| `cooldown` | int ticks | no | `0` | Starts only when the conditions pass |
+
+**Example: attackers are slowed**
+```json
+{
+  "type": "origins:action_when_hit",
+  "cooldown": 40,
+  "bientity_action": {
+    "type": "origins:actor_action",
+    "action": { "type": "origins:apply_effect", "effect": "minecraft:slowness", "duration": 60 }
+  },
+  "name": "Chilling Hide",
+  "description": "Whoever hits you is slowed."
+}
+```
+
+---
+
+## `origins:modify_damage_taken`
+
+Changes damage the holder takes. `origins:modify_damage_dealt` does the same for damage the holder deals. A plain modifier loads as [`neoorigins:modify_damage`](core.md#neooriginsmodify_damage). The fields below need the compat version, which checks them on every hit.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `modifier` / `modifiers` | object / array | no | — | Apoli modifiers. One may read a `resource` and nest further modifiers over it. |
+| `damage_condition` | damage condition | no | any damage | `name`, `type`, `in_tag` / `tag`, `fire`, `fall`, `explosive`, `projectile` (with `projectile` and an `on_fire` `projectile_condition`), `amount`, `attacker` (with `entity_condition`), and `and` / `or` / `not`. `inverted` works on each. |
+| `bientity_condition` | bientity condition | no | always | Damage taken: the attacker is the actor and the holder is the target. Damage dealt: the holder is the actor and the victim is the target. |
+| `target_condition` | condition | no | always | Damage dealt only: tested on the victim |
+| `condition` | entity condition | no | always | Tested on the holder |
+| `self_action` | entity action | no | — | Runs on the holder when the modifier applies |
+| `bientity_action` | bientity action | no | — | Runs on both sides. For damage taken, see [Hits you take](../actions/bientity.md#hits-you-take). |
+
+A power with an unsupported damage condition does not load, so it can't apply to every hit by mistake. If one of its actions deals damage, that damage is still modified but does not run the actions again. `attacker_action`, `apply_armor_condition` and `damage_armor_condition` are not read.
+
+---
+
+## `origins:item_on_item`
+
+Combines two stacks in an inventory screen: pick up one item and click it onto another.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `click_type` | string | no | `secondary` | `primary` (left click) or `secondary` (right click). `0` and `1` also work. |
+| `using_item_condition` | item condition | no | any item | Tested on the stack on the cursor |
+| `on_item_condition` | item condition | no | any item | Tested on the stack in the slot |
+| `using_item_action` / `on_item_action` | item action | no | — | Changes each stack, for example to consume one |
+| `result` / `result_stack` | object | no | — | Stack to give: `item` or `id`, and `amount` or `count` |
+| `result_item_action` | item action | no | — | Changes the result before it is given |
+| `entity_action` | entity action | no | — | Runs on the holder afterwards |
+| `condition` | entity condition | no | always | Tested on the holder |
+
+An unsupported item condition or item action stops the power from loading. Slots the player can't change are ignored.
+
+---
+
+## `origins:prevent_entity_collision`
+
+Stops the holder and other entities from pushing each other.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `bientity_condition` | bientity condition | no | every entity except projectiles | Holder as actor, other entity as target. A condition that tests the target can also let matching projectiles pass through the holder. |
+| `condition` | entity condition | no | always | Tested on the holder |
+
+The check runs on the server. A player's own movement is handled by their client, so a mob walking into the holder can still nudge them.
+
+---
+
+## `origins:prevent_feature_render`
+
+Hides parts of the holder's player model from everyone.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `feature` / `features` | string / list | one of them | — | `cape`, `elytra`, `held_item`, `head` (a skull or block worn on the head) or `armor`. Other names hide nothing. |
+| `condition` | entity condition | no | always | Tested on the holder |
