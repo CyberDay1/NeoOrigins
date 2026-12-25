@@ -438,9 +438,11 @@ public class SummonMinionPower extends AbstractActivePower<SummonMinionPower.Con
      *       walks/paths using its own follow-range. Replaces a prior
      *       {@link NearestAttackableTargetGoal} that only scanned 5-16 blocks,
      *       making minions useless except at point-blank range.</li>
+     *   <li><b>FollowOwnerGoal</b> — follows the summoner between fights, with the
+     *       same distances as a tamed mob (#188).</li>
      * </ul>
      */
-    private static void rewriteAiForSummoner(Mob mob, ServerPlayer summoner) {
+    static void rewriteAiForSummoner(Mob mob, ServerPlayer summoner) {
         mob.targetSelector.getAvailableGoals().clear();
 
         if (mob instanceof PathfinderMob pathfinder) {
@@ -450,6 +452,7 @@ public class SummonMinionPower extends AbstractActivePower<SummonMinionPower.Con
         mob.targetSelector.addGoal(2, new SummonerCombatTargetGoal(mob, summoner));
 
         stripDistractionGoals(mob);
+        mob.goalSelector.addGoal(2, new TameMobPower.FollowOwnerGoal(mob, summoner.getUUID(), 24.0, 8.0, 1.0, true));
     }
 
     /**

@@ -37,6 +37,8 @@ Active power that summons a mob near the player. Summoned mobs are tracked with 
 
 If `head` is unset, the minion gets an iron helmet by default (sun protection for undead). All drop chances are set to 0.
 
+**Following:** a minion with nothing to fight walks to its summoner from more than 8 blocks away and teleports from more than 24, like a tamed mob. It finishes a fight before following.
+
 **Multiple minions:** set `quantity` to summon several per activation (still capped by `max_count`). The cost is charged once per activation regardless of how many spawn.
 
 **Enchanted equipment:** any equipment slot accepts the object form `{"item": "...", "enchantments": [...]}` in place of a bare item id. Each enchantment entry is `{"id": "minecraft:sharpness", "level": 3}` (`level` defaults to 1). Unknown enchantment ids are skipped silently. The string form is unchanged, so existing configs keep working.
