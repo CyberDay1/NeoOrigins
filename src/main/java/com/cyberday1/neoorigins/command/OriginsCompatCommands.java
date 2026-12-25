@@ -6,7 +6,6 @@ import com.cyberday1.neoorigins.compat.CompatAttachments;
 import com.cyberday1.neoorigins.compat.LegacyCommandRewriter;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.network.NeoOriginsNetwork;
-import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.cyberday1.neoorigins.service.PowerGrantService;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.IntegerArgument;
@@ -28,10 +27,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.CommandEvent;
-
-import java.util.ArrayList;
-import java.util.List;
-
 
 /**
  * Registers top-level {@code /resource} and {@code /power} commands that
@@ -89,13 +84,7 @@ public class OriginsCompatCommands {
                             .executes(OriginsCompatCommands::executeResourceChange)))))
             .then(Commands.literal("operation")
                 .then(Commands.argument("target", EntityArgument.players())
-                    .then(Commands.argument("resource", IdentifierArgument.id())
-                        .suggests(SUGGEST_TARGET_RESOURCES)
-                        .then(Commands.argument("operation", StringArgument.word())
-                            .suggests(SUGGEST_OPERATIONS)
-                            .then(Commands.argument("source", ScoreHolderArgument.scoreHolder())
-                                .then(Commands.argument("objective", ObjectiveArgument.objective())
-                                    .executes(OriginsCompatCommands::executeResourceOperation))))))));
+                    .then(resourceOperations()))));
 
         // /power grant  <targets> <power> [<source>]
         // /power revoke <targets> <power> [<source>]
@@ -269,10 +258,18 @@ public class OriginsCompatCommands {
         new com.mojang.brigadier.exceptions.DynamicCommandExceptionType(op ->
             net.minecraft.network.chat.Component.literal("Invalid operation '" + op + "'"));
 
-    /** Suggest the scoreboard-style operators Apoli's /resource operation accepts. */
-    private static final SuggestionProvider<CommandSourceStack> SUGGEST_OPERATIONS =
-        SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(
-            java.util.List.of("=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"), builder));
+    /** Brigadier's word argument rejects scoreboard punctuation. Literal operators also provide completions. */
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Identifier>
+            resourceOperations() {
+        var resource = Commands.argument("resource", IdentifierArgument.id()).suggests(SUGGEST_TARGET_RESOURCES);
+        for (String op : java.util.List.of("=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><")) {
+            resource.then(Commands.literal(op)
+                .then(Commands.argument("source", ScoreHolderArgument.scoreHolder())
+                    .then(Commands.argument("objective", ObjectiveArgument.objective())
+                        .executes(ctx -> executeResourceOperation(ctx, op)))));
+        }
+        return resource;
+    }
 
     /** Suggest only the resources the resolved target currently has (Apoli parity). */
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_TARGET_RESOURCES =
@@ -384,11 +381,10 @@ public class OriginsCompatCommands {
         return affected == 0 ? 0 : last;
     }
 
-    private static int executeResourceOperation(CommandContext<CommandSourceStack> ctx)
+    private static int executeResourceOperation(CommandContext<CommandSourceStack> ctx, String op)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "target");
         Identifier resource = IdentifierArgument.getId(ctx, "resource");
-        String op = StringArgument.getString(ctx, "operation");
         net.minecraft.world.scores.ScoreHolder sourceHolder = ScoreHolderArgument.getName(ctx, "source", ScoreHolderArgument.EMPTY_WILDCARD);
         net.minecraft.world.scores.Objective objective = ObjectiveArgument.getObjective(ctx, "objective");
         String key = resource.toString();
@@ -488,21 +484,8 @@ public class OriginsCompatCommands {
         var entity = EntityArgument.getEntity(ctx, "target");
         Identifier power = IdentifierArgument.getId(ctx, "power");
 
-        boolean has = false;
-        if (entity instanceof ServerPlayer player) {
-            var data = player.getData(OriginAttachments.originData());
-            List<Identifier> candidates = new ArrayList<>();
-            candidates.add(power);                       // the id as written
-            candidates.addAll(PowerGrantService.expand(power)); // and its leaves, if `multiple`
-            for (Identifier id : candidates) {
-                if (data.hasDynamicGrant(id) || data.hasGlobalGrant(id) || ActiveOriginService.originGrants(data, id)) {
-                    has = true;
-                    break;
-                }
-            }
-        }
-
-        if (has) {
+        if (entity instanceof ServerPlayer player
+                && PowerGrantService.holdsPower(player.getData(OriginAttachments.originData()), power)) {
             ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.translatable(
                 "commands.execute.conditional.pass"), false);
             return 1;

@@ -18,8 +18,8 @@ import net.neoforged.neoforge.client.event.RenderHudEvent;
  *
  * <p>Native bars hide when full and reappear when the resource drops below
  * maximum, but not before the resource has been spent once, so a bar that
- * starts at max is still discoverable. Apoli-format resource bars always draw
- * and cooldown bars show while cooling. See {@link ResourceBarVisibility}.
+ * starts at max is still discoverable. Apoli-format resource bars normally
+ * always draw and cooldown bars show while cooling. See {@link ResourceBarVisibility}.
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = NeoOrigins.MOD_ID)
 public class ResourceHudOverlay {
@@ -66,12 +66,24 @@ public class ResourceHudOverlay {
         return screenW / 2 - 91;
     }
 
+    /** ThDilos Fox uses two rows of resource_bar_points_01 as standalone icons. */
+    static boolean isFoxIndicator(String key) {
+        return "thorigins:fox/thhunt_hit_counter".equals(key) || "thorigins:fox/thdash_magnet_icons".equals(key);
+    }
+
+    private static int foxIconWidth(ClientResourceState.ResourceEntry res) {
+        // Seven 10 px cells in the fill strip. Only the editor draws an empty row,
+        // where one dimmed icon keeps the indicator selectable.
+        return 10 * Math.clamp(res.value(), 1, 7);
+    }
+
     /**
      * Whether the HUD draws this bar right now. Hide when full, unless the bar
      * opted into always_render or has not been spent since the last sync (#105);
      * a cooldown bar only while cooling down.
      */
     static boolean drawnInGame(String key, ClientResourceState.ResourceEntry res) {
+        if (isFoxIndicator(key)) return res.value() > 0;
         return ResourceBarVisibility.shouldDraw(key, res.alwaysShow(), res.fraction(), res.cooldownReady());
     }
 
@@ -178,18 +190,21 @@ public class ResourceHudOverlay {
             // vendored default sheet when none is given or the id is malformed.
             Identifier tex = resolveSheet(res.spriteLocation());
             int barV = BAR_HEIGHT + res.barIndex() * BAR_INDEX_OFFSET;          // fill row v
-            int iconU = (BAR_WIDTH + 2) + res.iconIndex() * ICON_INDEX_OFFSET;  // icon column u
-            // Background frame — top 71x5 strip of the sheet.
-            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y, 0.0f, 0.0f,
-                BAR_WIDTH, FRAME_HEIGHT, BAR_WIDTH, FRAME_HEIGHT, TEX_SIZE, TEX_SIZE);
+            if (isFoxIndicator(bar.key())) {
+                fillW = foxIconWidth(res);
+            } else {
+                // Background frame and the separate icon to its left.
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y, 0.0f, 0.0f,
+                    BAR_WIDTH, FRAME_HEIGHT, BAR_WIDTH, FRAME_HEIGHT, TEX_SIZE, TEX_SIZE);
+                int iconU = (BAR_WIDTH + 2) + res.iconIndex() * ICON_INDEX_OFFSET;
+                g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x - ICON_SIZE - 2, y - 2,
+                    (float) iconU, (float) barV, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, TEX_SIZE, TEX_SIZE);
+            }
             // Fill portion — overhangs the frame upward by 2px, exactly as Apoli draws it.
             if (fillW > 0) {
                 g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x, y - 2, 0.0f, (float) barV,
                     fillW, BAR_HEIGHT, fillW, BAR_HEIGHT, TEX_SIZE, TEX_SIZE);
             }
-            // Icon — to the left of the bar, on the same row as the fill.
-            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, tex, x - ICON_SIZE - 2, y - 2,
-                (float) iconU, (float) barV, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, TEX_SIZE, TEX_SIZE);
         } else {
             // Native NeoOrigins resource (no Apoli sprite index): color-tinted fill in a plain frame.
             g.fill(x - 1, y - 1, x + BAR_WIDTH + 1, y + FRAME_HEIGHT + 1, BORDER_COLOR);
@@ -232,7 +247,10 @@ public class ResourceHudOverlay {
         BarFxManager.BarFx fx = BarFxManager.get(res.animated());
         int barW = barWidth(res);
         int x0, x1;
-        if (fx != null && fx.frame() != null) {
+        if (isFoxIndicator(bar.key())) {
+            x0 = x;
+            x1 = x + foxIconWidth(res);
+        } else if (fx != null && fx.frame() != null) {
             x0 = x;
             x1 = x + barW;
         } else if (fx == null && res.barIndex() >= 0) {
@@ -275,6 +293,9 @@ public class ResourceHudOverlay {
     /** {@link #stackBar(String, ClientResourceState.ResourceEntry, boolean)} with the placement and size given. */
     static ResourceBarStacking.Bar stackBar(String key, ClientResourceState.ResourceEntry res, boolean drawn,
                                             boolean placed, float scale) {
+        if (isFoxIndicator(key)) {
+            return new ResourceBarStacking.Bar(key, drawn, placed, ResourceBarStacking.Box.SPRITE, false, false, scale);
+        }
         BarFxManager.BarFx fx = BarFxManager.get(res.animated());
         ResourceBarStacking.Box box;
         if (fx != null && fx.frame() != null) box = ResourceBarStacking.Box.framed(fx.frameH());
@@ -301,7 +322,7 @@ public class ResourceHudOverlay {
      * (ARGB, 0 = none) multiplies the strip so one piece of art can be recoloured
      * per origin. {@code min}/{@code max} drive the tick spacing.
      *
-     * <p>26.1 port: the old {@code GuiGraphics.setColor} multiply no longer exists;
+     * <p>26.1 port: the old {@code GuiGraphicsExtractor.setColor} multiply no longer exists;
      * the tint is passed as the ARGB color argument of the 13-arg
      * {@code blit(pipeline, ...)} overload instead (same multiply semantics).
      */

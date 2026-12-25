@@ -1,6 +1,11 @@
 package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 
@@ -32,14 +37,14 @@ import java.util.regex.Pattern;
  *       catastrophic for a sound id like
  *       {@code minecraft:entity.generic.extinguish_fire}; it is now anchored to
  *       attribute contexts, but the tier split still holds.</li>
- *   <li>Rules 5 and 6 are <em>syntactic</em> repairs for forms 1.21 deleted
+ *   <li>Rules 5-7 are <em>syntactic</em> repairs for forms 1.21 deleted
  *       outright. Those stop a function <em>compiling</em>, so a function
  *       carrying them never reaches the CommandEvent hook at all and nothing but
  *       the resource layer can save it.</li>
  * </ul>
  *
  * <p>So the resource layer calls {@link #rewriteForCompile} — tier two only,
- * applied unconditionally — and never the full chain. Both tier-two rules stay
+ * applied unconditionally — and never the full chain. The tier-two rules stay
  * registry-free, because pack-read time is long before {@code RegistryAccess}
  * exists.
  *
@@ -366,12 +371,46 @@ public final class LegacyCommandRewriter {
      */
     private static final String ENTITY_EFFECT_COLOR = "{color:[1.0f,1.0f,1.0f,1.0f]}";
 
+    private static final Pattern TITLE_COMPONENT = Pattern.compile(
+        "^\\s*/?(?:minecraft:)?title\\s+\\S+\\s+(?:title|subtitle|actionbar)\\s+(?=\\{|\\[)");
+    private static final Pattern QUOTED_BOLD = Pattern.compile("\"bold\"\\s*:\\s*\"(?:true|false)\"");
+
+    // 7. The 1.21 text codec requires a JSON boolean. Only descend through
+    // component children. Text, click events and other payloads are opaque.
+    private static String rewriteTitle(String command, int start) {
+        if (!QUOTED_BOLD.matcher(command).find()) return command;
+        try {
+            JsonElement component = JsonParser.parseString(command.substring(start));
+            return rewriteBold(component) ? command.substring(0, start) + component : command;
+        } catch (JsonParseException ignored) {
+            return command;
+        }
+    }
+
+    private static boolean rewriteBold(JsonElement component) {
+        boolean changed = false;
+        if (component instanceof JsonArray list) {
+            for (JsonElement child : list) changed |= rewriteBold(child);
+        } else if (component instanceof JsonObject obj) {
+            String bold = LegacyDataShapeRewriter.stringOrNull(obj.get("bold"));
+            if ("true".equals(bold) || "false".equals(bold)) {
+                obj.addProperty("bold", Boolean.parseBoolean(bold));
+                changed = true;
+            }
+            if (obj.get("extra") instanceof JsonArray extra) changed |= rewriteBold(extra);
+            if (obj.get("with") instanceof JsonArray args) changed |= rewriteBold(args);
+        }
+        return changed;
+    }
+
     /**
      * Rewrite a command string from 1.20 to 1.21 syntax.
      * Returns the original string if no changes are needed.
      */
     public static String rewrite(String command) {
         if (command == null || command.isEmpty()) return command;
+        Matcher title = TITLE_COMPONENT.matcher(command);
+        if (title.find()) return rewriteTitle(command, title.end());
 
         String result = command;
 
@@ -404,7 +443,7 @@ public final class LegacyCommandRewriter {
 
         // 4. Legacy modifier UUID format: attribute ... modifier add UUID-HERE name amount op
         //    → attribute ... modifier add neoorigins:compat_modifier amount op
-        //    (1.21 uses ResourceLocation IDs instead of UUIDs for modifiers)
+        //    (1.21 uses Identifier IDs instead of UUIDs for modifiers)
         result = LEGACY_MODIFIER_UUID.matcher(result).replaceAll(mr -> {
             String action = mr.group(1); // add or remove
             String uuid = mr.group(2);
@@ -431,6 +470,8 @@ public final class LegacyCommandRewriter {
      */
     public static String rewriteForCompile(String command) {
         if (command == null || command.isEmpty()) return command;
+        Matcher title = TITLE_COMPONENT.matcher(command);
+        if (title.find()) return rewriteTitle(command, title.end());
 
         String result = command;
 
@@ -914,7 +955,9 @@ public final class LegacyCommandRewriter {
      * Used to avoid rewrite overhead on modern commands.
      */
     public static boolean needsRewrite(String command) {
-        return command.contains("generic.") ||
+        return (command.contains("\"bold\"") && TITLE_COMPONENT.matcher(command).find()
+                   && QUOTED_BOLD.matcher(command).find()) ||
+               command.contains("generic.") ||
                command.contains("Item.tag.") ||
                // The brace spelling of the same dead path contains no "Item.tag."
                // — `Item:{tag:{…}}` — so the literal test above never saw it.

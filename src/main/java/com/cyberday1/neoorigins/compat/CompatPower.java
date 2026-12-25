@@ -56,14 +56,27 @@ public class CompatPower extends PowerType<CompatPower.Config> {
         // layer (see PowerType.capabilities), gated per-tick by
         // capabilityCondition when one is present. Null/empty = none.
         Set<String> capabilities,
-        Predicate<ServerPlayer> capabilityCondition
+        Predicate<ServerPlayer> capabilityCondition,
+        BiConsumer<ServerPlayer, LivingIncomingDamageEvent> onOutgoingDamage
     ) implements PowerConfiguration {
+
+        public Config(Consumer<ServerPlayer> onGranted, Consumer<ServerPlayer> onLogin,
+                      Consumer<ServerPlayer> onRevoked, Consumer<ServerPlayer> onTick,
+                      Consumer<ServerPlayer> onActivated, Consumer<ServerPlayer> onRespawn,
+                      Consumer<ServerPlayer> onHit, Consumer<ServerPlayer> onKill,
+                      Consumer<LivingIncomingDamageEvent> onIncomingDamage,
+                      BiConsumer<ServerPlayer, LivingEntity> onDealDamage, int cooldownTicks,
+                      boolean hotkeyless, Set<String> capabilities, Predicate<ServerPlayer> capabilityCondition) {
+            this(onGranted, onLogin, onRevoked, onTick, onActivated, onRespawn, onHit, onKill,
+                onIncomingDamage, onDealDamage, cooldownTicks, hotkeyless, capabilities, capabilityCondition, null);
+        }
 
         public static Builder builder() { return new Builder(); }
 
         public static final class Builder {
             private Consumer<ServerPlayer> onGranted, onLogin, onRevoked, onTick, onActivated, onRespawn, onHit, onKill;
             private Consumer<LivingIncomingDamageEvent> onIncomingDamage;
+            private BiConsumer<ServerPlayer, LivingIncomingDamageEvent> onOutgoingDamage;
             private BiConsumer<ServerPlayer, LivingEntity> onDealDamage;
             private int cooldownTicks;
             private boolean hotkeyless;
@@ -82,6 +95,10 @@ public class CompatPower extends PowerType<CompatPower.Config> {
                 onIncomingDamage = c; return this;
             }
             /** Fires when the holder DEALS damage to a living entity (actor=holder, target=victim). */
+            public Builder onOutgoingDamage(BiConsumer<ServerPlayer, LivingIncomingDamageEvent> c) {
+                onOutgoingDamage = c; return this;
+            }
+
             public Builder onDealDamage(BiConsumer<ServerPlayer, LivingEntity> c) {
                 onDealDamage = c; return this;
             }
@@ -94,7 +111,10 @@ public class CompatPower extends PowerType<CompatPower.Config> {
              * the capability is always active while the power is held.
              */
             public Builder capability(String tag, Predicate<ServerPlayer> condition) {
-                capabilities = Set.of(tag);
+                return capabilities(Set.of(tag), condition);
+            }
+            public Builder capabilities(Set<String> tags, Predicate<ServerPlayer> condition) {
+                capabilities = Set.copyOf(tags);
                 capabilityCondition = condition;
                 return this;
             }
@@ -102,7 +122,7 @@ public class CompatPower extends PowerType<CompatPower.Config> {
             public Config build() {
                 return new Config(onGranted, onLogin, onRevoked, onTick, onActivated, onRespawn,
                     onHit, onKill, onIncomingDamage, onDealDamage, cooldownTicks, hotkeyless,
-                    capabilities, capabilityCondition);
+                    capabilities, capabilityCondition, onOutgoingDamage);
             }
         }
     }

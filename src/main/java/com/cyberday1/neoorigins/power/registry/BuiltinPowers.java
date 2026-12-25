@@ -1328,6 +1328,8 @@ public final class BuiltinPowers {
             new FieldSpec("resource", Kind.STRING, false)
                 .pattern(RESOURCE_LOCATION_PATTERN)
                 .doc("Power id of a resource whose current value becomes this modifier's value, re-applied every 5 ticks as the resource changes (Apoli's resource-driven modifier). A resource never written reads 0."),
+            new FieldSpec("resource_scale", Kind.NUMBER, false).def(1.0)
+                .doc("Multiply the resource value by this number before applying the modifier."),
             new FieldSpec("operation", Kind.ENUM, false)
                 .options("add_value", "add_multiplied_base", "add_multiplied_total")
                 .doc("How amount applies: add_value, add_multiplied_base, or add_multiplied_total."),
@@ -1588,7 +1590,7 @@ public final class BuiltinPowers {
             new FieldSpec("grant_id", Kind.STRING, true)
                 .doc("Unique id tracked so the bundle is granted only once per player. Dedups the whole pool, not individual rolled stacks. Shares the starting_equipment grant attachment so a /neoorigins reset clears both."),
             new FieldSpec("loot_table", Kind.STRING, true)
-                .doc("ResourceLocation of the vanilla loot table to roll on activation (e.g. 'neoorigins:rewards/wood_starter'). Reuses the full vanilla loot infrastructure (weighted entries, conditions, functions, modifiers).")
+                .doc("Identifier of the vanilla loot table to roll on activation (e.g. 'neoorigins:rewards/wood_starter'). Reuses the full vanilla loot infrastructure (weighted entries, conditions, functions, modifiers).")
                 .pattern(RESOURCE_LOCATION_PATTERN),
             new FieldSpec("rolls", Kind.INTEGER, false)
                 .def(1).range(0.0, null).doc("Number of times the table is rolled per activation; default 1. Combined with bonus_rolls; if both are zero the harness lints the power as a no-op."),
@@ -1621,7 +1623,7 @@ public final class BuiltinPowers {
                    + "re-grants everything."),
             // No RESOURCE_LOCATION_PATTERN on the four id fields below, unlike most
             // sibling item specs. grantOneStack feeds both item and enchantment ids
-            // straight to ResourceLocation.parse, which defaults a missing namespace
+            // straight to Identifier.parse, which defaults a missing namespace
             // to minecraft: — so a bare "diamond" loads fine, and the pattern (which
             // requires a colon) would flag valid input. The hand-spliced branch this
             // descriptor replaces carried no patterns either; adding them here would
@@ -2001,7 +2003,7 @@ public final class BuiltinPowers {
 
         //   • conditional: NO schema branch (permissive fallback). The codec reads
         //     condition (a Condition enum: climbing/in_water/on_ground/always,
-        //     default always) and inner_power→innerPower (ResourceLocation.fieldOf,
+        //     default always) and inner_power→innerPower (Identifier.fieldOf,
         //     NO default → the only hard-fail, so required=true). condition gets a
         //     spec doc (the existing field_docs only documented inner_power, leaning
         //     on the `*` wildcard for condition); both move onto the spec and the
@@ -2069,6 +2071,8 @@ public final class BuiltinPowers {
             new FieldSpec("green", Kind.NUMBER, false).def(1.0).doc("Outline green channel, 0.0 to 1.0 (default 1.0)."),
             new FieldSpec("blue", Kind.NUMBER, false).def(1.0).doc("Outline blue channel, 0.0 to 1.0 (default 1.0).")));
         define("prevent_entity_render", PreventEntityRenderPower.class, List.of(
+            new FieldSpec("bientity_condition", Kind.REF, false).ref("condition.schema.json").boundTo("pair")
+                .doc("Filters targets relative to the holder. Type and NBT checks can also select projectiles."),
             new FieldSpec("entity_condition", Kind.REF, false).ref("condition.schema.json")
                 .doc("Condition evaluated against each nearby LIVING entity: every one that satisfies it becomes invisible to the holder. Only living entities are candidates, so boats, minecarts, item frames, dropped items and projectiles are never hidden. Omit it to hide every living entity. An array is read as its members AND-combined. Because it is tested against an arbitrary entity rather than the holder, only entity-general verbs apply — entity_type, in_tag, target_group, living, on_fire, health, relative_health, status_effect/has_effect, nbt, in_block_anywhere, constant, and and/or/not over those. A condition using any other verb still loads, but warns and hides nothing rather than hiding everything.")));
 

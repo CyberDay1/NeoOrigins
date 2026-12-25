@@ -35,7 +35,8 @@ import net.minecraft.world.entity.LivingEntity;
  * <p>Generalizable verbs: {@code entity_type} (and its {@code target_type}/
  * {@code type_id} forms, with {@code #tag} support), {@code target_group},
  * {@code living}, {@code tamed}, {@code owner} (the target is the actor's pet),
- * {@code on_fire}, {@code health}, {@code relative_health},
+ * {@code on_fire}, {@code moving}, {@code sprinting}, {@code riding},
+ * {@code health}, {@code relative_health},
  * {@code has_effect}/{@code status_effect}, {@code nbt}, {@code in_block_anywhere},
  * {@code equipped_item} (the six vanilla slots; {@code accessory} is player-typed),
  * {@code constant}, {@code always_active}, {@code target_condition} (transparent: the
@@ -50,7 +51,13 @@ public final class TargetConditionParser {
 
     // Only a raycast opts into reading the actor's sets against the traced target.
     // Keep the established fallback for older AoE, prevention and aura filters.
-    private enum Mode { NORMAL, PAIR, PER_TICK_ACTOR, RAYCAST }
+    private enum Mode { NORMAL, PAIR, PER_TICK_ACTOR, RAYCAST, PREVENTION }
+
+    /** Collision and visibility can target projectiles as well as living entities. */
+    public static java.util.function.BiPredicate<ServerPlayer, Entity> parsePrevention(
+            JsonObject json, String contextId) {
+        return parseBiEntity(json, contextId, Mode.PREVENTION);
+    }
 
     static java.util.function.BiPredicate<ServerPlayer, Entity> parseRaycastFilter(
             JsonObject json, String contextId) {
@@ -111,6 +118,10 @@ public final class TargetConditionParser {
             }
             case "neoorigins:in_set"            -> inSet(json, mode);
             case "neoorigins:living"            -> (t, a) -> t.isAlive();
+            case "neoorigins:moving"            -> (t, a) -> BuiltinConditions.moving(t);
+            case "neoorigins:sprinting"         -> (t, a) -> t.isSprinting();
+            case "neoorigins:riding",
+                 "neoorigins:passenger"         -> parseRiding(json);
             case "neoorigins:tamed"             -> (t, a) -> PetOwnership.isTamed(t);
             // The target is a pet of the acting player, as the bientity form reads it.
             case "neoorigins:owner"             -> (t, a) -> PetOwnership.isOwnedBy(t, a);
@@ -119,6 +130,7 @@ public final class TargetConditionParser {
             case "neoorigins:entity_type",
                  "neoorigins:target_type"       -> parseEntityType(json);
             case "neoorigins:in_tag"            -> parseInEntityTypeTag(json);
+            case "neoorigins:entity_group"      -> parseEntityGroup(json);
             case "neoorigins:target_group"      -> parseTargetGroup(json);
             case "neoorigins:health"            -> parseHealth(json, false);
             case "neoorigins:relative_health"   -> parseHealth(json, true);
@@ -215,7 +227,7 @@ public final class TargetConditionParser {
      * namespace as ConditionParser does. An addon condition's own id is left alone,
      * so it stays player-only (null) here.
      */
-    private static String canonicalType(JsonObject json) {
+    static String canonicalType(JsonObject json) {
         String type = json.has("type") ? json.get("type").getAsString() : "";
         if (type.indexOf(':') >= 0 && !type.startsWith("neoorigins:")) {
             Identifier exactId = Identifier.tryParse(type);
@@ -291,7 +303,12 @@ public final class TargetConditionParser {
             }
             case "neoorigins:target_condition" -> {
                 if (!json.has("condition") || !json.get("condition").isJsonObject()) yield null;
-                TargetCondition tc = parse(json.getAsJsonObject("condition"), contextId, mode);
+                JsonObject condition = json.getAsJsonObject("condition");
+                if (mode == Mode.PREVENTION) {
+                    var predicate = entityPredicate(condition);
+                    if (predicate != null) yield (actor, target) -> predicate.test(target);
+                }
+                TargetCondition tc = parse(condition, contextId, mode);
                 yield tc == null ? null : asTargetPredicate(tc);
             }
             case "neoorigins:in_set" -> {
@@ -306,13 +323,28 @@ public final class TargetConditionParser {
                 // for a prevention would mean "never prevents" — quiet but wrong.
                 // Surface it as unparseable so the caller can refuse to compile.
                 if (CompatPolicy.failClosedCount() > 0) yield null;
-                yield mode == Mode.PER_TICK_ACTOR ? actorOncePerTick(ac) : (actor, target) -> ac.test(actor);
+                yield mode == Mode.PER_TICK_ACTOR || mode == Mode.PREVENTION
+                    ? actorOncePerTick(ac) : (actor, target) -> ac.test(actor);
             }
             // can_see: unobstructed line of sight from the actor to the target.
             // Apoli's own bientity verb, and the only filter Origins++ Ignisian
             // puts on its quake and wrath AoEs — without it the filter was
             // dropped and the shockwave went through walls.
             case "neoorigins:can_see" -> (actor, target) -> actor.hasLineOfSight(target);
+            case "neoorigins:riding" -> (actor, target) -> actor.getVehicle() == target;
+            case "neoorigins:riding_recursive" -> TargetConditionParser::rides;
+            // Invert swaps the participants. A mob can be the rider, so keep the
+            // relationship entity-typed instead of casting it to ServerPlayer.
+            case "neoorigins:invert" -> {
+                JsonObject inner = JsonHelpers.getOrNull(json, "condition");
+                if (inner == null) yield null;
+                boolean negate = inner.has("inverted") && inner.get("inverted").getAsBoolean();
+                yield switch (canonicalType(inner)) {
+                    case "neoorigins:riding" -> (actor, target) -> (target.getVehicle() == actor) != negate;
+                    case "neoorigins:riding_recursive" -> (actor, target) -> rides(target, actor) != negate;
+                    default -> null;
+                };
+            }
             case "neoorigins:relative_rotation" -> relativeRotation(json);
             // owner: Apoli's "the actor owns the target", for any pet PetOwnership knows.
             case "neoorigins:owner" -> (actor, target) -> PetOwnership.isOwnedBy(target, actor);
@@ -343,6 +375,52 @@ public final class TargetConditionParser {
     /** Adapts an entity-general {@link TargetCondition} to the bientity shape. */
     public static java.util.function.BiPredicate<ServerPlayer, Entity> asTargetPredicate(TargetCondition tc) {
         return (actor, target) -> target instanceof LivingEntity le && tc.test(le, actor);
+    }
+
+    private static boolean rides(Entity rider, Entity vehicle) {
+        for (var mount = rider.getVehicle(); mount != null; mount = mount.getVehicle()) {
+            if (mount == vehicle) return true;
+        }
+        return false;
+    }
+
+    // In an entity slot the target is the rider. The inner pair's target is
+    // the vehicle itself, which may be non-living (e.g. a boat).
+    private static TargetCondition parseRiding(JsonObject json) {
+        if (!json.has("bientity_condition")) return (target, actor) -> target.isPassenger();
+        JsonObject pair = JsonHelpers.getOrNull(json, "bientity_condition");
+        if (pair == null || !"neoorigins:target_condition".equals(canonicalType(pair))) return null;
+        JsonObject inner = JsonHelpers.getOrNull(pair, "condition");
+        if (inner == null) return null;
+        var predicate = entityPredicate(inner);
+        if (predicate == null) return null;
+        boolean negate = pair.has("inverted") && pair.get("inverted").getAsBoolean();
+        return (target, actor) -> {
+            Entity mount = target.getVehicle();
+            return mount != null && predicate.test(mount) != negate;
+        };
+    }
+
+    private static java.util.function.Predicate<Entity> entityPredicate(JsonObject condition) {
+        String type = canonicalType(condition);
+        java.util.function.Predicate<Entity> test;
+        if (type.equals("neoorigins:entity_type") && condition.has("entity_type")) {
+            test = EntityTypeMatcher.forEntity(condition.get("entity_type").getAsString());
+        } else if (type.equals("neoorigins:nbt") && condition.has("nbt")) {
+            try {
+                var expected = net.minecraft.nbt.TagParser.parseCompoundFully(condition.get("nbt").getAsString());
+                test = target -> {
+                    var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                        net.minecraft.util.ProblemReporter.DISCARDING, target.level().registryAccess());
+                    target.saveWithoutId(out);
+                    return net.minecraft.nbt.NbtUtils.compareNbt(expected, out.buildResult(), true);
+                };
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException invalid) {
+                throw new IllegalArgumentException("Invalid target NBT", invalid);
+            }
+        } else return null;
+        boolean inverted = condition.has("inverted") && condition.get("inverted").getAsBoolean();
+        return inverted ? test.negate() : test;
     }
 
     /** One verdict per actor per game tick; keyed by UUID so no player is retained. */
@@ -474,6 +552,16 @@ public final class TargetConditionParser {
         String id = raw.startsWith("#") ? raw.substring(1) : raw;
         var tag = EntityTypeMatcher.forEntity("#" + id);
         return (t, a) -> tag.test(t);
+    }
+
+    /** Pre-1.21 mob groups now use entity type tags, with a separate player power. */
+    static TargetCondition parseEntityGroup(JsonObject json) {
+        String group = json.has("group") ? json.get("group").getAsString() : "";
+        if (group.isBlank()) return (target, actor) -> false;
+        var member = EntityTypeMatcher.forEntity("#" + ("water".equals(group) ? "aquatic" : group));
+        return (target, actor) -> member.test(target) || target instanceof ServerPlayer player
+            && com.cyberday1.neoorigins.service.ActiveOriginService.has(player,
+                com.cyberday1.neoorigins.power.builtin.EntityGroupPower.class, config -> config.is(group));
     }
 
     /** target_group: vanilla mob-category tag (e.g. {@code monsters}). */

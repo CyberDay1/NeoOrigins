@@ -25,6 +25,12 @@ class LegacyImportTest {
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        for (var item : java.util.List.of(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) {
+            if (!item.builtInRegistryHolder().areComponentsBound()) {
+                item.builtInRegistryHolder().bindComponents(net.minecraft.core.component.DataComponentMap.builder()
+                    .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 64).build());
+            }
+        }
         LegacyPowerTypeAliases.bootstrap();
     }
 
@@ -120,8 +126,10 @@ class LegacyImportTest {
             var out = json(LegacyDataShapeRewriter.rewrite("advancement/test.json", raw));
             var criteria = out.getAsJsonObject("criteria");
             assertEquals("neoorigins:chose_origin", criteria.getAsJsonObject("select").get("trigger").getAsString());
-            assertEquals(json(raw).getAsJsonObject("criteria").getAsJsonObject("select").get("conditions"),
-                criteria.getAsJsonObject("select").get("conditions"));
+            // The entity codec reads the same player restriction under the entity_type sub-predicate.
+            assertEquals(json("""
+                {"origin":"pack:fox","player":{"type":"minecraft:entity_properties","entity":"this","predicate":{"entity_type":"minecraft:player"}}}
+                """), criteria.getAsJsonObject("select").get("conditions"));
             assertEquals("addon:choose_origin", criteria.getAsJsonObject("other").get("trigger").getAsString());
             assertEquals("neoorigins:orb_of_origin", out.getAsJsonObject("display").getAsJsonObject("icon").get("id").getAsString());
         }
@@ -147,6 +155,43 @@ class LegacyImportTest {
                 LegacyPowerCommand.rewrite(line));
             assertEquals("say " + line, LegacyPowerCommand.rewrite("say " + line));
         }
+    }
+
+    @Test
+    void talismanLootFunctionsAppendWithoutDuplicatingPowersOrSharingSlots() {
+        var stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+        var context = mock(net.minecraft.world.level.storage.loot.LootContext.class);
+        var functions = JsonParser.parseString(LegacyDataShapeRewriter.rewrite("item_modifier/talisman.json", """
+            [
+              {"function":"apoli:add_power","power":"pack:evocation","slot":"mainhand","hidden":true},
+              {"function":"apoli:add_power","power":"pack:fox","slot":"mainhand","hidden":true},
+              {"function":"apoli:add_power","power":"pack:fox","slot":"offhand","hidden":true}
+            ]
+            """)).getAsJsonObject().getAsJsonArray("functions");
+        for (var function : functions) {
+            assertEquals("neoorigins:add_power", function.getAsJsonObject().get("type").getAsString());
+            var add = LegacyStackPowers.AddPower.MAP_CODEC.codec().parse(JsonOps.INSTANCE, function).getOrThrow();
+            add.apply(stack, context);
+            add.apply(stack, context);
+        }
+        var entries = LegacyStackPowers.entries(stack);
+        assertEquals(3, entries.size());
+        assertTrue(LegacyStackPowers.has(stack, FOX));
+        assertEquals(Set.of(FOX, Identifier.parse("pack:evocation")), LegacyStackPowers.matching(entries, "mainhand"));
+        assertEquals(Set.of(FOX), LegacyStackPowers.matching(entries, "offhand"));
+        assertTrue(LegacyStackPowers.matching(entries, "head").isEmpty());
+    }
+
+    @Test
+    void inlineBlessingConditionMatchesTheSameCustomDataAsLegacySnbt() {
+        var stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+        var condition = com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(json("""
+            {"type":"origins:custom_data","inverted":true,"nbt":{"kitsune_blessed":true}}
+            """));
+        assertTrue(condition.test(stack));
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            stack, tag -> tag.putBoolean("kitsune_blessed", true));
+        assertFalse(condition.test(stack));
     }
 
     @Test

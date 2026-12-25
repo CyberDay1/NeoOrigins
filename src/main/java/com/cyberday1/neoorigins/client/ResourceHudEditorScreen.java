@@ -221,15 +221,16 @@ public class ResourceHudEditorScreen extends Screen {
     }
 
     /**
-     * Name and Count show the selected bar's state and hide when the selection
-     * is the ability cluster or a slot, which have neither. Name is greyed out
+     * Name and Count hide for icon-only indicators, the ability cluster and
+     * individual ability slots. Name is greyed out
      * on a bar whose pack gave it an empty label: there is no name to show.
      */
     private void updateTextButtons() {
         if (nameBtn == null) return;      // a rebuild during init, before the buttons
         Widget w = selectedBar();
-        nameBtn.setVisible(w != null);
-        countBtn.setVisible(w != null);
+        boolean hasText = w != null && !ResourceHudOverlay.isFoxIndicator(w.id());
+        nameBtn.setVisible(hasText);
+        countBtn.setVisible(hasText);
         linkBtn.setVisible(w != null);
         unlinkBtn.setVisible(w != null);
         var links = ResourceHudPositions.links();

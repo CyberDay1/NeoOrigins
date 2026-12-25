@@ -66,6 +66,10 @@ public class CombatPowerEvents {
         if (event.getSource().getEntity() instanceof ServerPlayer outAttacker
             && outAttacker != event.getEntity()) {
             LivingEntity outTarget = event.getEntity();
+            ActiveOriginService.forEachOfType(outAttacker, com.cyberday1.neoorigins.compat.CompatPower.class, cfg -> {
+                if (!event.isCanceled() && cfg.onOutgoingDamage() != null) cfg.onOutgoingDamage().accept(outAttacker, event);
+            });
+            if (event.isCanceled()) return;
             ActiveOriginService.forEachOfType(outAttacker, ModifyDamagePower.class, config -> {
                 if (config.direction() != ModifyDamagePower.Direction.OUT) return;
                 if (config.condition().isPresent() && !config.condition().get().test(outAttacker)) return;
@@ -101,14 +105,19 @@ public class CombatPowerEvents {
                     ActionOnHitPower.startCooldown(outAttacker, config);
                 });
 
-                // Route B self_action_on_hit / action_on_hit / target_action_on_hit —
-                // fires when the holder deals damage; passes the victim directly so
-                // the parsed bientity_action can resolve (actor=holder, target=victim).
-                final LivingEntity dealTarget = outTarget;
-                ActiveOriginService.forEachOfType(outAttacker,
-                    com.cyberday1.neoorigins.compat.CompatPower.class, cfg -> {
-                        if (cfg.onDealDamage() != null) cfg.onDealDamage().accept(outAttacker, dealTarget);
-                    });
+                // Legacy action_on_hit needs the damage source and post-modifier
+                // amount before it can spend cooldown. Nested attacks restore this hit.
+                var hit = new com.cyberday1.neoorigins.service.EventPowerIndex.HitDealtContext(
+                    outHitAmount, outTarget, event.getSource());
+                Object previous = com.cyberday1.neoorigins.service.ActionContextHolder.set(hit);
+                try {
+                    ActiveOriginService.forEachOfType(outAttacker,
+                        com.cyberday1.neoorigins.compat.CompatPower.class, cfg -> {
+                            if (cfg.onDealDamage() != null) cfg.onDealDamage().accept(outAttacker, outTarget);
+                        });
+                } finally {
+                    com.cyberday1.neoorigins.service.ActionContextHolder.restore(previous);
+                }
             }
         }
 
@@ -383,9 +392,17 @@ public class CombatPowerEvents {
      * groups translate directly.
      */
     private static boolean matchesEntityGroup(LivingEntity target, String group) {
-        TagKey<EntityType<?>> tag = ENTITY_TAG_CACHE.computeIfAbsent("minecraft:" + group, k -> TagKey.create(
-            Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("minecraft", group)));
-        return target.getType().getTags().anyMatch(t -> t.equals(tag));
+        boolean inverted = group.startsWith("!");
+        String name = inverted ? group.substring(1) : group;
+        TagKey<EntityType<?>> tag = ENTITY_TAG_CACHE.computeIfAbsent(name, k -> {
+            Identifier id = Identifier.tryParse(k);
+            return id == null ? null : TagKey.create(Registries.ENTITY_TYPE, id);
+        });
+        if (tag == null) return false;
+        boolean matches = target.getType().getTags().anyMatch(t -> t.equals(tag))
+            || target instanceof net.minecraft.world.entity.player.Player player
+            && com.cyberday1.neoorigins.compat.TypeTagPower.adds(player, tag);
+        return matches != inverted;
     }
 
     /**
