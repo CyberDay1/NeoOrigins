@@ -139,7 +139,7 @@ Equivalent spellings include `riding` → `passenger`, `fire` → `on_fire`, `fo
 [`neoorigins:food_item_in_config_list`](conditions/context.md#neooriginsfood_item_in_config_list)
 
 ### Entity & damage
-[`neoorigins:entity_type`](conditions/entity.md#neooriginsentity_type) • [`neoorigins:target_type`](conditions/context.md#neooriginstarget_type) • [`neoorigins:target_group`](conditions/context.md#neooriginstarget_group) •
+[`neoorigins:entity_group`](conditions/entity.md#neooriginsentity_group) • [`neoorigins:entity_type`](conditions/entity.md#neooriginsentity_type) • [`neoorigins:target_type`](conditions/context.md#neooriginstarget_type) • [`neoorigins:target_group`](conditions/context.md#neooriginstarget_group) •
 [`neoorigins:can_see`](conditions/context.md#neooriginscan_see) • [`neoorigins:owner`](conditions/context.md#neooriginsowner) • [`neoorigins:damage_type`](conditions/context.md#neooriginsdamage_type) • [`neoorigins:damage_tag`](conditions/context.md#neooriginsdamage_tag) •
 [`neoorigins:damage_name`](conditions/context.md#neooriginsdamage_name-alias-neooriginsname) • [`neoorigins:from_fire`](conditions/context.md#neooriginsfrom_fire) • [`neoorigins:from_projectile`](conditions/context.md#neooriginsfrom_projectile) •
 [`neoorigins:from_explosion`](conditions/context.md#neooriginsfrom_explosion) • [`neoorigins:actor_condition`](conditions/meta.md#neooriginsactor_condition) •
