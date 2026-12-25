@@ -229,22 +229,39 @@ public final class BiEntityActionParser {
      * {@code damage_type} (defaults to {@code minecraft:generic}).
      */
     private static BiEntityAction parseDamage(JsonObject json) {
+        return pairDamage(json)::hurt;
+    }
+
+    /** Damage from one side of a pair to the other. The attacker may be a mob, or null when there is none. */
+    @FunctionalInterface
+    public interface PairDamage {
+        void hurt(LivingEntity attacker, LivingEntity victim);
+    }
+
+    public static PairDamage pairDamage(JsonObject json) {
         float amount = json.has("amount") ? json.get("amount").getAsFloat() : 1.0f;
         String damageTypeStr = json.has("damage_type") ? json.get("damage_type").getAsString() : "minecraft:generic";
         Identifier dtId = Identifier.tryParse(damageTypeStr);
         return (actor, target) -> {
             DamageSource src;
+            var level = (actor == null ? target : actor).level();
             if (dtId != null) {
-                var lookup = actor.level().registryAccess()
+                var lookup = level.registryAccess()
                     .lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
                 var holder = lookup.get(net.minecraft.resources.ResourceKey.create(
                     net.minecraft.core.registries.Registries.DAMAGE_TYPE, dtId));
                 src = holder.map(h -> new DamageSource(h, actor))
-                            .orElseGet(() -> actor.level().damageSources().playerAttack(actor));
+                            .orElseGet(() -> attack(level, actor));
             } else {
-                src = actor.level().damageSources().playerAttack(actor);
+                src = attack(level, actor);
             }
             target.hurt(src, amount);
         };
+    }
+
+    private static DamageSource attack(net.minecraft.world.level.Level level, LivingEntity attacker) {
+        if (attacker == null) return level.damageSources().generic();
+        return attacker instanceof ServerPlayer player
+            ? level.damageSources().playerAttack(player) : level.damageSources().mobAttack(attacker);
     }
 }

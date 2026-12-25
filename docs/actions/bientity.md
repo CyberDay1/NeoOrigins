@@ -15,16 +15,30 @@ Some call sites dispatch a **bientity action**: an action that runs against a *p
 - **actor**: the caster (the player who owns the power). Always a player.
 - **target**: the other entity in the interaction (the mob or player you hit, were hit by, or interacted with). May be a player **or** a non-player mob.
 
+Imported powers that react to a hit you take are the one exception: see [Hits you take](#hits-you-take).
+
 Bientity actions are how a single power can affect *both* sides of an interaction. The call sites that supply a bientity pair are:
 
 - `action_on_hit.bientity_action`: actor = the attacker (you), target = the entity you hit
 - `action_on_hit_taken.bientity_action`: actor = you, target = the entity that hit you
-- `action_when_hit.bientity_action`: actor = you, target = the entity that hit you
-- `modify_damage_taken.bientity_action`: actor = you, target = the entity that hit you
+- `action_when_hit.bientity_action` and `modify_damage_taken.bientity_action`: depends on the namespace, see [Hits you take](#hits-you-take)
 - `modify_damage_dealt.bientity_action`: actor = you, target = the entity you hit
 - entity-interact powers: actor = you, target = the entity you interacted with
 
-When something hits you, the action roles differ from the original Apoli mod, where the actor is the attacker and the target is you. An imported pack's `target_action` therefore affects the attacker here. The `bientity_condition` on `action_when_hit` and `modify_damage_taken` keeps Apoli's order: `actor_condition` tests the attacker and `target_condition` tests you. Damage with no living attacker, such as a fall, runs no bientity action.
+### Hits you take
+
+For `action_when_hit` and `modify_damage_taken`, the namespace of the power's `type` decides who is who, so imported packs behave as they did in the original Origins mod:
+
+| Power `type` starts with | actor (`actor_action`) | target (`target_action`) |
+|---|---|---|
+| `origins:`, `apoli:`, `apace:` | the entity that hit you | you |
+| `neoorigins:` | you | the entity that hit you |
+
+- With an `origins:` type, `invert` swaps the two sides back, `damage` is dealt to you by the attacker, and `mount` puts the attacker on you. The roles also hold inside `and`, `chance`, `choice`, `delay`, `if_else` and `if_else_list`, and an `if_else` condition reads the attacker as the actor.
+- `bientity_condition` on these two powers always uses the original order, whichever namespace you write: `actor_condition` tests the attacker and `target_condition` tests you.
+- Damage nobody dealt, such as a fall, has no attacker. An `origins:modify_damage_taken` still runs its `target_action` on you. The other forms run no bientity action.
+
+`action_on_hit_taken` is a NeoOrigins power, so there the actor is always you.
 
 Both the caster and the target are available at the same time. To route an effect to one side or the other, wrap it in `actor_action` or `target_action`.
 
