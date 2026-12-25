@@ -366,6 +366,22 @@ class LegacyDataShapeRewriterTest {
     }
 
     @Test
+    void barePlayerPredicateWithTypeSpecificStillLoads() {
+        String output = LegacyDataShapeRewriter.rewrite("advancement/unlock_fire.json", """
+            {"criteria":{"root":{"trigger":"minecraft:location","conditions":{"player":{
+              "nbt":"{Tags: ['foxie']}","type_specific":{"type":"player","advancements":{"minecraft:nether/root":true}}}}}}}
+            """);
+        assertJson("""
+            {"criteria":{"root":{"trigger":"minecraft:location","conditions":{"player":{
+              "type":"minecraft:entity_properties","entity":"this","predicate":{
+                "nbt":"{Tags: ['foxie']}","type_specific/player":{"advancements":{"minecraft:nether/root":true}}}}}}}}
+            """, output);
+        decodes(net.minecraft.world.level.storage.loot.predicates.LootItemCondition.DIRECT_CODEC,
+            JsonParser.parseString(output).getAsJsonObject().getAsJsonObject("criteria").getAsJsonObject("root")
+                .getAsJsonObject("conditions").get("player"));
+    }
+
+    @Test
     void unrelatedBiomeKeysKeepTheirName() {
         for (String conditions : new String[] {
                 "{\"player\":{\"location\":{\"biomes\":[\"minecraft:snowy_plains\"],\"biome\":\"old\"}}}",
