@@ -96,8 +96,13 @@ interface LegacyDamageCondition {
     static LegacyDamageCondition parseIncoming(JsonObject power, String id) {
         var damage = parse(power, id);
         if (!power.has("bientity_condition")) return damage;
-        var pair = compile(power.get("bientity_condition"), id, true);
+        var pair = pair(power.get("bientity_condition"), id);
         return (player, source, amount) -> damage.test(player, source, amount) && pair.test(player, source, amount);
+    }
+
+    /** A pair condition on a hit taken, in Apoli's roles. It ignores the damage amount. */
+    static LegacyDamageCondition pair(JsonElement condition, String id) {
+        return compile(condition, id, true);
     }
 
     private static LegacyDamageCondition compile(JsonElement element, String id, boolean pair) {

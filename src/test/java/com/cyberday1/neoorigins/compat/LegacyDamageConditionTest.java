@@ -107,12 +107,10 @@ class LegacyDamageConditionTest {
               {"type":"origins:or","inverted":true,"conditions":[{"type":"origins:projectile"},
                {"type":"origins:fire"},{"type":"origins:in_tag","tag":"minecraft:bypasses_shield"}]},
              "modifier":{"amount":-0.2,"operation":"multiply_base_additive"},
-             "bientity_action":{"type":"origins:actor_action","action":{"type":"origins:add_xp","levels":1}}}
+             "bientity_action":{"type":"origins:target_action","action":{"type":"origins:add_xp","levels":1}}}
             """);
         var player = mock(ServerPlayer.class);
-        var attacker = mock(LivingEntity.class);
         var source = mock(DamageSource.class);
-        when(source.getEntity()).thenReturn(attacker);
         var event = hit(player, source);
         for (var tag : java.util.List.of(DamageTypeTags.IS_PROJECTILE, DamageTypeTags.IS_FIRE, DamageTypeTags.BYPASSES_SHIELD)) {
             when(source.is(tag)).thenReturn(true);
@@ -283,7 +281,14 @@ class LegacyDamageConditionTest {
         }
     }
 
-    private static final String[] INCOMING = {"origins:action_when_hit", "origins:modify_damage_taken"};
+    private static final String[] NATIVE = {"neoorigins:action_when_hit", "neoorigins:modify_damage_taken"};
+    private static final String[] IMPORTED = {"origins:action_when_hit", "origins:modify_damage_taken",
+        "apoli:action_when_hit", "apoli:modify_damage_taken"};
+    private static final String XP = "{\"type\":\"origins:add_xp\",\"levels\":1}";
+
+    private static String side(String role, String action) {
+        return "{\"type\":\"origins:" + role + "\",\"action\":" + action + "}";
+    }
 
     /** Run a hit-taken power with this pair action: +1 xp level marks a player, 1 heal marks a mob. */
     private static void takeHit(String type, String action, ServerPlayer holder, LivingEntity attacker) {
@@ -301,9 +306,9 @@ class LegacyDamageConditionTest {
         }
     }
 
-    @Test void targetActionRunsOnWhoeverHitTheHolder() {
+    @Test void nativeTargetActionRunsOnWhoeverHitTheHolder() {
         String xp = "{\"type\":\"origins:target_action\",\"action\":{\"type\":\"origins:add_xp\",\"levels\":1}}";
-        for (String type : INCOMING) for (String action : new String[]{xp, "[" + xp + "]",
+        for (String type : NATIVE) for (String action : new String[]{xp, "[" + xp + "]",
                 "{\"type\":\"origins:and\",\"actions\":[" + xp + "]}",
                 "{\"type\":\"origins:chance\",\"chance\":2,\"action\":" + xp + "}"}) {
             var holder = mock(ServerPlayer.class);
@@ -321,8 +326,8 @@ class LegacyDamageConditionTest {
         }
     }
 
-    @Test void actorActionRunsOnTheHolder() {
-        for (String type : INCOMING) {
+    @Test void nativeActorActionRunsOnTheHolder() {
+        for (String type : NATIVE) {
             var holder = mock(ServerPlayer.class);
             var attacker = mock(ServerPlayer.class);
             takeHit(type, "{\"type\":\"origins:actor_action\",\"action\":{\"type\":\"origins:add_xp\",\"levels\":1}}", holder, attacker);
@@ -331,12 +336,163 @@ class LegacyDamageConditionTest {
         }
     }
 
-    @Test void hitsWithoutAnotherAttackerRunNoPairAction() {
-        for (String type : INCOMING) for (boolean self : new boolean[]{false, true}) {
+    @Test void nativeHitsWithoutAnotherAttackerRunNoPairAction() {
+        for (String type : NATIVE) for (boolean self : new boolean[]{false, true}) {
             var holder = mock(ServerPlayer.class);
             takeHit(type, "{\"type\":\"origins:target_action\",\"action\":{\"type\":\"origins:add_xp\",\"levels\":1}}",
                 holder, self ? holder : null);
             verify(holder, never()).giveExperienceLevels(anyInt());
+        }
+    }
+
+    @Test void importedTargetActionRunsOnTheHolder() {
+        String xp = side("target_action", XP);
+        for (String type : IMPORTED) for (String action : new String[]{xp, "[" + xp + "]",
+                "{\"type\":\"origins:and\",\"actions\":[" + xp + "]}",
+                "{\"type\":\"apoli:chance\",\"chance\":2,\"action\":" + xp + "}",
+                "{\"type\":\"apace:chance\",\"chance\":0,\"fail_action\":" + xp + "}"}) {
+            for (var attacker : new LivingEntity[]{mock(LivingEntity.class), mock(ServerPlayer.class)}) {
+                var holder = mock(ServerPlayer.class);
+                when(holder.getRandom()).thenReturn(net.minecraft.util.RandomSource.create(0));
+                takeHit(type, action, holder, attacker);
+                verify(holder).giveExperienceLevels(1);
+                if (attacker instanceof ServerPlayer player) verify(player, never()).giveExperienceLevels(anyInt());
+            }
+        }
+    }
+
+    @Test void importedActorActionRunsOnTheAttacker() {
+        for (String type : IMPORTED) {
+            var holder = mock(ServerPlayer.class);
+            var attacker = mock(ServerPlayer.class);
+            takeHit(type, side("actor_action", XP), holder, attacker);
+            verify(attacker).giveExperienceLevels(1);
+            verify(holder, never()).giveExperienceLevels(anyInt());
+
+            var mob = mock(LivingEntity.class);
+            when(mob.isAlive()).thenReturn(true);
+            takeHit(type, side("actor_action", "{\"type\":\"origins:heal\",\"amount\":1}"), holder, mob);
+            verify(mob).heal(1F);
+            verify(holder, never()).heal(anyFloat());
+        }
+    }
+
+    @Test void importedInvertSwapsTheSidesBack() {
+        for (String type : IMPORTED) {
+            var holder = mock(ServerPlayer.class);
+            var attacker = mock(ServerPlayer.class);
+            takeHit(type, side("invert", side("actor_action", XP)), holder, attacker);
+            verify(holder).giveExperienceLevels(1);
+            takeHit(type, side("invert", side("target_action", XP)), holder, attacker);
+            verify(attacker).giveExperienceLevels(1);
+            verify(holder).giveExperienceLevels(1);
+        }
+    }
+
+    @Test void importedBranchesReadTheAttackerAsActor() {
+        String sprinting = "{\"type\":\"origins:sprinting\"}";
+        String actor = "{\"type\":\"origins:actor_condition\",\"condition\":" + sprinting + "}";
+        String target = "{\"type\":\"origins:target_condition\",\"condition\":" + sprinting + "}";
+        for (String type : IMPORTED) for (boolean attackerSprints : new boolean[]{false, true}) {
+            for (String condition : new String[]{actor, target}) {
+                String[] branches = {
+                    "{\"type\":\"origins:if_else\",\"condition\":" + condition + ",\"if_action\":" + side("target_action", XP)
+                        + ",\"else_action\":" + side("actor_action", XP) + "}",
+                    "{\"type\":\"origins:if_else_list\",\"actions\":[{\"condition\":" + condition + ",\"action\":"
+                        + side("target_action", XP) + "},{\"condition\":{\"type\":\"origins:constant\",\"value\":true},\"action\":"
+                        + side("actor_action", XP) + "}]}"};
+                for (String branch : branches) {
+                    var holder = mock(ServerPlayer.class);
+                    var attacker = mock(ServerPlayer.class);
+                    for (var player : new ServerPlayer[]{holder, attacker}) {
+                        boolean sprints = (player == attacker) == attackerSprints;
+                        when(player.isSprinting()).thenReturn(sprints);
+                    }
+                    takeHit(type, branch, holder, attacker);
+                    boolean matched = (condition == actor) == attackerSprints;
+                    verify(matched ? holder : attacker).giveExperienceLevels(1);
+                    verify(matched ? attacker : holder, never()).giveExperienceLevels(anyInt());
+                }
+            }
+        }
+    }
+
+    @Test void importedPairDamageComesFromTheAttacker() {
+        for (String type : IMPORTED) for (var attacker : new LivingEntity[]{mock(LivingEntity.class), mock(ServerPlayer.class)}) {
+            var holder = mock(ServerPlayer.class);
+            var level = mock(net.minecraft.server.level.ServerLevel.class);
+            var sources = mock(net.minecraft.world.damagesource.DamageSources.class);
+            var fromMob = mock(DamageSource.class);
+            var fromPlayer = mock(DamageSource.class);
+            when(attacker.level()).thenReturn(level);
+            when(level.damageSources()).thenReturn(sources);
+            when(sources.mobAttack(attacker)).thenReturn(fromMob);
+            if (attacker instanceof ServerPlayer player) when(sources.playerAttack(player)).thenReturn(fromPlayer);
+            takeHit(type, "{\"type\":\"origins:damage\",\"amount\":3,\"damage_type\":\"not a type\"}", holder, attacker);
+            verify(holder).hurt(attacker instanceof ServerPlayer ? fromPlayer : fromMob, 3F);
+            verify(attacker, never()).hurt(any(), anyFloat());
+        }
+    }
+
+    @Test void importedDamageWithoutAnAttackerFollowsApoli() {
+        for (String type : IMPORTED) {
+            var holder = mock(ServerPlayer.class);
+            takeHit(type, "[" + side("target_action", XP) + "," + side("actor_action", XP) + "]", holder, null);
+            // Apoli's action_when_hit needs an attacker; modify_damage_taken runs its pair without one.
+            verify(holder, times(type.endsWith("action_when_hit") ? 0 : 1)).giveExperienceLevels(1);
+        }
+    }
+
+    @Test void importedHitActionDoesNotTriggerItselfThroughTheAttacker() {
+        for (String type : IMPORTED) {
+            var holder = mock(ServerPlayer.class);
+            var attacker = mock(LivingEntity.class);
+            var power = json("{\"type\":\"" + type + "\",\"modifier\":{\"operation\":\"addition\",\"value\":0},\"bientity_action\":"
+                + side("target_action", XP) + "}");
+            var cfg = OriginsCompatPowerLoader.compileForTest(ID, OriginsFormatDetector.normalizePowerType(power), power);
+            var source = mock(DamageSource.class);
+            when(source.getEntity()).thenReturn(attacker);
+            Runnable hit = () -> {
+                Object previous = ActionContextHolder.set(new EventPowerIndex.HitTakenContext(5F, source));
+                try {
+                    if (cfg.onHit() != null) cfg.onHit().accept(holder);
+                    else cfg.onIncomingDamage().accept(hit(holder, source));
+                } finally { ActionContextHolder.restore(previous); }
+            };
+            doAnswer(call -> { hit.run(); return null; }).when(holder).giveExperienceLevels(1);
+            hit.run();
+            verify(holder).giveExperienceLevels(1);
+        }
+    }
+
+    @Test void importedChoiceAndDelayKeepTheImportedRoles() {
+        String both = "{\"type\":\"origins:and\",\"actions\":[" + side("target_action", XP) + ","
+            + side("actor_action", "{\"type\":\"origins:heal\",\"amount\":1}") + "]}";
+        for (String type : IMPORTED) for (boolean attackerGone : new boolean[]{false, true}) {
+            var holder = mock(ServerPlayer.class);
+            var attacker = mock(LivingEntity.class);
+            when(attacker.isAlive()).thenReturn(true);
+            when(holder.getRandom()).thenReturn(net.minecraft.util.RandomSource.create(0));
+            takeHit(type, "{\"type\":\"origins:choice\",\"actions\":[{\"element\":" + both + ",\"weight\":5},"
+                + "{\"element\":{\"type\":\"origins:nothing\"},\"weight\":0}]}", holder, attacker);
+            verify(holder).giveExperienceLevels(1);
+            verify(attacker).heal(1F);
+
+            var level = mock(net.minecraft.server.level.ServerLevel.class);
+            var server = mock(net.minecraft.server.MinecraftServer.class);
+            when(holder.getUUID()).thenReturn(java.util.UUID.randomUUID());
+            when(holder.level()).thenReturn(level);
+            when(level.getServer()).thenReturn(server);
+            when(server.getTickCount()).thenReturn(100);
+            takeHit(type, "{\"type\":\"origins:delay\",\"ticks\":4,\"action\":" + both + "}", holder, attacker);
+            when(server.getTickCount()).thenReturn(103);
+            CompatTickScheduler.tick(holder);
+            verify(holder).giveExperienceLevels(1);
+            when(server.getTickCount()).thenReturn(104);
+            when(attacker.isRemoved()).thenReturn(attackerGone);
+            CompatTickScheduler.tick(holder);
+            verify(holder, times(2)).giveExperienceLevels(1);
+            verify(attacker, times(attackerGone ? 1 : 2)).heal(1F);
         }
     }
 
