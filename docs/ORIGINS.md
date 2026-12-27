@@ -184,7 +184,7 @@ A graceful flier who drifts down slowly, fears no heights, and watches the world
 
 | Tier | Added | Removed |
 |------|-------|---------|
-| 1 - Evolved | +2 HP, Improved Slow Fall | — |
+| 1 - Evolved | +2 HP, Strong Wings (higher Feather Hop, 2 second cooldown) | Feather Hop |
 | 2 - Ascended | +4 HP, Jump Boost | Evolved HP |
 | 3 - Apex | +6 HP, +10% Speed | Ascended HP |
 
@@ -585,8 +585,8 @@ A quick cat-person with keen night vision and a pouncing leap: lands on their fe
 
 | Tier | Added | Removed |
 |------|-------|---------|
-| 1 - Evolved | +2 HP, Fall Resist | — |
-| 2 - Ascended | +4 HP, Fall Immunity, Night Vision | Evolved HP, Evolved Fall Resist |
+| 1 - Evolved | +2 HP, Swift Pounce (15 energy, 3 second cooldown) | Pounce |
+| 2 - Ascended | +4 HP, +2 Attack Damage, Night Vision | Evolved HP |
 | 3 - Apex | +6 HP, +15% Speed | Ascended HP |
 
 ### Fire Mage
