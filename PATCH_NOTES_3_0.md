@@ -1,5 +1,65 @@
 # NeoOrigins 3.0 — Patch Notes
 
+## v3.0.3
+
+> A zombie killing a villager near a Stoneguard no longer crashes the server. Necromancer minions follow you between fights, and origin names show up in your own language on a server. Avian and Feline get evolution upgrades they can use. Fox Expanded's forms work, and you can eat while AFK without waking up.
+>
+> **Java 25** for Minecraft 26.1.x, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
+
+### Bug Fixes
+
+- **Villagers can turn into zombie villagers near a Stoneguard ([#190](https://github.com/CyberDay1/NeoOrigins/issues/190)).** Stoneguard stops hostile mobs spawning nearby, and it treated the converted villager as a new spawn. On 1.21.1 that crashed the server. On newer versions the villager disappeared, as did a villager struck by lightning. Conversions now go through. New hostile spawns are still blocked.
+
+- **Summoned minions follow you ([#188](https://github.com/CyberDay1/NeoOrigins/issues/188)).** A minion with nothing to fight walks to you from more than 8 blocks away and teleports from more than 24. It finishes a fight before following. See [Minions](docs/powers/mobs.md#neooriginssummon_minion).
+
+- **Origins, classes and layers use each player's language on a server ([#189](https://github.com/CyberDay1/NeoOrigins/issues/189)).** The server was sending names and descriptions as finished text. It now sends the translation keys, so each client shows its own language.
+
+- **The `moving` condition notices walking.** It could stay false while a player walked, which let AFK timers run out in the middle of a walk. It now counts walking as well as being pushed. Moving straight up or down still doesn't count.
+
+### New / Changed Powers, Actions & Conditions
+
+- **Avian's Evolved upgrade is now Strong Wings.** The old upgrade reduced fall damage, which Avian never takes, and made slow falling permanent. Strong Wings makes Feather Hop lift you higher and recharge in 2 seconds instead of 3. You keep the slow fall toggle. See [Evolution](docs/EVOLUTION.md).
+
+- **Feline has two new upgrades.** Feline never takes fall damage either, so its two fall upgrades did nothing. Evolved now gives Swift Pounce, which costs 15 energy instead of 20 and recharges in 3 seconds instead of 4. Ascended now gives Sharp Claws, which adds 2 attack damage.
+
+- **`using_item` can check the item.** Add an `item_condition` to tell eating apart from drawing a bow. Without one, it still matches any item. See [Entity conditions](docs/conditions/entity.md#neooriginsusing_item).
+
+- **`entity_group` works as a condition.** It checks whether a player or mob counts as `undead`, `arthropod`, `illager`, `aquatic` or a custom group. See [Entity conditions](docs/conditions/entity.md#neooriginsentity_group).
+
+- **`inventory` can look inside an inventory power.** Name the power in `power`, and use `slot` or `slots` to check particular slots. See [Entity conditions](docs/conditions/entity.md#neooriginsinventory).
+
+- **The `power` condition finds every power a player holds.** It missed powers gained by evolving and powers given to everyone. It also accepts the ID of a `multiple` and matches if the player holds any power inside it.
+
+### Compat Improvements
+
+- **ThDilos Fox Origin Expanded 4.1.0 forms work.** Keep Fox 5.1.0 in `config/originpacks/` and add Fox Expanded next to it. Choose Fox, then earn the advancements for Fire, Ice, Lightning, Kitsune and Ninetails. Press Load Hotbar Activator (X by default) to change form. Some Expanded effects still do nothing to mobs, including Ice Fox's freeze. See [Fox Expanded](docs/COMPATIBILITY.md#fox-expanded-410).
+
+- **Fox stays asleep while you eat.** With Fox 5.1.0, eating while AFK woke you up and left the sleeping fox at your feet. When you did walk away, the fox died in front of you. You can now eat without waking up, and the fox disappears when you leave.
+
+- **Packs can lock a layer behind an advancement or resource.** The choice appears once the player meets the condition. A form layer can also stay separate from the main origin picker and reopen later. See [Unlock a choice](docs/SUB_ORIGINS.md#originsadvancement-and-originsresource--unlock-a-choice).
+
+- **Three more Origins power types load.** `item_on_item` combines two stacks in an inventory, `prevent_entity_collision` stops entities pushing you, and `prevent_feature_render` hides a cape, elytra, armor, held item or head item. Update clients as well as the server for these. See [Apoli compatibility powers](docs/powers/apoli-compat.md#originsitem_on_item).
+
+- **Imported damage powers check the whole condition.** An `invulnerability` with a condition NeoOrigins couldn't read used to block all damage. It now blocks only what the pack asked for, and a condition that still isn't supported stops the power from loading. `modify_damage_taken` and `modify_damage_dealt` also support more conditions and run their actions. See [Damage conditions](docs/powers/apoli-compat.md#originsmodify_damage_taken).
+
+- **Imported powers can be granted to mobs.** `grant_power` works on a mob if everything the power does can run without a player. If any part needs a player, the mob skips it. See [Grant a power](docs/actions/effects.md#neooriginsgrant_power).
+
+- **`prevent_entity_render` accepts a `bientity_condition`.** Packs can use it to hide projectiles and other entities that aren't alive. See [Vision and rendering](docs/powers/visuals.md#neooriginsprevent_entity_render).
+
+- **More older pack files load.** NeoOrigins updates 1.20 item modifiers, `biome` checks in advancements and quoted `bold` values in `title` commands as it reads them. See [Imported advancements and items](docs/COMPATIBILITY.md#imported-advancements-and-items).
+
+- **Packs can check a player's origin by command.** `/neoorigins has <players> <layer> <origin>` counts the players with that choice. Packs that use the original Origins version of the command work unchanged. `/resource operation` also accepts operators such as `+=` and `=`. See [Commands](docs/COMMANDS.md).
+
+### Breaking / Migration Notes
+
+These affect packs that use Origins or Apoli power types. Check them if you worked around the old behavior.
+
+- **`target_action` means you when an `origins:` power reacts to a hit.** In `origins:action_when_hit` and `origins:modify_damage_taken`, `target_action` now runs on the player who was hit and `actor_action` runs on the attacker, as in Origins. The same applies to `apoli:` and `apace:`. Write the type as `neoorigins:` if you want `target_action` to run on the attacker. See [Hits you take](docs/actions/bientity.md#hits-you-take).
+
+- **`attacker_action_when_hit` now affects the attacker.** It used to run on the player who was hit, so a poisonous origin poisoned itself.
+
+- **`origins:add_velocity` between two entities now pushes the target.** Positive `z` pushes it away from the actor and negative `z` pulls it closer. `neoorigins:add_velocity` still moves the power's holder. See [`add_velocity`](docs/actions/bientity.md#add_velocity).
+
 ## v3.0.2
 
 > If you die with 73 energy, you respawn with 73. If you spent it all, the bar stays empty. Powers that change your energy on death still work. Letting go of Sneak ends Fox Hunt, and you can finish Townstead's setup before choosing your origin.
