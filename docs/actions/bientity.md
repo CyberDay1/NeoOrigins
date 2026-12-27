@@ -34,7 +34,7 @@ For `action_when_hit` and `modify_damage_taken`, the namespace of the power's `t
 | `origins:`, `apoli:`, `apace:` | the entity that hit you | you |
 | `neoorigins:` | you | the entity that hit you |
 
-- With an `origins:` type, `invert` swaps the two sides back, `damage` is dealt to you by the attacker, and `mount` puts the attacker on you. The roles also hold inside `and`, `chance`, `choice`, `delay`, `if_else` and `if_else_list`, and an `if_else` condition reads the attacker as the actor.
+- With an `origins:` type, `invert` swaps the two sides back, `damage` is dealt to you by the attacker, `add_velocity` pushes you as seen from the attacker, and `mount` puts the attacker on you. The roles also hold inside `and`, `chance`, `choice`, `delay`, `if_else` and `if_else_list`, and an `if_else` condition reads the attacker as the actor.
 - `bientity_condition` on these two powers always uses the original order, whichever namespace you write: `actor_condition` tests the attacker and `target_condition` tests you.
 - Damage nobody dealt, such as a fall, has no attacker. An `origins:modify_damage_taken` still runs its `target_action` on you. The other forms run no bientity action.
 
@@ -70,7 +70,7 @@ Runs the inner entity-action against the **caster** (the power holder). While it
 Runs the inner entity-action against the **target**: the entity on the other side of the interaction, resolved from the active dispatch context (the entity you hit / were hit by / killed / interacted with, or the entity a projectile struck). If no target resolves, the action is a no-op.
 
 - When the target is a **player**, the full entity-action surface runs on it (PvP-style scenarios). The actor is published to the dispatch context while it runs. A block it places or changes, such as a cobweb at the target's feet, needs the actor's [build rights](../ADMIN_CONFIG.md#world_protection-build-protection-for-block-powers), not the target's.
-- When the target is a **non-player mob**, the entity-general verbs run directly on the mob: `apply_effect`, `clear_effect`, `damage`, `heal`, `set_on_fire`, `extinguish`, `add_velocity`, `play_sound`, `spawn_particles`, `set_fall_distance`, `dismount`, `swing_hand`, `shear`, `dye`, `force_drop`, `steal_item`, `execute_command`, `set_block`, `block_action_at`, `nothing`, and `and`/`all_of`, `if_else`, `if_else_list`, `chance` and `choice` when their condition and every branch use only these. Their condition is read on the mob, and takes the entity-general condition verbs listed under [Bientity conditions](../conditions/context.md#bientity-conditions). On a player target the full action runs on that player with the actor published, so a `target_*` condition there reads the actor: write conditions about the entity acted on directly (`entity_type`, `health`, …) and they read it on both. On a mob target `damage` reads `amount` and `source.name` only: `damage_type` is ignored, and an unnamed source is attributed to the actor. It also honours `weapon_damage_scale` (that fraction of the actor's attack-damage attribute is added). `add_velocity` ignores `space` on a mob. `execute_command` runs as the mob, so `@s` is the mob rather than the holder: output suppressed, permission level 2, and the same legacy-command rewrite, blocked-command list and unparseable-command logging as every other command site. `set_block` places at the mob's block, checked against the actor's build rights. `block_action_at` publishes the mob's block and runs its `block_action` as the actor, since a mob can't run player verbs: a nested `set_block` or `~ ~ ~` lands at the mob, but `@s` in a nested `execute_command` is the actor, and any verb in it runs, not only the entity-general ones. Verbs that depend on player-only systems (powers, resources, XP, food, inventory) only apply when the target is a player.
+- When the target is a **non-player mob**, the entity-general verbs run directly on the mob: `apply_effect`, `clear_effect`, `damage`, `heal`, `set_on_fire`, `extinguish`, `add_velocity`, `play_sound`, `spawn_particles`, `set_fall_distance`, `dismount`, `swing_hand`, `shear`, `dye`, `force_drop`, `steal_item`, `execute_command`, `set_block`, `block_action_at`, [`grant_power`](effects.md#neooriginsgrant_power) for some powers, `nothing`, and `and`/`all_of`, `if_else`, `if_else_list`, `chance` and `choice` when their condition and every branch use only these. Their condition is read on the mob, and takes the entity-general condition verbs listed under [Bientity conditions](../conditions/context.md#bientity-conditions). On a player target the full action runs on that player with the actor published, so a `target_*` condition there reads the actor: write conditions about the entity acted on directly (`entity_type`, `health`, …) and they read it on both. On a mob target `damage` reads `amount` and `source.name` only: `damage_type` is ignored, and an unnamed source is attributed to the actor. It also honours `weapon_damage_scale` (that fraction of the actor's attack-damage attribute is added). `add_velocity` reads `space` from the mob's own look or movement. `execute_command` runs as the mob, so `@s` is the mob rather than the holder: output suppressed, permission level 2, and the same legacy-command rewrite, blocked-command list and unparseable-command logging as every other command site. `set_block` places at the mob's block, checked against the actor's build rights. `block_action_at` publishes the mob's block and runs its `block_action` as the actor, since a mob can't run player verbs: a nested `set_block` or `~ ~ ~` lands at the mob, but `@s` in a nested `execute_command` is the actor, and any verb in it runs, not only the entity-general ones. Verbs that depend on player-only systems (resources, XP, food, inventory) only apply when the target is a player.
 
 This verb also works directly as a `neoorigins:`-namespaced entity-action (e.g. inside a projectile `on_hit_action`), where it reads the same context target rather than being a transparent pass-through to the holder.
 
@@ -92,11 +92,26 @@ sequence**. To keep a mob effect independent, put it in a separate
 
 ## `invert`
 
-Swaps actor and target, then runs the inner bientity action against the swapped pair. Because the actor slot must be a player, the swap only takes effect when the original target is itself a player. The `neoorigins:invert` entity action is a no-op.
+Swaps actor and target, then runs the inner bientity action against the swapped pair. Because the actor slot must be a player, the swap only takes effect when the original target is itself a player, except for `add_velocity`, which works on any pair. The `neoorigins:invert` entity action is a no-op.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `action` | bientity action | no | noop | Action run with actor/target swapped |
+
+## `add_velocity`
+
+Pushes the **target**, as seen from the actor. Written as `origins:`, `apoli:` or `apace:`. The `neoorigins:add_velocity` entity action pushes the holder along world axes instead.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `x` / `y` / `z` | number | no | `0` | Push relative to the pair: positive `z` is away from the actor, negative `z` is towards them |
+| `reference` | string | no | `position` | `position` points `z` from the actor to the target. `rotation` points it where the actor looks. |
+| `set` | bool | no | `false` | Replaces the target's velocity instead of adding to it |
+
+**Example: knock back whatever you hit**
+```json
+{ "type": "origins:add_velocity", "y": 0.3, "z": 1 }
+```
 
 ## `if_else` (bientity)
 

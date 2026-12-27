@@ -34,6 +34,7 @@ import com.cyberday1.neoorigins.network.payload.SyncEvolutionProgressPayload;
 import com.cyberday1.neoorigins.network.payload.SyncFoodNutritionPayload;
 import com.cyberday1.neoorigins.network.payload.SyncGlowingEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncHiddenEntitiesPayload;
+import com.cyberday1.neoorigins.network.payload.SyncUnpushableEntitiesPayload;
 import com.cyberday1.neoorigins.network.payload.SyncInvisibilityArmorPayload;
 import com.cyberday1.neoorigins.network.payload.SyncKeybindRegistryPayload;
 import com.cyberday1.neoorigins.network.payload.SyncLayerUnlocksPayload;
@@ -123,6 +124,8 @@ public class NeoOriginsNetwork {
             ClientPayloadHandlers::handleSyncInvisibilityArmor);
         registrar.playToClient(SyncElytraFlightPayload.TYPE, SyncElytraFlightPayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncElytraFlight);
+        registrar.optional().playToClient(SyncUnpushableEntitiesPayload.TYPE, SyncUnpushableEntitiesPayload.STREAM_CODEC,
+            ClientPayloadHandlers::handleSyncUnpushableEntities);
         registrar.playToClient(SyncHiddenEntitiesPayload.TYPE, SyncHiddenEntitiesPayload.STREAM_CODEC,
             ClientPayloadHandlers::handleSyncHiddenEntities);
         registrar.playToClient(SyncGlowingEntitiesPayload.TYPE, SyncGlowingEntitiesPayload.STREAM_CODEC,

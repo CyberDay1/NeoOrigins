@@ -120,6 +120,7 @@ public class PlayerLifecycleEvents {
         }
 
         CompatTickScheduler.tick(sp);
+        com.cyberday1.neoorigins.compat.LegacyPrevention.syncContacts(sp);
         MinionTracker.tick(sp);
         // Native active powers bound to a vanilla input key (e.g. key.jump
         // double-jump) are polled here from the server-side input state. Cheap
@@ -398,6 +399,7 @@ public class PlayerLifecycleEvents {
         MorphHitboxEvents.forget(uuid);
         ForcedPoseEvents.forget(uuid);
         CompatTickScheduler.clearPlayer(uuid);
+        com.cyberday1.neoorigins.compat.LegacyPrevention.clearPlayer(uuid);
         CompatPlayerState.removePlayer(uuid);
         NeoOriginsNetwork.clearDebounce(uuid);
         // Summoned minions are session-scoped and die with the logout, but tamed

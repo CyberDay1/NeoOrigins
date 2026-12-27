@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -536,5 +537,64 @@ class LegacyDamageConditionTest {
             .when(holder).giveExperienceLevels(1);
         taken.onIncomingDamage().accept(incoming);
         verify(holder).giveExperienceLevels(1);
+    }
+
+    @Test void attackerActionsRunOnTheAttackerInEitherSpelling() {
+        for (String ns : new String[] {"origins", "neoorigins"}) {
+            var fields = java.util.Map.of("attacker_action_when_hit", "entity_action", "modify_damage_taken", "attacker_action");
+            for (var entry : fields.entrySet()) {
+                var holder = mock(ServerPlayer.class);
+                var attacker = mock(LivingEntity.class);
+                takePower(ns + ":" + entry.getKey(), entry.getValue(), "{\"type\":\"origins:heal\",\"amount\":3}", holder, attacker);
+                verify(attacker).heal(3F);
+                verify(holder, never()).heal(anyFloat());
+
+                var otherPlayer = mock(ServerPlayer.class);
+                takePower(ns + ":" + entry.getKey(), entry.getValue(), XP, holder, otherPlayer);
+                verify(otherPlayer).giveExperienceLevels(1);
+                verify(holder, never()).giveExperienceLevels(anyInt());
+                takePower(ns + ":" + entry.getKey(), entry.getValue(), XP, holder, null);
+                verify(holder, never()).giveExperienceLevels(anyInt());
+            }
+        }
+    }
+
+    private static void takePower(String type, String field, String action, ServerPlayer holder, LivingEntity attacker) {
+        var power = json("{\"type\":\"" + type + "\",\"modifier\":{\"operation\":\"addition\",\"value\":0},\"" + field + "\":" + action + "}");
+        var cfg = OriginsCompatPowerLoader.compileForTest(ID, OriginsFormatDetector.normalizePowerType(power), power);
+        var source = mock(DamageSource.class);
+        when(source.getEntity()).thenReturn(attacker);
+        Object previous = ActionContextHolder.set(new EventPowerIndex.HitTakenContext(5F, source));
+        try {
+            if (cfg.onHit() != null) cfg.onHit().accept(holder);
+            else cfg.onIncomingDamage().accept(hit(holder, source));
+        } finally { ActionContextHolder.restore(previous); }
+    }
+
+    @Test void importedPairPushesFollowTheLineBetweenThePair() {
+        var holder = mock(ServerPlayer.class);
+        var attacker = mock(LivingEntity.class);
+        when(holder.position()).thenReturn(new Vec3(0, 64, 0));
+        when(attacker.position()).thenReturn(new Vec3(4, 64, 0));
+        String push = "{\"type\":\"origins:add_velocity\",\"y\":0.5,\"z\":2}";
+
+        // Apoli's pair is attacker then holder, so a plain push throws the holder and invert the attacker.
+        takePower("origins:action_when_hit", "bientity_action", push, holder, attacker);
+        verify(holder).push(-2, 0.5, 0);
+        verify(attacker, never()).push(anyDouble(), anyDouble(), anyDouble());
+        takePower("origins:action_when_hit", "bientity_action", "{\"type\":\"origins:invert\",\"action\":" + push + "}", holder, attacker);
+        verify(attacker).push(2, 0.5, 0);
+
+        var pair = com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(json(push), "test");
+        pair.execute(holder, attacker);
+        verify(attacker, times(2)).push(2, 0.5, 0);
+        com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(
+            json("{\"type\":\"origins:invert\",\"action\":" + push + "}"), "test").execute(holder, attacker);
+        verify(holder, times(2)).push(-2, 0.5, 0);
+
+        when(holder.getLookAngle()).thenReturn(new Vec3(0, 0, 1));
+        com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(
+            json("{\"type\":\"origins:add_velocity\",\"z\":2,\"reference\":\"rotation\",\"set\":true}"), "test").execute(holder, attacker);
+        verify(attacker).setDeltaMovement(new Vec3(0, 0, 2));
     }
 }

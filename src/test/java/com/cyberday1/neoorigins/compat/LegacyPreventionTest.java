@@ -89,4 +89,35 @@ class LegacyPreventionTest {
         assertEquals("!minecraft:undead", json.get("target_group").getAsString());
         assertEquals(0.75f, json.get("multiplier").getAsFloat());
     }
+
+    @Test
+    void aClientStopsPushesOnItsOwnPlayerOnly() {
+        var level = mock(net.minecraft.world.level.Level.class);
+        when(level.isClientSide()).thenReturn(true);
+        var self = mock(net.minecraft.world.entity.player.Player.class);
+        when(self.level()).thenReturn(level);
+        when(self.isLocalPlayer()).thenReturn(true);
+        var someoneElse = mock(net.minecraft.world.entity.player.Player.class);
+        when(someoneElse.level()).thenReturn(level);
+        var mob = mock(Entity.class);
+        when(mob.getId()).thenReturn(7);
+        try {
+            assertFalse(LegacyPrevention.prevents(self, mob));
+            com.cyberday1.neoorigins.client.ClientUnpushableEntities.set(java.util.List.of(7));
+            assertTrue(LegacyPrevention.prevents(self, mob));
+            assertFalse(LegacyPrevention.prevents(someoneElse, mob));
+        } finally {
+            com.cyberday1.neoorigins.client.ClientUnpushableEntities.set(java.util.List.of());
+        }
+        assertFalse(LegacyPrevention.prevents(self, mob));
+    }
+
+    @Test
+    void theUnpushableListSurvivesTheNetwork() {
+        var codec = com.cyberday1.neoorigins.network.payload.SyncUnpushableEntitiesPayload.STREAM_CODEC;
+        var sent = new com.cyberday1.neoorigins.network.payload.SyncUnpushableEntitiesPayload(java.util.List.of(3, 70000));
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        codec.encode(buf, sent);
+        assertEquals(sent, codec.decode(buf));
+    }
 }
