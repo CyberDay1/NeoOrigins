@@ -1,15 +1,15 @@
 ---
-title: Upgrade to 3.0.2
+title: Upgrade to 3.0.3
 parent: Guides
 nav_order: 1.5
 permalink: /guides/upgrade
 ---
 
-# Upgrade to NeoOrigins 3.0.2
+# Upgrade to NeoOrigins 3.0.3
 
 **Start with an unchanged copy of your current setup.** NeoOrigins still reads supported legacy Origins, Apoli, Apace and Apugli data. Keep the original power IDs and namespaces. A compiled addon has a separate loader check, even if all its JSON is compatible.
 
-This guide covers upgrading from **2.2.48** or **3.0.1** to **3.0.2** on the same Minecraft version. Check the version in the jar you installed.
+This guide covers upgrading from **2.2.48**, **3.0.1** or **3.0.2** to **3.0.3** on the same Minecraft version. Check the version in the jar you installed.
 
 ## Choose the right build
 
@@ -89,6 +89,7 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 |---|---|
 | Respawn | Native and imported resources keep their last stored value, including zero. A missing value starts at the configured amount. Explicit death actions and switching to a different origin can still change a resource. Progress already overwritten in an older save can only be recovered from a backup. |
 | Fox Origin | Existing players can keep their origin. Enable the matching client resources and check the Hunt key after login. [Setup and toggle behavior](../COMPATIBILITY.md#fox-origin-and-legacy-toggles) |
+| Imported hit powers | In `origins:action_when_hit` and `origins:modify_damage_taken`, `target_action` now runs on the player who was hit and `actor_action` runs on the attacker. Remove any workaround that swapped them. [Who each action affects](../actions/bientity.md#hits-you-take) |
 | Imported cooldowns | An omitted `hud_render` now hides the timer in play and Edit HUD. To keep a visible bar, add `"hud_render": {}` or use `neoorigins:cooldown` for the native style. [Cooldown examples](../powers/apoli-compat.md#originscooldown) |
 | Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
 | Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
@@ -100,10 +101,11 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 | Mythic Origins | The optional [Valkyrie override](../COMPATIBILITY.md#optional-mythic-origins-valkyrie-fix) ties the slam to Divine Wings. The addon retains its own behavior by default. |
 
 <a id="if-an-addon-excludes-301"></a>
+<a id="if-an-addon-excludes-302"></a>
 
-## If an addon excludes 3.0.2
+## If an addon excludes 3.0.3
 
-Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.2 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.1, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
+Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.3 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.3, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
 
 Check [where the scanner recommends installing the jar](#can-i-move-an-addon-to-the-compatibility-folder). A data-only candidate can be tested in the compatibility folder without a loader override. For an addon that needs to stay in `mods/`, the author should test both releases before updating the dependency range.
 
@@ -129,7 +131,7 @@ In the five test environments the loader rejected an addon restricted to version
 
 | Symptom | First check |
 |---|---|
-| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-302) before changing any files. |
+| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-303) before changing any files. |
 | Origin missing from the picker | Check the layer entry and `[Compat] Hiding origin` in the server log. The [starter guide](getting-started.md#4-check-your-work) explains the default filter. |
 | Origin loads but an ability is missing | Follow the power ID through `logs/neoorigins-compat.log` and the server log. A first-pass skip can be followed by a successful translation. [Check an imported pack](testing.md#checking-an-imported-pack). |
 | Power is held but does nothing | Check its key, condition, cost and cooldown. For Sword Immortal, test a vanilla sword in the main hand, then the addon item and its `minecraft:swords` tag. |
