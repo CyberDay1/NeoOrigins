@@ -546,7 +546,7 @@ Active keybind power that raycasts for the living entity in front of the player 
 
 ## `neoorigins:no_mob_spawns_nearby`
 
-Suppresses mob spawns within a radius of the player. Toggleable: the player can turn the aura on/off via their skill keybind.
+Suppresses mob spawns within a radius of the player. Toggleable: the player can turn the aura on/off via their skill keybind. A mob that turns into another, such as a villager killed by a zombie, still converts.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
