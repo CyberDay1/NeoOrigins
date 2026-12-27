@@ -302,6 +302,12 @@ final class ClientPayloadHandlers {
             com.cyberday1.neoorigins.client.ClientGlowingEntities.set(payload.colorsById()));
     }
 
+    static void handleSyncUnpushableEntities(
+            com.cyberday1.neoorigins.network.payload.SyncUnpushableEntitiesPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() ->
+            com.cyberday1.neoorigins.client.ClientUnpushableEntities.set(payload.entityIds()));
+    }
+
     static void handleSyncHiddenEntities(
             SyncHiddenEntitiesPayload payload,
             IPayloadContext ctx) {

@@ -3307,6 +3307,10 @@
             "apoli:using_item",
             "apugli:using_item"
           ]
+        },
+        "item_condition": {
+          "description": "Condition on the item being used; absent → any item.",
+          "$ref": "item_condition.schema.json"
         }
       },
       "required": [
