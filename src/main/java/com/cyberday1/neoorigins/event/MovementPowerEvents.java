@@ -68,6 +68,7 @@ public class MovementPowerEvents {
 
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        com.cyberday1.neoorigins.compat.LegacyMobPowers.track(event.getEntity());
         if (!(event.getEntity() instanceof Projectile proj)) return;
         var owner = proj.getOwner();
         if (!(owner instanceof ServerPlayer sp)) return;

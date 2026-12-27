@@ -53,6 +53,10 @@ interface LegacyHitAction {
                 var damage = BiEntityActionParser.pairDamage(json);
                 yield (holder, source) -> damage.hurt(attacker(source), holder);
             }
+            case "origins:add_velocity" -> {
+                var velocity = BiEntityActionParser.pairVelocity(json);
+                yield onAttacker((holder, attacker) -> velocity.push(attacker, holder));
+            }
             case "origins:mount" -> onAttacker((holder, attacker) -> attacker.startRiding(holder, true, true));
             case "origins:chance" -> {
                 float chance = json.has("chance") ? json.get("chance").getAsFloat() : 0.5f;
@@ -83,6 +87,15 @@ interface LegacyHitAction {
             // Not a pair verb: plain entity actions keep running on the holder.
             default -> onAttacker(BiEntityActionParser.parse(json, id));
         };
+    }
+
+    /** An action field that names the attacker itself, so it means the same however the power is spelled. */
+    static LegacyHitAction attackerAction(JsonObject power, String field, String id) {
+        if (!power.has(field)) return NOOP;
+        var wrapper = new JsonObject();
+        wrapper.addProperty("type", "origins:target_action");
+        wrapper.add("action", power.get(field));
+        return onAttacker(BiEntityActionParser.parse(wrapper, id));
     }
 
     private static LegacyHitAction onAttacker(BiEntityAction action) {
