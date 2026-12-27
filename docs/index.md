@@ -19,7 +19,7 @@ Choose an origin and a class, run a NeoForge server or build powers from JSON. F
 
 ## Start here
 
-**NeoOrigins 3.0.2** · [Upgrade from 2.2.48](guides/upgrade) · [Match your loader and Java version](guides/upgrade#choose-the-right-build)
+**NeoOrigins 3.0.3** · [Upgrade from 2.2.48](guides/upgrade) · [Match your loader and Java version](guides/upgrade#choose-the-right-build)
 
 | If you are… | Start with | Then try |
 |---|---|---|
