@@ -19,10 +19,10 @@
       "tier": 1,
       "add": [
         "neoorigins:avian_evolved_hp",
-        "neoorigins:avian_evolved_slow_fall"
+        "neoorigins:avian_evolved_feather_hop"
       ],
       "remove": [
-        "neoorigins:avian_slow_fall"
+        "neoorigins:avian_feather_hop"
       ]
     },
     {
