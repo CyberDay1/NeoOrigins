@@ -71,7 +71,7 @@ class OriginChangeTierPowersTest {
     private static final Identifier WARRIOR = id("class_warrior");
     /** Avian base power that its tier-1 overlay keeps. */
     private static final Identifier AVIAN_NO_FALL = id("avian_no_fall_damage");
-    /** Avian tier-1 overlay power: an infinite slow falling effect. */
+    /** The larva's tier-1 overlay power: an infinite slow falling effect. */
     private static final Identifier AVIAN_EVOLVED_SLOW_FALL = id("avian_evolved_slow_fall");
     private static final Identifier AVIAN_EVOLVED_HP = id("avian_evolved_hp");
     private static final Identifier ARACHNID_EVOLVED_HP = id("arachnid_evolved_hp");
@@ -143,15 +143,15 @@ class OriginChangeTierPowersTest {
 
     @Test
     void aChangeAtTierOneSwapsTheTierPowers() {
-        ServerPlayer sp = evolved(AVIAN);
+        ServerPlayer sp = evolved(LARVA);
         tick(sp, AVIAN_EVOLVED_SLOW_FALL);
         assertNotNull(sp.getEffect(MobEffects.SLOW_FALLING), "precondition: the evolved slow fall is on");
         clearEvents();
 
         OriginChangeService.change(sp, ORIGIN, ARACHNID, OriginChangeService.Mode.NORMAL, true);
 
-        assertSwapped(sp, AVIAN, ARACHNID);
-        assertNull(sp.getEffect(MobEffects.SLOW_FALLING), "Avian's evolved slow fall outlived the change");
+        assertSwapped(sp, LARVA, ARACHNID);
+        assertNull(sp.getEffect(MobEffects.SLOW_FALLING), "the larva's evolved slow fall outlived the change");
     }
 
     @Test

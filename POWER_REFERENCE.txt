@@ -190,15 +190,15 @@
     Type: neoorigins:active_ability
     Flutter-jump upward with a quick burst of wing. No hunger cost.
 
-  Tier 1 adds (and removes neoorigins:avian_slow_fall):
+  Tier 1 adds (and removes neoorigins:avian_feather_hop):
 
   Evolved Vitality (neoorigins:avian_evolved_hp)
     Type: neoorigins:attribute_modifier
     +2 max health.
 
-  Cushioned Landing (neoorigins:avian_evolved_slow_fall)
-    Type: neoorigins:persistent_effect
-    Reduced fall damage.
+  Strong Wings (neoorigins:avian_evolved_feather_hop)
+    Type: neoorigins:active_ability
+    Feather Hop lifts you higher and recharges in 2 seconds instead of 3.
 
   Tier 2 adds (and removes neoorigins:avian_evolved_hp):
 
@@ -658,25 +658,26 @@
     Type: neoorigins:resource
     Inner energy for swift abilities.
 
-  Tier 1 adds:
+  Tier 1 adds (and removes neoorigins:feline_active_launch):
 
   Evolved Vitality (neoorigins:feline_evolved_hp)
     Type: neoorigins:attribute_modifier
     +2 max health.
 
-  Cushioned Landing (neoorigins:feline_evolved_fall_resist)
-    Type: neoorigins:modify_damage
-    Reduced fall damage.
+  Swift Pounce (neoorigins:feline_evolved_launch)
+    Type: neoorigins:active_ability
+    Pounces you powerfully in the direction you're looking. Costs 15 energy.
+    3-second cooldown.
 
-  Tier 2 adds (and removes neoorigins:feline_evolved_hp, neoorigins:feline_evolved_fall_resist, neoorigins:feline_night_vision):
+  Tier 2 adds (and removes neoorigins:feline_evolved_hp, neoorigins:feline_night_vision):
 
   Ascended Vitality (neoorigins:feline_ascended_hp)
     Type: neoorigins:attribute_modifier
     +4 max health.
 
-  Perfect Landing (neoorigins:feline_ascended_fall_immunity)
-    Type: neoorigins:modify_damage
-    Immune to fall damage.
+  Sharp Claws (neoorigins:feline_ascended_claws)
+    Type: neoorigins:attribute_modifier
+    +2 attack damage.
 
   Dark Vision (neoorigins:feline_ascended_night_vision)
     Type: neoorigins:persistent_effect
@@ -4806,11 +4807,11 @@
     shipped powers; a branch those never reach may read more)
 
   neoorigins:active_ability
-    Active | Shipped powers: 53 | ActiveAbilityPower
+    Active | Shipped powers: 55 | ActiveAbilityPower
     Fields: always_show_icon, condition, cooldown_countdown, cooldown_icon,
     cooldown_resource, cooldown_ticks, entity_action, fail_action,
     hunger_cost, resource_cost, resource_cost_amount
-    (hand-written parser: the keys it read from an empty object and from 52
+    (hand-written parser: the keys it read from an empty object and from 54
     shipped powers; a branch those never reach may read more)
 
   neoorigins:active_bolt
@@ -4864,10 +4865,10 @@
     Fields: entity_blacklist, entity_types, radius, speed
 
   neoorigins:attribute_modifier
-    Passive | Shipped powers: 314 | AttributeModifierPower
+    Passive | Shipped powers: 315 | AttributeModifierPower
     Fields: amount, attribute, condition, equipment_condition,
     location_condition, operation, resource, resource_scale
-    (hand-written parser: the keys it read from an empty object and from 358
+    (hand-written parser: the keys it read from an empty object and from 359
     shipped powers; a branch those never reach may read more)
 
   neoorigins:bare_hand_tool
@@ -5447,8 +5448,8 @@
     in neoorigins:origin: 58
     needing another mod:   3
     by impact:             {HIGH=34, LOW=4, MEDIUM=22, NONE=20}
-  Power files shipped:     955
-    load with no other mod: 906
+  Power files shipped:     958
+    load with no other mod: 909
     needing another mod:   48
     do not load:           0
     referenced, not shipped: 0
