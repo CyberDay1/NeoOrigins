@@ -130,6 +130,9 @@ public class WorldPowerEvents {
 
     @SubscribeEvent
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
+        Mob mob = event.getEntity();
+        // NeoForge throws when a mob that already joined the level is cancelled (#190).
+        if (mob.isAddedToLevel()) return;
         // The personal dimension refuses every spawn the world makes on its own;
         // spawners, eggs, breeding, buckets, commands and the rest go through.
         // getLevel().getLevel() also resolves chunk-generation regions.
@@ -139,7 +142,7 @@ public class WorldPowerEvents {
             return;
         }
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
-        Mob mob = event.getEntity();
+        if (!wardsApplyTo(event.getSpawnType())) return;
         if (!anyWardingPlayer(sl)) return;
         for (ServerPlayer sp : sl.players()) {
             ActiveOriginService.forEachOfTypeActive(sp, NoMobSpawnsNearbyPower.class, cfg -> {
@@ -149,6 +152,11 @@ public class WorldPowerEvents {
                 }
             });
         }
+    }
+
+    /** A conversion replaces a mob that is already there, so cancelling it would delete the villager. */
+    static boolean wardsApplyTo(EntitySpawnReason reason) {
+        return reason != EntitySpawnReason.CONVERSION;
     }
 
     /** Immutable snapshot so an off-thread reader can never see a torn gate. */
