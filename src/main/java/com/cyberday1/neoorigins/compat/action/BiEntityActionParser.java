@@ -11,6 +11,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
@@ -69,6 +70,7 @@ public final class BiEntityActionParser {
                 // inverted-mounts the caster).
                 case "origins:mount",          "apoli:mount",          "apace:mount"          ->
                     (actor, target) -> actor.startRiding(target, true);
+                case "origins:add_velocity",   "apoli:add_velocity",   "apace:add_velocity"   -> pairVelocity(json)::push;
                 case "origins:if_else",        "apoli:if_else",        "apace:if_else"        -> parseIfElse(json, contextId);
                 case "origins:if_else_list",   "apoli:if_else_list",   "apace:if_else_list"   -> parseIfElseList(json, contextId);
                 case "origins:nothing",        "apoli:nothing"                                -> BiEntityAction.noop();
@@ -213,6 +215,10 @@ public final class BiEntityActionParser {
     }
 
     private static BiEntityAction parseInvert(JsonObject json, String contextId) {
+        if (json.get("action") instanceof JsonObject inner && isImportedVelocity(inner)) {
+            var velocity = pairVelocity(inner);
+            return (actor, target) -> velocity.push(target, actor);
+        }
         BiEntityAction action = parseField(json, "action", contextId);
         // Apoli's invert swaps actor and target before executing the inner action.
         return (actor, target) -> {
@@ -256,6 +262,37 @@ public final class BiEntityActionParser {
                 src = attack(level, actor);
             }
             target.hurt(src, amount);
+        };
+    }
+
+    /** Pushes one side of a pair as seen from the other. */
+    @FunctionalInterface
+    public interface PairVelocity {
+        void push(Entity actor, Entity target);
+    }
+
+    private static boolean isImportedVelocity(JsonObject json) {
+        String type = json.has("type") ? json.get("type").getAsString() : "";
+        return type.equals("origins:add_velocity") || type.equals("apoli:add_velocity") || type.equals("apace:add_velocity");
+    }
+
+    /**
+     * Apoli's pair {@code add_velocity}, which moves the target. Its {@code z} points from the actor to
+     * the target, or where the actor looks with {@code "reference": "rotation"}.
+     */
+    public static PairVelocity pairVelocity(JsonObject json) {
+        JsonObject vector = json.get("velocity") instanceof JsonObject nested ? nested : json;
+        double x = vector.has("x") ? vector.get("x").getAsDouble() : 0;
+        double y = vector.has("y") ? vector.get("y").getAsDouble() : 0;
+        double z = vector.has("z") ? vector.get("z").getAsDouble() : 0;
+        boolean set = json.has("set") && json.get("set").getAsBoolean();
+        boolean look = json.has("reference") && "rotation".equalsIgnoreCase(json.get("reference").getAsString());
+        return (actor, target) -> {
+            var base = look ? actor.getLookAngle() : target.position().subtract(actor.position());
+            var v = BuiltinActions.alongBase(base, x, y, z, actor.getYRot(), true);
+            if (set) target.setDeltaMovement(v);
+            else target.push(v.x, v.y, v.z);
+            target.hurtMarked = true;
         };
     }
 

@@ -81,8 +81,8 @@ public final class TargetConditionParser {
         return parse(json, contextId, Mode.NORMAL);
     }
 
-    // These conditions read attachments on a specific player. A mob has no such
-    // state, even for tests such as resource == 0 or an inverted origin check.
+    // These conditions read attachments on a specific player. A mob has no such state, even
+    // for tests such as resource == 0 or an inverted origin check, unless a pack granted it a power.
     private static final java.util.Set<String> PLAYER_STATE = java.util.Set.of(
         "neoorigins:origin", "neoorigins:resource", "neoorigins:resource_level",
         "neoorigins:power", "neoorigins:power_active", "neoorigins:power_type");
@@ -102,7 +102,9 @@ public final class TargetConditionParser {
             int before = CompatPolicy.failClosedCount();
             var condition = ConditionParser.parse(json, contextId);
             if (CompatPolicy.failClosedCount() != before) return null;
-            return (target, actor) -> target instanceof ServerPlayer player && condition.test(player);
+            var onMob = com.cyberday1.neoorigins.compat.LegacyMobPowers.heldState(json);
+            return (target, actor) -> target instanceof ServerPlayer player
+                ? condition.test(player) : onMob.test(target, actor);
         }
 
         TargetCondition base = switch (type) {

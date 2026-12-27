@@ -825,7 +825,9 @@ Mutates the target's food/saturation levels. **Gotcha:** upstream Apoli's `modif
 
 Sets a dynamic grant for a registered power. As with [`/power grant`](../COMMANDS.md#power-commands-for-datapacks), naming a `multiple` grants each of its child powers, including nested children. Use a child's ID to grant it alone.
 
-The first grant applies the power, posts `PowerGrantedEvent` and syncs the player. Repeating the action does nothing. If an origin or Java addon already supplies the power, the action records the grant without applying the effect again.
+On a mob, for example through `target_action`, only a power from an Origins or Apoli pack can be granted. The mob runs its `resource`, `action_over_time`, `action_on_callback` and `invulnerability` parts and goes without its visual parts. If any other part or action needs a player, the mob skips the grant and every other action in the same sequence.
+
+On a player, the first grant applies the power, posts `PowerGrantedEvent` and syncs the player. Repeating the action does nothing. If an origin or Java addon already supplies the power, the action records the grant without applying the effect again.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

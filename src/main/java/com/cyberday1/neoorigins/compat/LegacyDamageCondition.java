@@ -28,7 +28,7 @@ interface LegacyDamageCondition {
 
     static boolean requiresDamageHandler(JsonObject power) {
         if (power.has("condition") || power.has("bientity_condition") || power.has("self_action")
-                || power.has("bientity_action") || power.has("modifiers") || dynamicModifier(power)) return true;
+                || power.has("bientity_action") || power.has("attacker_action") || power.has("modifiers") || dynamicModifier(power)) return true;
         if (!power.has("damage_condition")) return false;
         if (!(power.get("damage_condition") instanceof JsonObject dc) || inverted(dc)) return true;
         return switch (OriginsFormatDetector.getType(dc)) {

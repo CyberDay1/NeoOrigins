@@ -267,6 +267,8 @@ Runs actions when something damages the holder. For a new pack, prefer [`action_
 }
 ```
 
+`origins:attacker_action_when_hit` takes the same fields, but its `entity_action` runs on the attacker instead of the holder. It does nothing when no entity dealt the damage. If the attacker is a mob, the action has to be one [a mob can run](../actions/bientity.md#target_action).
+
 ---
 
 ## `origins:modify_damage_taken`
@@ -281,9 +283,10 @@ Changes damage the holder takes. `origins:modify_damage_dealt` does the same for
 | `target_condition` | condition | no | always | Damage dealt only: tested on the victim |
 | `condition` | entity condition | no | always | Tested on the holder |
 | `self_action` | entity action | no | — | Runs on the holder when the modifier applies |
+| `attacker_action` | entity action | no | — | Damage taken only: runs on whoever dealt the damage |
 | `bientity_action` | bientity action | no | — | Runs on both sides. For damage taken, see [Hits you take](../actions/bientity.md#hits-you-take). |
 
-A power with an unsupported damage condition does not load, so it can't apply to every hit by mistake. If one of its actions deals damage, that damage is still modified but does not run the actions again. `attacker_action`, `apply_armor_condition` and `damage_armor_condition` are not read.
+A power with an unsupported damage condition does not load, so it can't apply to every hit by mistake. If one of its actions deals damage, that damage is still modified but does not run the actions again. `apply_armor_condition` and `damage_armor_condition` are not read.
 
 ---
 
@@ -315,7 +318,7 @@ Stops the holder and other entities from pushing each other.
 | `bientity_condition` | bientity condition | no | every entity except projectiles | Holder as actor, other entity as target. A condition that tests the target can also let matching projectiles pass through the holder. |
 | `condition` | entity condition | no | always | Tested on the holder |
 
-The check runs on the server. A player's own movement is handled by their client, so a mob walking into the holder can still nudge them.
+The server tests the conditions and tells the holder's client which nearby entities can't push them. A player with an older NeoOrigins client can still be nudged.
 
 ---
 

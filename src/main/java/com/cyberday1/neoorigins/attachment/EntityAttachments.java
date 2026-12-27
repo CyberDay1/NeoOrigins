@@ -47,6 +47,13 @@ public class EntityAttachments {
                 .serialize(MobOriginData.CODEC)
                 .build());
 
+    /** Powers a pack granted to a mob, saved with it. */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<MobPowerData>> MOB_POWER_DATA =
+        ATTACHMENT_TYPES.register("mob_power_data", () ->
+            AttachmentType.builder(MobPowerData::new)
+                .serialize(MobPowerData.CODEC)
+                .build());
+
     /** Transient mount position for the mount power ("centered" or "shoulder").
      *  Not serialized — cleared on dismount or server restart. Attached to the
      *  passenger (rider) entity to inform the positionRider mixin. */
@@ -82,6 +89,10 @@ public class EntityAttachments {
 
     public static AttachmentType<MobOriginData> mobOriginData() {
         return MOB_ORIGIN_DATA.get();
+    }
+
+    public static AttachmentType<MobPowerData> mobPowerData() {
+        return MOB_POWER_DATA.get();
     }
 
     public static AttachmentType<PlacedLogs> placedLogs() {

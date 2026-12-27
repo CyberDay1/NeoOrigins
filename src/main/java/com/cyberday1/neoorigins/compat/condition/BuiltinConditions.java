@@ -125,8 +125,15 @@ public final class BuiltinConditions {
         define("fall_flying", (json, ctx) -> p -> p.isFallFlying(), List.of());
         // invisible — player has the invisibility flag set.
         define("invisible", (json, ctx) -> p -> p.isInvisible(), List.of());
-        // using_item — player is actively using/charging an item.
-        define("using_item", (json, ctx) -> p -> p.isUsingItem(), List.of());
+        // using_item — player is actively using/charging an item, optionally one matching item_condition.
+        define("using_item", (json, ctx) -> {
+                if (!(json.get("item_condition") instanceof com.google.gson.JsonObject filter)) return p -> p.isUsingItem();
+                var item = ItemConditionParser.parse(filter);
+                return p -> p.isUsingItem() && item.test(p.getUseItem());
+            },
+            List.of(new FieldSpec("item_condition", FormFieldSpec.Kind.REF, false)
+                .ref("item_condition.schema.json")
+                .doc("Condition on the item being used; absent → any item.")));
         // ticking — player entity has not been removed.
         define("ticking", (json, ctx) -> p -> !p.isRemoved(), List.of());
         // exists — player is present and not removed.

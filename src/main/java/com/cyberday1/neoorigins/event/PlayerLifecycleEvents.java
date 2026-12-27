@@ -120,6 +120,7 @@ public class PlayerLifecycleEvents {
         }
 
         CompatTickScheduler.tick(sp);
+        com.cyberday1.neoorigins.compat.LegacyPrevention.syncContacts(sp);
         MinionTracker.tick(sp);
         // KubeJS power_tick: opt-in via hasListeners() — skip the per-power
         // closure allocation entirely when nothing's listening to the
@@ -419,6 +420,7 @@ public class PlayerLifecycleEvents {
         MorphHitboxEvents.forget(uuid);
         ForcedPoseEvents.forget(uuid);
         CompatTickScheduler.clearPlayer(uuid);
+        com.cyberday1.neoorigins.compat.LegacyPrevention.clearPlayer(uuid);
         CompatPlayerState.removePlayer(uuid);
         NeoOriginsNetwork.clearDebounce(uuid);
         // Summoned minions are session-scoped and die with the logout, but tamed

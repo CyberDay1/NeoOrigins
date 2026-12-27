@@ -217,6 +217,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         // Inline-expand any origins:multiple entries so sub-power JSONs are accessible.
         Map<ResourceLocation, ResourceLocation> syntheticParentage = new HashMap<>();
         Map<ResourceLocation, JsonObject> expanded = inlineExpand(data, syntheticParentage);
+        LegacyMobPowers.load(expanded, syntheticParentage);
 
         Map<ResourceLocation, PowerHolder<?>> injected = new HashMap<>();
         // Each power's JSON as read, so a reload can tell an edited definition from an unchanged one.
@@ -297,6 +298,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         NeoOrigins.LOGGER.info("[CompatB] Injected {} Route B powers", injected.size());
         com.cyberday1.neoorigins.power.keybind.PowerKeybindRegistry.logSummary();
         } finally {
+            LegacyMobPowers.loaded();
             // Defensive: if anything above threw, the session is still open
             // and would silently swallow warnings for the rest of the JVM.
             // Close it (no-op if already closed by the normal path).
@@ -568,6 +570,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         var dynamic = LegacyDamageCondition.dynamicModifier(json) ? InsomniaModifiers.parse(json) : null;
         var math = dynamic == null ? collapseDamageMath(parseModifierList(json, "modifier")) : null;
         var self = parseActionField(json, "self_action", idStr);
+        var attacker = LegacyHitAction.attackerAction(json, "attacker_action", idStr);
         var hit = LegacyHitAction.parse(json, idStr);
         var running = new java.util.HashSet<java.util.UUID>();
         return CompatPower.Config.builder()
@@ -581,6 +584,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 if (scaled <= 0) event.setCanceled(true);
                 runOnce(running, player, () -> {
                     self.execute(player);
+                    attacker.execute(player, event.getSource());
                     hit.execute(player, event.getSource());
                 });
             }).build();
@@ -2607,7 +2611,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
 
     private CompatPower.Config parseSelfActionWhenHit(ResourceLocation id, JsonObject json) {
         String idStr = id.toString();
-        EntityAction action = parseActionField(json, "entity_action", idStr);
+        // attacker_action_when_hit runs the same field on whoever dealt the damage, and needs someone to have.
+        boolean onAttacker = OriginsFormatDetector.getType(json).endsWith(":attacker_action_when_hit");
+        EntityAction action = onAttacker ? EntityAction.noop() : parseActionField(json, "entity_action", idStr);
+        var attackerAction = onAttacker ? LegacyHitAction.attackerAction(json, "entity_action", idStr) : LegacyHitAction.NOOP;
         var damage = LegacyDamageCondition.parseIncoming(json, idStr);
         var biAction = LegacyHitAction.parse(json, idStr);
         var running = new java.util.HashSet<java.util.UUID>();
@@ -2621,6 +2628,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 var hit = ActionContextHolder.get() instanceof EventPowerIndex.HitTakenContext ctx ? ctx : null;
                 if (damage != LegacyDamageCondition.ALWAYS
                         && (hit == null || !damage.test(player, hit.source(), hit.amount()))) return;
+                if (onAttacker && (hit == null || hit.source().getEntity() == null)) return;
                 if (cooldown > 0) {
                     PlayerOriginData data = player.getData(OriginAttachments.originData());
                     if (data.isOnCooldown(player, idStr)) return;
@@ -2629,7 +2637,10 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 action.execute(player);
                 // Unlike modify_damage_taken, Apoli runs this pair only when something dealt the damage.
                 if (hit != null && hit.source().getEntity() != null) {
-                    runOnce(running, player, () -> biAction.execute(player, hit.source()));
+                    runOnce(running, player, () -> {
+                        attackerAction.execute(player, hit.source());
+                        biAction.execute(player, hit.source());
+                    });
                 }
             })
             .build();

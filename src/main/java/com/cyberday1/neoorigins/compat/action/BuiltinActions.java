@@ -119,7 +119,7 @@ public final class BuiltinActions {
      * delta movement. {@code _horizontal} zeroes the base's Y; non-{@code _normalized}
      * scales the result by the base vector's length.
      */
-    static Vec3 spaceToGlobal(String space, double x, double y, double z, ServerPlayer player) {
+    static Vec3 spaceToGlobal(String space, double x, double y, double z, net.minecraft.world.entity.Entity player) {
         if (space == null || space.equals("world")) return new Vec3(x, y, z);
         Vec3 base;
         boolean normalizeBase;
@@ -139,8 +139,13 @@ public final class BuiltinActions {
             }
             default -> { return new Vec3(x, y, z); }
         }
+        return alongBase(base, x, y, z, player.getYRot(), normalizeBase);
+    }
+
+    /** Turns (x,y,z) so that +z follows {@code base}. Zero when {@code base} has no length. */
+    static Vec3 alongBase(Vec3 base, double x, double y, double z, float yaw, boolean normalizeBase) {
         Vector3f vec = new Vector3f((float) x, (float) y, (float) z);
-        transformVectorToBase(base, vec, player.getYRot(), normalizeBase);
+        transformVectorToBase(base, vec, yaw, normalizeBase);
         return new Vec3(vec.x(), vec.y(), vec.z());
     }
 
