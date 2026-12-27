@@ -20,20 +20,21 @@
       "tier": 1,
       "add": [
         "neoorigins:feline_evolved_hp",
-        "neoorigins:feline_evolved_fall_resist"
+        "neoorigins:feline_evolved_launch"
       ],
-      "remove": []
+      "remove": [
+        "neoorigins:feline_active_launch"
+      ]
     },
     {
       "tier": 2,
       "add": [
         "neoorigins:feline_ascended_hp",
-        "neoorigins:feline_ascended_fall_immunity",
+        "neoorigins:feline_ascended_claws",
         "neoorigins:feline_ascended_night_vision"
       ],
       "remove": [
         "neoorigins:feline_evolved_hp",
-        "neoorigins:feline_evolved_fall_resist",
         "neoorigins:feline_night_vision"
       ]
     },
