@@ -56,6 +56,10 @@ public class CombatPowerEvents {
     // and so VitalsGuards (at LOWEST) stays the final sanitizer regardless of mod order.
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLivingDamage(LivingIncomingDamageEvent event) {
+        if (com.cyberday1.neoorigins.compat.LegacyMobPowers.handleDamage(event.getEntity(), event.getSource(), event.getAmount())) {
+            event.setCanceled(true);
+            return;
+        }
         // Player-as-attacker OUT-direction modifiers must fire regardless of
         // whether the victim is a player — ModifyDamagePower{direction:out}
         // powers like Gravity Mage Frail, Water Mage Fragile, and Monster

@@ -78,12 +78,18 @@ public final class TargetActionParser {
                 double y = json.has("y") ? json.get("y").getAsDouble() : 0;
                 double z = json.has("z") ? json.get("z").getAsDouble() : 0;
                 boolean set = json.has("set") && json.get("set").getAsBoolean();
+                String space = json.has("space") ? json.get("space").getAsString() : "world";
                 yield (t, a) -> {
-                    if (set) t.setDeltaMovement(x, y, z);
-                    else t.push(x, y, z);
+                    var v = BuiltinActions.spaceToGlobal(space, x, y, z, t);
+                    if (set) t.setDeltaMovement(v.x, v.y, v.z);
+                    else t.push(v.x, v.y, v.z);
                     t.hurtMarked = true;
                 };
             }
+
+            // Null as well when the mob could not run the whole power, so the actions beside it
+            // (which may rely on the power to undo them) are skipped with it.
+            case "neoorigins:grant_power" -> com.cyberday1.neoorigins.compat.LegacyMobPowers.grantAction(json);
 
             case "neoorigins:apply_effect"    -> parseApplyEffect(json);
             case "neoorigins:clear_effect"    -> parseClearEffect(json);
@@ -202,6 +208,11 @@ public final class TargetActionParser {
             // caller keeps the existing player-target / skip behaviour.
             default -> null;
         };
+    }
+
+    /** Runs a verb that needs no more than an {@link net.minecraft.world.entity.Entity}, such as a command, on a vehicle. */
+    public static void onEntity(net.minecraft.world.entity.Entity entity, net.minecraft.server.level.ServerPlayer actor, JsonObject json) {
+        if (entity.level() instanceof ServerLevel level) BuiltinActions.applyProjectileAction(entity, actor, json, level);
     }
 
     /**

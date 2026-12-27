@@ -359,6 +359,7 @@ public class NeoOrigins {
      */
     private static void onServerTickPost(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         com.cyberday1.neoorigins.service.SpawnChunkLoader.tick(event.getServer());
+        com.cyberday1.neoorigins.compat.LegacyMobPowers.tick(event.getServer());
     }
 
     private static void onServerStarting(ServerStartingEvent event) {

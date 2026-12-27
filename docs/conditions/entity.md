@@ -113,7 +113,11 @@ True while the entity is a passenger of something. No fields.
 
 ## `neoorigins:using_item`
 
-True while the entity is actively using an item (eating, drawing bow, etc.). No fields.
+True while the entity is actively using an item (eating, drawing bow, etc.).
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `item_condition` | item condition | no | any item | Tested on the item being used |
 
 ## `neoorigins:using_effective_tool`
 
