@@ -580,12 +580,9 @@ tasks.register('goldenMasterVerify') {
 
 // ── Release guard harness ───────────────────────────────────────────────────
 //
-// .github/workflows/release.yml checks out branch TIPS, not the tagged commit,
-// so a tag cut while one tip is stale publishes three jars that disagree with
-// each other and with the tag's frozen changelog. A guard step refuses that
-// build — but it cannot be exercised by running it, because running it means
-// pushing a tag, which means cutting a release. So its logic is driven here
-// instead, over throwaway repos with the same three-parallel-lines topology.
+// The release workflow pins the primary tag commit and all four parallel
+// revisions in release-sources.json. Exercise the guard in temporary
+// repositories, including a descendant that still reports the same version.
 //
 // hub: neoorigins/release-tag-guard.md
 // Run: ./gradlew releaseGuardTest
