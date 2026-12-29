@@ -425,23 +425,37 @@ public class ResourcePower extends PowerType<ResourcePower.Config> {
         PREV_VALUES.keySet().removeIf(k -> k.startsWith(prefix));
     }
 
-    /** Deduct amount from a resource. Returns true if sufficient, false if not. */
+    private static int spendingFloor(String key) {
+        var meta = CompatAttachments.getResourceMeta(key);
+        if (meta != null) return Math.max(0, meta.min());
+        var variable = CompatAttachments.getVariable(key);
+        return variable == null ? 0 : Math.max(0, variable.min());
+    }
+
+    /** Costs use the available balance above the floor, never a clamped partial payment. */
+    public static boolean canAfford(ServerPlayer player, String key, int amount) {
+        return amount == 0 || (amount > 0 && (long) getValue(player, key) - amount >= spendingFloor(key));
+    }
+
+    /** Return an activation reservation without clamping a previously overfilled bar. */
+    public static void refund(ServerPlayer player, String key, int amount) {
+        if (amount <= 0 || ResourceBackingRouter.add(player, key, amount)) return;
+        var state = player.getData(CompatAttachments.resourceState());
+        if (state.has(key)) {
+            state.set(key, (int) Math.min(Integer.MAX_VALUE, (long) state.get(key, 0) + amount));
+        }
+    }
+
     public static boolean deduct(ServerPlayer player, String key, int amount) {
-        // Backed: gate on the live pool, then debit it additively (the
-        // router floor-clamps at 0). No internal store is touched.
+        if (amount <= 0) return amount == 0;
+        int floor = spendingFloor(key);
         if (ResourceBackingRouter.isBacked(key)) {
-            var meta = CompatAttachments.getResourceMeta(key);
-            int cur = ResourceBackingRouter.read(player, key, meta != null ? meta.min() : 0);
-            if (cur < amount) return false;
-            ResourceBackingRouter.add(player, key, -amount);
-            return true;
+            return ResourceBackingRouter.spend(player, key, amount, floor);
         }
         var state = player.getData(CompatAttachments.resourceState());
-        var meta = CompatAttachments.getResourceMeta(key);
-        int min = meta != null ? meta.min() : 0;
-        int cur = state.get(key, 0);
-        if (cur < amount) return false;
-        state.clampedAdd(key, -amount, min, Integer.MAX_VALUE);
+        int current = state.get(key, 0);
+        if ((long) current - amount < floor) return false;
+        state.set(key, current - amount);
         return true;
     }
 }

@@ -9,6 +9,8 @@ import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
 import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.config.GameplayConfig;
+import com.cyberday1.neoorigins.event.CombatPowerEvents;
 import com.cyberday1.neoorigins.data.LayerDataManager;
 import com.cyberday1.neoorigins.data.OriginClaimsData;
 import com.cyberday1.neoorigins.data.OriginDataManager;
@@ -139,6 +141,42 @@ class OriginChangeTierPowersTest {
     void unhook() {
         NeoForge.EVENT_BUS.unregister(onGrant);
         NeoForge.EVENT_BUS.unregister(onRevoke);
+    }
+
+    @Test
+    void classicModePausesAnAddonOriginsKillsAndPendingChoiceWithoutLosingProgress() {
+        boolean loadedGameplay = InMemoryConfig.loadIfAbsent(GameplayConfig.SPEC);
+        boolean original = ContentTogglesConfig.CLASSIC_MODE.get();
+        try {
+            ContentTogglesConfig.CLASSIC_MODE.set(false);
+            var player = evolved(LARVA);
+            var state = data(player);
+            int required = GameplayConfig.killsForTier(2);
+            state.setEssenceKills(required - 1);
+            var event = Mockito.mock(net.neoforged.neoforge.event.entity.living.LivingDeathEvent.class,
+                Mockito.RETURNS_DEEP_STUBS);
+            Mockito.when(event.getSource().getEntity()).thenReturn(player);
+            CombatPowerEvents.onConfirmedDeath(event);
+            assertEquals(required, state.getEssenceKills());
+
+            ContentTogglesConfig.CLASSIC_MODE.set(true);
+            CombatPowerEvents.onConfirmedDeath(event);
+            EssenceEvolutionManager.acceptEvolution(player);
+            EssenceEvolutionManager.declineEvolution(player);
+            assertEquals(LARVA, state.getOrigin(ORIGIN));
+            assertEquals(required, state.getEssenceKills());
+            assertEquals(1, state.getEvolutionTier());
+            assertEquals(0, state.getDeclinedEvolutionTier());
+
+            ContentTogglesConfig.CLASSIC_MODE.set(false);
+            EssenceEvolutionManager.acceptEvolution(player);
+            assertEquals(2, state.getEvolutionTier());
+            CombatPowerEvents.onConfirmedDeath(event);
+            assertEquals(required + 1, state.getEssenceKills());
+        } finally {
+            ContentTogglesConfig.CLASSIC_MODE.set(original);
+            if (loadedGameplay) InMemoryConfig.unload(GameplayConfig.SPEC);
+        }
     }
 
     @Test

@@ -277,34 +277,71 @@ public final class ConfigMigrator {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
 
-        Path oldDir = server.getWorldPath(new LevelResource("serverconfig"));
-        Path legacy = oldDir.resolve("neoorigins-server.toml");
-        Path oldOverride = oldDir.resolve("neoorigins").resolve("content.toml");
-        Path override = server.getWorldPath(new LevelResource("syncedconfig"))
-            .resolve("neoorigins").resolve("content.toml");
-        boolean hasLegacy = Files.exists(legacy);
-        Path source = Files.exists(oldOverride) ? oldOverride : hasLegacy ? legacy : null;
-        if (source == null) return;
+        Path dir = server.getWorldPath(new LevelResource("serverconfig"));
+        migrateWorldOverride(dir, server.getWorldPath(new LevelResource("syncedconfig")),
+            config -> event.getConfig().getLoadedConfig().config().putAll(config));
+    }
+
+    static void migrateWorldOverride(Path dir, Path destination, java.util.function.Consumer<CommentedConfig> load) {
+        Path legacy = dir.resolve("neoorigins-server.toml");
+        Path override = destination.resolve("neoorigins/content.toml");
+        Path previous = dir.resolve("neoorigins/content.toml");
+        // Retain the 26.2 file for downgrades, but never resurrect a deliberately deleted override.
+        Path marker = previous.resolveSibling("content.toml.migrated-to-syncedconfig");
+        if (Files.exists(marker)) return;
+        boolean retain = !previous.equals(override) && Files.exists(previous);
+        Path source = retain ? previous : legacy;
+        if (!Files.exists(source)) return;
         try {
-            if (!Files.exists(override)) {
-                Files.createDirectories(override.getParent());
-                Files.copy(source, override);
-                // This load already resolved to the global config/ file (the
-                // override didn't exist when NeoForge resolved paths), so push
-                // the world's old values into the live config for this boot.
-                CommentedConfig parsed = parseToml(source);
-                if (parsed != null) {
-                    event.getConfig().getLoadedConfig().config().putAll(parsed);
+            // Validate the source before creating a directory, touching the live config or retiring it.
+            CommentedConfig parsed = parseToml(source);
+            if (parsed == null || !validContent(parsed, ContentTogglesConfig.SPEC.getSpec())) {
+                NeoOrigins.LOGGER.error("[config] Invalid content override {}. Repair it and restart.", source);
+                return;
+            }
+            if (Files.exists(override)) {
+                CommentedConfig existing = parseToml(override);
+                if (existing == null || !validContent(existing, ContentTogglesConfig.SPEC.getSpec())) {
+                    NeoOrigins.LOGGER.error("[config] Invalid existing override {}. Keeping {} for recovery.", override, source);
+                    return;
                 }
-                NeoOrigins.LOGGER.info("[config] Migrated world {} -> syncedconfig/neoorigins/content.toml",
-                    oldDir.relativize(source));
+            } else {
+                // Complete partial older files so a partial [classes] table cannot erase other keys.
+                ContentTogglesConfig.SPEC.correct(parsed);
+                Files.createDirectories(override.getParent());
+                Path staged = Files.createTempFile(override.getParent(), "content-", ".tmp");
+                try {
+                    try (Writer writer = Files.newBufferedWriter(staged)) {
+                        new TomlWriter().write(parsed, writer);
+                    }
+                    if (Files.exists(override)) return;
+                    Files.move(staged, override, StandardCopyOption.ATOMIC_MOVE);
+                } finally {
+                    Files.deleteIfExists(staged);
+                }
+                load.accept(parsed);
             }
-            if (hasLegacy) {
-                Files.move(legacy, markMigrated(legacy), StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
-            NeoOrigins.LOGGER.error("[config] Failed to migrate world override {}", source, e);
+            if (retain) Files.createFile(marker);
+            else Files.move(legacy, markMigrated(legacy));
+            NeoOrigins.LOGGER.info("[config] Completed world override migration from {} to {}", source, override);
+        } catch (IOException | RuntimeException e) {
+            NeoOrigins.LOGGER.error("[config] Failed to migrate world override {}. Keeping the source.", source, e);
         }
+    }
+
+    /** Older files can omit newer keys. Every supplied value must match its content toggle. */
+    private static boolean validContent(UnmodifiableConfig input, UnmodifiableConfig spec) {
+        for (var entry : input.entrySet()) {
+            Object rule = spec.get(List.of(entry.getKey()));
+            Object value = entry.getValue();
+            if (rule instanceof UnmodifiableConfig section) {
+                if (!(value instanceof UnmodifiableConfig nested) || !validContent(nested, section)) return false;
+            } else if (!(rule instanceof net.neoforged.neoforge.common.ModConfigSpec.ValueSpec setting)
+                    || !setting.test(value)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static CommentedConfig parseToml(Path path) {

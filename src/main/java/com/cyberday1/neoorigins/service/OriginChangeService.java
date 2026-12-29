@@ -43,8 +43,32 @@ public final class OriginChangeService {
                 && OriginClaimsData.get(player.level().getServer()).isClaimedByOther(layer, origin, player.getUUID())) {
             return SetOriginResult.CLAIMED;
         }
-        Outcome outcome = change(player, layer, origin, mode, true);
+        Outcome outcome = change(player, layer, origin, mode, false);
+        if (outcome.result() == SetOriginResult.SUCCESS) {
+            if (mode == Mode.ADMIN && !data.isHadAllOrigins() && !needsChoice(player)) {
+                completeSelection(player);
+            }
+            NeoOriginsNetwork.syncToPlayer(player);
+        }
         return outcome.result();
+    }
+
+    /** Initial administrative and automatic choices must respect the same visible options as the picker. */
+    public static boolean needsChoice(ServerPlayer player) {
+        var data = player.getData(OriginAttachments.originData());
+        for (var layer : LayerDataManager.INSTANCE.getSortedLayers()) {
+            if (!layer.enabled() || layer.hidden() || data.hasOriginForLayer(layer.id())) continue;
+            if (!OriginLayerChoices.offered(layer, data.getOrigins(), check -> check.matches(player)).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Finish a selection once all decisions are final. Grant IDs make retries and relogs safe. */
+    public static void completeSelection(ServerPlayer player) {
+        player.getData(OriginAttachments.originData()).setHadAllOrigins(true);
+        com.cyberday1.neoorigins.power.builtin.StartingEquipmentPower.grantAllPending(player);
     }
 
     /** The result of {@link #change}, plus the origin that was actually set (a listener may redirect it). */
@@ -56,6 +80,12 @@ public final class OriginChangeService {
      */
     public static Outcome change(ServerPlayer player, Identifier layer, Identifier origin,
                                  Mode mode, boolean sync) {
+        return change(player, layer, origin, mode, sync, () -> true);
+    }
+
+    /** The picker finalizes its cost after event/claim checks, before changing data or running callbacks. */
+    public static Outcome change(ServerPlayer player, Identifier layer, Identifier origin,
+                                 Mode mode, boolean sync, java.util.function.BooleanSupplier commit) {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         Identifier old = data.getOrigin(layer);
         OriginChangedEvent event = new OriginChangedEvent(player, layer, old, origin);
@@ -74,6 +104,8 @@ public final class OriginChangeService {
             }
         }
 
+        int previousTier = data.getEvolutionTier();
+        if (!commit.getAsBoolean()) return new Outcome(SetOriginResult.CANCELLED, null);
         data.setOrigin(layer, target);
         if (AdminConfig.isUniqueLayer(layer)) {
             var claims = OriginClaimsData.get(player.level().getServer());
@@ -81,7 +113,7 @@ public final class OriginChangeService {
             claims.claim(layer, target, player.getUUID());
             NeoOriginsNetwork.syncClaimsToAll(player.level().getServer());
         }
-        ActiveOriginService.applyOriginPowers(player, layer, old, target);
+        ActiveOriginService.applyOriginPowers(player, layer, old, target, previousTier);
         if (!target.equals(old)) {
             com.cyberday1.neoorigins.compat.OriginChoice.chosen(player, layer, target);
         }
@@ -94,6 +126,11 @@ public final class OriginChangeService {
      * dynamic grants. Returns false if the layer held nothing. No event: it has no "cleared" form.
      */
     public static boolean clear(ServerPlayer player, Identifier layer) {
+        return clear(player, layer, true);
+    }
+
+    /** A picker clearing multiple dependent layers sends one final player snapshot. */
+    public static boolean clear(ServerPlayer player, Identifier layer, boolean sync) {
         PlayerOriginData data = player.getData(OriginAttachments.originData());
         Identifier old = data.getOrigin(layer);
         if (old == null) return false;
@@ -103,7 +140,7 @@ public final class OriginChangeService {
             OriginClaimsData.get(player.level().getServer()).releaseIfOwner(layer, old, player.getUUID());
             NeoOriginsNetwork.syncClaimsToAll(player.level().getServer());
         }
-        NeoOriginsNetwork.syncToPlayer(player);
+        if (sync) NeoOriginsNetwork.syncToPlayer(player);
         return true;
     }
 

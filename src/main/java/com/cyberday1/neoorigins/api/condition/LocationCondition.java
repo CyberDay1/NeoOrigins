@@ -144,11 +144,15 @@ public record LocationCondition(
         if (hasDim) sb.append(humanizeDimension(dimension.get()));
 
         List<String> detail = new ArrayList<>();
-        if (biome.isPresent()) detail.add(humanize(biome.get()));
-        if (biomeTag.isPresent()) detail.add(humanize(biomeTag.get()) + " biomes");
-        for (Identifier b : biomes) detail.add(humanize(b));
-        if (structure.isPresent()) detail.add(humanize(structure.get()));
-        if (structureTag.isPresent()) detail.add(humanize(structureTag.get()) + " structures");
+        if (structureTag.isPresent()) {
+            detail.add(humanize(structureTag.get()) + " structures");
+        } else if (structure.isPresent()) {
+            detail.add(humanize(structure.get()));
+        } else {
+            if (biome.isPresent()) detail.add(humanize(biome.get()));
+            if (biomeTag.isPresent()) detail.add(humanize(biomeTag.get()) + " biomes");
+            for (Identifier b : biomes) detail.add(humanize(b));
+        }
 
         if (!detail.isEmpty()) {
             if (hasDim) sb.append(" — ");
@@ -165,8 +169,8 @@ public record LocationCondition(
             }
             sb.append(")");
         }
-        if (canSeeSky.isPresent() && !canSeeSky.get()) {
-            sb.append(" [underground]");
+        if (canSeeSky.isPresent() && !allowWaterSurface && !allowOceanFloor) {
+            sb.append(canSeeSky.get() ? " [open sky]" : " [open or covered]");
         }
         return sb.toString();
     }

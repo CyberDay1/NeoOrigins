@@ -20,8 +20,8 @@ import java.util.Map;
  *       effective tier model is the base key overridden by the highest index whose
  *       integer value is at most the player's current evolution tier. Non-integer
  *       keys are ignored at resolve time rather than erroring.</li>
- *   <li>{@code powers}: power id to model key. A key is "on" while its power is
- *       currently active on the player.</li>
+ *   <li>{@code powers} maps each power ID to a model key. A key is on while the power
+ *       is granted and its toggle, if present, is on. Power conditions can still block effects.</li>
  *   <li>{@code capabilities}: capability tag to model key. A key is "on" while its
  *       capability tag is currently present on the player.</li>
  *   <li>{@code vocab}: model key to human label. Purely for discovery: it lets an

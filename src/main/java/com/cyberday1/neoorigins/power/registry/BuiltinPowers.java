@@ -85,12 +85,12 @@ public final class BuiltinPowers {
     private static final String HEX_COLOR_PATTERN = "^#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$";
 
     /**
-     * Schema {@code pattern} for fluid-selector entries ({@code ignore_fluid}).
+     * Schema {@code pattern} for item and fluid selectors.
      * Widens {@link #RESOURCE_LOCATION_PATTERN} two ways the parser genuinely
-     * accepts: a leading {@code #} for a fluid tag, and an omitted namespace
+     * accepts: a leading {@code #} for a tag, and an omitted namespace
      * (which the power fills in as {@code minecraft}).
      */
-    private static final String FLUID_ENTRY_PATTERN =
+    private static final String ID_OR_TAG_PATTERN =
         "^#?([a-z0-9_.-]+:)?[a-z0-9_./\\-]+$";
 
     /**
@@ -370,7 +370,7 @@ public final class BuiltinPowers {
                 .mixedTypes("string", "array")
                 .doc("Fluid to ignore: a fluid id (\"minecraft:lava\"), a fluid tag (\"#c:milk\"), or an array of either. Omitting both fluid and fluids means water + lava."),
             new FieldSpec("fluids", Kind.ARRAY, false)
-                .itemPattern(FLUID_ENTRY_PATTERN)
+                .itemPattern(ID_OR_TAG_PATTERN)
                 .doc("Array form of `fluid`, for authors who prefer the plural key. Both keys are read and their entries merged."),
             new FieldSpec("mode", Kind.ENUM, false)
                 .options("full", "physics").def("full")
@@ -1650,9 +1650,9 @@ public final class BuiltinPowers {
                 .doc("Singular shape: Apoli-style flat SNBT (Potion, Enchantments, "
                    + "display.Name and friends) translated into data components at grant "
                    + "time. Unrecognised keys land in minecraft:custom_data."),
-            new FieldSpec("components", Kind.STRING, false)
+            new FieldSpec("components", Kind.MIXED, false)
                 .def("")
-                .doc("Singular shape: SNBT DataComponentPatch applied to the granted item. "
+                .doc("SNBT string or JSON component map applied to the granted item. "
                    + "Any registered component, vanilla or modded, parsed with registry "
                    + "context at grant time."),
             new FieldSpec("stacks", Kind.ARRAY, false)
@@ -1673,9 +1673,9 @@ public final class BuiltinPowers {
                     new FieldSpec("legacy_tag", Kind.STRING, false)
                         .def("")
                         .doc("Flat SNBT for this entry, same meaning as the root `legacy_tag`."),
-                    new FieldSpec("components", Kind.STRING, false)
+                    new FieldSpec("components", Kind.MIXED, false)
                         .def("")
-                        .doc("SNBT DataComponentPatch for this entry, same meaning as the root `components`."))
+                        .doc("SNBT string or JSON component map for this entry, as for the root `components`."))
                 .doc("Plural shape: entries granted in array order, each mirroring the "
                    + "singular root field names. When non-empty this WINS — the root "
                    + "item/count/enchantments/legacy_tag/components are ignored entirely "
@@ -1967,7 +1967,7 @@ public final class BuiltinPowers {
                 .doc("Optional EntityCondition gating the save: the power only prevents death while it passes (default always-true).")));
         define("prevent_item_damage", PreventItemDamagePower.class, List.of(
             new FieldSpec("items", Kind.ARRAY, false)
-                .itemPattern(RESOURCE_LOCATION_PATTERN)
+                .itemPattern(ID_OR_TAG_PATTERN)
                 .doc("Item ids or #tags spared from durability loss; empty list (default) protects every damageable item the holder uses.")));
         define("attract_mobs", AttractMobsPower.class, List.of(
             new FieldSpec("radius", Kind.NUMBER, false)

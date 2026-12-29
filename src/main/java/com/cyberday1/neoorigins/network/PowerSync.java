@@ -116,6 +116,7 @@ final class PowerSync {
             new HashMap<>(data.getOrigins()), powers, capabilities, data.getEvolutionTier());
     }
 
+    // Tracking can resume after any number of off-screen changes. Send explicit clears too.
     static void sendTrackingStateTo(ServerPlayer observer, ServerPlayer tracked) {
         PowerSnapshot snapshot = new PowerSnapshot(tracked);
         sendMorphStateTo(observer, tracked, snapshot);
@@ -163,7 +164,6 @@ final class PowerSync {
 
     private static void sendMorphStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
         Optional<MorphSpec> spec = snapshot.morphSpec();
-        if (spec.isEmpty()) return;
         PacketDistributor.sendToPlayer(observer,
             new SyncPlayerMorphPayload(tracked.getId(), spec));
     }
@@ -242,9 +242,8 @@ final class PowerSync {
     }
 
     private static void sendInvisibilityArmorStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        if (!hidesArmorWhenInvisible(snapshot.powers())) return;
         PacketDistributor.sendToPlayer(observer,
-            new SyncInvisibilityArmorPayload(tracked.getId(), true));
+            new SyncInvisibilityArmorPayload(tracked.getId(), hidesArmorWhenInvisible(snapshot.powers())));
     }
 
     /**
@@ -310,7 +309,7 @@ final class PowerSync {
     }
 
     private static void sendElytraFlightStateTo(ServerPlayer observer, ServerPlayer tracked, PowerSnapshot snapshot) {
-        if (!rendersElytraFrom(snapshot.capabilities())) return;
-        PacketDistributor.sendToPlayer(observer, elytraFlight(tracked, snapshot.capabilities(), true));
+        var capabilities = snapshot.capabilities();
+        PacketDistributor.sendToPlayer(observer, elytraFlight(tracked, capabilities, rendersElytraFrom(capabilities)));
     }
 }

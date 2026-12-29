@@ -104,11 +104,9 @@ public final class NeoOriginsClientConfig {
             .defineEnum("picker_layout", PickerLayout.TWO_PANEL);
 
         SHOW_ORIGIN_EDITOR = BUILDER
-            .comment("Show the in-game Origin Editor button on the origin info screen for",
-                     "ALL players, not just those in Creative mode. The editor is a",
-                     "pack-authoring tool that is creative-only by default to keep it out",
-                     "of survival players' way. Enable this if you author origins in",
-                     "survival or want testers to reach the editor without /gamemode.")
+            .comment("Show Edit on the origin info screen outside Creative mode.",
+                     "Use it to change selections, test toggle powers or resize resource bars.",
+                     "The separate Origin Creator and Mob Origin Creator require server permission.")
             .define("show_origin_editor", false);
 
         DEFAULT_SORT = BUILDER

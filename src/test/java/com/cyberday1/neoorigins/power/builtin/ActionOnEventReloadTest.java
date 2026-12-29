@@ -3,7 +3,11 @@ package com.cyberday1.neoorigins.power.builtin;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.compat.action.EntityAction;
 import com.cyberday1.neoorigins.compat.condition.EntityCondition;
+import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
+import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.cyberday1.neoorigins.service.EventPowerIndex;
 import com.cyberday1.neoorigins.service.EventPowerIndex.Event;
 import com.google.gson.JsonParser;
@@ -11,7 +15,9 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -125,6 +131,123 @@ class ActionOnEventReloadTest {
 
         changed.onRevoked(sp);
         assertEquals(0, actions(sp));
+    }
+
+    @Test
+    void anOriginOnlyReloadSwapsRegisteredActionsAndModifiers() {
+        var a = new AtomicInteger();
+        var b = new AtomicInteger();
+        var old = holder("test:old", config("test:old", a, 2f));
+        var next = holder("test:next", config("test:next", b, 3f));
+        var sp = PlayerLifecycle.realPlayer();
+        var defs = new com.cyberday1.neoorigins.data.PowerDataManager.Definitions(
+            java.util.Map.of(old.id(), old, next.id(), next),
+            java.util.Map.of(old.id(), new com.google.gson.JsonObject(), next.id(), new com.google.gson.JsonObject()),
+            java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
+        old.onGranted(sp);
+        try {
+            com.cyberday1.neoorigins.service.PowerReloadReconciler.reconcile(sp, defs, defs,
+                java.util.Set.of(old.id()), java.util.Set.of(next.id()));
+            assertEquals(1, actions(sp));
+            assertEquals(3f, modified(sp), 1e-6f);
+            EventPowerIndex.dispatch(sp, Event.BLOCK_BREAK, null);
+            assertEquals(0, a.get());
+            assertEquals(1, b.get());
+        } finally {
+            old.onRevoked(sp);
+            next.onRevoked(sp);
+        }
+    }
+
+    @Test
+    void subscriptionsFollowTravelRelogAndLiveRestrictionChanges() {
+        String id = "test:travel";
+        var fired = new AtomicInteger();
+        var power = holder(id, config(id, fired, 3f));
+        var sp = PlayerLifecycle.realPlayerHolding(id);
+        var level = sp.level();
+        var manager = PowerDataManager.INSTANCE;
+        boolean loaded = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
+        var previous = AdminConfig.DIMENSION_RESTRICTIONS.get();
+        manager.registerCodePower(power);
+        try {
+            AdminConfig.DIMENSION_RESTRICTIONS.set(java.util.List.of(id + " = minecraft:the_nether"));
+            Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
+            login(sp);
+            checkEvents(sp, fired, 1, 3f);
+            Mockito.when(level.dimension()).thenReturn(Level.NETHER);
+            checkEvents(sp, fired, 1, 1f);
+            login(sp);
+            checkEvents(sp, fired, 1, 1f);
+            Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
+            checkEvents(sp, fired, 2, 3f);
+            AdminConfig.DIMENSION_RESTRICTIONS.set(java.util.List.of(id + " = minecraft:overworld"));
+            checkEvents(sp, fired, 2, 1f);
+            AdminConfig.DIMENSION_RESTRICTIONS.set(java.util.List.of());
+            checkEvents(sp, fired, 3, 3f);
+            login(sp);
+            checkEvents(sp, fired, 4, 3f);
+            power.onRevoked(sp);
+            assertEquals(0, actions(sp));
+            assertEquals(1f, modified(sp));
+        } finally {
+            power.onRevoked(sp);
+            EventPowerIndex.clearAll(sp.getUUID());
+            ActiveOriginService.invalidate(sp.getUUID());
+            manager.unregisterCodePower(power.id());
+            AdminConfig.DIMENSION_RESTRICTIONS.set(previous);
+            if (loaded) InMemoryConfig.unload(AdminConfig.SPEC);
+        }
+    }
+
+    private static void login(ServerPlayer sp) {
+        EventPowerIndex.clearAll(sp.getUUID());
+        ActiveOriginService.forEach(sp, power -> power.onLogin(sp));
+        EventPowerIndex.restoreRestrictedHandlers(sp);
+    }
+
+    private static void checkEvents(ServerPlayer sp, AtomicInteger fired, int count, float factor) {
+        assertEquals(1, actions(sp));
+        EventPowerIndex.dispatch(sp, Event.BLOCK_BREAK, null);
+        assertEquals(count, fired.get());
+        assertEquals(factor, modified(sp), 1e-6f);
+    }
+
+    @Test
+    void restoringALegacyChoiceListenerDoesNotIssueAGrantReward() {
+        var id = Identifier.parse("test:legacy_travel");
+        var grants = new AtomicInteger();
+        var chosen = new AtomicInteger();
+        var cfg = com.cyberday1.neoorigins.compat.CompatPower.Config.builder()
+            .onGranted(p -> grants.incrementAndGet())
+            .registerEvents(p -> EventPowerIndex.setChoiceHandler(p, id, (actor, ctx) -> chosen.incrementAndGet()))
+            .onRevoked(p -> EventPowerIndex.setChoiceHandler(p, id, null)).build();
+        var power = new PowerHolder<>(id, com.cyberday1.neoorigins.compat.CompatPower.INSTANCE, cfg,
+            Component.empty(), Component.empty());
+        var sp = PlayerLifecycle.realPlayerHolding(id.toString());
+        boolean loaded = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
+        var previous = AdminConfig.DIMENSION_RESTRICTIONS.get();
+        PowerDataManager.INSTANCE.registerCodePower(power);
+        try {
+            AdminConfig.DIMENSION_RESTRICTIONS.set(java.util.List.of(id + " = minecraft:the_nether"));
+            Mockito.when(sp.level().dimension()).thenReturn(Level.NETHER);
+            login(sp);
+            EventPowerIndex.restoreRestrictedHandlers(sp);
+            EventPowerIndex.dispatch(sp, Event.CHOSEN);
+            assertEquals(0, chosen.get());
+            assertEquals(0, grants.get());
+            Mockito.when(sp.level().dimension()).thenReturn(Level.OVERWORLD);
+            EventPowerIndex.dispatch(sp, Event.CHOSEN);
+            assertEquals(1, chosen.get());
+            power.onRevoked(sp);
+            assertEquals(0, EventPowerIndex.handlerCount(sp, Event.CHOSEN));
+        } finally {
+            EventPowerIndex.clearAll(sp.getUUID());
+            ActiveOriginService.invalidate(sp.getUUID());
+            PowerDataManager.INSTANCE.unregisterCodePower(id);
+            AdminConfig.DIMENSION_RESTRICTIONS.set(previous);
+            if (loaded) InMemoryConfig.unload(AdminConfig.SPEC);
+        }
     }
 
     @Test

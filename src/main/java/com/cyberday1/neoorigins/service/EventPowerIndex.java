@@ -1,6 +1,11 @@
 package com.cyberday1.neoorigins.service;
 
 import com.cyberday1.neoorigins.api.power.PowerHolder;
+import com.cyberday1.neoorigins.compat.CompatPower;
+import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.power.builtin.ActionOnEventPower;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Collections;
@@ -188,10 +193,37 @@ public final class EventPowerIndex {
         return last != null && last == tick;
     }
 
+    // Tokens live across dimension changes. Check the current level and config at
+    // dispatch, keeping modifier order and avoiding a second grant on travel.
+    private static boolean restricted(ServerPlayer player, Identifier id) {
+        return AdminConfig.SPEC.isLoaded() && player.level() != null
+            && AdminConfig.isPowerRestrictedInDimension(id, player.level().dimension());
+    }
+
+    /** On login/respawn the normal lifecycle skips denied powers. Bind only
+     * their listeners so they work as soon as the player leaves or the rule changes. */
+    public static void restoreRestrictedHandlers(ServerPlayer player) {
+        if (!AdminConfig.SPEC.isLoaded() || AdminConfig.DIMENSION_RESTRICTIONS.get().isEmpty()) return;
+        for (var id : ActiveOriginService.activePowerIds(player)) {
+            if (!restricted(player, id)) continue;
+            var holder = PowerDataManager.INSTANCE.getPower(id);
+            if (holder == null) continue;
+            if (holder.type() instanceof ActionOnEventPower) {
+                holder.onLogin(player); // only installs the action/modifier pair
+            } else if (holder.config() instanceof CompatPower.Config cfg
+                    && cfg.onGranted() instanceof CompatPower.EventRegistration events) {
+                holder.asDispatch(() -> {
+                    events.register().accept(player);
+                    return null;
+                });
+            }
+        }
+    }
+
     private record ChoiceHandler(net.minecraft.resources.Identifier powerId, Handler action) implements Handler {
         @Override
         public void accept(ServerPlayer player, Object context) {
-            action.accept(player, context);
+            if (!restricted(player, powerId)) action.accept(player, context);
         }
     }
 
@@ -210,19 +242,26 @@ public final class EventPowerIndex {
     /** Register a handler for a player+event. Typically called in {@code PowerType.onGranted}. */
     public static Token register(ServerPlayer player, Event event, Handler handler) {
         UUID uuid = player.getUUID();
+        var id = PowerHolder.currentDispatchId();
+        Handler indexed = id == null || handler instanceof ChoiceHandler ? handler : (sp, context) -> {
+            if (!restricted(sp, id)) handler.accept(sp, context);
+        };
         INDEX.computeIfAbsent(uuid, k -> new EnumMap<>(Event.class))
              .computeIfAbsent(event, k -> new CopyOnWriteArrayList<>())
-             .add(handler);
-        return new Token(uuid, event, handler, null);
+             .add(indexed);
+        return new Token(uuid, event, indexed, null);
     }
 
     /** Register a modifier handler (for MOD_* events that chain a float value). */
     public static Token registerModifier(ServerPlayer player, Event event, ModifierHandler modifier) {
         UUID uuid = player.getUUID();
+        var id = PowerHolder.currentDispatchId();
+        ModifierHandler indexed = id == null ? modifier : (sp, context, base) ->
+            restricted(sp, id) ? base : modifier.apply(sp, context, base);
         MOD_INDEX.computeIfAbsent(uuid, k -> new EnumMap<>(Event.class))
              .computeIfAbsent(event, k -> new CopyOnWriteArrayList<>())
-             .add(modifier);
-        return new Token(uuid, event, null, modifier);
+             .add(indexed);
+        return new Token(uuid, event, null, indexed);
     }
 
     /** Remove a handler previously registered via {@link #register} or {@link #registerModifier}. */
