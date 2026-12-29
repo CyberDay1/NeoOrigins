@@ -1,6 +1,6 @@
 package com.cyberday1.neoorigins.screen.creator;
 
-import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.client.ClientTemplateCache;
 import com.cyberday1.neoorigins.power.schemaform.FormModel;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft.PowerDraft;
 import com.cyberday1.neoorigins.screen.creator.widget.PowerFormPanel;
@@ -14,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -83,8 +82,12 @@ public final class PowersTab implements CreatorTab {
             .bounds(bx + 20, by, 18, HDR_H).build());
         parent.register(Button.builder(Component.literal("+ add"), b -> addPower())
             .bounds(bx + 42, by, 44, HDR_H).build());
-        parent.register(Button.builder(Component.literal("import"), b -> importPower())
-            .bounds(bx + 88, by, 50, HDR_H).build());
+        var importButton = Button.builder(Component.literal("import"), b -> importPower())
+            .tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.translatable("gui.neoorigins.creator.import_help")))
+            .bounds(bx + 88, by, 50, HDR_H).build();
+        importButton.active = ClientTemplateCache.hasPowers();
+        parent.register(importButton);
         parent.register(Button.builder(Component.literal("- del"), b -> removePower())
             .bounds(bx + 140, by, 44, HDR_H).build());
 
@@ -133,21 +136,13 @@ public final class PowersTab implements CreatorTab {
     /** "import" browses every loaded built-in power and drops an editable copy. */
     private void importPower() {
         pushToDraft();
-        importPicker.open("import a power",
-            () -> {
-                List<String> ids = new ArrayList<>();
-                for (Identifier id : PowerDataManager.INSTANCE.getAllPowers().keySet()) {
-                    ids.add(id.toString());
-                }
-                ids.sort(null);
-                return ids;
-            },
+        importPicker.open("import a power", ClientTemplateCache::powerIds,
             this::importPickedPower,
             parent::requestRebuild);
         parent.requestRebuild();
     }
 
-    /** Deep-copy the picked built-in power's body into a fresh editable draft. */
+    /** Deep-copy the selected server power's body into a fresh editable draft. */
     private void importPickedPower(String idString) {
         Identifier pid;
         try {
@@ -156,7 +151,7 @@ public final class PowersTab implements CreatorTab {
             LOGGER.warn("[neoorigins] cannot import power with invalid id '{}'", idString);
             return;
         }
-        JsonObject body = PowerDataManager.INSTANCE.getRawPowerJson(pid);
+        JsonObject body = ClientTemplateCache.powerBody(pid);
         if (body == null) {
             LOGGER.warn("[neoorigins] cannot import power '{}': no raw body available", idString);
             return;

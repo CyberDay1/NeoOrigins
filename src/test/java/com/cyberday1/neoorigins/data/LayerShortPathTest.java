@@ -36,6 +36,36 @@ class LayerShortPathTest {
             originLayer("origins:origin_layers/origin.json"));
     }
 
+    @Test
+    void additionsKeepTheExactPickerAndOnlyAppendMembers() {
+        ResourceManager rm = Mockito.mock(ResourceManager.class);
+        var base = "{\"origins\":[\"neoorigins:human\"],\"name\":\"Profession\",\"order\":8,\"standalone\":true}";
+        Mockito.when(rm.listResourceStacks(Mockito.eq(SHORT), Mockito.any())).thenReturn(Map.of(
+            Identifier.parse("example:origin_layers/profession.json"), List.of(file(base)),
+            Identifier.parse("other:origin_layers/profession.json"), List.of(file(base)),
+            Identifier.parse("neoorigins:origin_layers/class.json"), List.of(file(base)),
+            Identifier.parse("example:origin_layers/class.json"), List.of(file(base))));
+        var extra = """
+            {"origins":["neoorigins:human","bad ID",{}, "demo:smith"],"replace":true,"order":99}
+            """;
+        Mockito.when(rm.listResourceStacks(Mockito.eq("origins/layer_additions"), Mockito.any())).thenReturn(Map.of(
+            Identifier.parse("example:origins/layer_additions/profession.json"), List.of(file(extra), file(extra)),
+            Identifier.parse("example:origins/layer_additions/class.json"), List.of(file(extra)),
+            Identifier.parse("neoorigins:origins/layer_additions/class.json"), List.of(file("{\"origins\":[\"demo:knight\"]}")),
+            Identifier.parse("lost:origins/layer_additions/class.json"), List.of(file(extra))));
+        var layers = new LayerDataManager().prepare(rm, InactiveProfiler.INSTANCE);
+        assertEquals(4, layers.size());
+        for (String path : List.of("example:profession", "example:class")) {
+            var layer = layers.get(Identifier.parse(path));
+            assertEquals(8, layer.get("order").getAsInt());
+            assertEquals("Profession", layer.get("name").getAsString());
+            assertEquals(JsonParser.parseString("[\"neoorigins:human\",\"demo:smith\"]"), layer.get("origins"));
+        }
+        assertEquals(JsonParser.parseString(base), layers.get(Identifier.parse("other:profession")));
+        assertEquals(JsonParser.parseString("[\"neoorigins:human\",\"demo:knight\"]"),
+            layers.get(Identifier.parse("neoorigins:class")).get("origins"));
+    }
+
     private static com.google.gson.JsonElement originLayer(String shortFile) {
         ResourceManager rm = Mockito.mock(ResourceManager.class);
         Mockito.when(rm.listResourceStacks(Mockito.eq(NATIVE), Mockito.any())).thenReturn(Map.of(

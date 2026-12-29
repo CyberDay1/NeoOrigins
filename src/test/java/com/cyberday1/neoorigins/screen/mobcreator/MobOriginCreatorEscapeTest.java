@@ -41,13 +41,16 @@ class MobOriginCreatorEscapeTest {
     }
 
     private static Minecraft previous;
+    private static boolean installed;
 
     /** Screen's constructor reads Minecraft.getInstance().font; stand one in. */
     static void installMinecraft() {
         try {
             Field instance = Minecraft.class.getDeclaredField("instance");
             instance.setAccessible(true);
-            if (previous == null) previous = (Minecraft) instance.get(null);
+            // Null is a legitimate previous instance in headless tests.
+            if (!installed) previous = (Minecraft) instance.get(null);
+            installed = true;
             Minecraft mc = Mockito.mock(Minecraft.class);
             Field font = Minecraft.class.getDeclaredField("font");
             font.setAccessible(true);
@@ -63,6 +66,7 @@ class MobOriginCreatorEscapeTest {
         Field instance = Minecraft.class.getDeclaredField("instance");
         instance.setAccessible(true);
         instance.set(null, previous);
+        installed = false;
     }
 
     static Font textFont() {
@@ -96,6 +100,11 @@ class MobOriginCreatorEscapeTest {
 
         // The headless screen has no last input device for vanilla focus selection.
         @Override protected void setInitialFocus() {}
+
+        void setHeight(int logicalHeight) {
+            height = logicalHeight;
+            repositionElements();
+        }
 
         void resizePanel() {
             height -= 30;
@@ -138,6 +147,33 @@ class MobOriginCreatorEscapeTest {
         assertTrue(s.escape());
         assertFalse(s.has("Cancel"), "the picker closed");
         assertEquals(0, s.closes, "the creator stayed open");
+    }
+
+    @Test
+    void invalidEggIdsAreBlockedAndTheButtonScrollsAboveTheFooter() {
+        for (int height : new int[]{240, 288, 400}) {
+            var draft = new MobOriginDraft();
+            draft.idPath = "Bad Wolf";
+            var screen = new Screen(draft);
+            screen.setHeight(height);
+            var id = screen.field("Bad Wolf");
+            var egg = screen.labelled("Give Spawn Egg");
+            assertFalse(egg.active);
+            // Invoke the callback directly as well, bypassing vanilla's disabled-button check.
+            egg.onPress(PRESS);
+            assertEquals("Bad Wolf", draft.idPath);
+            for (String path : new String[]{"", "../wolf", "a//b", "x".repeat(256)}) {
+                id.setValue(path);
+                assertFalse(egg.active);
+            }
+            id.setValue("mobs/wolf");
+            for (int i = 0; i < 20; i++) screen.mouseScrolled(300, 120, 0, -1);
+            assertTrue(egg.visible && egg.active);
+            assertTrue(egg.getY() >= 68 && egg.getY() + egg.getHeight() <= height - 48);
+            for (int i = 0; i < 20; i++) screen.mouseScrolled(300, 120, 0, 1);
+            assertTrue(id.visible);
+            assertEquals("mobs/wolf", id.getValue());
+        }
     }
 
     @Test

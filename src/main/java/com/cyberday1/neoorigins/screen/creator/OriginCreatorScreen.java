@@ -1,5 +1,7 @@
 package com.cyberday1.neoorigins.screen.creator;
 
+import com.cyberday1.neoorigins.client.ClientCreatorState;
+import com.cyberday1.neoorigins.screen.creator.model.OriginTemplate;
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -55,7 +57,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
         super(Component.translatable("screen.neoorigins.creator"));
         this.parent = parent;
         this.draft = draft;
-        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+        ClientCreatorState.clear();
     }
 
     private static List<CreatorTab> newTabs() {
@@ -200,10 +202,10 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
             return;
         }
         blockMsg = "";
-        com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().saveSent(draft);
-        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
-            new com.cyberday1.neoorigins.network.payload.SaveCustomOriginPayload(
-                com.cyberday1.neoorigins.service.OriginDraftJson.toJson(draft)));
+        ClientCreatorState.submit(ClientCreatorState.originDraft(), draft, () ->
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                new com.cyberday1.neoorigins.network.payload.SaveCustomOriginPayload(
+                    com.cyberday1.neoorigins.service.OriginDraftJson.toJson(draft))));
     }
 
     /** Keep the save-block line to one readable row. */
@@ -212,32 +214,42 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
     }
 
     private void sendApply() {
-        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
-            new com.cyberday1.neoorigins.network.payload.ApplyCustomPackPayload());
+        ClientCreatorState.submit(() ->
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                new com.cyberday1.neoorigins.network.payload.ApplyCustomPackPayload()));
     }
 
     /** New: asks first unless the draft would lose nothing. */
     private void askNew() {
         tabs.get(activeTab).pushToDraft();
-        if (com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().discardable(draft)) {
-            startNew();
-            return;
-        }
-        confirm.open(Component.translatable("gui.neoorigins.creator.new.title"),
-            Component.translatable("gui.neoorigins.creator.new.body"),
-            Component.translatable("gui.neoorigins.creator.new.confirm"),
-            this::startNew, this::rebuild);
+        askReplace(null);
         rebuild();
     }
 
-    private void startNew() {
-        draft = com.cyberday1.neoorigins.client.ClientCreatorState.originDraft().renew(draft);
+    /** TemplatePickerOverlay rebuilds after selection, including on the discard prompt. */
+    private void askReplace(OriginTemplate template) {
+        if (ClientCreatorState.originDraft().discardable(draft)) {
+            replaceDraft(template);
+            return;
+        }
+        confirm.open(template == null ? Component.translatable("gui.neoorigins.creator.new.title")
+                : Component.translatable("gui.neoorigins.creator.template.replace", template.displayName()),
+            Component.translatable("gui.neoorigins.creator.new.body"),
+            Component.translatable("gui.neoorigins.creator.new.confirm"),
+            () -> {
+                replaceDraft(template);
+                rebuild();
+            }, this::rebuild);
+    }
+
+    private void replaceDraft(OriginTemplate template) {
+        draft = ClientCreatorState.originDraft().renew(draft);
+        if (template != null) com.cyberday1.neoorigins.service.OriginTemplateLoader.load(template, draft);
         tabs = newTabs(); // drops tab state and any picker open in a tab
         activeTab = 0;
         templatePicker.close();
         blockMsg = "";
-        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
-        rebuild();
+        ClientCreatorState.clear();
     }
 
     private void switchTo(int idx) {
@@ -251,14 +263,7 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
         // Commit whatever the active tab has so closing the picker WITHOUT
         // selecting a template leaves prior edits intact.
         tabs.get(activeTab).pushToDraft();
-        templatePicker.open(
-            t -> {
-                com.cyberday1.neoorigins.service.OriginTemplateLoader.load(t, draft);
-                // Snap to Identity so the templated id + override hint is
-                // the first thing the user sees.
-                activeTab = 0;
-            },
-            this::rebuild);
+        templatePicker.open(this::askReplace, this::rebuild);
         rebuild();
     }
 
@@ -310,9 +315,9 @@ public class OriginCreatorScreen extends Screen implements CreatorHost {
             g.centeredText(font, Component.literal(blockMsg),
                 width / 2, height - 42, CreatorStyle.ERR);
         } else {
-            String msg = com.cyberday1.neoorigins.client.ClientCreatorState.lastMessage();
+            String msg = ClientCreatorState.lastMessage();
             if (!msg.isEmpty()) {
-                int color = com.cyberday1.neoorigins.client.ClientCreatorState.lastOk()
+                int color = ClientCreatorState.lastOk()
                     ? CreatorStyle.OK : CreatorStyle.ERR;
                 g.centeredText(font, Component.literal(msg), width / 2, height - 42, color);
             }
