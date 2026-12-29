@@ -49,6 +49,7 @@ public final class OriginTemplateLoader {
         draft.name = draft.nameShown = shownText(body, "name", src.getPath());
         draft.descriptionSource = body.get("description");
         draft.description = draft.descriptionShown = shownText(body, "description", "");
+        draft.order = 0;
         if (body.has("order") && body.get("order").isJsonPrimitive()) {
             try { draft.order = body.get("order").getAsInt(); }
             catch (NumberFormatException ignored) { /* keep default */ }

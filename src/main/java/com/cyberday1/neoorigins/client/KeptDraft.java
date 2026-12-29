@@ -15,7 +15,7 @@ public final class KeptDraft<D> {
     private final Supplier<D> fresh;
     private final Function<D, String> snapshot;
     private D draft;
-    /** Snapshot sent with the newest Save, until its result arrives. */
+    /** Snapshot of the only outstanding Save. Later edits must not replace it. */
     private String sent;
     /** Snapshot the server last confirmed saved. */
     private String saved;
@@ -27,7 +27,7 @@ public final class KeptDraft<D> {
 
     /** The kept draft, or a fresh one when there is none or it is saved and unchanged. */
     public D open() {
-        if (draft == null || (saved != null && saved.equals(snap(draft)))) {
+        if (draft == null || (sent == null && saved != null && saved.equals(snap(draft)))) {
             draft = fresh.get();
             saved = null;
         }
@@ -53,10 +53,10 @@ public final class KeptDraft<D> {
 
     /** The screen is sending {@code d} to the server to be saved. */
     public void saveSent(D d) {
-        if (d != null && d == draft) sent = snap(d);
+        if (sent == null && d != null && d == draft) sent = snap(d);
     }
 
-    /** A creator Save/Apply result arrived; only a pending Save is affected. */
+    /** Result for the pending Save, if its draft still exists. */
     public void result(boolean ok) {
         if (ok && sent != null) saved = sent;
         sent = null;

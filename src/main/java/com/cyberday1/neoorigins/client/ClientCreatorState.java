@@ -8,6 +8,11 @@ package com.cyberday1.neoorigins.client;
  */
 public final class ClientCreatorState {
 
+    // CreatorResultPayload carries no request id. Serialize sends across screens
+    // and retain the one store that owns the in-flight snapshot, even after close.
+    private static boolean pending;
+    private static KeptDraft<?> saving;
+
     private static volatile boolean lastOk;
     private static volatile String lastMessage = "";
 
@@ -21,11 +26,38 @@ public final class ClientCreatorState {
 
     private ClientCreatorState() {}
 
+    /** Send an Apply or egg request. Its reply cannot confirm a draft. */
+    public static void submit(Runnable send) {
+        submit(null, null, send);
+    }
+
+    /** Runs on the client thread. A busy click keeps the current edits for a retry. */
+    public static <D> void submit(KeptDraft<D> store, D draft, Runnable send) {
+        if (pending) {
+            lastOk = false;
+            lastMessage = net.minecraft.network.chat.Component.translatable(
+                "gui.neoorigins.creator.busy").getString();
+            return;
+        }
+        pending = true;
+        saving = store;
+        lastMessage = "";
+        if (store != null) store.saveSent(draft);
+        try {
+            send.run();
+        } catch (RuntimeException e) {
+            setResult(false, net.minecraft.network.chat.Component.translatable(
+                "gui.neoorigins.creator.send_failed").getString());
+            com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn("Could not send creator request", e);
+        }
+    }
+
     public static void setResult(boolean ok, String message) {
+        if (saving != null) saving.result(ok);
+        pending = false;
+        saving = null;
         lastOk = ok;
         lastMessage = message == null ? "" : message;
-        ORIGIN_DRAFT.result(ok);
-        MOB_DRAFT.result(ok);
     }
 
     public static KeptDraft<com.cyberday1.neoorigins.screen.creator.model.OriginDraft> originDraft() {
@@ -38,6 +70,9 @@ public final class ClientCreatorState {
 
     /** Disconnect: the kept drafts belong to this session only. */
     public static void endSession() {
+        pending = false;
+        saving = null;
+        lastMessage = "";
         ORIGIN_DRAFT.clear();
         MOB_DRAFT.clear();
     }

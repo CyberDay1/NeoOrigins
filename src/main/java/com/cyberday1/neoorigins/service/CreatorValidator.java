@@ -68,7 +68,8 @@ public final class CreatorValidator {
                 + "(lowercase a-z, 0-9, _, - and single / only — no '.', no '..')"));
         }
         if (draft.layerId != null
-                && !CreatorIds.isSafePath(draft.layerId.getPath())) {
+                && (!CreatorIds.isSafeNamespace(draft.layerId.getNamespace())
+                    || !CreatorIds.isSafePath(draft.layerId.getPath()))) {
             return new Result(false, List.of(
                 "target layer path \"" + draft.layerId + "\" is not allowed"));
         }
@@ -117,12 +118,13 @@ public final class CreatorValidator {
             if (p.bodyOrNull() == null) errors.add("Tier power " + p.powerId + " needs a JSON object");
         }
 
-        // 5. target layer exists, or is an auto-merge origin/class path.
+        // 5. Only canonical built-ins can be targeted before layers finish loading.
         Identifier layer = draft.layerId;
         if (layer == null) {
             errors.add("no target layer set");
         } else if (LayerDataManager.INSTANCE.getLayer(layer) == null
-                && !AUTO_MERGE_PATHS.contains(layer.getPath())) {
+                && !(LayerDataManager.INSTANCE.getLayers().isEmpty()
+                    && "neoorigins".equals(layer.getNamespace()) && AUTO_MERGE_PATHS.contains(layer.getPath()))) {
             errors.add("target layer " + layer + " does not exist");
         }
 

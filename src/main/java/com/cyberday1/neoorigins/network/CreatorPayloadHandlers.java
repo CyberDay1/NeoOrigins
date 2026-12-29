@@ -31,16 +31,25 @@ final class CreatorPayloadHandlers {
     private static final AtomicBoolean RELOAD_IN_FLIGHT =
         new AtomicBoolean(false);
 
+    private static boolean canOpen(ServerPlayer sp) {
+        if (com.cyberday1.neoorigins.service.CreatorAccess.canUse(sp)) return true;
+        // No editor exists yet. An overlay is visible without consuming a pending Save/Apply reply.
+        sp.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+            "gui.neoorigins.creator.no_permission"));
+        return false;
+    }
+
+    private static void sendCatalog(ServerPlayer sp, boolean includeTemplates) {
+        for (String page : com.cyberday1.neoorigins.service.OriginTemplates.creatorPages(includeTemplates)) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new OriginTemplatesPayload(page));
+        }
+    }
+
     static void openCreatorFor(ServerPlayer sp) {
+        if (!canOpen(sp)) return;
         PlayerSync.syncRegistryToPlayer(sp);
         PlayerSync.syncToPlayer(sp);
-        // Ship the template bundle BEFORE OpenEditorScreenPayload so the
-        // picker's first render has data — payloads inside a single tick are
-        // ordered, so the client receives them in this order.
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
-            new OriginTemplatesPayload(
-                com.cyberday1.neoorigins.service.OriginTemplates.toJson(
-                    com.cyberday1.neoorigins.service.OriginTemplates.collect())));
+        sendCatalog(sp, true);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new OpenEditorScreenPayload());
     }
 
@@ -71,18 +80,6 @@ final class CreatorPayloadHandlers {
             RequestOpenCreatorPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
-            if (!com.cyberday1.neoorigins.service.CreatorAccess.canUse(sp)) {
-                // DEBUG, not WARN. Unlike the save/apply denials below — which are
-                // only reachable from inside the creator screen, so a denial there
-                // means a forged packet — this request is sent straight from a
-                // keybind, one packet per press. A player who has the creator key
-                // bound to a key they use in normal play was filling the server log
-                // with operator-facing warnings just by playing.
-                NeoOrigins.LOGGER.debug("Player {} requested the creator without permission",
-                    sp.getName().getString());
-                sendCreatorResult(sp, false, "You don't have permission to use the origin creator.");
-                return;
-            }
             openCreatorFor(sp);
         });
     }
@@ -166,8 +163,10 @@ final class CreatorPayloadHandlers {
     }
 
     static void openMobCreatorFor(ServerPlayer sp) {
+        if (!canOpen(sp)) return;
         PlayerSync.syncRegistryToPlayer(sp);
         PlayerSync.syncToPlayer(sp);
+        sendCatalog(sp, false);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
             new OpenMobCreatorScreenPayload());
     }
@@ -176,14 +175,6 @@ final class CreatorPayloadHandlers {
             RequestOpenMobCreatorPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
-            if (!com.cyberday1.neoorigins.service.CreatorAccess.canUse(sp)) {
-                // DEBUG for the same reason as handleRequestOpenCreator above:
-                // keybind-triggered, one packet per press, not operator-actionable.
-                NeoOrigins.LOGGER.debug("Player {} requested the mob creator without permission",
-                    sp.getName().getString());
-                sendCreatorResult(sp, false, "You don't have permission to use the mob origin creator.");
-                return;
-            }
             openMobCreatorFor(sp);
         });
     }
@@ -271,14 +262,19 @@ final class CreatorPayloadHandlers {
             Identifier override = payload.entityTypeOverride().isBlank() ? null
                 : Identifier.tryParse(payload.entityTypeOverride());
             int count = Math.max(1, Math.min(64, payload.count()));
-            var result = com.cyberday1.neoorigins.service.MobOriginSpawnEggService
-                .buildEgg(originId, override, count);
-            if (!result.ok()) {
-                sendCreatorResult(sp, false, result.error());
-                return;
+            try {
+                var result = com.cyberday1.neoorigins.service.MobOriginSpawnEggService
+                    .buildEgg(originId, override, count);
+                if (!result.ok()) {
+                    sendCreatorResult(sp, false, result.error());
+                    return;
+                }
+                if (!sp.getInventory().add(result.stack())) sp.drop(result.stack(), false, net.minecraft.util.Prediction.SERVER_ONLY);
+                sendCreatorResult(sp, true, "Gave " + count + " × " + originId + " spawn egg.");
+            } catch (RuntimeException e) {
+                NeoOrigins.LOGGER.error("[creator] could not create spawn egg", e);
+                sendCreatorResult(sp, false, "Egg request failed: " + msgOf(e));
             }
-            if (!sp.getInventory().add(result.stack())) sp.drop(result.stack(), false, net.minecraft.util.Prediction.SERVER_ONLY);
-            sendCreatorResult(sp, true, "Gave " + count + " × " + originId + " spawn egg.");
         });
     }
 }
