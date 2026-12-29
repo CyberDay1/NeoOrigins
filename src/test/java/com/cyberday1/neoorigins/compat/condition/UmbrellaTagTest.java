@@ -63,9 +63,37 @@ class UmbrellaTagTest {
             .apply();
     }
 
+    @org.junit.jupiter.api.BeforeAll
+    static void bindStandaloneTestItems() {
+        for (Item item : List.of(TAGGED_UMBRELLA, NOT_AN_UMBRELLA)) {
+            item.builtInRegistryHolder().bindComponents(net.minecraft.core.component.DataComponentMap.EMPTY);
+        }
+    }
+
     private static void bindUmbrellaTag() {
         Holder<Item> holder = TAGGED_UMBRELLA.builtInRegistryHolder();
         applyTags(Map.of(UMBRELLAS, List.of(holder)));
+    }
+
+    @Test
+    void documentedTagAppendsAParasolAndPreservesTheExistingUmbrella() throws Exception {
+        var guide = java.nio.file.Files.readString(com.cyberday1.neoorigins.rig.RealDatapack
+            .projectPath("docs/conditions/entity.md")).replace("\r\n", "\n");
+        var section = guide.split("`data/neoorigins/tags/item/umbrellas\\.json`", 2)[1];
+        var json = section.split("```json\\n", 2)[1].split("\\n```", 2)[0];
+        var tag = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+        assertFalse(tag.get("replace").getAsBoolean());
+        // Use registry-backed stand-ins for the pack item and an existing mod entry.
+        var entries = new java.util.ArrayList<Holder<Item>>();
+        entries.add(TAGGED_UMBRELLA.builtInRegistryHolder());
+        for (var id : tag.getAsJsonArray("values")) {
+            if (id.getAsString().equals("mypack:parasol")) entries.add(NOT_AN_UMBRELLA.builtInRegistryHolder());
+        }
+        applyTags(Map.of(UMBRELLAS, entries));
+        for (Item item : List.of(TAGGED_UMBRELLA, NOT_AN_UMBRELLA)) {
+            assertFalse(ConditionParser.isExposedToSun(sunnyPlayer(new ItemStack(item), ItemStack.EMPTY)));
+            assertFalse(inRain().test(rainedOnPlayer(ItemStack.EMPTY, new ItemStack(item))));
+        }
     }
 
     @AfterEach

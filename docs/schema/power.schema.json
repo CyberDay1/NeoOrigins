@@ -667,9 +667,10 @@
       "$ref": "condition.schema.json"
     },
     "power_condition_mode": {
-      "description": "How power_condition gates: ALLOW makes the power active while the condition is true; DENY (the default) disables it while the condition is true.",
+      "description": "How power_condition gates: ALLOW makes the power active while the condition is true. DENY (the default) disables it while the condition is true. Case-insensitive.",
       "type": "string",
-      "enum": [
+      "pattern": "^(?:[Aa][Ll][Ll][Oo][Ww]|[Dd][Ee][Nn][Yy])$",
+      "x-editor-options": [
         "ALLOW",
         "DENY"
       ]
@@ -7894,7 +7895,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+            "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./\\-]+$"
           }
         },
         "condition": {
@@ -8909,8 +8910,15 @@
           "default": ""
         },
         "components": {
-          "description": "Singular shape: SNBT DataComponentPatch applied to the granted item. Any registered component, vanilla or modded, parsed with registry context at grant time.",
-          "type": "string",
+          "description": "SNBT string or JSON component map applied to the granted item. Any registered component, vanilla or modded, parsed with registry context at grant time.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
           "default": ""
         },
         "stacks": {
@@ -8957,8 +8965,15 @@
                 "default": ""
               },
               "components": {
-                "description": "SNBT DataComponentPatch for this entry, same meaning as the root `components`.",
-                "type": "string",
+                "description": "SNBT string or JSON component map for this entry, as for the root `components`.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object"
+                  }
+                ],
                 "default": ""
               }
             },

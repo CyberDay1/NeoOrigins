@@ -168,11 +168,51 @@
         },
         "value": {
           "description": "Required property value, or a list of accepted values. Booleans and numbers may be written unquoted.",
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            }
+          ]
         },
         "enum": {
           "description": "Origins spelling of `value` for named properties (e.g. \"south\"); a list is also accepted.",
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            }
+          ]
         },
         "comparison": {
           "description": "For numeric properties: compare the value instead of matching it. Overrides value/enum.",

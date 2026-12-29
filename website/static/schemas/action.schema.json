@@ -1,0 +1,3928 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neoorigins.example/schema/action.schema.json",
+  "title": "NeoOrigins Action",
+  "description": "A side-effect action used in `entity_action` fields. The `type` field discriminates.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Fully-qualified action verb. `apace:` aliases are accepted.",
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|stop_fall_flying|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
+    }
+  },
+  "oneOf": [
+    {
+      "$comment": "neoorigins:activate_power",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:activate_power",
+            "apace:activate_power",
+            "origins:activate_power",
+            "apoli:activate_power",
+            "apugli:activate_power"
+          ]
+        },
+        "power": {
+          "description": "Power id to activate, as if its key were pressed — condition, cooldown, and fail_action of the target power all apply. The player must currently have the power.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
+      "$comment": "neoorigins:actor_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:actor_action",
+            "apace:actor_action",
+            "origins:actor_action",
+            "apoli:actor_action",
+            "apugli:actor_action"
+          ]
+        },
+        "action": {
+          "description": "Inner action to run on the actor (source player).",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:add_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:add_block",
+            "apace:add_block",
+            "origins:add_block",
+            "apoli:add_block",
+            "apugli:add_block"
+          ]
+        },
+        "block": {
+          "description": "Block to place in the replaceable space against the hit face. Requires a face.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "block"
+      ]
+    },
+    {
+      "$comment": "neoorigins:add_to_set",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:add_to_set",
+            "apace:add_to_set",
+            "origins:add_to_set",
+            "apoli:add_to_set",
+            "apugli:add_to_set"
+          ]
+        },
+        "set": {
+          "description": "Name of the actor's entity-set to add the bientity target's UUID to.",
+          "type": "string"
+        },
+        "time_limit": {
+          "description": "Ticks until the entry expires. Re-adding refreshes the timer; re-adding without time_limit makes the entry permanent. Absent: permanent.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "set"
+      ]
+    },
+    {
+      "$comment": "neoorigins:add_velocity",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:add_velocity",
+            "apace:add_velocity",
+            "origins:add_velocity",
+            "apoli:add_velocity",
+            "apugli:add_velocity"
+          ]
+        },
+        "x": {
+          "description": "X velocity component (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "y": {
+          "description": "Y velocity component (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "z": {
+          "description": "Z velocity component (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "set": {
+          "description": "If true, replaces delta movement instead of pushing additively.",
+          "type": "boolean",
+          "default": false
+        },
+        "space": {
+          "description": "Coordinate space for x/y/z. world = absolute axes (default); local = relative to look direction (+z = forward); velocity = relative to current movement direction. _horizontal variants ignore vertical look/velocity; _normalized variants ignore the base vector's length.",
+          "type": "string",
+          "enum": [
+            "world",
+            "local",
+            "local_horizontal",
+            "local_horizontal_normalized",
+            "velocity",
+            "velocity_normalized",
+            "velocity_horizontal",
+            "velocity_horizontal_normalized"
+          ],
+          "default": "world"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:add_xp",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:add_xp",
+            "apace:add_xp",
+            "origins:add_xp",
+            "apoli:add_xp",
+            "apugli:add_xp"
+          ]
+        },
+        "points": {
+          "description": "Experience points to grant (default 0).",
+          "type": "integer",
+          "default": 0
+        },
+        "levels": {
+          "description": "Experience levels to grant (default 0).",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:and",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:and",
+            "neoorigins:all_of",
+            "apace:and",
+            "apace:all_of",
+            "origins:and",
+            "origins:all_of",
+            "apoli:and",
+            "apoli:all_of",
+            "apugli:and",
+            "apugli:all_of"
+          ]
+        },
+        "actions": {
+          "description": "List of entity actions to run in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:apply_effect",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:apply_effect",
+            "apace:apply_effect",
+            "origins:apply_effect",
+            "apoli:apply_effect",
+            "apugli:apply_effect"
+          ]
+        },
+        "effect": {
+          "description": "The effect to apply, as either a bare effect id string or the nested object {effect/id, duration, amplifier, is_ambient, show_particles, show_icon}. Use this OR effects[].",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "id": {
+          "description": "Alias for effect (flat shape).",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Effect duration in ticks (default 200). Read off the root only in the flat shape; the nested object and effects[] entries carry their own.",
+          "type": "integer",
+          "default": 200,
+          "minimum": 1
+        },
+        "amplifier": {
+          "description": "Effect amplifier (default 0 = level I). Read off the root only in the flat shape.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "is_ambient": {
+          "description": "Reduced particle visibility (default false). Flat shape only.",
+          "type": "boolean",
+          "default": false
+        },
+        "show_particles": {
+          "description": "Show effect particles (default true). Flat shape only.",
+          "type": "boolean",
+          "default": true
+        },
+        "show_icon": {
+          "description": "Show HUD icon (default true). Flat shape only.",
+          "type": "boolean",
+          "default": true
+        },
+        "effects": {
+          "description": "Array of {effect, duration, amplifier, is_ambient, show_particles, show_icon} objects; every entry is applied. Takes precedence over 'effect' when both are present.",
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:area_of_effect",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:area_of_effect",
+            "apace:area_of_effect",
+            "origins:area_of_effect",
+            "apoli:area_of_effect",
+            "apugli:area_of_effect"
+          ]
+        },
+        "radius": {
+          "description": "AoE radius in blocks (default 16).",
+          "type": "number",
+          "default": 16.0,
+          "minimum": 0.0
+        },
+        "entity_action": {
+          "description": "Action run on every caught entity.",
+          "$ref": "#"
+        },
+        "bientity_action": {
+          "description": "Apoli form: bientity action run as (caster, caught entity). Takes precedence over entity_action.",
+          "$ref": "#"
+        },
+        "entity_condition": {
+          "description": "Optional filter — only entities matching are hit.",
+          "$ref": "condition.schema.json"
+        },
+        "bientity_condition": {
+          "description": "Apoli form: filter evaluated as (caster, caught entity). A filter that cannot be evaluated against a non-player entity skips the entity fan-out entirely.",
+          "$ref": "condition.schema.json"
+        },
+        "shape": {
+          "description": "AoE shape (default sphere). May also be an object — { \"type\": \"cone\", \"angle\": 60 } restricts the sphere to a cone of that full width around the caster's look direction.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "sphere",
+                "cube"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9_.-]+:)?(?:cone|sphere|cube)$"
+                },
+                "angle": {
+                  "type": "number"
+                }
+              }
+            }
+          ],
+          "default": "sphere"
+        },
+        "include_source": {
+          "description": "Include the caster in the AoE. Defaults true for the entity_action form, false for the bientity_action form (Apoli's default).",
+          "type": "boolean",
+          "default": true
+        },
+        "include_target": {
+          "description": "Apoli spelling of include_source.",
+          "type": "boolean",
+          "default": false
+        },
+        "ignore_friendly_fire": {
+          "description": "Skip the server's friendly-fire filters (protect_owned_pets, protect_minions, protect_animals, protect_villagers, protect_iron_golems in gameplay.toml) so this AoE hits those mobs too. Left out, it is false unless entity_condition or bientity_condition passes only the caster's own pets (owner, or an and with owner in it): those pets were picked on purpose, so they are not skipped. Write false to keep the filters on even then. Does not change whether the caster is included (see include_source).",
+          "type": "boolean"
+        },
+        "block_action": {
+          "description": "Apoli block fan-out: action run at every BLOCK position in radius (centered on the context block when one resolves, else the source's feet), each published as the context block. Sweep radius is radius when set (capped at 16), else 2.",
+          "$ref": "#"
+        },
+        "block_condition": {
+          "description": "Optional block filter for the block fan-out — only positions matching it run block_action. Only used with block_action.",
+          "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:block_action_at",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:block_action_at",
+            "apace:block_action_at",
+            "origins:block_action_at",
+            "apoli:block_action_at",
+            "apugli:block_action_at"
+          ]
+        },
+        "block_action": {
+          "description": "Action run at the entity's block position (BlockPos published to context).",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:block_target_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:block_target_action",
+            "apace:block_target_action",
+            "origins:block_target_action",
+            "apoli:block_target_action",
+            "apugli:block_target_action"
+          ]
+        },
+        "action": {
+          "description": "Inner block-target verb to run on the resolved context block (strip/till/path/grow/set_block/add_block/transform_block).",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:cancel_event",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:cancel_event",
+            "apace:cancel_event",
+            "origins:cancel_event",
+            "apoli:cancel_event",
+            "apugli:cancel_event"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:cast_iron_spell",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:cast_iron_spell",
+            "apace:cast_iron_spell",
+            "origins:cast_iron_spell",
+            "apoli:cast_iron_spell",
+            "apugli:cast_iron_spell"
+          ]
+        },
+        "spell": {
+          "description": "The Iron's Spells 'n Spellbooks spell id to cast, e.g. `irons_spellbooks:fireball`, `irons_spellbooks:magic_missile`, `irons_spellbooks:heal`, `irons_spellbooks:teleport`, `irons_spellbooks:chain_lightning`. Unknown ids resolve to a no-op with a logged warning.",
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"
+        },
+        "level": {
+          "description": "Spell level (power). Clamped to at least 1 and to the spell's own max level. Default 1.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1
+        },
+        "consume_mana": {
+          "description": "When true the cast draws from the player's Iron's Spells mana pool and is refused (logged no-op) if there isn't enough — creative players bypass the check. When false (default) the mana pool is untouched; charge cost on the NeoOrigins power instead.",
+          "type": "boolean",
+          "default": false
+        },
+        "trigger_cooldown": {
+          "description": "Whether to apply the spell's Iron's Spells cooldown after casting. Default true.",
+          "type": "boolean",
+          "default": true
+        },
+        "mode": {
+          "description": "`instant` fires the spell's effect directly in one shot (good for keybind/on-hit triggers). `channel` runs the full animated cast — INSTANT spells complete inline, LONG/CONTINUOUS spells channel over time. Default `instant`.",
+          "type": "string",
+          "enum": [
+            "instant",
+            "channel"
+          ],
+          "default": "instant"
+        }
+      },
+      "required": [
+        "type",
+        "spell"
+      ]
+    },
+    {
+      "$comment": "neoorigins:cast_spell",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:cast_spell",
+            "apace:cast_spell",
+            "origins:cast_spell",
+            "apoli:cast_spell",
+            "apugli:cast_spell"
+          ]
+        },
+        "delivery": {
+          "description": "How the spell is delivered. One of Build A Spell's 5 delivery methods: `rune`, `sight`, `self`, `cast`, `tracking`.",
+          "type": "string",
+          "enum": [
+            "rune",
+            "sight",
+            "self",
+            "cast",
+            "tracking"
+          ]
+        },
+        "components": {
+          "description": "The ordered component list, EFFECT-FIRST: each effect id is followed by the modifier ids that apply to it (a modifier binds to the PRECEDING effect; one before the first effect is silently dropped). Effect/modifier ids come from Build A Spell; `compat:*` ids pass through verbatim. Easiest path: build the spell in-game and use BaS's \"Export to Power\" button, which emits this list in the correct order.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(compat:)?[a-z0-9_.]+$"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "delivery",
+        "components"
+      ]
+    },
+    {
+      "$comment": "neoorigins:chain_to_nearest",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:chain_to_nearest",
+            "apace:chain_to_nearest",
+            "origins:chain_to_nearest",
+            "apoli:chain_to_nearest",
+            "apugli:chain_to_nearest"
+          ]
+        },
+        "radius": {
+          "description": "Search radius (default 16).",
+          "type": "number",
+          "default": 16.0
+        },
+        "speed": {
+          "description": "Pull speed (default 1.0).",
+          "type": "number",
+          "default": 1.0
+        },
+        "target_condition": {
+          "description": "Optional filter — only entities matching are valid targets.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:chance",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:chance",
+            "apace:chance",
+            "origins:chance",
+            "apoli:chance",
+            "apugli:chance"
+          ]
+        },
+        "chance": {
+          "description": "Probability in [0,1] that the action runs (default 0.5).",
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "action": {
+          "description": "Action run when the chance roll succeeds.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:change_resource",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:change_resource",
+            "neoorigins:modify_resource",
+            "apace:change_resource",
+            "apace:modify_resource",
+            "origins:change_resource",
+            "origins:modify_resource",
+            "apoli:change_resource",
+            "apoli:modify_resource",
+            "apugli:change_resource",
+            "apugli:modify_resource"
+          ]
+        },
+        "resource": {
+          "description": "Resource power id (matches the bar's defining power). `*` globs match any stored resource key.",
+          "type": "string"
+        },
+        "operation": {
+          "description": "add (default) clamps within bar bounds; set assigns directly. Apoli synonyms (add_base, set_total, ...) are accepted.",
+          "type": "string",
+          "enum": [
+            "add",
+            "set"
+          ],
+          "default": "add"
+        },
+        "change": {
+          "description": "Amount to add or value to set (default 0). Apoli's nested `modifier` {operation, amount} shape is also accepted.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:choice",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:choice",
+            "apace:choice",
+            "origins:choice",
+            "apoli:choice",
+            "apugli:choice"
+          ]
+        },
+        "actions": {
+          "description": "List of {element, weight} wrapper entries — `element` holds the action (`action` is accepted as a synonym), `weight` its relative chance (default 1). One entry is picked weighted-randomly. These are wrapper records, not actions, despite the property name.",
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:clear_effect",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:clear_effect",
+            "apace:clear_effect",
+            "origins:clear_effect",
+            "apoli:clear_effect",
+            "apugli:clear_effect"
+          ]
+        },
+        "effect": {
+          "description": "Mob effect id to remove; omit to clear all effects.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:clear_set",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:clear_set",
+            "apace:clear_set",
+            "origins:clear_set",
+            "apoli:clear_set",
+            "apugli:clear_set"
+          ]
+        },
+        "set": {
+          "description": "Name of the actor's entity-set to empty.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "set"
+      ]
+    },
+    {
+      "$comment": "neoorigins:crafting_table",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:crafting_table",
+            "apace:crafting_table",
+            "origins:crafting_table",
+            "apoli:crafting_table",
+            "apugli:crafting_table"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:damage",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:damage",
+            "apace:damage",
+            "origins:damage",
+            "apoli:damage",
+            "apugli:damage"
+          ]
+        },
+        "amount": {
+          "description": "Damage dealt in half-hearts (default 1.0).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "damage_type": {
+          "description": "Damage-type id to attribute the hit to (e.g. minecraft:freeze, minecraft:magic). Takes priority over `source.name`; unknown ids warn and fall back to generic.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Optional legacy damage source; reads `source.name` (fire/lava/magic/starve/drown/freeze/wither; default generic). Ignored when `damage_type` is set.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:damage_attacker",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:damage_attacker",
+            "apace:damage_attacker",
+            "origins:damage_attacker",
+            "apoli:damage_attacker",
+            "apugli:damage_attacker"
+          ]
+        },
+        "amount": {
+          "description": "Flat damage dealt to the attacker (default 2.0; ignored when amount_ratio is set).",
+          "type": "number",
+          "default": 2.0,
+          "minimum": 0.0
+        },
+        "amount_ratio": {
+          "description": "If set, damage = incoming hit * this ratio (min 0.5), overriding amount.",
+          "type": "number"
+        },
+        "source": {
+          "description": "Optional damage source; reads `source.name` (fire/lava/magic/generic; default magic).",
+          "type": "object",
+          "properties": {
+            "name": {
+              "description": "Damage source name: fire, lava, magic, or generic (default magic).",
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:dash",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:dash",
+            "apace:dash",
+            "origins:dash",
+            "apoli:dash",
+            "apugli:dash"
+          ]
+        },
+        "strength": {
+          "description": "Impulse magnitude along player look vector (default 1.5).",
+          "type": "number",
+          "default": 1.5
+        },
+        "allow_vertical": {
+          "description": "If false, dash is pinned to horizontal (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "set_velocity": {
+          "description": "If true, replaces delta movement instead of pushing additively.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:delay",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:delay",
+            "apace:delay",
+            "origins:delay",
+            "apoli:delay",
+            "apugli:delay"
+          ]
+        },
+        "ticks": {
+          "description": "Server ticks to wait before running the action (default 1).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 0
+        },
+        "action": {
+          "description": "Action run after the delay elapses, with the event context (target, damage source) it was scheduled in.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:dismount",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:dismount",
+            "apace:dismount",
+            "origins:dismount",
+            "apoli:dismount",
+            "apugli:dismount"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:drop_inventory",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:drop_inventory",
+            "apace:drop_inventory",
+            "origins:drop_inventory",
+            "apoli:drop_inventory",
+            "apugli:drop_inventory"
+          ]
+        },
+        "inventory_type": {
+          "description": "Only 'inventory' (the vanilla player inventory) is supported; 'power' inventories no-op.",
+          "type": "string",
+          "default": "inventory"
+        },
+        "item_condition": {
+          "description": "Only drop stacks matching this item_condition. Omit to drop everything.",
+          "$ref": "item_condition.schema.json"
+        },
+        "slots": {
+          "description": "Restrict to these vanilla/Apoli slot names (e.g. weapon.mainhand, weapon.offhand, armor.head). Omit or leave empty to scan every slot.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.]+$"
+          }
+        },
+        "throw_randomly": {
+          "description": "Scatter the dropped items (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "retain_ownership": {
+          "description": "Tag drops with the thrower for pickup priority (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:drop_items",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:drop_items",
+            "apace:drop_items",
+            "origins:drop_items",
+            "apoli:drop_items",
+            "apugli:drop_items"
+          ]
+        },
+        "mode": {
+          "description": "'each' rolls every entry independently; 'one_of' picks one weighted by 'weight'.",
+          "type": "string",
+          "enum": [
+            "each",
+            "one_of",
+            "single",
+            "weighted"
+          ],
+          "default": "each"
+        },
+        "rolls": {
+          "description": "Number of weighted picks in one_of mode (default 1; ignored in each mode).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1
+        },
+        "items": {
+          "description": "Drop entries — each: {item, count (int|[min,max]), chance (each-mode), weight (one_of-mode)}.",
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:dye",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:dye",
+            "apace:dye",
+            "origins:dye",
+            "apoli:dye",
+            "apugli:dye"
+          ]
+        },
+        "color": {
+          "description": "Dye colour name to apply to the target (e.g. \"red\"). Dyes a sheep's wool; non-dyeable targets no-op.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:effect_on_attacker",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:effect_on_attacker",
+            "apace:effect_on_attacker",
+            "origins:effect_on_attacker",
+            "apoli:effect_on_attacker",
+            "apugli:effect_on_attacker"
+          ]
+        },
+        "effect": {
+          "description": "Mob effect id to apply to the attacker.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Effect duration in ticks (default 100).",
+          "type": "integer",
+          "default": 100,
+          "minimum": 0
+        },
+        "amplifier": {
+          "description": "Effect amplifier level (default 0).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "effect"
+      ]
+    },
+    {
+      "$comment": "neoorigins:emit_game_event",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:emit_game_event",
+            "apace:emit_game_event",
+            "origins:emit_game_event",
+            "apoli:emit_game_event",
+            "apugli:emit_game_event"
+          ]
+        },
+        "event": {
+          "description": "Game event id to emit (or use the `game_event` alias).",
+          "type": "string"
+        },
+        "game_event": {
+          "description": "Alias for event.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:equipped_item_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:equipped_item_action",
+            "apace:equipped_item_action",
+            "origins:equipped_item_action",
+            "apoli:equipped_item_action",
+            "apugli:equipped_item_action"
+          ]
+        },
+        "equipment_slot": {
+          "description": "Equipment slot to read the stack from (default mainhand).",
+          "type": "string",
+          "enum": [
+            "mainhand",
+            "offhand",
+            "head",
+            "chest",
+            "legs",
+            "feet"
+          ],
+          "default": "mainhand"
+        },
+        "item_action": {
+          "description": "ItemAction to run on the stack (consume, damage, set-NBT, etc.). Legacy key \"action\" is also accepted.",
+          "$ref": "item_action.schema.json"
+        },
+        "reset_repair_cost": {
+          "description": "Handed to a remove_enchantment item_action: also clear the stack's anvil repair cost. Packs write it here; the item action's own field is read too.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:execute_command",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:execute_command",
+            "neoorigins:command",
+            "apace:execute_command",
+            "apace:command",
+            "origins:execute_command",
+            "origins:command",
+            "apoli:execute_command",
+            "apoli:command",
+            "apugli:execute_command",
+            "apugli:command"
+          ]
+        },
+        "command": {
+          "description": "Command to run at permission level 2; `~ ~ ~` resolves to the dispatch block when available.",
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:exhaust",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:exhaust",
+            "apace:exhaust",
+            "origins:exhaust",
+            "apoli:exhaust",
+            "apugli:exhaust"
+          ]
+        },
+        "amount": {
+          "description": "Exhaustion points added (default 1.0).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:explode",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:explode",
+            "apace:explode",
+            "origins:explode",
+            "apoli:explode",
+            "apugli:explode"
+          ]
+        },
+        "power": {
+          "description": "Explosion strength (default 3.0; TNT = 4).",
+          "type": "number",
+          "default": 3.0,
+          "minimum": 0.0
+        },
+        "destruction_type": {
+          "description": "Block-interaction mode; 'none' is entity-only (default 'none').",
+          "type": "string",
+          "enum": [
+            "none",
+            "break",
+            "destroy"
+          ],
+          "default": "none"
+        },
+        "create_fire": {
+          "description": "Spawn fire on affected blocks (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:extinguish",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:extinguish",
+            "apace:extinguish",
+            "origins:extinguish",
+            "apoli:extinguish",
+            "apugli:extinguish"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:feed",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:feed",
+            "apace:feed",
+            "origins:feed",
+            "apoli:feed",
+            "apugli:feed"
+          ]
+        },
+        "food": {
+          "description": "Food points added (default 1).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 0
+        },
+        "saturation": {
+          "description": "Saturation points added (default 0.0).",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:force_drop",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:force_drop",
+            "apace:force_drop",
+            "origins:force_drop",
+            "apoli:force_drop",
+            "apugli:force_drop"
+          ]
+        },
+        "slot": {
+          "description": "Equipment slot to drop from: mainhand/offhand/head/chest/legs/feet (default mainhand).",
+          "type": "string",
+          "default": "mainhand"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:gain_air",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:gain_air",
+            "apace:gain_air",
+            "origins:gain_air",
+            "apoli:gain_air",
+            "apugli:gain_air"
+          ]
+        },
+        "amount": {
+          "description": "Air-supply ticks to add, clamped to max (default 10).",
+          "type": "integer",
+          "default": 10
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:give",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:give",
+            "apace:give",
+            "origins:give",
+            "apoli:give",
+            "apugli:give"
+          ]
+        },
+        "item": {
+          "description": "Item id to give (or place under `stack.item`).",
+          "type": "string"
+        },
+        "count": {
+          "description": "Stack size (default 1).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1
+        },
+        "stack": {
+          "description": "Optional nested item-stack object; its item/count override the flat fields.",
+          "type": "object",
+          "properties": {
+            "item": {
+              "description": "Item id for the stack (e.g. minecraft:diamond).",
+              "type": "string"
+            },
+            "count": {
+              "description": "Stack size (default 1).",
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            },
+            "amount": {
+              "description": "Apoli alias for count (stack size).",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:grant_power",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:grant_power",
+            "apace:grant_power",
+            "origins:grant_power",
+            "apoli:grant_power",
+            "apugli:grant_power"
+          ]
+        },
+        "power": {
+          "description": "Power id to grant (or use the `power_id` alias).",
+          "type": "string"
+        },
+        "power_id": {
+          "description": "Alias for power.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Apoli-style 'source' label; accepted but ignored by this implementation.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:grow",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:grow",
+            "neoorigins:bonemeal",
+            "apace:grow",
+            "apace:bonemeal",
+            "origins:grow",
+            "origins:bonemeal",
+            "apoli:grow",
+            "apoli:bonemeal",
+            "apugli:grow",
+            "apugli:bonemeal"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:heal",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:heal",
+            "apace:heal",
+            "origins:heal",
+            "apoli:heal",
+            "apugli:heal"
+          ]
+        },
+        "amount": {
+          "description": "Health points to restore (1.0 = half a heart; default 1.0).",
+          "type": "number",
+          "default": 1.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:if_else",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:if_else",
+            "apace:if_else",
+            "origins:if_else",
+            "apoli:if_else",
+            "apugli:if_else"
+          ]
+        },
+        "condition": {
+          "description": "Entity condition deciding which branch runs (fail-closed when absent).",
+          "$ref": "condition.schema.json"
+        },
+        "if_action": {
+          "description": "Action run when the condition passes.",
+          "$ref": "#"
+        },
+        "else_action": {
+          "description": "Action run when the condition fails.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:if_else_list",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:if_else_list",
+            "apace:if_else_list",
+            "origins:if_else_list",
+            "apoli:if_else_list",
+            "apugli:if_else_list"
+          ]
+        },
+        "actions": {
+          "description": "List of {condition, action} branches; the first passing branch runs. These are wrapper records, not actions, despite the property name.",
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:ignite_attacker",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:ignite_attacker",
+            "apace:ignite_attacker",
+            "origins:ignite_attacker",
+            "apoli:ignite_attacker",
+            "apugli:ignite_attacker"
+          ]
+        },
+        "ticks": {
+          "description": "Fire duration applied to the attacker in ticks (default 60).",
+          "type": "integer",
+          "default": 60,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:invert",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:invert",
+            "apace:invert",
+            "origins:invert",
+            "apoli:invert",
+            "apugli:invert"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:launch",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:launch",
+            "apace:launch",
+            "origins:launch",
+            "apoli:launch",
+            "apugli:launch"
+          ]
+        },
+        "speed": {
+          "description": "Upward impulse magnitude (default 1.0).",
+          "type": "number",
+          "default": 1.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:modify_food",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:modify_food",
+            "apace:modify_food",
+            "origins:modify_food",
+            "apoli:modify_food",
+            "apugli:modify_food"
+          ]
+        },
+        "food": {
+          "description": "Food points delta.",
+          "type": "integer",
+          "default": 0
+        },
+        "food_component_food": {
+          "description": "Alias for food.",
+          "type": "integer"
+        },
+        "saturation": {
+          "description": "Saturation delta.",
+          "type": "number",
+          "default": 0.0
+        },
+        "food_component_saturation": {
+          "description": "Alias for saturation.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:modify_inventory",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:modify_inventory",
+            "apace:modify_inventory",
+            "origins:modify_inventory",
+            "apoli:modify_inventory",
+            "apugli:modify_inventory"
+          ]
+        },
+        "item_condition": {
+          "description": "Optional ItemCondition filtering which stacks to process.",
+          "$ref": "item_condition.schema.json"
+        },
+        "item_action": {
+          "description": "ItemAction run on each matching stack.",
+          "$ref": "item_action.schema.json"
+        },
+        "process_mode": {
+          "description": "items (default) counts individual items; stacks counts whole stacks toward the limit.",
+          "type": "string",
+          "enum": [
+            "items",
+            "stacks"
+          ],
+          "default": "items"
+        },
+        "limit": {
+          "description": "Cap on items/stacks processed; 0 = no limit (default 0).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "slot": {
+          "description": "Restrict to a single slot: mainhand, offhand, head, chest, legs, feet, or a raw inventory index. All slots if absent.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:modify_temperature",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:modify_temperature",
+            "apace:modify_temperature",
+            "origins:modify_temperature",
+            "apoli:modify_temperature",
+            "apugli:modify_temperature"
+          ]
+        },
+        "trait": {
+          "description": "Which Cold Sweat temperature trait to modify (default `core`). `core` is the player's body temp on a roughly -100 (freezing death) … +100 (burning death) scale, 0 = neutral. `base`/`world` use the ambient scale. `heat_resistance`/`cold_resistance`/`heat_dampening`/`cold_dampening` are 0..1-ish resistances. `freezing_point`/`burning_point` shift the body-temp thresholds; `rate` scales how fast body temp changes.",
+          "type": "string",
+          "enum": [
+            "core",
+            "base",
+            "world",
+            "heat_resistance",
+            "cold_resistance",
+            "heat_dampening",
+            "cold_dampening",
+            "freezing_point",
+            "burning_point",
+            "rate"
+          ],
+          "default": "core"
+        },
+        "amount": {
+          "description": "How much to change the trait by. Positive warms, negative cools. For `core`, ±1 is a small nudge and ±100 spans the whole survivable band; for resistance/dampening traits keep it in the ~0..1 range.",
+          "type": "number"
+        },
+        "operation": {
+          "description": "`add` (default) treats `amount` as a delta added to the current value; `set` overwrites the trait to `amount` outright.",
+          "type": "string",
+          "enum": [
+            "add",
+            "set"
+          ],
+          "default": "add"
+        }
+      },
+      "required": [
+        "type",
+        "amount"
+      ]
+    },
+    {
+      "$comment": "neoorigins:morph_entity_event",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:morph_entity_event",
+            "apace:morph_entity_event",
+            "origins:morph_entity_event",
+            "apoli:morph_entity_event",
+            "apugli:morph_entity_event"
+          ]
+        },
+        "event": {
+          "description": "Named vanilla entity event, lowercased from Minecraft's own EntityEvent constants. `death` is deliberately absent: it would fire a client-side LivingDeathEvent for an entity that is not in the world.",
+          "type": "string",
+          "enum": [
+            "armadillo_peek",
+            "armorstand_wobble",
+            "boat_launch",
+            "boat_sink",
+            "body_break",
+            "cancel_shake_wetness",
+            "chest_break",
+            "dolphin_looking_for_treasure",
+            "drown_particles",
+            "eat_grass",
+            "end_ram",
+            "feet_break",
+            "fireworks_explode",
+            "fishing_rod_reel_in",
+            "fox_eat",
+            "full_debug_info",
+            "guardian_attack_sound",
+            "head_break",
+            "honey_jump",
+            "honey_slide",
+            "in_love_hearts",
+            "jump",
+            "kinetic_hit",
+            "legs_break",
+            "love_hearts",
+            "mainhand_break",
+            "offer_flower",
+            "offhand_break",
+            "permission_level_admins",
+            "permission_level_all",
+            "permission_level_gamemasters",
+            "permission_level_moderators",
+            "permission_level_owners",
+            "poof",
+            "protected_from_death",
+            "ravager_roared",
+            "ravager_stunned",
+            "reduced_debug_info",
+            "saddle_break",
+            "shake",
+            "shake_wetness",
+            "silverfish_merge_anim",
+            "sniffer_digging_sound",
+            "sonic_charge",
+            "squid_anim_synch",
+            "start_attacking",
+            "start_ram",
+            "stop_attacking",
+            "stop_offer_flower",
+            "swap_hands",
+            "taming_failed",
+            "taming_succeeded",
+            "teleport",
+            "tendrils_shiver",
+            "tnt_prime",
+            "trusting_failed",
+            "trusting_succeeded",
+            "use_item_complete",
+            "villager_angry",
+            "villager_happy",
+            "villager_sweat",
+            "witch_hat_magic",
+            "zombie_converting"
+          ]
+        },
+        "id": {
+          "description": "Raw entity-event byte, for modded mobs that define their own. Ignored when `event` is present. 3 is refused for safety.",
+          "type": "integer",
+          "minimum": -128,
+          "maximum": 127
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:mount",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:mount",
+            "apace:mount",
+            "origins:mount",
+            "apoli:mount",
+            "apugli:mount"
+          ]
+        },
+        "entity_type": {
+          "description": "Entity type id to mount; omit to mount any nearby entity.",
+          "type": "string"
+        },
+        "radius": {
+          "description": "Search radius around the player (default 5.0).",
+          "type": "number",
+          "default": 5.0,
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:nothing",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:nothing",
+            "apace:nothing",
+            "origins:nothing",
+            "apoli:nothing",
+            "apugli:nothing"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:offset",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:offset",
+            "apace:offset",
+            "origins:offset",
+            "apoli:offset",
+            "apugli:offset"
+          ]
+        },
+        "action": {
+          "description": "Inner action to run at the offset block position.",
+          "$ref": "#"
+        },
+        "x": {
+          "description": "X offset in blocks, from the targeted block or else the player's own block.",
+          "type": "number",
+          "default": 0.0
+        },
+        "y": {
+          "description": "Y offset in blocks, from the targeted block or else the player's own block.",
+          "type": "number",
+          "default": 0.0
+        },
+        "z": {
+          "description": "Z offset in blocks, from the targeted block or else the player's own block.",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:open_layer_picker",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:open_layer_picker",
+            "apace:open_layer_picker",
+            "origins:open_layer_picker",
+            "apoli:open_layer_picker",
+            "apugli:open_layer_picker"
+          ]
+        },
+        "layers": {
+          "description": "Layer ids to reopen the picker for, e.g. `[\"neoorigins:origin\", \"neoorigins:class\"]`. Unknown or hidden layers are skipped; if none are valid the action does nothing.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"
+          }
+        },
+        "commit_mode": {
+          "description": "`deferred` (default) keeps existing choices until approval and charges once on the first approved pick. Closing keeps confirmed changes. `immediate` clears the selected layers and charges XP on opening.",
+          "type": "string",
+          "enum": [
+            "deferred",
+            "immediate"
+          ],
+          "default": "deferred"
+        },
+        "cost": {
+          "description": "XP levels charged when the player commits a pick (deferred) or immediately (immediate). 0 = free.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "message": {
+          "description": "Optional chat line shown to the player when the picker opens. A translation key resolves against the active language; a plain string is shown as-is. Omit for no message.",
+          "type": "string"
+        },
+        "consume_item": {
+          "description": "In deferred mode, remember the main-hand item type when opening and consume one matching item from inventory on the first approved pick. Creative players keep it. Default false.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type",
+        "layers"
+      ]
+    },
+    {
+      "$comment": "neoorigins:passenger_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:passenger_action",
+            "apace:passenger_action",
+            "origins:passenger_action",
+            "apoli:passenger_action",
+            "apugli:passenger_action"
+          ]
+        },
+        "action": {
+          "description": "Action run on each passenger (or use the `entity_action` alias).",
+          "$ref": "#"
+        },
+        "entity_action": {
+          "description": "Alias for action.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:path",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:path",
+            "apace:path",
+            "origins:path",
+            "apoli:path",
+            "apugli:path"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:play_sound",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:play_sound",
+            "apace:play_sound",
+            "origins:play_sound",
+            "apoli:play_sound",
+            "apugli:play_sound"
+          ]
+        },
+        "sound": {
+          "description": "Sound event id to play.",
+          "type": "string"
+        },
+        "volume": {
+          "description": "Playback volume (default 1.0).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "pitch": {
+          "description": "Playback pitch (default 1.0).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "type",
+        "sound"
+      ]
+    },
+    {
+      "$comment": "neoorigins:pull_entities",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:pull_entities",
+            "apace:pull_entities",
+            "origins:pull_entities",
+            "apoli:pull_entities",
+            "apugli:pull_entities"
+          ]
+        },
+        "radius": {
+          "description": "Pull radius (default 8).",
+          "type": "number",
+          "default": 8.0
+        },
+        "strength": {
+          "description": "Pull magnitude per entity (default 0.5).",
+          "type": "number",
+          "default": 0.5
+        },
+        "include_players": {
+          "description": "Whether to pull other players (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "entity_condition": {
+          "description": "Optional filter on which entities to pull.",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:random_teleport",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:random_teleport",
+            "apace:random_teleport",
+            "origins:random_teleport",
+            "apoli:random_teleport",
+            "apugli:random_teleport"
+          ]
+        },
+        "horizontal_range": {
+          "description": "Max horizontal teleport distance (or use the `range` alias; default 16.0).",
+          "type": "number",
+          "default": 16.0,
+          "minimum": 0.0
+        },
+        "range": {
+          "description": "Alias for horizontal_range.",
+          "type": "number"
+        },
+        "vertical_range": {
+          "description": "Max vertical teleport distance (default 8.0).",
+          "type": "number",
+          "default": 8.0,
+          "minimum": 0.0
+        },
+        "attempts": {
+          "description": "Number of random positions tried before giving up (default 16).",
+          "type": "integer",
+          "default": 16,
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:raycast",
+      "properties": {
+        "type": {
+          "const": "neoorigins:raycast"
+        },
+        "distance": {
+          "description": "Max ray length in blocks (default 10).",
+          "type": "number",
+          "default": 10.0,
+          "minimum": 0.0
+        },
+        "block": {
+          "description": "Test for block collisions (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "entity": {
+          "description": "Test for entity collisions (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "fluid_handling": {
+          "description": "How fluids are treated (default none).",
+          "type": "string",
+          "enum": [
+            "none",
+            "source_only",
+            "any"
+          ],
+          "default": "none"
+        },
+        "shape_type": {
+          "description": "Block shape for the trace: visual (default), outline or collider. visual and collider pass through blocks with no collision (crops, saplings, short grass, flowers); use outline, the crosshair's shape, to hit those.",
+          "type": "string",
+          "enum": [
+            "visual",
+            "outline",
+            "collider"
+          ],
+          "default": "visual"
+        },
+        "block_action": {
+          "description": "Action when a block is hit; ~ ~ ~ resolves to the hit block.",
+          "$ref": "#"
+        },
+        "bientity_action": {
+          "description": "Action when an entity is hit (with the hit entity as target context).",
+          "$ref": "#"
+        },
+        "miss_action": {
+          "description": "Action when nothing is hit within range.",
+          "$ref": "#"
+        },
+        "before_action": {
+          "description": "Entity action run once before the ray is cast, regardless of hit outcome (e.g. consume a reagent).",
+          "$ref": "#"
+        },
+        "command_along_ray": {
+          "description": "Optional command run at each step along the ray (fires regardless of hit).",
+          "type": "string"
+        },
+        "command_step": {
+          "description": "Block increment between command_along_ray executions (default 1).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "stop_at_hit": {
+          "description": "Stop at the nearest enabled hit. Defaults to true for imported raycasts and false for native ones. False runs the full trail before targeting and prioritizes entities. Misses use the full distance.",
+          "type": "boolean",
+          "default": false
+        },
+        "command_at_hit": {
+          "description": "Optional command run at the precise impact point when the ray hits a block or entity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "apace:raycast",
+      "properties": {
+        "type": {
+          "enum": [
+            "apace:raycast",
+            "origins:raycast",
+            "apoli:raycast",
+            "apugli:raycast"
+          ]
+        },
+        "distance": {
+          "description": "Max ray length in blocks (default 10).",
+          "type": "number",
+          "default": 10.0,
+          "minimum": 0.0
+        },
+        "block": {
+          "description": "Test for block collisions (default true).",
+          "type": "boolean",
+          "default": true
+        },
+        "entity": {
+          "description": "Test for entity collisions (default false).",
+          "type": "boolean",
+          "default": false
+        },
+        "fluid_handling": {
+          "description": "How fluids are treated (default none).",
+          "type": "string",
+          "enum": [
+            "none",
+            "source_only",
+            "any"
+          ],
+          "default": "none"
+        },
+        "shape_type": {
+          "description": "Block shape for the trace: visual (default), outline or collider. visual and collider pass through blocks with no collision (crops, saplings, short grass, flowers); use outline, the crosshair's shape, to hit those.",
+          "type": "string",
+          "enum": [
+            "visual",
+            "outline",
+            "collider"
+          ],
+          "default": "visual"
+        },
+        "block_action": {
+          "description": "Action when a block is hit; ~ ~ ~ resolves to the hit block.",
+          "$ref": "#"
+        },
+        "bientity_action": {
+          "description": "Action when an entity is hit (with the hit entity as target context).",
+          "$ref": "#"
+        },
+        "miss_action": {
+          "description": "Action when nothing is hit within range.",
+          "$ref": "#"
+        },
+        "before_action": {
+          "description": "Entity action run once before the ray is cast, regardless of hit outcome (e.g. consume a reagent).",
+          "$ref": "#"
+        },
+        "command_along_ray": {
+          "description": "Optional command run at each step along the ray (fires regardless of hit).",
+          "type": "string"
+        },
+        "command_step": {
+          "description": "Block increment between command_along_ray executions (default 1).",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "stop_at_hit": {
+          "description": "Stop at the nearest enabled hit. Defaults to true for imported raycasts and false for native ones. False runs the full trail before targeting and prioritizes entities. Misses use the full distance.",
+          "type": "boolean",
+          "default": true
+        },
+        "command_at_hit": {
+          "description": "Optional command run at the precise impact point when the ray hits a block or entity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:remove_from_set",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:remove_from_set",
+            "apace:remove_from_set",
+            "origins:remove_from_set",
+            "apoli:remove_from_set",
+            "apugli:remove_from_set"
+          ]
+        },
+        "set": {
+          "description": "Name of the actor's entity-set to remove the bientity target's UUID from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "set"
+      ]
+    },
+    {
+      "$comment": "neoorigins:revoke_power",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:revoke_power",
+            "apace:revoke_power",
+            "origins:revoke_power",
+            "apoli:revoke_power",
+            "apugli:revoke_power"
+          ]
+        },
+        "power": {
+          "description": "Power id to revoke (or use the `power_id` alias).",
+          "type": "string"
+        },
+        "power_id": {
+          "description": "Alias for power.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Apoli-style 'source' label; accepted but ignored by this implementation.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:riding_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:riding_action",
+            "apace:riding_action",
+            "origins:riding_action",
+            "apoli:riding_action",
+            "apugli:riding_action"
+          ]
+        },
+        "action": {
+          "description": "Action run on the entity the holder is riding (or use the `entity_action` alias).",
+          "$ref": "#"
+        },
+        "entity_action": {
+          "description": "Alias for action.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:selector_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:selector_action",
+            "apace:selector_action",
+            "origins:selector_action",
+            "apoli:selector_action",
+            "apugli:selector_action"
+          ]
+        },
+        "selector": {
+          "description": "Vanilla entity selector (e.g. @e[type=area_effect_cloud,tag=foo,limit=2,sort=nearest]) resolved relative to the holder.",
+          "type": "string"
+        },
+        "bientity_action": {
+          "description": "Action run once per selected entity; the entity is published as the action's source (origin + rotation).",
+          "$ref": "#"
+        },
+        "entity_action": {
+          "description": "Alias for bientity_action.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:set_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:set_block",
+            "apace:set_block",
+            "origins:set_block",
+            "apoli:set_block",
+            "apugli:set_block"
+          ]
+        },
+        "block": {
+          "description": "Block id to place. Placed at the targeted block when the action runs inside a block context (block_action, block_target_action, a projectile/raycast block hit), otherwise at the player's own position.",
+          "type": "string"
+        },
+        "keep": {
+          "description": "If true, only place when the target position is air (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type",
+        "block"
+      ]
+    },
+    {
+      "$comment": "neoorigins:set_fall_distance",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:set_fall_distance",
+            "apace:set_fall_distance",
+            "origins:set_fall_distance",
+            "apoli:set_fall_distance",
+            "apugli:set_fall_distance"
+          ]
+        },
+        "fall_distance": {
+          "description": "New fall distance value (default 0.0 — resets fall damage).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:set_on_fire",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:set_on_fire",
+            "apace:set_on_fire",
+            "origins:set_on_fire",
+            "apoli:set_on_fire",
+            "apugli:set_on_fire"
+          ]
+        },
+        "ticks": {
+          "description": "Fire duration in ticks (default 20 = 1s). Apoli `duration` is also accepted.",
+          "type": "integer",
+          "default": 20,
+          "minimum": 0
+        },
+        "duration": {
+          "description": "Apoli alias for ticks.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:set_resource",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:set_resource",
+            "apace:set_resource",
+            "origins:set_resource",
+            "apoli:set_resource",
+            "apugli:set_resource"
+          ]
+        },
+        "resource": {
+          "description": "Resource power id (matches the bar's defining power).",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value to assign (falls back to `change`; default 0).",
+          "type": "integer",
+          "default": 0
+        },
+        "change": {
+          "description": "Alias for value.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:shear",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:shear",
+            "apace:shear",
+            "origins:shear",
+            "apoli:shear",
+            "apugli:shear"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_black_hole",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_black_hole",
+            "apace:spawn_black_hole",
+            "origins:spawn_black_hole",
+            "apoli:spawn_black_hole",
+            "apugli:spawn_black_hole"
+          ]
+        },
+        "radius": {
+          "description": "Pull radius (default 6.0).",
+          "type": "number",
+          "default": 6.0
+        },
+        "duration_ticks": {
+          "description": "Lifetime (default 100).",
+          "type": "integer",
+          "default": 100,
+          "minimum": 1
+        },
+        "pull_strength": {
+          "description": "Per-tick pull magnitude (default 1.5).",
+          "type": "number",
+          "default": 1.5
+        },
+        "damage_per_tick": {
+          "description": "Damage applied per tick to caught entities (default 2.0).",
+          "type": "number",
+          "default": 2.0
+        },
+        "effect_type": {
+          "description": "Visual palette id (client-side; optional).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_effect_cloud",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_effect_cloud",
+            "apace:spawn_effect_cloud",
+            "origins:spawn_effect_cloud",
+            "apoli:spawn_effect_cloud",
+            "apugli:spawn_effect_cloud"
+          ]
+        },
+        "effect": {
+          "description": "Mob effect id (bare string) or object {effect, duration, amplifier}; omit for an empty cloud.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Cloud + effect duration in ticks (default 200).",
+          "type": "integer",
+          "default": 200,
+          "minimum": 0
+        },
+        "amplifier": {
+          "description": "Effect amplifier level (default 0).",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        },
+        "radius": {
+          "description": "Cloud radius in blocks (default 3.0).",
+          "type": "number",
+          "default": 3.0,
+          "minimum": 0.0
+        },
+        "wait_time": {
+          "description": "Ticks before the cloud starts applying its effect (default 10).",
+          "type": "integer",
+          "default": 10,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_entity",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_entity",
+            "apace:spawn_entity",
+            "origins:spawn_entity",
+            "apoli:spawn_entity",
+            "apugli:spawn_entity"
+          ]
+        },
+        "entity_type": {
+          "description": "Entity type id to spawn at the player's position.",
+          "type": "string"
+        },
+        "quantity": {
+          "description": "Number of copies to spawn (default 1; >1 adds ±0.5-block jitter).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "entity_type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_lingering_area",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_lingering_area",
+            "apace:spawn_lingering_area",
+            "origins:spawn_lingering_area",
+            "apoli:spawn_lingering_area",
+            "apugli:spawn_lingering_area"
+          ]
+        },
+        "radius": {
+          "description": "Effect cloud radius (default 3.0).",
+          "type": "number",
+          "default": 3.0
+        },
+        "duration_ticks": {
+          "description": "Lifetime in ticks (default 100).",
+          "type": "integer",
+          "default": 100,
+          "minimum": 1
+        },
+        "interval_ticks": {
+          "description": "Ticks between entity_action firings (default 20).",
+          "type": "integer",
+          "default": 20,
+          "minimum": 1
+        },
+        "effect_type": {
+          "description": "Visual effect palette id (client-side; optional).",
+          "type": "string"
+        },
+        "particle_type": {
+          "description": "Particle id rendered (default minecraft:witch).",
+          "type": "string",
+          "default": "minecraft:witch"
+        },
+        "entity_action": {
+          "description": "Action run every interval against caught entities.",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_particles",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_particles",
+            "apace:spawn_particles",
+            "origins:spawn_particles",
+            "apoli:spawn_particles",
+            "apugli:spawn_particles"
+          ]
+        },
+        "particle": {
+          "description": "Simple particle id or a block particle object with a block id or block_state in params.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "default": "minecraft:poof"
+        },
+        "count": {
+          "description": "Number of particles (default 1).",
+          "type": "integer",
+          "default": 1,
+          "minimum": 0
+        },
+        "speed": {
+          "description": "Particle speed / extra-data scalar (default 0).",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0
+        },
+        "force": {
+          "description": "Apoli force-render flag (accepted; the server always broadcasts).",
+          "type": "boolean",
+          "default": false
+        },
+        "offset_y": {
+          "description": "Vertical offset from the player's feet (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "spread": {
+          "description": "{x,y,z} per-axis gaussian spread radius (default 0).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_projectile",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_projectile",
+            "neoorigins:fire_projectile",
+            "apace:spawn_projectile",
+            "apace:fire_projectile",
+            "origins:spawn_projectile",
+            "origins:fire_projectile",
+            "apoli:spawn_projectile",
+            "apoli:fire_projectile",
+            "apugli:spawn_projectile",
+            "apugli:fire_projectile"
+          ]
+        },
+        "entity_type": {
+          "description": "Projectile entity type id (e.g. minecraft:arrow).",
+          "type": "string"
+        },
+        "projectile": {
+          "description": "Alias for entity_type.",
+          "type": "string"
+        },
+        "speed": {
+          "description": "Launch speed (default 1.5).",
+          "type": "number",
+          "default": 1.5
+        },
+        "inaccuracy": {
+          "description": "Random spread; 0 = perfect aim (default 0).",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0
+        },
+        "divergence": {
+          "description": "Alias for inaccuracy.",
+          "type": "number",
+          "minimum": 0.0
+        },
+        "vertical_offset": {
+          "description": "Spawn-Y offset from eye height (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "on_hit_action": {
+          "description": "Action run when the projectile hits something.",
+          "$ref": "#"
+        },
+        "projectile_action": {
+          "description": "Entity action applied to the spawned projectile itself (actor = projectile), immediately on launch.",
+          "$ref": "#"
+        },
+        "effect_type": {
+          "description": "Visual palette id for MagicOrb projectiles (client-side). Sets defaults for color/shape/trail_particle; explicit fields below override it.",
+          "type": "string"
+        },
+        "orb_color": {
+          "description": "Core orb color. Accepts an RGB array [r,g,b] (0-255) or a hex string \"#RRGGBB\". Overrides the effect_type color.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})$"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
+        },
+        "glow_color": {
+          "description": "Outer-glow color (RGB array [r,g,b] or hex \"#RRGGBB\"). Defaults to the orb_color when omitted.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})$"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
+        },
+        "size": {
+          "description": "Core quad scale (renderer default 0.3).",
+          "type": "number",
+          "minimum": 0.0
+        },
+        "glow_size": {
+          "description": "Glow base scale (renderer default 0.7).",
+          "type": "number",
+          "minimum": 0.0
+        },
+        "glow_alpha": {
+          "description": "Glow halo opacity 0-255 (renderer default 140).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "shape": {
+          "description": "Procedural orb shape (default cross / effect_type default).",
+          "type": "string",
+          "enum": [
+            "cross",
+            "cube",
+            "ring",
+            "sphere"
+          ]
+        },
+        "trail_particle": {
+          "description": "Vanilla particle id for the flight trail (e.g. minecraft:witch). Overrides the effect_type trail.",
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"
+        },
+        "count": {
+          "description": "Number of projectiles to fire (default 1; combine with divergence for a spread). For MagicOrb projectiles this keeps its legacy meaning: trail particles emitted per tick.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 0
+        },
+        "tag": {
+          "description": "SNBT compound merged onto each spawned projectile (e.g. \"{pickup:1b}\" so fired arrows can be picked up).",
+          "type": "string"
+        },
+        "spread": {
+          "description": "Trail particle position spread (default 0.05).",
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0.0
+        },
+        "trail_speed": {
+          "description": "Trail particle speed/velocity (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "no_gravity": {
+          "description": "If true the projectile ignores gravity and flies straight along its launch vector (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_projectile_rain",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_projectile_rain",
+            "neoorigins:spawn_sword_rain",
+            "apace:spawn_projectile_rain",
+            "apace:spawn_sword_rain",
+            "origins:spawn_projectile_rain",
+            "origins:spawn_sword_rain",
+            "apoli:spawn_projectile_rain",
+            "apoli:spawn_sword_rain",
+            "apugli:spawn_projectile_rain",
+            "apugli:spawn_sword_rain"
+          ]
+        },
+        "radius": {
+          "description": "Radius of the disk the projectiles rain across (default 6.0).",
+          "type": "number",
+          "default": 6.0
+        },
+        "duration_ticks": {
+          "description": "How long the storm lingers before fading (default 70).",
+          "type": "integer",
+          "default": 70,
+          "minimum": 1
+        },
+        "count": {
+          "description": "Number of projectiles in the storm (default 16). Legacy alias: sword_count.",
+          "type": "integer",
+          "default": 16,
+          "minimum": 1
+        },
+        "damage_per_impact": {
+          "description": "Damage each landing projectile deals to foes near it (default 4.0). Legacy alias: damage_per_sword. Ignored when impact_action is set.",
+          "type": "number",
+          "default": 4.0
+        },
+        "knockup": {
+          "description": "Upward velocity applied to struck foes (default 0.5).",
+          "type": "number",
+          "default": 0.5
+        },
+        "impact_radius": {
+          "description": "Horizontal radius of each projectile's hit (default 2.0).",
+          "type": "number",
+          "default": 2.0
+        },
+        "telegraph_ticks": {
+          "description": "Lead-in ticks the ground telegraph shows before the first projectile lands (default 14; 0 = no lead-in).",
+          "type": "integer",
+          "default": 14,
+          "minimum": 0
+        },
+        "weapon_damage_scale": {
+          "description": "Per-blade bonus = this × the caster's attack-damage attribute (folds in the held weapon), captured at cast time. 0 = flat damage.",
+          "type": "number",
+          "default": 0.0
+        },
+        "impact_action": {
+          "description": "Composable action run at each blade's landing point against entities within impact_radius. When set it REPLACES the built-in damage/knockup; omit to keep the default damage.",
+          "$ref": "#"
+        },
+        "model": {
+          "description": "Which falling-blade model the client renders. Built-in: 'sword' (spectral blade). Unknown ids fall back to 'sword'. Ignored when 'projectile' is set (real entities draw themselves).",
+          "type": "string",
+          "default": "sword"
+        },
+        "projectile": {
+          "description": "Real entity-type id to rain instead of the baked-mesh blade (e.g. minecraft:arrow, minecraft:trident). Each scatter point spawns this ACTUAL entity from the sky to fall under real physics; impact_action becomes its on-hit (caster-owned). Unknown/unset id keeps the spectral-blade visual.",
+          "type": "string"
+        },
+        "projectile_speed": {
+          "description": "Initial downward launch speed of each rained entity; gravity then accelerates it (default 1.0). Only used when 'projectile' is set.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0
+        },
+        "spawn_height": {
+          "description": "Blocks above each scatter point the entity spawns from (default 18.0). Only used when 'projectile' is set.",
+          "type": "number",
+          "default": 18.0,
+          "minimum": 0.0
+        },
+        "tag": {
+          "description": "SNBT compound merged onto each rained entity (e.g. \"{pickup:1b}\" so fired arrows can be picked up). Only used when 'projectile' is set.",
+          "type": "string"
+        },
+        "follow_terrain": {
+          "description": "When true (default) each blade/projectile lands on the surface Y under its own scatter point (MOTION_BLOCKING heightmap), so the storm follows hills/stairs instead of all dropping on one flat plane. Set false to lock every drop to the storm center's Y.",
+          "type": "boolean",
+          "default": true
+        },
+        "origin": {
+          "description": "Where the storm centers: 'self' (around caster), 'look' (what the caster aims at), or 'impact' (projectile hit point).",
+          "type": "string",
+          "default": "self"
+        },
+        "effect_type": {
+          "description": "Visual palette id (client-side; optional).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_telegraph",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_telegraph",
+            "apace:spawn_telegraph",
+            "origins:spawn_telegraph",
+            "apoli:spawn_telegraph",
+            "apugli:spawn_telegraph"
+          ]
+        },
+        "radius": {
+          "description": "Radius of the marked danger zone (default 3.0).",
+          "type": "number",
+          "default": 3.0
+        },
+        "duration_ticks": {
+          "description": "Wind-up length: ticks the reticle takes to contract before it expires (default 20).",
+          "type": "integer",
+          "default": 20,
+          "minimum": 1
+        },
+        "on_expire": {
+          "description": "Composable action run once when the wind-up ends, against entities within radius (caster excluded). Omit for a pure dodge cue with no payoff.",
+          "$ref": "#"
+        },
+        "origin": {
+          "description": "Where the marker centers: 'self' (at caster), 'look' (what the caster aims at), or 'impact' (projectile hit point).",
+          "type": "string",
+          "default": "self"
+        },
+        "effect_type": {
+          "description": "Visual palette id (client-side; optional).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:spawn_tornado",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:spawn_tornado",
+            "apace:spawn_tornado",
+            "origins:spawn_tornado",
+            "apoli:spawn_tornado",
+            "apugli:spawn_tornado"
+          ]
+        },
+        "radius": {
+          "description": "Vortex radius (default 5.0).",
+          "type": "number",
+          "default": 5.0
+        },
+        "duration_ticks": {
+          "description": "Lifetime (default 100).",
+          "type": "integer",
+          "default": 100,
+          "minimum": 1
+        },
+        "pull_strength": {
+          "description": "Horizontal pull magnitude (default 1.0).",
+          "type": "number",
+          "default": 1.0
+        },
+        "lift_strength": {
+          "description": "Upward lift magnitude (default 0.5).",
+          "type": "number",
+          "default": 0.5
+        },
+        "spin_strength": {
+          "description": "Tangential spin magnitude (default 0.5).",
+          "type": "number",
+          "default": 0.5
+        },
+        "damage_per_interval": {
+          "description": "Damage per interval (default 2.0).",
+          "type": "number",
+          "default": 2.0
+        },
+        "damage_interval_ticks": {
+          "description": "Ticks between damage applications (default 10).",
+          "type": "integer",
+          "default": 10,
+          "minimum": 1
+        },
+        "move_speed": {
+          "description": "Blocks/tick the funnel drifts forward along the caster's facing (0 = stationary; default 0.2).",
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0.0
+        },
+        "gravity": {
+          "description": "When true the funnel falls under gravity until its base hits the ground, so a tornado spawned in mid-air drops while it drifts forward (default false = hovers at spawn height).",
+          "type": "boolean",
+          "default": false
+        },
+        "impact_action": {
+          "description": "Composable action run on each damage-interval tick against every entity caught inside the funnel's inner radius. When set it REPLACES the built-in damage_per_interval; omit to keep the default damage.",
+          "$ref": "#"
+        },
+        "effect_type": {
+          "description": "Visual palette id (client-side; optional).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:steal_item",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:steal_item",
+            "apace:steal_item",
+            "origins:steal_item",
+            "apoli:steal_item",
+            "apugli:steal_item"
+          ]
+        },
+        "slot": {
+          "description": "Equipment slot to steal from: mainhand/offhand/head/chest/legs/feet (default mainhand). Item goes to the actor's inventory, or drops at the actor if full.",
+          "type": "string",
+          "default": "mainhand"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:stop_fall_flying",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:stop_fall_flying",
+            "apace:stop_fall_flying",
+            "origins:stop_fall_flying",
+            "apoli:stop_fall_flying",
+            "apugli:stop_fall_flying"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:strip",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:strip",
+            "apace:strip",
+            "origins:strip",
+            "apoli:strip",
+            "apugli:strip"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:swap_positions",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:swap_positions",
+            "apace:swap_positions",
+            "origins:swap_positions",
+            "apoli:swap_positions",
+            "apugli:swap_positions"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:swap_with_entity",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:swap_with_entity",
+            "apace:swap_with_entity",
+            "origins:swap_with_entity",
+            "apoli:swap_with_entity",
+            "apugli:swap_with_entity"
+          ]
+        },
+        "radius": {
+          "description": "Search radius for swap candidates (default 16).",
+          "type": "number",
+          "default": 16.0,
+          "minimum": 0.0
+        },
+        "target_condition": {
+          "description": "Optional entity condition; applied to player candidates (default always-true).",
+          "$ref": "condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:swing_hand",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:swing_hand",
+            "apace:swing_hand",
+            "origins:swing_hand",
+            "apoli:swing_hand",
+            "apugli:swing_hand"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:tame_target",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:tame_target",
+            "apace:tame_target",
+            "origins:tame_target",
+            "apoli:tame_target",
+            "apugli:tame_target"
+          ]
+        },
+        "max_tamed": {
+          "description": "Max tamed mobs alive at once (shared with tame_mob via the MinionTracker) before this action no-ops. Default 4.",
+          "type": "integer",
+          "default": 4,
+          "minimum": 0
+        },
+        "max_distance": {
+          "description": "Crosshair search distance used only when no context target resolves (default 5.0).",
+          "type": "number",
+          "default": 5.0,
+          "minimum": 0.0
+        },
+        "despawn_ticks": {
+          "description": "Ticks a tamed mob lasts before despawning (36000 = 30 min).",
+          "type": "integer",
+          "default": 36000
+        },
+        "death_damage": {
+          "description": "Damage dealt to the player when a tamed mob dies (half-hearts).",
+          "type": "number",
+          "default": 0.5
+        },
+        "hostile_only": {
+          "description": "When true (default), only mobs implementing Enemy can be tamed. Set false to allow any non-player Mob.",
+          "type": "boolean",
+          "default": true
+        },
+        "entity_blacklist": {
+          "description": "Entity ids (\"minecraft:warden\") and tag refs (\"#mymod:untameable\") this action can never tame. The Warden, Ender Dragon and Wither plus the tame_scare_entity_blacklist config list are always excluded.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#?[A-Za-z0-9_.:/-]+$"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:target_action",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:target_action",
+            "apace:target_action",
+            "origins:target_action",
+            "apoli:target_action",
+            "apugli:target_action"
+          ]
+        },
+        "action": {
+          "description": "Inner action to run on the resolved context target (player → full action; mob → entity-general subset).",
+          "$ref": "#"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:teleport_target_to_self",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:teleport_target_to_self",
+            "apace:teleport_target_to_self",
+            "origins:teleport_target_to_self",
+            "apoli:teleport_target_to_self",
+            "apugli:teleport_target_to_self"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:teleport_to_marker",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:teleport_to_marker",
+            "apace:teleport_to_marker",
+            "origins:teleport_to_marker",
+            "apoli:teleport_to_marker",
+            "apugli:teleport_to_marker"
+          ]
+        },
+        "position": {
+          "description": "Absolute target {x, y, z}; when present, overrides the dx/dy/dz offset.",
+          "type": "object",
+          "properties": {
+            "x": {
+              "description": "Absolute X coordinate.",
+              "type": "number"
+            },
+            "y": {
+              "description": "Absolute Y coordinate.",
+              "type": "number"
+            },
+            "z": {
+              "description": "Absolute Z coordinate.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "dx": {
+          "description": "X offset from the player (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "dy": {
+          "description": "Y offset from the player (default 0).",
+          "type": "number",
+          "default": 0.0
+        },
+        "dz": {
+          "description": "Z offset from the player (default 0).",
+          "type": "number",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:teleport_to_target",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:teleport_to_target",
+            "apace:teleport_to_target",
+            "origins:teleport_to_target",
+            "apoli:teleport_to_target",
+            "apugli:teleport_to_target"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:throw_target",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:throw_target",
+            "apace:throw_target",
+            "origins:throw_target",
+            "apoli:throw_target",
+            "apugli:throw_target"
+          ]
+        },
+        "force": {
+          "description": "Horizontal push magnitude applied to the target (default 1.5).",
+          "type": "number",
+          "default": 1.5
+        },
+        "vertical_lift": {
+          "description": "Upward push applied to the target (default 0.5).",
+          "type": "number",
+          "default": 0.5
+        },
+        "max_distance": {
+          "description": "Max crosshair search distance for a target (default 5.0).",
+          "type": "number",
+          "default": 5.0,
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:till",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:till",
+            "apace:till",
+            "origins:till",
+            "apoli:till",
+            "apugli:till"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:toggle",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:toggle",
+            "apace:toggle",
+            "origins:toggle",
+            "apoli:toggle",
+            "apugli:toggle"
+          ]
+        },
+        "power": {
+          "description": "Power id whose toggle state to flip (or set).",
+          "type": "string"
+        },
+        "value": {
+          "description": "If present, sets the toggle to this value instead of flipping it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
+      "$comment": "neoorigins:transform_block",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:transform_block",
+            "apace:transform_block",
+            "origins:transform_block",
+            "apoli:transform_block",
+            "apugli:transform_block"
+          ]
+        },
+        "from": {
+          "description": "Optional block id guard; only transform when the impacted block matches (e.g. \"minecraft:stone\").",
+          "type": "string"
+        },
+        "to": {
+          "description": "Block id to set the impacted block to (e.g. \"minecraft:gold_block\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "to"
+      ]
+    },
+    {
+      "$comment": "neoorigins:trigger_cooldown",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:trigger_cooldown",
+            "apace:trigger_cooldown",
+            "origins:trigger_cooldown",
+            "apoli:trigger_cooldown",
+            "apugli:trigger_cooldown"
+          ]
+        },
+        "power": {
+          "description": "Power id whose cooldown to start.",
+          "type": "string"
+        },
+        "cooldown": {
+          "description": "Cooldown duration in ticks (20 = 1s; default 20).",
+          "type": "integer",
+          "default": 20,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "power"
+      ]
+    },
+    {
+      "$comment": "neoorigins:trigger_morph_animation",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:trigger_morph_animation",
+            "apace:trigger_morph_animation",
+            "origins:trigger_morph_animation",
+            "apoli:trigger_morph_animation",
+            "apugli:trigger_morph_animation"
+          ]
+        },
+        "animation": {
+          "description": "Triggerable animation name, as registered by the morph mob's own author via GeckoLib triggerableAnim(...). Names cannot be invented; an unknown name silently does nothing.",
+          "type": "string"
+        },
+        "controller": {
+          "description": "Animation controller to search. Omit to let the library search every controller on the model.",
+          "type": "string"
+        },
+        "stop": {
+          "description": "If true, stops the triggered animation instead of starting it (default false).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "type",
+        "animation"
+      ]
+    },
+    {
+      "$comment": "Fallback branch — any registered type not exhaustively schema'd yet. Allows extra fields permissively.",
+      "properties": {
+        "type": {
+          "not": {
+            "enum": [
+              "apace:activate_power",
+              "apace:actor_action",
+              "apace:add_block",
+              "apace:add_to_set",
+              "apace:add_velocity",
+              "apace:add_xp",
+              "apace:all_of",
+              "apace:and",
+              "apace:apply_effect",
+              "apace:area_of_effect",
+              "apace:block_action_at",
+              "apace:block_target_action",
+              "apace:bonemeal",
+              "apace:cancel_event",
+              "apace:cast_iron_spell",
+              "apace:cast_spell",
+              "apace:chain_to_nearest",
+              "apace:chance",
+              "apace:change_resource",
+              "apace:choice",
+              "apace:clear_effect",
+              "apace:clear_set",
+              "apace:command",
+              "apace:crafting_table",
+              "apace:damage",
+              "apace:damage_attacker",
+              "apace:dash",
+              "apace:delay",
+              "apace:dismount",
+              "apace:drop_inventory",
+              "apace:drop_items",
+              "apace:dye",
+              "apace:effect_on_attacker",
+              "apace:emit_game_event",
+              "apace:equipped_item_action",
+              "apace:execute_command",
+              "apace:exhaust",
+              "apace:explode",
+              "apace:extinguish",
+              "apace:feed",
+              "apace:fire_projectile",
+              "apace:force_drop",
+              "apace:gain_air",
+              "apace:give",
+              "apace:grant_power",
+              "apace:grow",
+              "apace:heal",
+              "apace:if_else",
+              "apace:if_else_list",
+              "apace:ignite_attacker",
+              "apace:invert",
+              "apace:launch",
+              "apace:modify_food",
+              "apace:modify_inventory",
+              "apace:modify_resource",
+              "apace:modify_temperature",
+              "apace:morph_entity_event",
+              "apace:mount",
+              "apace:nothing",
+              "apace:offset",
+              "apace:open_layer_picker",
+              "apace:passenger_action",
+              "apace:path",
+              "apace:play_sound",
+              "apace:pull_entities",
+              "apace:random_teleport",
+              "apace:raycast",
+              "apace:remove_from_set",
+              "apace:revoke_power",
+              "apace:riding_action",
+              "apace:selector_action",
+              "apace:set_block",
+              "apace:set_fall_distance",
+              "apace:set_on_fire",
+              "apace:set_resource",
+              "apace:shear",
+              "apace:spawn_black_hole",
+              "apace:spawn_effect_cloud",
+              "apace:spawn_entity",
+              "apace:spawn_lingering_area",
+              "apace:spawn_particles",
+              "apace:spawn_projectile",
+              "apace:spawn_projectile_rain",
+              "apace:spawn_sword_rain",
+              "apace:spawn_telegraph",
+              "apace:spawn_tornado",
+              "apace:steal_item",
+              "apace:stop_fall_flying",
+              "apace:strip",
+              "apace:swap_positions",
+              "apace:swap_with_entity",
+              "apace:swing_hand",
+              "apace:tame_target",
+              "apace:target_action",
+              "apace:teleport_target_to_self",
+              "apace:teleport_to_marker",
+              "apace:teleport_to_target",
+              "apace:throw_target",
+              "apace:till",
+              "apace:toggle",
+              "apace:transform_block",
+              "apace:trigger_cooldown",
+              "apace:trigger_morph_animation",
+              "apoli:activate_power",
+              "apoli:actor_action",
+              "apoli:add_block",
+              "apoli:add_to_set",
+              "apoli:add_velocity",
+              "apoli:add_xp",
+              "apoli:all_of",
+              "apoli:and",
+              "apoli:apply_effect",
+              "apoli:area_of_effect",
+              "apoli:block_action_at",
+              "apoli:block_target_action",
+              "apoli:bonemeal",
+              "apoli:cancel_event",
+              "apoli:cast_iron_spell",
+              "apoli:cast_spell",
+              "apoli:chain_to_nearest",
+              "apoli:chance",
+              "apoli:change_resource",
+              "apoli:choice",
+              "apoli:clear_effect",
+              "apoli:clear_set",
+              "apoli:command",
+              "apoli:crafting_table",
+              "apoli:damage",
+              "apoli:damage_attacker",
+              "apoli:dash",
+              "apoli:delay",
+              "apoli:dismount",
+              "apoli:drop_inventory",
+              "apoli:drop_items",
+              "apoli:dye",
+              "apoli:effect_on_attacker",
+              "apoli:emit_game_event",
+              "apoli:equipped_item_action",
+              "apoli:execute_command",
+              "apoli:exhaust",
+              "apoli:explode",
+              "apoli:extinguish",
+              "apoli:feed",
+              "apoli:fire_projectile",
+              "apoli:force_drop",
+              "apoli:gain_air",
+              "apoli:give",
+              "apoli:grant_power",
+              "apoli:grow",
+              "apoli:heal",
+              "apoli:if_else",
+              "apoli:if_else_list",
+              "apoli:ignite_attacker",
+              "apoli:invert",
+              "apoli:launch",
+              "apoli:modify_food",
+              "apoli:modify_inventory",
+              "apoli:modify_resource",
+              "apoli:modify_temperature",
+              "apoli:morph_entity_event",
+              "apoli:mount",
+              "apoli:nothing",
+              "apoli:offset",
+              "apoli:open_layer_picker",
+              "apoli:passenger_action",
+              "apoli:path",
+              "apoli:play_sound",
+              "apoli:pull_entities",
+              "apoli:random_teleport",
+              "apoli:raycast",
+              "apoli:remove_from_set",
+              "apoli:revoke_power",
+              "apoli:riding_action",
+              "apoli:selector_action",
+              "apoli:set_block",
+              "apoli:set_fall_distance",
+              "apoli:set_on_fire",
+              "apoli:set_resource",
+              "apoli:shear",
+              "apoli:spawn_black_hole",
+              "apoli:spawn_effect_cloud",
+              "apoli:spawn_entity",
+              "apoli:spawn_lingering_area",
+              "apoli:spawn_particles",
+              "apoli:spawn_projectile",
+              "apoli:spawn_projectile_rain",
+              "apoli:spawn_sword_rain",
+              "apoli:spawn_telegraph",
+              "apoli:spawn_tornado",
+              "apoli:steal_item",
+              "apoli:stop_fall_flying",
+              "apoli:strip",
+              "apoli:swap_positions",
+              "apoli:swap_with_entity",
+              "apoli:swing_hand",
+              "apoli:tame_target",
+              "apoli:target_action",
+              "apoli:teleport_target_to_self",
+              "apoli:teleport_to_marker",
+              "apoli:teleport_to_target",
+              "apoli:throw_target",
+              "apoli:till",
+              "apoli:toggle",
+              "apoli:transform_block",
+              "apoli:trigger_cooldown",
+              "apoli:trigger_morph_animation",
+              "apugli:activate_power",
+              "apugli:actor_action",
+              "apugli:add_block",
+              "apugli:add_to_set",
+              "apugli:add_velocity",
+              "apugli:add_xp",
+              "apugli:all_of",
+              "apugli:and",
+              "apugli:apply_effect",
+              "apugli:area_of_effect",
+              "apugli:block_action_at",
+              "apugli:block_target_action",
+              "apugli:bonemeal",
+              "apugli:cancel_event",
+              "apugli:cast_iron_spell",
+              "apugli:cast_spell",
+              "apugli:chain_to_nearest",
+              "apugli:chance",
+              "apugli:change_resource",
+              "apugli:choice",
+              "apugli:clear_effect",
+              "apugli:clear_set",
+              "apugli:command",
+              "apugli:crafting_table",
+              "apugli:damage",
+              "apugli:damage_attacker",
+              "apugli:dash",
+              "apugli:delay",
+              "apugli:dismount",
+              "apugli:drop_inventory",
+              "apugli:drop_items",
+              "apugli:dye",
+              "apugli:effect_on_attacker",
+              "apugli:emit_game_event",
+              "apugli:equipped_item_action",
+              "apugli:execute_command",
+              "apugli:exhaust",
+              "apugli:explode",
+              "apugli:extinguish",
+              "apugli:feed",
+              "apugli:fire_projectile",
+              "apugli:force_drop",
+              "apugli:gain_air",
+              "apugli:give",
+              "apugli:grant_power",
+              "apugli:grow",
+              "apugli:heal",
+              "apugli:if_else",
+              "apugli:if_else_list",
+              "apugli:ignite_attacker",
+              "apugli:invert",
+              "apugli:launch",
+              "apugli:modify_food",
+              "apugli:modify_inventory",
+              "apugli:modify_resource",
+              "apugli:modify_temperature",
+              "apugli:morph_entity_event",
+              "apugli:mount",
+              "apugli:nothing",
+              "apugli:offset",
+              "apugli:open_layer_picker",
+              "apugli:passenger_action",
+              "apugli:path",
+              "apugli:play_sound",
+              "apugli:pull_entities",
+              "apugli:random_teleport",
+              "apugli:raycast",
+              "apugli:remove_from_set",
+              "apugli:revoke_power",
+              "apugli:riding_action",
+              "apugli:selector_action",
+              "apugli:set_block",
+              "apugli:set_fall_distance",
+              "apugli:set_on_fire",
+              "apugli:set_resource",
+              "apugli:shear",
+              "apugli:spawn_black_hole",
+              "apugli:spawn_effect_cloud",
+              "apugli:spawn_entity",
+              "apugli:spawn_lingering_area",
+              "apugli:spawn_particles",
+              "apugli:spawn_projectile",
+              "apugli:spawn_projectile_rain",
+              "apugli:spawn_sword_rain",
+              "apugli:spawn_telegraph",
+              "apugli:spawn_tornado",
+              "apugli:steal_item",
+              "apugli:stop_fall_flying",
+              "apugli:strip",
+              "apugli:swap_positions",
+              "apugli:swap_with_entity",
+              "apugli:swing_hand",
+              "apugli:tame_target",
+              "apugli:target_action",
+              "apugli:teleport_target_to_self",
+              "apugli:teleport_to_marker",
+              "apugli:teleport_to_target",
+              "apugli:throw_target",
+              "apugli:till",
+              "apugli:toggle",
+              "apugli:transform_block",
+              "apugli:trigger_cooldown",
+              "apugli:trigger_morph_animation",
+              "neoorigins:activate_power",
+              "neoorigins:actor_action",
+              "neoorigins:add_block",
+              "neoorigins:add_to_set",
+              "neoorigins:add_velocity",
+              "neoorigins:add_xp",
+              "neoorigins:all_of",
+              "neoorigins:and",
+              "neoorigins:apply_effect",
+              "neoorigins:area_of_effect",
+              "neoorigins:block_action_at",
+              "neoorigins:block_target_action",
+              "neoorigins:bonemeal",
+              "neoorigins:cancel_event",
+              "neoorigins:cast_iron_spell",
+              "neoorigins:cast_spell",
+              "neoorigins:chain_to_nearest",
+              "neoorigins:chance",
+              "neoorigins:change_resource",
+              "neoorigins:choice",
+              "neoorigins:clear_effect",
+              "neoorigins:clear_set",
+              "neoorigins:command",
+              "neoorigins:crafting_table",
+              "neoorigins:damage",
+              "neoorigins:damage_attacker",
+              "neoorigins:dash",
+              "neoorigins:delay",
+              "neoorigins:dismount",
+              "neoorigins:drop_inventory",
+              "neoorigins:drop_items",
+              "neoorigins:dye",
+              "neoorigins:effect_on_attacker",
+              "neoorigins:emit_game_event",
+              "neoorigins:equipped_item_action",
+              "neoorigins:execute_command",
+              "neoorigins:exhaust",
+              "neoorigins:explode",
+              "neoorigins:extinguish",
+              "neoorigins:feed",
+              "neoorigins:fire_projectile",
+              "neoorigins:force_drop",
+              "neoorigins:gain_air",
+              "neoorigins:give",
+              "neoorigins:grant_power",
+              "neoorigins:grow",
+              "neoorigins:heal",
+              "neoorigins:if_else",
+              "neoorigins:if_else_list",
+              "neoorigins:ignite_attacker",
+              "neoorigins:invert",
+              "neoorigins:launch",
+              "neoorigins:modify_food",
+              "neoorigins:modify_inventory",
+              "neoorigins:modify_resource",
+              "neoorigins:modify_temperature",
+              "neoorigins:morph_entity_event",
+              "neoorigins:mount",
+              "neoorigins:nothing",
+              "neoorigins:offset",
+              "neoorigins:open_layer_picker",
+              "neoorigins:passenger_action",
+              "neoorigins:path",
+              "neoorigins:play_sound",
+              "neoorigins:pull_entities",
+              "neoorigins:random_teleport",
+              "neoorigins:raycast",
+              "neoorigins:remove_from_set",
+              "neoorigins:revoke_power",
+              "neoorigins:riding_action",
+              "neoorigins:selector_action",
+              "neoorigins:set_block",
+              "neoorigins:set_fall_distance",
+              "neoorigins:set_on_fire",
+              "neoorigins:set_resource",
+              "neoorigins:shear",
+              "neoorigins:spawn_black_hole",
+              "neoorigins:spawn_effect_cloud",
+              "neoorigins:spawn_entity",
+              "neoorigins:spawn_lingering_area",
+              "neoorigins:spawn_particles",
+              "neoorigins:spawn_projectile",
+              "neoorigins:spawn_projectile_rain",
+              "neoorigins:spawn_sword_rain",
+              "neoorigins:spawn_telegraph",
+              "neoorigins:spawn_tornado",
+              "neoorigins:steal_item",
+              "neoorigins:stop_fall_flying",
+              "neoorigins:strip",
+              "neoorigins:swap_positions",
+              "neoorigins:swap_with_entity",
+              "neoorigins:swing_hand",
+              "neoorigins:tame_target",
+              "neoorigins:target_action",
+              "neoorigins:teleport_target_to_self",
+              "neoorigins:teleport_to_marker",
+              "neoorigins:teleport_to_target",
+              "neoorigins:throw_target",
+              "neoorigins:till",
+              "neoorigins:toggle",
+              "neoorigins:transform_block",
+              "neoorigins:trigger_cooldown",
+              "neoorigins:trigger_morph_animation",
+              "origins:activate_power",
+              "origins:actor_action",
+              "origins:add_block",
+              "origins:add_to_set",
+              "origins:add_velocity",
+              "origins:add_xp",
+              "origins:all_of",
+              "origins:and",
+              "origins:apply_effect",
+              "origins:area_of_effect",
+              "origins:block_action_at",
+              "origins:block_target_action",
+              "origins:bonemeal",
+              "origins:cancel_event",
+              "origins:cast_iron_spell",
+              "origins:cast_spell",
+              "origins:chain_to_nearest",
+              "origins:chance",
+              "origins:change_resource",
+              "origins:choice",
+              "origins:clear_effect",
+              "origins:clear_set",
+              "origins:command",
+              "origins:crafting_table",
+              "origins:damage",
+              "origins:damage_attacker",
+              "origins:dash",
+              "origins:delay",
+              "origins:dismount",
+              "origins:drop_inventory",
+              "origins:drop_items",
+              "origins:dye",
+              "origins:effect_on_attacker",
+              "origins:emit_game_event",
+              "origins:equipped_item_action",
+              "origins:execute_command",
+              "origins:exhaust",
+              "origins:explode",
+              "origins:extinguish",
+              "origins:feed",
+              "origins:fire_projectile",
+              "origins:force_drop",
+              "origins:gain_air",
+              "origins:give",
+              "origins:grant_power",
+              "origins:grow",
+              "origins:heal",
+              "origins:if_else",
+              "origins:if_else_list",
+              "origins:ignite_attacker",
+              "origins:invert",
+              "origins:launch",
+              "origins:modify_food",
+              "origins:modify_inventory",
+              "origins:modify_resource",
+              "origins:modify_temperature",
+              "origins:morph_entity_event",
+              "origins:mount",
+              "origins:nothing",
+              "origins:offset",
+              "origins:open_layer_picker",
+              "origins:passenger_action",
+              "origins:path",
+              "origins:play_sound",
+              "origins:pull_entities",
+              "origins:random_teleport",
+              "origins:raycast",
+              "origins:remove_from_set",
+              "origins:revoke_power",
+              "origins:riding_action",
+              "origins:selector_action",
+              "origins:set_block",
+              "origins:set_fall_distance",
+              "origins:set_on_fire",
+              "origins:set_resource",
+              "origins:shear",
+              "origins:spawn_black_hole",
+              "origins:spawn_effect_cloud",
+              "origins:spawn_entity",
+              "origins:spawn_lingering_area",
+              "origins:spawn_particles",
+              "origins:spawn_projectile",
+              "origins:spawn_projectile_rain",
+              "origins:spawn_sword_rain",
+              "origins:spawn_telegraph",
+              "origins:spawn_tornado",
+              "origins:steal_item",
+              "origins:stop_fall_flying",
+              "origins:strip",
+              "origins:swap_positions",
+              "origins:swap_with_entity",
+              "origins:swing_hand",
+              "origins:tame_target",
+              "origins:target_action",
+              "origins:teleport_target_to_self",
+              "origins:teleport_to_marker",
+              "origins:teleport_to_target",
+              "origins:throw_target",
+              "origins:till",
+              "origins:toggle",
+              "origins:transform_block",
+              "origins:trigger_cooldown",
+              "origins:trigger_morph_animation"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    }
+  ]
+}

@@ -640,20 +640,17 @@ public final class BuiltinConditions {
             (json, ctx) -> ConditionParser.parseAir(json),
             List.of(comparison(">=", "Comparison operator (default >=)."),
                     compareTo(FormFieldSpec.Kind.NUMBER, 0.0, "Air-supply threshold 0..300 (default 0).")));
-        define("status_effect",
-            (json, ctx) -> ConditionParser.parseStatusEffect(json),
-            List.of(new FieldSpec("effect", FormFieldSpec.Kind.STRING, false)
-                        .doc("Mob-effect id the player must have (absent → false)."),
-                    new FieldSpec("amplifier", FormFieldSpec.Kind.INTEGER, false)
-                        .doc("Exact amplifier to require (sets both min and max)."),
-                    new FieldSpec("min_amplifier", FormFieldSpec.Kind.INTEGER, false)
-                        .doc("Lowest acceptable amplifier (default -1 = any)."),
-                    new FieldSpec("max_amplifier", FormFieldSpec.Kind.INTEGER, false)
-                        .doc("Highest acceptable amplifier (default unbounded).")));
-        define("has_effect",
-            (json, ctx) -> ConditionParser.parseHasEffect(json),
-            List.of(new FieldSpec("effect", FormFieldSpec.Kind.STRING, false)
-                .doc("Mob-effect id the player must currently have (absent → false).")));
+        var effectFields = List.of(
+            new FieldSpec("effect", FormFieldSpec.Kind.STRING, true)
+                .doc("Mob effect id required on the player or living target."),
+            new FieldSpec("amplifier", FormFieldSpec.Kind.INTEGER, false)
+                .doc("Exact zero-based amplifier. Overrides the lower and upper bounds."),
+            new FieldSpec("min_amplifier", FormFieldSpec.Kind.INTEGER, false)
+                .doc("Lowest acceptable amplifier, inclusive. Level I is 0."),
+            new FieldSpec("max_amplifier", FormFieldSpec.Kind.INTEGER, false)
+                .doc("Highest acceptable amplifier, inclusive. Omit for no upper limit."));
+        define("status_effect", (json, ctx) -> ConditionParser.parseStatusEffect(json), effectFields);
+        define("has_effect", (json, ctx) -> ConditionParser.parseHasEffect(json), effectFields);
         // replacable / replaceable — only `replacable` is in KNOWN_TYPES; `replaceable`
         // is a spelling synonym (not a picker entry) → alias, not a counted type.
         define("replacable", List.of("replaceable"),
@@ -724,6 +721,18 @@ public final class BuiltinConditions {
             List.of(new FieldSpec("block_condition", FormFieldSpec.Kind.REF, false)
                 .ref("block_condition.schema.json")
                 .doc("Nested block condition with `block`/`id`; absent → always true.")));
+        // offset — a block condition tested at a shifted position.
+        define("offset",
+            (json, ctx) -> ConditionParser.parseOffset(json, ctx),
+            List.of(new FieldSpec("condition", FormFieldSpec.Kind.REF, true)
+                        .ref("block_condition.schema.json")
+                        .doc("Block condition tested at the shifted position."),
+                    new FieldSpec("x", FormFieldSpec.Kind.INTEGER, false).def(0)
+                        .doc("X offset in blocks, from the targeted block or else the player's own block."),
+                    new FieldSpec("y", FormFieldSpec.Kind.INTEGER, false).def(0)
+                        .doc("Y offset in blocks, from the targeted block or else the player's own block."),
+                    new FieldSpec("z", FormFieldSpec.Kind.INTEGER, false).def(0)
+                        .doc("Z offset in blocks, from the targeted block or else the player's own block.")));
         // climbing_gate — internal state machine emitted by the compat translator
         // for conditioned origins:climbing powers (condition + hold_condition).
         define("climbing_gate",
@@ -1000,16 +1009,16 @@ public final class BuiltinConditions {
         // neoorigins:all_of and dispatch here.
         define("and", List.of("all_of"),
             (json, ctx) -> ConditionParser.parseAnd(json, ctx),
-            List.of(new FieldSpec("conditions", FormFieldSpec.Kind.ARRAY, false)
-                .itemsRef("#")
-                .doc("List of sub-conditions; all must pass (absent/empty → true).")));
+            List.of(new FieldSpec("conditions", FormFieldSpec.Kind.REF, true)
+                .ref("#").itemsRef("#")
+                .doc("One condition or a list. All must pass. An empty list passes.")));
         // or — at least one sub-condition in `conditions` must pass (empty/absent → false).
         // `any_of` is the Apoli 2.9+ rename of `or` — alias, same factory.
         define("or", List.of("any_of"),
             (json, ctx) -> ConditionParser.parseOr(json, ctx),
-            List.of(new FieldSpec("conditions", FormFieldSpec.Kind.ARRAY, false)
-                .itemsRef("#")
-                .doc("List of sub-conditions; at least one must pass (absent/empty → false).")));
+            List.of(new FieldSpec("conditions", FormFieldSpec.Kind.REF, true)
+                .ref("#").itemsRef("#")
+                .doc("One condition or a list. At least one must pass. An empty list fails.")));
         define("not",
             (json, ctx) -> ConditionParser.parseNot(json, ctx),
             List.of(new FieldSpec("condition", FormFieldSpec.Kind.REF, true)

@@ -70,6 +70,7 @@ public final class ActionParser {
         "neoorigins:spawn_entity", "neoorigins:spawn_lingering_area",
         "neoorigins:spawn_projectile", "neoorigins:spawn_projectile_rain",
         "neoorigins:spawn_telegraph", "neoorigins:spawn_tornado",
+        "neoorigins:stop_fall_flying",
         "neoorigins:swap_positions", "neoorigins:swap_with_entity", "neoorigins:swing_hand",
         "neoorigins:tame_target",
         "neoorigins:target_action", "neoorigins:teleport_target_to_self",
@@ -553,6 +554,20 @@ public final class ActionParser {
             case "mainhand", ""  -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
             default -> throw new IllegalArgumentException("unknown slot: " + slot);
         };
+    }
+
+    /**
+     * The block an {@code offset} action or condition shifts from: the targeted block, or the
+     * player's own block when nothing is targeted, as {@code set_block} does. Null for a hit in
+     * another level, whose position means nothing in the player's.
+     */
+    public static BlockPos offsetOrigin(net.minecraft.server.level.ServerPlayer player) {
+        Object ctx = com.cyberday1.neoorigins.service.ActionContextHolder.get();
+        BlockPos pos = extractCommandBlockPos(ctx);
+        if (pos != null) return pos;
+        BlockTarget hit = extractBlockTarget(ctx, player.level() instanceof ServerLevel sl ? sl : null);
+        if (hit != null) return hit.level() == player.level() ? hit.pos() : null;
+        return player.blockPosition();
     }
 
     // ---- Phase 2: New action parsers ----
@@ -1230,14 +1245,8 @@ public final class ActionParser {
                     } else {
                         proj.setDeltaMovement(0, -projectileSpeed, 0);
                     }
-                    lvl.addFreshEntity(proj);
-                    // Caster-owned projectiles only: the on-hit registry dispatch
-                    // keys off a ServerPlayer owner (see CombatPowerEvents).
-                    if (onHitFanout != null && caster != null
-                            && proj instanceof net.minecraft.world.entity.projectile.Projectile) {
-                        com.cyberday1.neoorigins.service.ProjectileActionRegistry.register(
-                            proj.getUUID(), onHitFanout, caster.tickCount);
-                    }
+                    com.cyberday1.neoorigins.service.ProjectileActionRegistry.spawn(
+                        lvl, proj, caster, onHitFanout);
                 });
             }
             entity.setCaster(player.getUUID());

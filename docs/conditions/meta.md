@@ -25,7 +25,7 @@ Logical AND of nested conditions. `all_of` is Apoli 2.9+'s rename of `and`: impo
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `conditions` | condition object or array | no | `[]` | Inner conditions; all must pass. Absent or empty → true |
+| `conditions` | condition object or array | yes | — | All must pass. An empty list passes. |
 
 **Example:**
 ```json
@@ -38,7 +38,7 @@ Logical OR of nested conditions. `any_of` is Apoli 2.9+'s rename of `or`: import
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `conditions` | condition object or array | no | `[]` | Inner conditions; at least one must pass. Absent or empty → false |
+| `conditions` | condition object or array | yes | — | At least one must pass. An empty list fails. [Invalid conditions](../CONDITIONS.md) are skipped with a log warning. |
 
 ## `neoorigins:not`
 
