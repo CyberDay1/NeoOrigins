@@ -6,11 +6,11 @@ Choose an origin and a class in Minecraft, or build your own with JSON powers, a
 
 [Start here](docs/START_HERE.md) · [First origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Web editor](https://cyberday1.github.io/NeoOrigins/editor/) · [Releases](https://github.com/CyberDay1/NeoOrigins/releases)
 
-## NeoOrigins 3.0.3
+## NeoOrigins 3.0.4
 
 Minecraft 26.4 and 26.4.1 share the `+26.4` JAR. Existing worlds keep stored resource values across ordinary respawns. See the [Fox Origin setup and toggle notes](docs/COMPATIBILITY.md#fox-origin-and-legacy-toggles) for the matching client resource pack. To add Fox Expanded, follow the [Fox Expanded setup](docs/COMPATIBILITY.md#fox-expanded-410).
 
-If your pack reacts to hits, read the [3.0.3 migration notes](PATCH_NOTES_3_0.md#breaking--migration-notes) before updating.
+If your pack uses `not`, `inverted`, effect amplifiers or `cover`, read the [3.0.4 migration notes](PATCH_NOTES_3_0.md#breaking--migration-notes) before updating.
 
 Upgrading from 2.2.48? Start with a copy of the world and your existing pack files. Keep custom IDs and namespaces intact. See the [upgrade checklist](docs/guides/upgrade.md) and [3.0 patch notes](PATCH_NOTES_3_0.md).
 

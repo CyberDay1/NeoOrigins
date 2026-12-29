@@ -1,5 +1,77 @@
 # NeoOrigins 3.0 — Patch Notes
 
+## v3.0.4
+
+> Backing out of the class picker no longer costs you your class. An origin change the server turns down leaves your orb and XP alone, your own skeletons can't shoot you, and an Archer picked for you on first join gets their bow. Pack makers can end a glide in the middle of an attack. The in-game creators keep edits you make during a save, and the web editors can bring back your previous draft.
+>
+> **Java 25** for Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
+
+### Bug Fixes
+
+- **You keep your class until you choose a new one.** Closing the picker or disconnecting partway through used to remove your class powers. They now stay until the server accepts your new choice. If it turns the choice down, you keep your orb and XP. See [The Orb of Class](docs/CLASSES.md#the-orb-of-class).
+
+- **A unique origin stays with its owner.** Random picks and automatic assignment skip an origin another player has claimed. Operators in Creative can no longer pick a claimed origin either. Changing origin frees your old claim, including claims on layers that depended on it. See [Unique origins](docs/ADMIN_CONFIG.md#unique_origin_layers-one-player-per-origin).
+
+- **Starting gear arrives once.** A class assigned on first join now comes with its gear. On servers that reroll origins on death, a reroll keeps global powers and doesn't hand out the same gear again. Coming back from the End no longer counts as a death. See [Starting equipment](docs/powers/items.md#neooriginsstarting_equipment).
+
+- **Surviving a lethal hit counts as surviving.** If a power cancels your death, you keep your items and minions, nothing drops, and your attacker gets no evolution credit.
+
+- **Your minions can't hurt you.** Arrows from your own summoned skeletons do no damage to you. Other skeletons still can. See [Minions](docs/powers/mobs.md#neooriginssummon_minion).
+
+- **Reflected damage doesn't bounce.** Two players with a thorns power no longer pass the same hit back and forth. See [Thorns](docs/powers/combat.md#neooriginsthorns_on_hit).
+
+- **Enchanting powers use the player at the table.** A bystander could change the offers. Now only the player enchanting affects them, and a disabled option stays disabled.
+
+- **Other players see your current look.** Coming back into view or changing dimension clears an old morph, hidden armor or wings.
+
+- **`offset` works outside block events ([#191](https://github.com/CyberDay1/NeoOrigins/issues/191)).** The action and the condition shift from the targeted block, or from your own block when there isn't one. `offset` also works anywhere an entity condition does. See [Offset](docs/conditions/entity.md#neooriginsoffset).
+
+- **An ability can't spend below a resource's minimum.** The cost is taken before the ability runs and returned if the ability does nothing. See [Resources](docs/powers/state.md#neooriginsresource).
+
+- **A projectile's hit action runs once.** A projectile that fails to spawn no longer leaves its action waiting.
+
+- **Reloading a pack doesn't leave old powers running.** Each changed power is replaced once, and a power you still hold from another source stays active. Dimension restrictions also apply to event powers after you reconnect or respawn, and one invalid restriction no longer switches off the rest. See [Dimension restrictions](docs/ADMIN_CONFIG.md#dimension_restrictions-per-power-dimension-deny-lists).
+
+- **World settings survive an upgrade.** An existing world override takes priority over an older copy, and a file with a mistake in it stays where you can repair it. On 26.3 and 26.4, an override you delete no longer comes back on the next start. See [Content config](docs/CONTENT_CONFIG.md).
+
+### New / Changed Powers, Actions & Conditions
+
+- **`stop_fall_flying` ends a glide.** Use it on an attacker to fold their wings mid-attack. It works with an elytra and with `natural_glide`, `elytra_flight` and `flight`. The player keeps their momentum and fall distance and can glide again. Put it on `hit_dealt` if the attack does more damage while gliding, so the bonus applies first. See [Stop gliding](docs/actions/effects.md#neooriginsstop_fall_flying).
+
+- **`has_effect` and `status_effect` check amplifiers the same way.** Both accept `amplifier`, `min_amplifier` and `max_amplifier` on players and mobs. See [Status effects](docs/conditions/entity.md#neooriginsstatus_effect).
+
+### Web Editor & In-Game Creators
+
+- **The in-game creators keep edits made during a save.** Changes you make while waiting for the server stay in the draft. Applying a template asks before it replaces unsaved work. See [Save, apply and test](docs/guides/editors.md#save-apply-and-test).
+
+- **The web editors can restore your previous draft.** Choose **Restore previous** to go back, even if a power's JSON was unfinished. See [Recover a draft](docs/guides/editors.md#recover-a-draft).
+
+- **New members go into the layer you selected.** The in-game creators add to the layer and leave its other entries alone. Saving again keeps the same power IDs, even when two powers started with the same name. See [Add a member to one existing layer](docs/PACK_FORMAT.md#add-a-member-to-one-existing-layer).
+
+- **Previews show what will be saved.** They now include powers used only by an evolution tier. You can also import editable powers from a dedicated server, and the action bar tells you if you don't have permission. See [Edit in game](docs/guides/editors.md#edit-in-game).
+
+- **The mob creator fits smaller screens.** The form scrolls, and the server checks that a spawn egg exists before giving you one.
+
+- **ZIP imports keep more of your pack.** The web editors keep custom namespaces, conditional layer entries, translated text and zero values in mob settings. See [Check layer membership](docs/guides/editors.md#check-layer-membership).
+
+- **Renaming a power updates its references.** Tier changes, nested actions and resource references follow the new ID. The same name in another namespace isn't touched. Check custom fields and other files yourself. See [Rename a power](docs/guides/editors.md#rename-a-power).
+
+### Breaking / Migration Notes
+
+- **An invalid condition can't switch a power on.** A condition NeoOrigins couldn't read counted as false, so `not` or `"inverted": true` turned it into true. The whole negated condition now fails. An `or` still skips a condition it can't read and checks the others. Look for condition warnings in the log if a power stops working. See [Conditions](docs/CONDITIONS.md).
+
+- **Amplifiers now count in every effect check.** `has_effect` ignored them, and so did `status_effect` on a mob. A check for Strength II also matched Strength I.
+
+- **`offset` with no targeted block now moves.** The action used to ignore `x`, `y` and `z` and run at your feet. Inside a shifted `offset`, the block replaces the event's target, so put `target_action` or `cancel_event` beside it. See [Offset](docs/actions/meta.md#neooriginsoffset).
+
+- **`cover` checks one block higher.** A `distance` of `1` now means the block directly overhead. It used to check nothing. See [Cover](docs/conditions/entity.md#neooriginscover-alias-neooriginscovered_by_block).
+
+- **An ability that reads its own cost resource sees the lower value.** The cost comes off before the action runs, so check for the amount left after paying.
+
+- **The in-game creators save layer members in `origins/layer_additions`.** Older creator layer files still load. If you save the same origin again, check the older file for entries you still need before you remove it.
+
+- **The `+26.1` jar needs Minecraft 26.1.2.** See [Choose the right build](docs/guides/upgrade.md#choose-the-right-build).
+
 ## v3.0.3
 
 > A zombie killing a villager near a Stoneguard no longer crashes the server. Necromancer minions follow you between fights, and origin names show up in your own language on a server. Avian and Feline get evolution upgrades they can use. Fox Expanded's forms work, and you can eat while AFK without waking up.
