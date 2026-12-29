@@ -129,8 +129,8 @@ Loaded as: `<namespace>:<id>`
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string or component | yes | — | Display name. Plain string = translation key. `{"text":"..."}` = literal. |
-| `description` | string or component | yes | — | Description text. Same resolution as `name`. |
+| `name` | string or component | no | `origins.<namespace>.<path>.name` | The client falls back to a readable name from the last path segment. |
+| `description` | string or component | no | `origins.<namespace>.<path>.description` | The fallback is empty. In native translation keys, nested path segments use dots. |
 | `icon` | Identifier | no | `minecraft:air` | Item to display as the origin icon |
 | `impact` | string | no | `none` | `none`, `low`, `medium`, or `high` |
 | `order` | int | no | `0` | Sort order in the selection screen (lower appears first) |
@@ -148,7 +148,7 @@ Loaded as: `<namespace>:<id>`
 An origin can declare a `spawn_location` to drop the player at a matching spot
 instead of the world spawn. It is resolved server-side and fires:
 
-- once, immediately after the player picks the origin (picker or Orb of Origin), and
+- once, after the player completes the initial picker, and
 - on respawn when the player has **no** bed or respawn anchor, using the
   player's *primary* origin (the first origin, in sorted layer order, that
   declares a `spawn_location`).
@@ -184,10 +184,15 @@ power instead. `spawn_location` only covers first-join and bedless respawn.
 | `allow_water_surface` | bool | no | `false` | Allow placement on a water surface. |
 | `allow_ocean_floor` | bool | no | `false` | Allow placement on the ocean floor. |
 | `min_y` / `max_y` | int | no | — | Clamp the vertical search range. |
-| `can_see_sky` | bool | no | — | When set, only place where sky visibility matches (`true` = open sky, `false` = covered). |
+| `can_see_sky` | bool | no | Depends on dimension | On land, `true` requires open sky. With `false`, exposed and covered sites both qualify. |
 
-`dimension` / `structure` / `structure_tag` combine with **AND**; `biome` /
-`biome_tag` / `biomes` combine with **OR** (any biome match passes).
+The search runs in the specified dimension, or the player's current one. It chooses a search center in this order.
+
+1. `structure_tag` takes precedence over `structure`. Either one bypasses the biome search. A structure can therefore put the player outside a listed biome.
+2. Without a structure selector, a match on **any** of `biome`, `biome_tag` or `biomes` qualifies.
+3. With just a dimension, the search starts at the Overworld spawn scaled into the target dimension. Height and sky settings alone do not start a search.
+
+On land the default requires sky in dimensions without a ceiling. Setting `can_see_sky` to `false` removes that requirement. It cannot guarantee shelter for a sunlight-sensitive origin. These rules describe `spawn_location` placement. A condition that tests a player's current location uses a different check.
 
 **Global kill switch.** All `spawn_location` teleports (built-in, datapack,
 and compat origins alike) are gated by `[spawn_location] teleports_enabled`
@@ -309,6 +314,28 @@ data/neoorigins/origins/origin_layers/origin.json
 By default this **merges additively** into the built-in layer. Your `origins` array is appended (deduplicated by ID) to the shipped one. You don't have to re-list every built-in origin.
 
 Layers such as `mypack:origin` usually merge into `neoorigins:origin`. Set `"standalone": true` to keep a layer separate. For older packs that omit this field, NeoOrigins also keeps a [conditioned child layer](SUB_ORIGINS.md#layer-ordering) separate when every entry requires a choice in the main layer. This lets the player change forms while keeping their base origin.
+
+### Add a member to one existing layer
+
+The in-game creator saves layer membership separately from the definition.
+For a layer called `guild:profession`, it writes
+`data/guild/origins/layer_additions/profession.json` in the world's custom pack.
+A minimal addition looks like this.
+
+```json
+{ "origins": ["mypack:smith"] }
+```
+
+The loader first resolves built-in, custom, legacy and `standalone` layers.
+It then appends members to the exact layer ID given by the namespace and path.
+It ignores duplicates, invalid member IDs and additions whose target is absent.
+An addition cannot create a picker, replace another pack's layer or change its
+name, order or rules. To target the shared class picker use `neoorigins:class`.
+Use `guild:class` only when that is a separate, standalone picker.
+
+Earlier creator exports may contain a separate layer under the custom pack's
+namespace. Check those files when updating an existing world. Remove an old
+membership only after verifying its replacement on the intended layer.
 
 ### Replacing or editing the built-in layer
 

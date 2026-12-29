@@ -1,15 +1,9 @@
 {
   "_comment": [
-    "Datapack-side declaration: 'when this pack is loaded, use this UI theme'.",
-    "",
-    "The mod reads every data/<ns>/neoorigins/active_theme.json on the server",
-    "and picks the LAST one to load as the winner. The chosen id is synced to",
-    "every client at login + on /reload, so players never have to touch a",
-    "client-side config to see the right look.",
-    "",
-    "Rename '_replace_' below to your pack's namespace (matching the folder",
-    "above) and point 'theme' at the id you defined in",
-    "assets/<ns>/ui_themes/<file>.json."
+    "Set theme to the namespace and filename of your client theme without the extension.",
+    "For assets/examplepack/ui_themes/dark_woods.json use examplepack:dark_woods.",
+    "Replace '_replace_' with examplepack and 'my_theme' with dark_woods.",
+    "Declare only one active theme across your server packs. Reload after changing the ID."
   ],
   "theme": "_replace_:my_theme"
 }

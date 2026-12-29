@@ -18,7 +18,11 @@ Types on this page: [`starting_equipment`](#neooriginsstarting_equipment) · [`e
 
 ## `neoorigins:starting_equipment`
 
-Grants the player one or more items (optionally with enchantments) once on first origin assignment. Tracks grant state per-player so the items are not re-granted on respawn.
+Grants gear when the player completes selection, including automatic
+assignment and administrative changes. For example, an automatically
+assigned Archer receives the starting bow before reconnecting. The server
+remembers each `grant_id` across logins and death rerolls, so selecting the
+same class again does not duplicate its gear.
 
 There are two shapes. The **singular** shape sets `item` at the root and grants one stack. The **plural** shape sets `stacks` and grants several. Pick one: they do not combine. See [Singular vs plural](#singular-vs-plural) below.
 
@@ -40,7 +44,7 @@ For example, an older pack can supply a custom name as JSON inside a string. Kee
   "grant_id": "example_sword",
   "item": "minecraft:iron_sword",
   "components": {
-    "minecraft:custom_name": "{\"text\":\"Keepsake\",\"bold\":true}"
+    "minecraft:custom_name": {"text": "Keepsake", "bold": true}
   }
 }
 ```

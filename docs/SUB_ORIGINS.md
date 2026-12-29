@@ -14,6 +14,8 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 
 ## Quick Start
 
+Start with a pack folder containing the [pack.mcmeta for your Minecraft version](guides/upgrade.md#world-datapack-metadata). Save all five files below beside it under `data/`. Each origin starts with an empty power list so the example works on its own. Add power IDs once their files exist.
+
 ### 1. Define the parent origins
 
 `data/mypack/origins/origins/elf.json`
@@ -24,7 +26,7 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
   "description": "A graceful, long-lived race.",
   "icon": "minecraft:bow",
   "impact": "medium",
-  "powers": ["mypack:elf/darkvision", "mypack:elf/trance"]
+  "powers": []
 }
 ```
 
@@ -36,13 +38,13 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
   "description": "A stout, hardy race.",
   "icon": "minecraft:iron_pickaxe",
   "impact": "medium",
-  "powers": ["mypack:dwarf/stonecunning", "mypack:dwarf/sturdy"]
+  "powers": []
 }
 ```
 
 ### 2. Put parents in the main layer
 
-`data/origins/origin_layers/origin.json`
+`data/mypack/origins/origin_layers/origin.json`
 
 ```json
 {
@@ -53,7 +55,7 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
 
 ### 3. Create a conditioned sub-layer
 
-`data/origins/origin_layers/elven_lineage.json`
+`data/mypack/origins/origin_layers/elven_lineage.json`
 
 ```json
 {
@@ -63,22 +65,18 @@ NeoOrigins implements this through **conditioned origin layers**: layers whose o
     {
       "condition": {
         "type": "origins:origin",
-        "layer": "origins:origin",
+        "layer": "neoorigins:origin",
         "origin": "mypack:elf"
       },
-      "origins": [
-        "mypack:elf/high",
-        "mypack:elf/wood",
-        "mypack:elf/dark"
-      ]
+      "origins": ["mypack:elf/high"]
     }
   ]
 }
 ```
 
-This sub-layer only appears in the picker when the player chose **Elf** in the `origins:origin` layer. If they chose Dwarf, this layer is automatically skipped.
+This sub-layer only appears in the picker when the player chose **Elf** in the `neoorigins:origin` layer. If they chose Dwarf, this layer is automatically skipped.
 
-### 4. Define sub-origin JSONs
+### 4. Define High Elf
 
 `data/mypack/origins/origins/elf/high.json`
 
@@ -88,9 +86,13 @@ This sub-layer only appears in the picker when the player chose **Elf** in the `
   "description": "Keen mind, mastery of basic magic.",
   "icon": "minecraft:amethyst_shard",
   "impact": "medium",
-  "powers": ["mypack:elf/high/cantrip", "mypack:elf/high/weapon_training"]
+  "powers": []
 }
 ```
+
+### 5. Check both paths
+
+Load the pack and choose **Elf**. Elven Lineage should offer **High Elf**. Choose **Dwarf** on a second test player and check that Elven Lineage is skipped. Rejoin to check both saved selections. The examples below show optional variations. Create the matching files before adding more lineage IDs.
 
 ---
 
