@@ -30,6 +30,16 @@ is closed. Resolution follows standard NeoForge server-config rules:
 > that same boot. An existing `syncedconfig/` copy is never overwritten, and
 > the 26.2 `serverconfig/neoorigins/content.toml` stays where it is, so the
 > world still opens on an older build.
+>
+> After a successful copy, `serverconfig/neoorigins/content.toml.migrated-to-syncedconfig`
+> records the move. Keep that marker if you delete the new override to
+> restore the global defaults. The old copy will stay inactive.
+
+Across versions, the server checks the TOML syntax, keys and values before
+installing a world override. Missing keys take their defaults. If validation
+fails, fix the source named in the server log and restart. The original stays
+available for repair and an existing world override takes precedence.
+Successful migration archives a pre-2.2.2 file with the `.migrated` suffix.
 
 These values are read only after a world is active, so they do not participate in
 the boot-time datapack reload.
@@ -73,7 +83,7 @@ The built-in origins each have a boolean here, defaulting to `true`. Set one to
 | Key | The origin's path id (e.g. `merling`, `automaton`, `stoneguard`). |
 | Keys generated | `human`, `merling`, `avian`, `blazeling`, `elytrian`, `enderian`, `arachnid`, `shulk`, `phantom`, `feline`, `golem`, `caveborn`, `sylvan`, `draconic`, `revenant`, `tiny`, `abyssal`, `voidwalker`, `stoneguard`, `verdant`, `umbral`, `inchling`, `sporeling`, `frostborn`, `strider`, `siren`, `piglin`, `hiveling`, `cinderborn`, `sculkborn`, `enderite`, `necromancer`, `gorgon`, `automaton`, `kraken`, `warden`, `dwarf`, `breeze`, `vampire`, `air_mage`, `darkness_mage`, `earth_mage`, `fire_mage`, `gravity_mage`, `water_mage`, `monster_tamer`, `skeleton`, `slime`, `wraith`, `asura`, `windwalker`, `qi_cultivator`, `golden_body`, `iron_monk`, `sword_immortal` (55 keys). The Dragon Survival origins (`cave_dragon`, `forest_dragon`, `sea_dragon`) have **no** toggle here. |
 | Default | `true` (enabled). |
-| When disabled | Hidden from the selection screen, but still **assignable** via `/neoorigins set <player> neoorigins:<id>`. The origin stays registered. |
+| When disabled | Hidden from the selection screen, but still **assignable** via `/neoorigins set <player> <layer> <origin>`. For example, an operator can run `/neoorigins set @s neoorigins:origin neoorigins:automaton` to take the hidden Automaton origin and keep their class. |
 | Scope | Matched by id: a toggle applies to `neoorigins:<key>` only. Origins in any other namespace, whether from datapacks or `originpacks/`, are **not** affected by these toggles. |
 
 ```toml
@@ -116,7 +126,7 @@ The same mechanism for the built-in classes (`class_warrior`, `class_archer`,
 | Behaviour | Detail |
 |---|---|
 | Toggles | Classic mode hides every non-classic built-in whatever its `[origins]`/`[classes]` toggle says. The toggles still work on the classic ones: set a classic origin or class to `false` and it stays hidden, in classic mode as outside it. |
-| Datapack origins | Not affected. Origins and classes from datapacks or `originpacks/` stay offered in classic mode. |
+| Datapack origins | Origins and classes from datapacks or `originpacks/` stay available. Classic mode pauses evolution for them too. It preserves saved tiers and kills and suspends kill credit and choice prompts. |
 | Existing players | A player who already holds an origin or class that classic mode hides keeps it, with its powers, until it is reset (see the warning above). This is the same as disabling it with its toggle. A player holding a classic origin gets its classic powers. |
 | Switching mid-session | Editing the file while the server runs applies at once: online players' classic origins swap power sets (powers shared by both versions keep their state), and every client's picker is resent. Restarting is not needed. |
 | `/neoorigins list` | Marks hidden entries `[disabled]` and says `(classic mode)` in the header while it is on. |

@@ -143,9 +143,10 @@ you don't want a resource/language pack: handy for self-contained datapacks.
 - **Disabling built-ins:** the `[classes]` section in
   `config/neoorigins/content.toml` toggles each built-in class. Disabled
   classes stay registered (so `/neoorigins set` can still assign them) but
-  are hidden from the selection screen. Farmer and Rancher have **no** toggle
-  there: they are classic-mode-only, hidden unless `classic_mode = true`. See
-  [classic mode](CONTENT_CONFIG.md#classic-mode).
+  are hidden from the selection screen. A fresh config includes
+  `class_farmer = true` and `class_rancher = true` in `[classes]` for
+  both presets. Only [classic mode](CONTENT_CONFIG.md#classic-mode) offers
+  these two classes. Set either key to `false` to hide just that class.
 - **No classes at all:** if *every* class is disabled, the class selection
   screen is skipped entirely and only the origin layer is shown.
 - **Skip initial selection:** the `[skip_initial_selection]` section in
@@ -160,12 +161,12 @@ you don't want a resource/language pack: handy for self-contained datapacks.
 ## The Orb of Origin
 
 `neoorigins:orb_of_origin` re-picks **only** the `neoorigins:origin` layer.
-Right-clicking it reopens the selection screen scoped to that layer alone, so
-the player's **class (and any other layer) is kept**: changing class is the
-Orb of Class's job. Any sub-layer whose conditions no longer pass under the
-new origin is cleared automatically. Like the Orb of Class the commit is
-deferred, so closing the picker without choosing is a free cancel (the orb is
-refunded and the previous origin restored). Cost comes from the
+The current origin, powers and unique reservation stay in effect while you
+choose. A successful change keeps the class and other independent layers.
+It clears any dependent choices whose conditions no longer pass, including
+their reservations. The game checks the final choice after any mod redirects
+it. Cancelling, disconnecting, a veto or a competing claim costs no XP, item,
+evolution progress or use count. Cost comes from the
 `[orb_of_origins]` section of `config/neoorigins/gameplay.toml`: with
 `scale_cost = true` (the default) it is `levels_per_use` (default `5`) times
 the player's previous orb uses, so the first use is free; with
@@ -174,18 +175,17 @@ the player's previous orb uses, so the first use is free; with
 ## The Orb of Class
 
 `neoorigins:orb_of_class` is the cheaper, class-only sibling of the Orb of
-Origin. Right-clicking it resets **only** the `neoorigins:class` layer and
-reopens the picker scoped to just that layer: the player's main origin is
-kept, so only the class screen is shown.
+Origin. It opens just the `neoorigins:class` layer. Your main origin stays equipped.
 
 - **Cost:** a flat XP-level cost, configured by `class_levels_per_use` in the
   `[orb_of_origins]` section of `config/neoorigins/gameplay.toml` (default
   `2`). Unlike the Orb of Origin's `levels_per_use` (default `5`, which can
   ramp with prior uses), the class cost never scales. Creative players pay
   nothing.
-- **Deferred commit:** the XP is charged and the orb is consumed only when the
-  player actually picks a new class. Closing the picker without picking is a
-  free cancel: the orb is refunded and the previous class is restored.
+- **Deferred commit** keeps the existing class and its grants equipped until
+  the server approves a pick. A successful pick charges XP and consumes one
+  orb in survival. A different class releases the old reservation. Escape
+  or disconnect before approval keeps the class, its grants, XP and orb.
 - **No class yet:** using the orb before a class has been chosen does nothing
   (there is no class to reset).
 
