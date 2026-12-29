@@ -145,11 +145,34 @@ class PowerReloadReconcilerTest {
     }
 
     @Test
-    void anIdThePlayerNoLongerHoldsIsNotADefinitionChange() {
+    void losingAPowerAtTheSameTimeAsAnEditRevokesOnlyTheOldDefinition() {
         Definitions before = datapack(Map.of(P, holder(P, "v1")), Map.of(P, json("{\"a\": 1}")));
         Definitions after = datapack(Map.of(P, holder(P, "v2")), Map.of(P, json("{\"a\": 2}")));
-        assertEquals(0, PowerReloadReconciler.reconcile(player(), before, after, Set.of(P), Set.of()));
-        assertEquals(List.of(), log);
+        assertEquals(1, PowerReloadReconciler.reconcile(player(), before, after, Set.of(P), Set.of()));
+        assertEquals(List.of("revoke v1"), log);
+    }
+
+    @Test
+    void aLayerEditFiresOnlyTheNetOwnershipChanges() {
+        var sp = player();
+        var shared = Identifier.parse("testmod:shared");
+        var added = Identifier.parse("testmod:new");
+        var defs = datapack(Map.of(P, holder(P, "old"), added, holder(added, "new"),
+            shared, holder(shared, "shared")), Map.of(P, json("{}"), added, json("{}"), shared, json("{}")));
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        java.util.function.Consumer<com.cyberday1.neoorigins.api.event.PowerRevokedEvent> lost =
+            e -> { if (e.getEntity() == sp) log.add("lost " + e.getPowerId()); };
+        java.util.function.Consumer<com.cyberday1.neoorigins.api.event.PowerGrantedEvent> gained =
+            e -> { if (e.getEntity() == sp) log.add("gained " + e.getPowerId()); };
+        bus.addListener(com.cyberday1.neoorigins.api.event.PowerRevokedEvent.class, lost);
+        bus.addListener(com.cyberday1.neoorigins.api.event.PowerGrantedEvent.class, gained);
+        try {
+            assertEquals(2, PowerReloadReconciler.reconcile(sp, defs, defs, Set.of(P, shared), Set.of(added, shared)));
+            assertEquals(List.of("revoke old", "lost " + P, "grant new", "gained " + added), log);
+        } finally {
+            bus.unregister(lost);
+            bus.unregister(gained);
+        }
     }
 
     @Test

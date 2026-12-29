@@ -97,6 +97,13 @@ public final class LegacyMobPowers {
         return (mob, granter) -> grant(mob, granter, id);
     }
 
+    /** Route the matching removal through the same mob lifecycle, including lost actions. */
+    public static TargetAction revokeAction(JsonObject json) {
+        var id = powerId(json);
+        if (id == null || power(id) == null) return null;
+        return (mob, granter) -> revoke(mob, granter, id);
+    }
+
     static void grant(LivingEntity mob, ServerPlayer granter, Identifier id) {
         var power = power(id);
         if (power == null) return;

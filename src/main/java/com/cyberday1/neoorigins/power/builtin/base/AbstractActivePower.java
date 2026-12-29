@@ -28,8 +28,8 @@ public abstract class AbstractActivePower<C extends AbstractActivePower.Config>
      * <p>Subclasses whose JSON exposes a {@code hunger_cost} field should
      * override {@link Config#hungerCost()} in their Config record and wire it
      * through the codec. Powers that return &gt; 0 from {@code hungerCost()}
-     * will be gated and debited by {@link #onActivated} before {@link #execute}
-     * runs — no per-class bookkeeping needed.
+     * will be checked by {@link #onActivated} before {@link #execute} runs.
+     * Hunger is spent only on success.
      *
      * <p>Powers that manage hunger internally (e.g. SummonMinion, TameMob)
      * must keep {@code hungerCost()} at the default of 0 so the base class
@@ -86,10 +86,7 @@ public abstract class AbstractActivePower<C extends AbstractActivePower.Config>
         com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge cost =
             com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge.of(
                 config.hungerCost(), config.resourceCost(), config.resourceCostAmount());
-        if (!cost.affordable(player)) return;
-
-        if (execute(player, config)) {
-            cost.spend(player);
+        if (cost.tryActivate(player, () -> execute(player, config))) {
             // At least: a longer trigger_cooldown the action put on this power stands (#163).
             data.setCooldownAtLeast(key, player.tickCount, resolveCooldown(player, config));
             fireActivated(player);

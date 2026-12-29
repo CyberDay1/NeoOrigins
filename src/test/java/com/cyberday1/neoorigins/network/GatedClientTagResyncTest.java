@@ -8,6 +8,7 @@ import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.event.PlayerLifecycleEvents;
+import com.cyberday1.neoorigins.client.ClientPlayerPowers;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower;
 import com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower;
@@ -144,6 +145,36 @@ class GatedClientTagResyncTest {
         } finally {
             PowerDataManager.INSTANCE.unregisterCodePower(action);
         }
+    }
+
+    @Test
+    void figuraClientQueriesDistinguishGrantToggleAndWaterCapability() {
+        var player = join();
+        var owner = player.getUUID();
+        var stealth = Identifier.parse("neoorigins:class_rogue_stealth");
+        NeoOriginsAPI.grantPower(player, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(player, stealth, SOURCE);
+        var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        try {
+            for (boolean inWater : new boolean[] {true, false}) {
+                WATER_OPEN.set(inWater);
+                for (boolean enabled : new boolean[] {true, false}) {
+                    data.setPowerToggledOff(stealth.toString(), !enabled);
+                    var viewer = join();
+                    PlayerLifecycleEvents.onStartTracking(new PlayerEvent.StartTracking(viewer, player));
+                    var packet = ActivePowerSyncCapture.sent(viewer, SyncPlayerPowersPayload.class).getLast();
+                    ClientPlayerPowers.set(packet.playerId(), packet.origins(), packet.powers(),
+                        packet.capabilities(), packet.evolutionTier());
+                    assertTrue(ClientPlayerPowers.isPowerActive(owner, WATER_WALK));
+                    assertEquals(inWater, ClientPlayerPowers.hasCapability(owner, "walk_on_water"));
+                    assertTrue(ClientPlayerPowers.hasPower(owner, stealth));
+                    assertEquals(enabled, ClientPlayerPowers.isPowerActive(owner, stealth));
+                }
+            }
+        } finally {
+            ClientPlayerPowers.remove(owner);
+        }
+        assertFalse(ClientPlayerPowers.isPowerActive(owner, WATER_WALK));
     }
 
     @Test

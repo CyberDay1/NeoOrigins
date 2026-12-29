@@ -25,6 +25,8 @@ class ResourceBackingRegistryTest {
         boolean up = true;
         boolean settable;
         boolean broken;
+        boolean rejectWrite;
+        boolean throwOnWrite;
 
         @Override public boolean available() { return up; }
         @Override public int read(ServerPlayer player) {
@@ -33,7 +35,8 @@ class ResourceBackingRegistryTest {
         }
         @Override public void add(ServerPlayer player, int delta) {
             if (broken) throw new IllegalStateException("broken pool");
-            value += delta;
+            if (throwOnWrite) throw new IllegalStateException("refused debit");
+            if (!rejectWrite) value += delta;
         }
         @Override public int max(ServerPlayer player) { return max; }
         @Override public boolean set(ServerPlayer player, int v) {
@@ -61,6 +64,47 @@ class ResourceBackingRegistryTest {
     void reset() {
         CompatAttachments.clearResourceMeta();
         ResourceBackingRouter.clearWarnings();
+    }
+
+    @Test
+    void refusedOrThrowingBackingCannotAuthorizeTheCharge() {
+        Pool pool = new Pool();
+        pool.value = 12;
+        String key = bar(pool);
+        var charge = new com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge(1, key, 3);
+        int food = sp.getFoodData().getFoodLevel();
+        pool.rejectWrite = true;
+        assertTrue(charge.affordable(sp));
+        assertFalse(charge.pay(sp));
+        assertFalse(NeoOriginsAPI.spendResource(sp, Identifier.parse(key), 3));
+        pool.rejectWrite = false;
+        pool.throwOnWrite = true;
+        assertFalse(charge.pay(sp));
+        assertEquals(12, pool.value);
+        assertEquals(food, sp.getFoodData().getFoodLevel());
+        assertFalse(sp.getData(CompatAttachments.resourceState()).has(key));
+    }
+
+    @Test
+    void anActivationCannotRunOnARefusedDebitAndRefundsANoOp() {
+        Pool pool = new Pool();
+        pool.value = 12;
+        var charge = new com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge(0, bar(pool), 3);
+        pool.rejectWrite = true;
+        assertFalse(charge.tryActivate(sp, () -> { throw new AssertionError("free activation"); }));
+        assertEquals(12, pool.value);
+        pool.rejectWrite = false;
+        assertFalse(charge.tryActivate(sp, () -> {
+            assertEquals(9, pool.value);
+            return false;
+        }));
+        assertEquals(12, pool.value);
+        assertThrows(IllegalStateException.class, () -> charge.tryActivate(sp, () -> {
+            throw new IllegalStateException("effect failed");
+        }));
+        assertEquals(12, pool.value);
+        assertTrue(charge.tryActivate(sp, () -> true));
+        assertEquals(9, pool.value);
     }
 
     @Test
