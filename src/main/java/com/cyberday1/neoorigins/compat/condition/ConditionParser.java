@@ -36,7 +36,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -90,7 +89,7 @@ public final class ConditionParser {
         "neoorigins:nbt", "neoorigins:near_block", "neoorigins:near_entity",
         "neoorigins:near_villager", "neoorigins:nearby_entities",
         "neoorigins:night", "neoorigins:no_minions_alive", "neoorigins:not",
-        "neoorigins:on_block", "neoorigins:on_fire", "neoorigins:on_ground",
+        "neoorigins:offset", "neoorigins:on_block", "neoorigins:on_fire", "neoorigins:on_ground",
         "neoorigins:or", "neoorigins:origin", "neoorigins:out_of_combat", "neoorigins:owner",
         "neoorigins:passenger",
         "neoorigins:power", "neoorigins:power_active", "neoorigins:power_type",
@@ -121,7 +120,7 @@ public final class ConditionParser {
      * Helmets in this tag are open/mesh (e.g. chainmail) and do NOT block sun
      * damage — a worn helmet only shades the player if it is absent from this
      * tag. Datapack-extensible: add modded see-through helmets by appending to
-     * {@code data/<ns>/tags/item/sun_permeable.json}.
+     * {@code data/neoorigins/tags/item/sun_permeable.json}.
      */
     private static final TagKey<net.minecraft.world.item.Item> SUN_PERMEABLE_HELMETS =
         TagKey.create(Registries.ITEM,
@@ -131,7 +130,7 @@ public final class ConditionParser {
      * Items in this tag act as umbrellas: held in either hand or worn in a
      * Curios/Accessories slot they block both {@code exposed_to_sun} and
      * {@code in_rain}. Datapack-extensible: add any modded umbrella by appending
-     * to {@code data/<ns>/tags/item/umbrellas.json}. The tag is consulted
+     * to {@code data/neoorigins/tags/item/umbrellas.json}. The tag is consulted
      * regardless of which mods are installed, so it is the supported way to
      * register an umbrella that NeoOrigins does not know about.
      */
@@ -139,26 +138,45 @@ public final class ConditionParser {
         TagKey.create(Registries.ITEM,
             Identifier.fromNamespaceAndPath(NeoOrigins.MOD_ID, "umbrellas"));
 
-    public static EntityCondition parse(JsonObject json, String contextId) {
-        if (json == null) {
-            return failClosed("root", contextId, "missing condition object");
+    static String headerError(JsonObject json) {
+        if (json == null) return "missing condition object";
+        if (!json.has("type") || !json.get("type").isJsonPrimitive()
+                || !json.getAsJsonPrimitive("type").isString() || json.get("type").getAsString().isBlank()) {
+            return "expected a string condition type";
         }
-        // Apoli/Origins convention: every condition supports a top-level
-        // `inverted: true` flag that flips its result. Wrap the parsed
-        // condition in NOT when the flag is set. Without this, MoR-shape
-        // packs (and many Mido-shape, Origins++-shape, etc.) silently lose
-        // their inverted gates — e.g. `{type: "in_water", inverted: true}`
-        // was always evaluating as plain `in_water`, breaking conditions
-        // like "drain resource WHEN NOT in creative mode".
+        if (json.has("inverted") && (!json.get("inverted").isJsonPrimitive()
+                || !json.getAsJsonPrimitive("inverted").isBoolean())) {
+            return "expected a boolean inverted flag";
+        }
+        return null;
+    }
+
+    public static EntityCondition parse(JsonObject json, String contextId) {
+        String problem = headerError(json);
+        if (problem != null) return failClosed("root", contextId, problem);
         boolean inverted = json.has("inverted") && json.get("inverted").getAsBoolean();
+        // An invalid child must not turn true under not or inverted. An or may drop it instead.
+        int invalid = CompatPolicy.invalidCount();
+        int dropped = CompatPolicy.droppedBranchCount();
         EntityCondition inner = parseInner(json, contextId);
+        if (invalid != CompatPolicy.invalidCount()) return CompatPolicy.FALSE_CONDITION;
+        // A descriptor may report invalid arguments by returning the sentinel directly.
+        // Count that failure as well so a parent cannot negate or mask it.
+        if (inner == null || inner == CompatPolicy.FALSE_CONDITION) {
+            return failClosed(json.get("type").getAsString(), contextId, "invalid condition arguments");
+        }
         if (!inverted) return inner;
+        if (dropped != CompatPolicy.droppedBranchCount()) {
+            return failClosed(json.get("type").getAsString(), contextId, NEGATED_PARTIAL_OR);
+        }
         return p -> !inner.test(p);
     }
 
+    private static final String NEGATED_PARTIAL_OR = "cannot invert an 'or' that has an invalid condition";
+
     /**
      * Parse a condition field that may be absent, a single object, or an array
-     * of condition objects. Absent or non-object/array → {@link
+     * of condition objects. An absent field defaults to {@link
      * EntityCondition#alwaysTrue()}; an array is combined as logical AND (Apoli
      * all-of: every element must pass).
      *
@@ -170,7 +188,18 @@ public final class ConditionParser {
         return parseValue(parent == null ? null : parent.get(field), contextId);
     }
 
+    static boolean conditionList(JsonElement value) {
+        if (value == null) return false;
+        if (value.isJsonObject()) return true;
+        if (!value.isJsonArray()) return false;
+        for (JsonElement child : value.getAsJsonArray()) if (!child.isJsonObject()) return false;
+        return true;
+    }
+
     static EntityCondition parseValue(JsonElement value, String contextId) {
+        if (value != null && !conditionList(value)) {
+            return failClosed("root", contextId, "expected a condition object or array of objects");
+        }
         return JsonHelpers.parseArrayOrSingle(
             value, contextId,
             EntityCondition.alwaysTrue(),
@@ -214,7 +243,7 @@ public final class ConditionParser {
     /**
      * cover / covered_by_block: true when the column above the player has a
      * non-air block within {@code distance} (default 8) blocks — the
-     * inverse-of-canSeeSky check, scoped to directly overhead. Default 8
+     * first block is two blocks above the feet for standing and crouching. Default 8
      * matches Apoli's covered_by_block; distance is clamped to at least 1 to
      * avoid a silent always-false.
      */
@@ -223,7 +252,7 @@ public final class ConditionParser {
         return p -> {
             if (!(p.level() instanceof ServerLevel sl)) return false;
             BlockPos pos = p.blockPosition();
-            int top = Math.min(sl.getMaxY(), pos.getY() + distance);
+            int top = (int) Math.min(sl.getMaxY(), (long) pos.getY() + 1 + distance);
             for (int y = pos.getY() + 2; y <= top; y++) {
                 if (!sl.getBlockState(new BlockPos(pos.getX(), y, pos.getZ())).isAir()) return true;
             }
@@ -258,40 +287,63 @@ public final class ConditionParser {
     }
 
     static EntityCondition parseAnd(JsonObject json, String ctx) {
+        if (!conditionList(json.get("conditions"))) {
+            return failClosed("neoorigins:and", ctx, "expected conditions");
+        }
         return parseField(json, "conditions", ctx);
     }
 
+    /** Drops invalid branches while a valid one remains. {@link #parse} and {@link #parseNot} refuse to negate that. */
     static EntityCondition parseOr(JsonObject json, String ctx) {
-        return JsonHelpers.parseArrayOrSingle(json, "conditions", ctx, EntityCondition.alwaysFalse(),
-            ConditionParser::parse, list -> player -> {
-                for (int i = 0; i < list.size(); i++) if (list.get(i).test(player)) return true;
-                return false;
-            });
+        JsonElement value = json.get("conditions");
+        if (value != null && value.isJsonObject()) return parse(value.getAsJsonObject(), ctx);
+        if (value == null || !value.isJsonArray()) {
+            return failClosed("neoorigins:or", ctx, "expected conditions");
+        }
+        if (value.getAsJsonArray().isEmpty()) return player -> false;
+        int invalid = CompatPolicy.invalidCount();
+        List<EntityCondition> branches = new java.util.ArrayList<>();
+        for (JsonElement child : value.getAsJsonArray()) {
+            EntityCondition branch = child.isJsonObject() ? parse(child.getAsJsonObject(), ctx)
+                : failClosed("neoorigins:or", ctx, "expected a condition object");
+            if (branch != CompatPolicy.FALSE_CONDITION) branches.add(branch);
+        }
+        if (branches.isEmpty()) return CompatPolicy.FALSE_CONDITION;
+        if (invalid != CompatPolicy.invalidCount()) CompatPolicy.dropInvalidBranches(invalid);
+        return player -> {
+            for (int i = 0; i < branches.size(); i++) if (branches.get(i).test(player)) return true;
+            return false;
+        };
     }
 
     /** A missing branch condition takes the else path. Optional power gates default to true. */
     public static EntityCondition parseBranch(JsonObject parent, String contextId) {
         JsonObject condition = JsonHelpers.branchCondition(parent);
         if (condition == null) return CompatPolicy.FALSE_CONDITION;
-        // Block actions use the same if_else parser. An offset in this slot
-        // must inspect the same block as its matching offset action.
-        if ("neoorigins:offset".equals(TargetConditionParser.canonicalType(condition))) {
-            var predicate = compileInBlockPredicate(condition, contextId);
-            if (predicate == null) return failClosed("neoorigins:offset", contextId, "invalid block condition");
-            return actor -> {
-                var pos = com.cyberday1.neoorigins.compat.action.ActionParser.extractCommandBlockPos(
-                    com.cyberday1.neoorigins.service.ActionContextHolder.get());
-                return pos != null && predicate.test(actor.level(), pos);
-            };
-        }
         return parse(condition, contextId);
+    }
+
+    /** offset: a block condition tested at the block a matching offset action would act on. */
+    static EntityCondition parseOffset(JsonObject json, String contextId) {
+        // The root's `inverted` belongs to parse(), so compile the bare node.
+        var predicate = compileBlockLeaf(json, contextId);
+        if (predicate == null) return failClosed("neoorigins:offset", contextId, "invalid block condition");
+        return player -> {
+            var pos = com.cyberday1.neoorigins.compat.action.ActionParser.offsetOrigin(player);
+            return pos != null && predicate.test(player.level(), pos);
+        };
     }
 
     static EntityCondition parseNot(JsonObject json, String ctx) {
         if (!json.has("condition") || !json.get("condition").isJsonObject()) {
             return failClosed("origins:not", ctx, "missing required field 'condition'");
         }
+        int dropped = CompatPolicy.droppedBranchCount();
         EntityCondition inner = parse(json.getAsJsonObject("condition"), ctx);
+        if (inner == CompatPolicy.FALSE_CONDITION) return inner;
+        if (dropped != CompatPolicy.droppedBranchCount()) {
+            return failClosed("origins:not", ctx, NEGATED_PARTIAL_OR);
+        }
         return player -> !inner.test(player);
     }
 
@@ -1778,7 +1830,7 @@ public final class ConditionParser {
         } else {
             Identifier itemId = Identifier.parse(tag);
             var itemHolderOpt = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(itemId);
-            if (itemHolderOpt.isEmpty()) return CompatPolicy.FALSE_CONDITION;
+            if (itemHolderOpt.isEmpty()) return missingFoodItem(itemId);
             net.minecraft.world.item.Item targetItem = itemHolderOpt.get().value();
             return p -> {
                 Object ctx = com.cyberday1.neoorigins.service.ActionContextHolder.get();
@@ -1832,6 +1884,12 @@ public final class ConditionParser {
         };
     }
 
+    /** An item from a mod that isn't installed is a valid rule that never matches. */
+    private static EntityCondition missingFoodItem(Object itemId) {
+        NeoOrigins.LOGGER.info("[CompatB] food item '{}' is not registered, so it never matches", itemId);
+        return p -> false;
+    }
+
     /**
      * Sibling of {@link #parseFoodItemInTag} that matches a single item ID
      * exactly instead of a tag. Used by the aquatic-origin "fish diet" power
@@ -1845,7 +1903,7 @@ public final class ConditionParser {
         // 26.1: BuiltInRegistries.ITEM.get returns Optional<Holder<Item>> —
         // unwrap with .value() to compare against ItemStack.getItem().
         var itemHolderOpt = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(itemId);
-        if (itemHolderOpt.isEmpty()) return CompatPolicy.FALSE_CONDITION;
+        if (itemHolderOpt.isEmpty()) return missingFoodItem(itemId);
         net.minecraft.world.item.Item targetItem = itemHolderOpt.get().value();
         return p -> {
             Object ctx = com.cyberday1.neoorigins.service.ActionContextHolder.get();
@@ -2175,14 +2233,7 @@ public final class ConditionParser {
      * FortuneWhenEffectPower gate pattern for DSL authors).
      */
     static EntityCondition parseHasEffect(JsonObject json) {
-        if (!json.has("effect")) return CompatPolicy.FALSE_CONDITION;
-        Identifier id = Identifier.parse(json.get("effect").getAsString());
-        return p -> {
-            var effect = BuiltInRegistries.MOB_EFFECT.getOptional(id);
-            if (effect.isEmpty()) return false;
-            Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect.get());
-            return p.hasEffect(holder);
-        };
+        return parseStatusEffect(json);
     }
 
     /**
@@ -2310,19 +2361,44 @@ public final class ConditionParser {
 
     /** origins:status_effect — true when player has a specific effect at a given amplifier. */
     static EntityCondition parseStatusEffect(JsonObject json) {
+        var effect = statusEffect(json);
+        return effect == null ? CompatPolicy.FALSE_CONDITION : effect::test;
+    }
+
+    private static int amplifierBound(JsonObject json, String field, int fallback) {
+        if (!json.has(field)) return fallback;
+        // Retain legacy integer strings. Avoid Gson's implicit array coercion and truncation.
+        if (!json.get(field).isJsonPrimitive()) throw new NumberFormatException(field);
+        return json.get(field).getAsBigDecimal().intValueExact();
+    }
+
+    /** Inclusive zero-based bounds for players and living targets. Null signals a malformed rule. */
+    static java.util.function.Predicate<net.minecraft.world.entity.LivingEntity> statusEffect(JsonObject json) {
         // Apoli format: { "effect": "minecraft:speed", "min_amplifier": 0, "max_amplifier": 2 }
         // or just { "effect": "...", "amplifier": 0 }
-        String effectId = json.has("effect") ? json.get("effect").getAsString() : null;
-        if (effectId == null) return CompatPolicy.FALSE_CONDITION;
-        Identifier id = Identifier.parse(effectId);
-        int minAmp = json.has("min_amplifier") ? json.get("min_amplifier").getAsInt() : -1;
-        int maxAmp = json.has("max_amplifier") ? json.get("max_amplifier").getAsInt() : Integer.MAX_VALUE;
-        if (json.has("amplifier")) { minAmp = json.get("amplifier").getAsInt(); maxAmp = minAmp; }
-        final int fMin = minAmp, fMax = maxAmp;
+        if (!json.has("effect") || !json.get("effect").isJsonPrimitive()
+                || !json.getAsJsonPrimitive("effect").isString()) return null;
+        String effectId = json.get("effect").getAsString();
+        if (effectId.isBlank()) return null;
+        Identifier id = Identifier.tryParse(effectId);
+        if (id == null) return null;
+        final int fMin, fMax;
+        try {
+            if (json.has("amplifier")) {
+                fMin = fMax = amplifierBound(json, "amplifier", 0);
+            } else {
+                fMin = amplifierBound(json, "min_amplifier", -1);
+                fMax = amplifierBound(json, "max_amplifier", Integer.MAX_VALUE);
+            }
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            return null;
+        }
         return p -> {
             var effect = BuiltInRegistries.MOB_EFFECT.getOptional(id);
             if (effect.isEmpty()) return false;
             var holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect.get());
+            // Presence-only conditions retain the platform's hasEffect hook.
+            if (fMin == -1 && fMax == Integer.MAX_VALUE) return p.hasEffect(holder);
             var inst = p.getEffect(holder);
             if (inst == null) return false;
             int amp = inst.getAmplifier();
@@ -2394,6 +2470,7 @@ public final class ConditionParser {
         }
         JsonObject inner = json.getAsJsonObject("condition");
         EntityCondition playerCond = ConditionParser.parse(inner, contextId);
+        if (playerCond == CompatPolicy.FALSE_CONDITION) return playerCond;
         // A typed player-state check is complete without a mob implementation.
         // Preserve the whole inner condition (including inversion) inside that guard.
         if (TargetConditionParser.readsPlayerState(inner)) {

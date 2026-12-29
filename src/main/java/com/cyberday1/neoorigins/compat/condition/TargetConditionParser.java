@@ -6,7 +6,6 @@ import com.cyberday1.neoorigins.service.PetOwnership;
 import com.cyberday1.neoorigins.compat.util.JsonHelpers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -91,8 +90,15 @@ public final class TargetConditionParser {
         return PLAYER_STATE.contains(canonicalType(json));
     }
 
+    // Null delegates a player-only condition. Invalid input must instead stay false,
+    // even when a target group tries to invert it. An or may drop it instead.
+    private static final TargetCondition INVALID = (target, actor) -> false;
+
     private static TargetCondition parse(JsonObject json, String contextId, Mode mode) {
         if (json == null) return null;
+        if (ConditionParser.headerError(json) != null) return INVALID;
+        int invalid = CompatPolicy.invalidCount();
+        int dropped = CompatPolicy.droppedBranchCount();
         String type = canonicalType(json);
 
         if (PLAYER_STATE.contains(type)) {
@@ -115,7 +121,7 @@ public final class TargetConditionParser {
             case "neoorigins:always_active"     -> (t, a) -> true;
             // In a target-typed slot t already is the target, so the wrapper is transparent.
             case "neoorigins:target_condition"  -> {
-                if (!json.has("condition") || !json.get("condition").isJsonObject()) yield null;
+                if (!json.has("condition") || !json.get("condition").isJsonObject()) yield INVALID;
                 yield parse(json.getAsJsonObject("condition"), contextId, mode);
             }
             case "neoorigins:in_set"            -> inSet(json, mode);
@@ -157,10 +163,12 @@ public final class TargetConditionParser {
             // Not generalizable — caller keeps player-typed / bypass behaviour.
             default -> null;
         };
-        if (base == null) return null;
+        if (base == null || base == INVALID) return base;
+        if (invalid != CompatPolicy.invalidCount()) return INVALID;
 
         boolean inverted = json.has("inverted") && json.get("inverted").getAsBoolean();
         if (inverted) {
+            if (dropped != CompatPolicy.droppedBranchCount()) return INVALID;
             final TargetCondition b = base;
             return (t, a) -> !b.test(t, a);
         }
@@ -588,27 +596,27 @@ public final class TargetConditionParser {
 
     /** has_effect / status_effect: target currently has the named mob effect. */
     private static TargetCondition parseHasEffect(JsonObject json) {
-        String effectId = json.has("effect") ? json.get("effect").getAsString() : null;
-        if (effectId == null || effectId.isBlank()) return (t, a) -> false;
-        Identifier effId = Identifier.parse(effectId);
-        var effectOpt = BuiltInRegistries.MOB_EFFECT.getOptional(effId);
-        if (effectOpt.isEmpty()) {
-            NeoOrigins.LOGGER.warn("[CompatB] has_effect (target): unknown mob effect '{}' — condition is false", effId);
-            return (t, a) -> false;
-        }
-        var holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effectOpt.get());
-        return (t, a) -> t.hasEffect(holder);
+        var effect = ConditionParser.statusEffect(json);
+        return effect == null ? INVALID : (target, actor) -> effect.test(target);
     }
 
     /** and/all_of (matchAll=true) or or/any_of: generalizable only when EVERY child is. */
     private static TargetCondition parseAndOr(JsonObject json, String contextId, boolean matchAll, Mode mode) {
+        var value = json.get("conditions");
+        if (matchAll ? !ConditionParser.conditionList(value)
+                : value == null || !(value.isJsonObject() || value.isJsonArray())) return INVALID;
         JsonArray arr = JsonHelpers.asArray(json, "conditions");
         java.util.List<TargetCondition> children = new java.util.ArrayList<>(arr.size());
+        int invalid = CompatPolicy.invalidCount();
         for (var el : arr) {
-            if (!el.isJsonObject()) return null;
-            TargetCondition child = parse(el.getAsJsonObject(), contextId, mode);
-            if (child == null) return null; // any non-generalizable child → stay player-typed
-            children.add(child);
+            TargetCondition child = el.isJsonObject() ? parse(el.getAsJsonObject(), contextId, mode) : INVALID;
+            if (child == null || (matchAll && child == INVALID)) return child;
+            if (child != INVALID) children.add(child);
+        }
+        // As in ConditionParser.parseOr: valid branches still count, but not under a negation.
+        if (children.size() < arr.size()) {
+            if (children.isEmpty()) return INVALID;
+            CompatPolicy.dropInvalidBranches(invalid);
         }
         if (children.isEmpty()) {
             final boolean v = matchAll;
@@ -623,9 +631,11 @@ public final class TargetConditionParser {
 
     /** not: negate the single nested {@code condition}; null unless it is generalizable. */
     private static TargetCondition parseNot(JsonObject json, String contextId, Mode mode) {
-        if (!json.has("condition") || !json.get("condition").isJsonObject()) return null;
+        if (!json.has("condition") || !json.get("condition").isJsonObject()) return INVALID;
+        int dropped = CompatPolicy.droppedBranchCount();
         TargetCondition inner = parse(json.getAsJsonObject("condition"), contextId, mode);
-        if (inner == null) return null;
+        if (inner == null || inner == INVALID) return inner;
+        if (dropped != CompatPolicy.droppedBranchCount()) return INVALID;
         final TargetCondition fInner = inner;
         return (t, a) -> !fInner.test(t, a);
     }

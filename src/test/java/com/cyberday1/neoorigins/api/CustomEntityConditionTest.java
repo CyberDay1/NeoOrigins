@@ -67,8 +67,11 @@ class CustomEntityConditionTest {
         var player = PlayerLifecycle.realPlayer();
         var bad = NeoOriginsAPI.parseCondition(json("{\"type\":\"conditiontest:sneaking\",\"min_fall\":\"x\"}"), "bad");
         assertFalse(bad.test(player));
-        assertTrue(NeoOriginsAPI.parseCondition(json(
+        assertFalse(NeoOriginsAPI.parseCondition(json(
             "{\"type\":\"conditiontest:sneaking\",\"min_fall\":\"x\",\"inverted\":true}"), "bad").test(player));
+        assertFalse(NeoOriginsAPI.parseCondition(json("""
+            {"type":"neoorigins:not","condition":{"type":"conditiontest:sneaking","min_fall":"x"}}
+            """), "bad nested addon").test(player));
         assertEquals(0, calls.get());
         assertThrows(IllegalStateException.class, () -> NeoOriginsAPI.registerEntityCondition(ID, CONFIG, (p, n) -> true));
         assertThrows(IllegalArgumentException.class, () -> NeoOriginsAPI.registerEntityCondition(

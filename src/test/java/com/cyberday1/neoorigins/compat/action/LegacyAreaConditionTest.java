@@ -131,7 +131,10 @@ class LegacyAreaConditionTest {
             branch.execute(actor);
             verify(actor).heal(2f);
             assertSame(context, ActionContextHolder.get());
+            // Without a targeted block both halves start from the player's own.
             ActionContextHolder.set(null);
+            when(actor.blockPosition()).thenReturn(hit.north());
+            when(level.getBlockState(hit.north().above())).thenReturn(Blocks.STONE.defaultBlockState());
             branch.execute(actor);
             verify(actor).heal(2f);
         } finally {

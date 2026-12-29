@@ -36,7 +36,7 @@ True if the item being eaten in the current `FOOD_EATEN` dispatch matches a tag 
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tag` | string | no | — | Item tag (prefix with `#`, e.g. `"#minecraft:meat"`) or bare item ID (e.g. `"minecraft:spider_eye"`). Always-false when absent. |
+| `tag` | string | no | — | Item tag (prefix with `#`, e.g. `"#minecraft:meat"`) or bare item ID (e.g. `"minecraft:spider_eye"`). Always-false when absent. An item from a mod that isn't installed never matches. |
 
 **Tag vs item:** a leading `#` denotes a tag lookup; without `#` the value is matched as an exact item ID.
 
@@ -62,7 +62,7 @@ True if the item being eaten in the current `FOOD_EATEN` dispatch is an exact it
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | resource location | yes | — | Exact item ID to match (e.g. `"minecraft:cod"`). Unknown IDs fail closed. |
+| `id` | resource location | yes | — | Exact item ID to match (e.g. `"minecraft:cod"`). An item from a mod that isn't installed never matches. |
 
 **Example: bonus saturation when eating raw cod**
 ```json
@@ -116,7 +116,7 @@ These evaluate against a pair: the entity under test (actor) plus a target pulle
 
 `actor_condition` takes any ordinary condition. In a pair, `target_condition` can test the target player's [`origin`](entity.md#neooriginsorigin), `power`, `power_active`, `power_type`, `resource` or `resource_level`. A mob cannot satisfy one of these checks, even when the inner check is inverted. Inverting the outer wrapper negates the result of the entire wrapper.
 
-Conditions that can read a mob include `living`, `moving`, `sprinting`, [`entity_group`](entity.md#neooriginsentity_group), [`tamed`](entity.md#neooriginstamed), `on_fire`/`fire`, `entity_type`/`target_type` (`entity_type` or `type_id`, an ID or a `#tag`), `in_tag` (an entity-type tag), `target_group`, `health`, `relative_health`, `has_effect`/`status_effect` (presence only; amplifier fields are ignored), `nbt`, `in_block_anywhere` (every block the target's hitbox overlaps, same fields as the entity condition), `constant`, `always_active`, `command` (run as the target, so `@s` is the target), a nested `target_condition` (read on the same target), and `and`/`all_of`, `or`/`any_of`, `not` over those. A target that is not a living entity never passes a `target_condition`.
+Conditions that can read a mob include `living`, `moving`, `sprinting`, [`entity_group`](entity.md#neooriginsentity_group), [`tamed`](entity.md#neooriginstamed), `on_fire`/`fire`, `entity_type`/`target_type` (`entity_type` or `type_id`, an ID or a `#tag`), `in_tag` (an entity-type tag), `target_group`, `health`, `relative_health`, `has_effect`/`status_effect` (with the same [amplifier fields](entity.md#neooriginsstatus_effect) as on players), `nbt`, `in_block_anywhere` (every block the target's hitbox overlaps, same fields as the entity condition), `constant`, `always_active`, `command` (run as the target, so `@s` is the target), a nested `target_condition` (read on the same target), and `and`/`all_of`, `or`/`any_of`, `not` over those. A target that is not a living entity never passes a `target_condition`.
 
 Both wrappers also work in a plain entity-condition slot. There `actor_condition` reads the entity under test, and `target_condition` reads the context target by the extraction rules above, with the same verb rule for a mob target.
 

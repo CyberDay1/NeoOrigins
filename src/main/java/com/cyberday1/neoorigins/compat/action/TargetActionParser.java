@@ -89,7 +89,19 @@ public final class TargetActionParser {
 
             // Null as well when the mob could not run the whole power, so the actions beside it
             // (which may rely on the power to undo them) are skipped with it.
-            case "neoorigins:grant_power" -> com.cyberday1.neoorigins.compat.LegacyMobPowers.grantAction(json);
+            case "neoorigins:grant_power", "neoorigins:revoke_power" -> {
+                TargetAction mobAction = type.equals("neoorigins:grant_power")
+                    ? com.cyberday1.neoorigins.compat.LegacyMobPowers.grantAction(json)
+                    : com.cyberday1.neoorigins.compat.LegacyMobPowers.revokeAction(json);
+                if (mobAction == null) yield null;
+                // Area and nested target actions can also visit players. Their grants must
+                // use the normal dynamic ledger, including multiple expansion, hooks and sync.
+                EntityAction playerAction = ActionParser.parse(json, contextId);
+                yield (target, actor) -> {
+                    if (target instanceof net.minecraft.server.level.ServerPlayer player) playerAction.execute(player);
+                    else mobAction.execute(target, actor);
+                };
+            }
 
             case "neoorigins:apply_effect"    -> parseApplyEffect(json);
             case "neoorigins:clear_effect"    -> parseClearEffect(json);

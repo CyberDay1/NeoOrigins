@@ -3,10 +3,10 @@
 # recognition-source: parser KNOWN_TYPES  (post-migration: CompatRegistries.*Keys())
 # Re-run after each verb migration; this file must stay byte-identical.
 # corpus: src/main/resources/data, example-pack/data
-# files-scanned: 1004   typed-objects: 1639   distinct-types: 194
+# files-scanned: 1003   typed-objects: 1639   distinct-types: 194
 
 == RECOGNIZED VERBS ==
-[action] (97)
+[action] (98)
   neoorigins:activate_power
   neoorigins:actor_action
   neoorigins:add_block
@@ -89,6 +89,7 @@
   neoorigins:spawn_telegraph
   neoorigins:spawn_tornado
   neoorigins:steal_item
+  neoorigins:stop_fall_flying
   neoorigins:strip
   neoorigins:swap_positions
   neoorigins:swap_with_entity
@@ -104,7 +105,7 @@
   neoorigins:transform_block
   neoorigins:trigger_cooldown
   neoorigins:trigger_morph_animation
-[condition] (120)
+[condition] (121)
   neoorigins:actor_condition
   neoorigins:advancement
   neoorigins:air
@@ -186,6 +187,7 @@
   neoorigins:night
   neoorigins:no_minions_alive
   neoorigins:not
+  neoorigins:offset
   neoorigins:on_block
   neoorigins:on_fire
   neoorigins:on_ground
@@ -296,10 +298,10 @@ neoorigins:burn	x1	recognized=-	fields={burn_duration,condition,description,inte
 neoorigins:cancel_event	x5	recognized=action	fields={}
 neoorigins:change_resource	x6	recognized=action	fields={change,operation,resource}
 neoorigins:clear_effect	x1	recognized=action	fields={effect}
+neoorigins:climbing	x1	recognized=condition	fields={}
 neoorigins:cobweb_affinity	x3	recognized=-	fields={climb,condition,description,hidden,name}
 neoorigins:command_pack	x1	recognized=-	fields={cooldown_icon,cooldown_ticks,range}
 neoorigins:condition_passive	x57	recognized=-	fields={condition,cooldown_icon,default_off,description,entity_action,hidden,interval,name,toggleable}
-neoorigins:conditional	x1	recognized=-	fields={condition,description,inner_power,name}
 neoorigins:conduit_power_on_land	x1	recognized=-	fields={description,hidden,name}
 neoorigins:config_flag	x2	recognized=condition	fields={key}
 neoorigins:constant	x2	recognized=condition,item_condition	fields={value}
@@ -388,7 +390,7 @@ neoorigins:persistent_effect	x70	recognized=-	fields={ambient,amplifier,conditio
 neoorigins:phantom_form	x2	recognized=-	fields={cooldown_icon,description,invisibility,name,no_gravity}
 neoorigins:play_sound	x14	recognized=action	fields={pitch,sound,volume}
 neoorigins:power_active	x24	recognized=condition	fields={inverted,power}
-neoorigins:prevent_action	x35	recognized=-	fields={action,condition,description,hidden,name}
+neoorigins:prevent_action	x35	recognized=-	fields={action,condition,description,hidden,name,power_condition,power_condition_mode}
 neoorigins:prevent_entity_render	x1	recognized=-	fields={description,entity_condition,hidden,name}
 neoorigins:projectile_immunity	x3	recognized=-	fields={chance,description,name,projectile_types,teleport,teleport_range}
 neoorigins:projectile_vulnerability	x1	recognized=-	fields={amount,description,hidden,name,projectiles}

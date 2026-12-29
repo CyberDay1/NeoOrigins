@@ -205,6 +205,11 @@ public final class BuiltinActions {
         // dismount — stop riding the current vehicle. No config fields.
         define("dismount", (json, ctx) -> player -> player.stopRiding(), List.of());
 
+        // Vanilla sets the flag before clearing it, so skip idle players to avoid a spurious update.
+        define("stop_fall_flying", (json, ctx) -> player -> {
+            if (player.isFallFlying()) player.stopFallFlying();
+        }, List.of());
+
         // heal — restore health. Lift-and-shift of parseHeal. `amount` is
         // optional at parse time (parser falls back to 1.0), so it's modelled
         // optional-with-default rather than required — the FieldSpec reflects the
@@ -1322,27 +1327,21 @@ public final class BuiltinActions {
                 new FieldSpec("retain_ownership", FormFieldSpec.Kind.BOOLEAN, false).def(false)
                     .doc("Tag drops with the thrower for pickup priority (default false).")));
 
-        // offset — Apoli-architectural offset wrapper. Lift-and-shift of parseOffset:
-        // our actions already read their position from the dispatch context, so the
-        // x/y/z offset is a no-op and the inner `action` is returned as-is. The x/y/z
-        // fields are kept on the descriptor for schema/editor fidelity.
-        // offset — Apoli block action: run the inner `action` with the current
-        // context BlockPos shifted by (x, y, z). When the active dispatch
-        // context resolves a block position (block_use / bonemeal / raycast /
-        // block_action_at / area_of_effect block fan-out), the shifted pos is
-        // published as a RaycastBlockContext for the inner action; when no
-        // block context resolves, the inner action runs unshifted (the old
-        // passthrough behaviour) so entity-ish uses keep working.
+        // offset — run the inner `action` with its block shifted by (x, y, z), published as a
+        // RaycastBlockContext. See ActionParser.offsetOrigin for the starting block (#191).
         define("offset",
             (json, ctx) -> {
+                if (!json.has("action")) {
+                    NeoOrigins.LOGGER.warn("[CompatB] offset in {}: no 'action' field{} — action will no-op",
+                        ctx, json.has("condition") ? " (the inner action goes in 'action', not 'condition')" : "");
+                }
                 EntityAction inner = ActionParser.parseField(json, "action", ctx);
                 final int x = json.has("x") ? json.get("x").getAsInt() : 0;
                 final int y = json.has("y") ? json.get("y").getAsInt() : 0;
                 final int z = json.has("z") ? json.get("z").getAsInt() : 0;
                 if (x == 0 && y == 0 && z == 0) return inner;
                 return player -> {
-                    net.minecraft.core.BlockPos base = ActionParser.extractCommandBlockPos(
-                        com.cyberday1.neoorigins.service.ActionContextHolder.get());
+                    net.minecraft.core.BlockPos base = ActionParser.offsetOrigin(player);
                     if (base == null) {
                         inner.execute(player);
                         return;
@@ -1362,11 +1361,11 @@ public final class BuiltinActions {
                     .ref("#")
                     .doc("Inner action to run at the offset block position."),
                 new FieldSpec("x", FormFieldSpec.Kind.NUMBER, false).def(0.0)
-                    .doc("X offset in blocks (applied to the context block position)."),
+                    .doc("X offset in blocks, from the targeted block or else the player's own block."),
                 new FieldSpec("y", FormFieldSpec.Kind.NUMBER, false).def(0.0)
-                    .doc("Y offset in blocks (applied to the context block position)."),
+                    .doc("Y offset in blocks, from the targeted block or else the player's own block."),
                 new FieldSpec("z", FormFieldSpec.Kind.NUMBER, false).def(0.0)
-                    .doc("Z offset in blocks (applied to the context block position).")));
+                    .doc("Z offset in blocks, from the targeted block or else the player's own block.")));
 
         // block_action_at — run `block_action` at the entity's current block position,
         // publishing that BlockPos to ActionContextHolder so nested verbs (e.g.
@@ -1920,21 +1919,13 @@ public final class BuiltinActions {
                             var look = origin.getLookAngle();
                             entity.setDeltaMovement(look.x * speed, look.y * speed, look.z * speed);
                         }
-                        sl.addFreshEntity(entity);
+                        if (!com.cyberday1.neoorigins.service.ProjectileActionRegistry.spawn(
+                                sl, entity, player, onHitAction)) continue;
                         // Apoli projectile_action: run immediately on the spawned
                         // projectile (actor = projectile), e.g. set_on_fire lights the
                         // ARROW, not the shooter.
                         if (projectileActionJson != null) {
                             applyProjectileAction(entity, player, projectileActionJson, sl);
-                        }
-                        if (onHitAction != null) {
-                            // Fired from an action run on another player: the hit still uses the holder's rights.
-                            var holder = com.cyberday1.neoorigins.service.BlockPlacementGuard.holderOf(player);
-                            EntityAction hit = holder == player ? onHitAction
-                                : p -> com.cyberday1.neoorigins.service.BlockPlacementGuard.onBehalfOf(
-                                    com.cyberday1.neoorigins.service.BlockPlacementGuard.live(holder), () -> onHitAction.execute(p));
-                            com.cyberday1.neoorigins.service.ProjectileActionRegistry.register(
-                                entity.getUUID(), hit, player.tickCount);
                         }
                     }
                 };
@@ -1958,9 +1949,11 @@ public final class BuiltinActions {
                     .doc("Entity action applied to the spawned projectile itself (actor = projectile), immediately on launch."),
                 new FieldSpec("effect_type", FormFieldSpec.Kind.STRING, false)
                     .doc("Visual palette id for MagicOrb projectiles (client-side). Sets defaults for color/shape/trail_particle; explicit fields below override it."),
-                new FieldSpec("orb_color", FormFieldSpec.Kind.STRING, false)
+                new FieldSpec("orb_color", FormFieldSpec.Kind.MIXED, false)
+                    .mixedTypes("string", "array")
                     .doc("Core orb color. Accepts an RGB array [r,g,b] (0-255) or a hex string \"#RRGGBB\". Overrides the effect_type color."),
-                new FieldSpec("glow_color", FormFieldSpec.Kind.STRING, false)
+                new FieldSpec("glow_color", FormFieldSpec.Kind.MIXED, false)
+                    .mixedTypes("string", "array")
                     .doc("Outer-glow color (RGB array [r,g,b] or hex \"#RRGGBB\"). Defaults to the orb_color when omitted."),
                 new FieldSpec("size", FormFieldSpec.Kind.NUMBER, false).range(0.0, null)
                     .doc("Core quad scale (renderer default 0.3)."),
@@ -2220,14 +2213,8 @@ public final class BuiltinActions {
                     .options("add", "set").def("add")
                     .doc("`add` (default) treats `amount` as a delta added to the current value; `set` overwrites the trait to `amount` outright.")));
 
-        // open_layer_picker — reopen the origin selection screen scoped to an
-        // author-specified subset of layers, so a pack can offer a "re-pick these
-        // layers" button/item for any layer set (generalizes the Orb of Class). The
-        // scoped layers are cleared (their powers revoked) and the picker re-shows
-        // them; every other layer stays chosen. commit_mode 'deferred' (default)
-        // charges cost + allows a free ESC-cancel that restores the prior origins;
-        // 'immediate' charges up front and leaves the layers empty on cancel (the
-        // auto-default path fills e.g. class → nitwit). Runs server-side.
+        // Deferred pickers keep each current selection until a replacement passes validation.
+        // Immediate mode deliberately clears the requested layers on opening.
         define("open_layer_picker",
             (json, ctx) -> {
                 java.util.List<Identifier> layers = new java.util.ArrayList<>();
@@ -2266,7 +2253,7 @@ public final class BuiltinActions {
                     .doc("Layer ids to reopen the picker for, e.g. `[\"neoorigins:origin\", \"neoorigins:class\"]`. Unknown or hidden layers are skipped; if none are valid the action does nothing."),
                 new FieldSpec("commit_mode", FormFieldSpec.Kind.ENUM, false)
                     .options("deferred", "immediate").def("deferred")
-                    .doc("`deferred` (default): the cost is charged on the first pick and closing the picker is a free cancel that restores the prior origins. `immediate`: the cost is charged up front and closing the picker leaves the layers empty (the auto-default fills them)."),
+                    .doc("`deferred` (default) keeps existing choices until approval and charges once on the first approved pick. Closing keeps confirmed changes. `immediate` clears the selected layers and charges XP on opening."),
                 new FieldSpec("cost", FormFieldSpec.Kind.INTEGER, false)
                     .def(0).range(0.0, null)
                     .doc("XP levels charged when the player commits a pick (deferred) or immediately (immediate). 0 = free."),
@@ -2274,7 +2261,7 @@ public final class BuiltinActions {
                     .doc("Optional chat line shown to the player when the picker opens. A translation key resolves against the active language; a plain string is shown as-is. Omit for no message."),
                 new FieldSpec("consume_item", FormFieldSpec.Kind.BOOLEAN, false)
                     .def(false)
-                    .doc("When true, one of the player's main-hand item (the item that triggered this action, e.g. a datapack orb) is removed when the pick commits. Creative players keep the item. Use with an item-use trigger; on a keybind it would consume whatever is held. Default false.")));
+                    .doc("In deferred mode, remember the main-hand item type when opening and consume one matching item from inventory on the first approved pick. Creative players keep it. Default false.")));
     }
 
     /**
