@@ -8,8 +8,7 @@
 #      braces against a `-x check` creeping in, and it is what makes the log honest.
 #   2. The release guard runs BEFORE the build in every job, and exactly one job
 #      claims the tag line. A guard that runs after the jar is built has already
-#      lost, and two tag-line jobs would mean the lead's containment check is
-#      being applied to a branch the tag can never be an ancestor of.
+#      lost, and only the primary build should check the exact tag commit.
 #   3. The "Report gate coverage" step's own predicate is TRUE on this checkout,
 #      so the release log cannot print the "NOT verified" warning for a branch
 #      that is in fact wired, or the reassurance for one that is not.
@@ -54,13 +53,13 @@ echo "release-workflow-check: $wf"
 
 # ── the five build jobs, and the branch each is expected to check out ────────
 #    job                 ref        is it the tag-bearing line?
-rows='build-master:master:false
-build-1-21-1:1.21.1:true
-build-26-2:26.2:false
-build-26-3:26.3:false
-build-26-4:26.4:false'
+rows='build-master:master:false:master
+build-1-21-1:1.21.1:true:primary
+build-26-2:26.2:false:mc262
+build-26-3:26.3:false:mc263
+build-26-4:26.4:false:mc264'
 
-while IFS=: read -r job ref tagline; do
+while IFS=: read -r job ref tagline key; do
     [ -n "$job" ] || continue
 
     if ! job_body "$job" >/dev/null 2>&1 || [ -z "$(job_start "$job")" ]; then
@@ -68,11 +67,24 @@ while IFS=: read -r job ref tagline; do
         continue
     fi
 
-    # It builds the branch it says it builds.
-    if job_body "$job" | grep -qE "^ +ref: '$ref'\$"; then
-        pass "$job: checks out '$ref'"
+    pin='${{ needs.sources.outputs.'"$key"' }}'
+    if job_body "$job" | grep -qFx "    needs: sources" &&
+       job_body "$job" | grep -qFx "          ref: $pin" &&
+       job_body "$job" | grep -qFx "          GUARD_BRANCH: '$ref'" &&
+       job_body "$job" | grep -qFx "          GUARD_EXPECTED_SHA: $pin"; then
+        pass "$job: checkout and guard use the pinned '$ref' revision"
     else
-        fail "$job: does not check out '$ref'"
+        fail "$job: missing pinned '$ref' checkout or guard"
+    fi
+
+    # Keep artifacts from previous attempts so a partial retry can use them.
+    artifact="$(job_body "$job" | sed -n 's/^      artifact: //p')"
+    if [[ "$artifact" == jar-*'-${{ github.run_attempt }}' ]] &&
+       job_body "$job" | grep -qFx "          name: $artifact" &&
+       job_body release | grep -qFx '          name: ${{ needs.'"$job"'.outputs.artifact }}'; then
+        pass "$job: release downloads the artifact from the successful build attempt"
+    else
+        fail "$job: inconsistent artifact name across reruns"
     fi
 
     # [1] The gate, named explicitly.
@@ -149,6 +161,29 @@ else
     else
         pass "all $count tasks wired to check are registered in build.gradle"
     fi
+fi
+
+if job_body sources | grep -qF '.github/scripts/release_sources.py' &&
+        job_body sources | grep -qF 'actions/download-artifact@v4' &&
+        job_body sources | grep -qF 'actions/upload-artifact@v4' &&
+        job_body sources | grep -qF 'test_release_sources.py' &&
+        job_body release | grep -qF 'release-metadata/release-sources.json' &&
+        job_body release | grep -qF 'actions: read' &&
+        [ "$(job_body release | grep -cF 'run-id: ${{ github.run_id }}')" -eq 6 ] &&
+        [ "$(job_body release | grep -cF 'github-token: ${{ github.token }}')" -eq 6 ]; then
+    pass "Source revisions are saved, restored on a rerun and attached to the release"
+else
+    fail "Source manifest must survive builds and reruns"
+fi
+
+# Check the release gate itself even on machines that only run the shell checks.
+validation="$(grep -nF 'python3 -B .github/scripts/validate_release_versions.py jars' "$wf" | cut -d: -f1)"
+publish="$(grep -nF 'name: Create GitHub Release' "$wf" | cut -d: -f1)"
+if [ -n "$validation" ] && [ -n "$publish" ] && [ "$validation" -lt "$publish" ] &&
+        [ -f "$here/validate_release_versions.py" ] && [ -f "$here/test_release_versions.py" ]; then
+    pass "JAR compatibility is checked before publishing"
+else
+    fail "validate the expanded Minecraft and NeoForge ranges before publishing"
 fi
 
 echo
