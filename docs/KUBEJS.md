@@ -32,7 +32,7 @@ build for Minecraft 26.2, 26.3 or 26.4, so those builds declare no KubeJS depend
 and carry none of the integration's classes. Re-check KubeJS's release list before
 repeating that claim.
 
-On 26.1, KubeJS `8.0.4` itself requires NeoForge `26.1.2.84` or newer, so a pack
+On 26.1.2, KubeJS `8.0.4` itself requires NeoForge `26.1.2.84` or newer, so a pack
 on an older 26.1 loader has to move up before KubeJS will load at all. That is
 KubeJS's floor, not ours: NeoOrigins still accepts any 26.1.
 
@@ -62,13 +62,11 @@ When KubeJS is absent the whole subsystem short-circuits on a single cached
 check, so there is no overhead and no class-loading risk for packs that don't
 use it.
 
-Everything here acts **server-side**: origin, power and mob state only changes on
-the logical server. Registration itself can happen in either place.
-`startup_scripts/` is the simplest: those scripts run once per game session and
-their registrations are kept across a script reload. `server_scripts/` works too,
-and is the right home when the registration depends on server state; those
-registrations are dropped and replaced on each reload, so register from
-`ServerEvents.loaded` or another handler that runs on load.
+Put reloadable callbacks and power handlers at the **top level** of a file under
+`kubejs/server_scripts/`. KubeJS evaluates the file again on each server script
+reload. A server start event such as `ServerEvents.loaded` can run before a later
+reload and leave the new registry empty. For a registration that should live for
+the whole game session, use `kubejs/startup_scripts/` and restart after editing it.
 
 Through 2.2.30, registering from `startup_scripts/` silently did nothing. KubeJS
 clears each plugin's caches at the top of every script reload, including the
@@ -96,15 +94,33 @@ each event.
 
 | Event | Fires when | Properties |
 |-------|-----------|------------|
-| `originChosen` | A player picks an origin on a layer for the **first** time | `player`, `layerId`, `originId` |
-| `originChanged` | A player's origin on a layer changes: a pick in the selection screen, `/neoorigins set`, an advancement upgrade, automatic or random assignment, or a layer being cleared (Orb of Origin, re-opening a layer picker, a dependent layer invalidated) | `player`, `layerId`, `oldOriginId`*, `newOriginId`* |
+| `originChosen` | A successful picker confirmation fills a **currently empty** layer | `player`, `layerId`, `originId` |
+| `originChanged` | A layer changes through the picker, a set command, an upgrade, an assignment or a single-layer clear | `player`, `layerId`, `oldOriginId`*, `newOriginId`* |
 | `evolutionTierChanged` | A player's evolution tier changes | `player`, `oldTier`, `newTier` |
 | `evolutionDeclined` | A player declines an evolution prompt that is standing | `player` |
 
-\* `oldOriginId` is `null` on a first-time selection; `newOriginId` is `null`
+\* `oldOriginId` is `null` when the layer was empty. `newOriginId` is `null`
 when the layer is cleared. The `/neoorigins reset` command does **not** fire
 `originChanged` (nor `powerRevoked`): it tears powers down directly. Evolution tiers are integers:
 `0` base, `1` evolved, `2` ascended, `3` apex.
+
+Both orbs keep the previous choice until the server accepts its replacement.
+An ordinary swap on a filled layer can fire `originChanged`. It skips
+`originChosen`. Cancelling a pick or rejoining does not count as choosing.
+Clearing the layer first (for example with an immediate picker) allows
+`originChosen` to fire again. Use a persistent marker per player and layer
+to give a reward just once, even across server restarts.
+
+```js
+// kubejs/server_scripts/first_choice.js
+NeoOriginsEvents.originChosen(event => {
+    const marker = 'mypack.first_choice.' + event.layerId
+    const data = event.player.persistentData
+    if (data.contains(marker)) return
+    data.putBoolean(marker, true)
+    event.player.give('minecraft:emerald')
+})
+```
 
 `evolutionDeclined` only fires when there is an offer to decline: the player has
 to be below Apex and at or past the next tier's kill threshold.
@@ -118,10 +134,16 @@ again fires the event again.
 
 | Event | Fires when | Properties |
 |-------|-----------|------------|
-| `powerGranted` | A power is granted by an origin change (any of the `originChanged` paths above) | `player`, `powerId` |
-| `powerRevoked` | A power is revoked by an origin change | `player`, `powerId` |
+| `powerGranted` | A power gains its first source, including a newly added origin power on reload | `player`, `powerId` |
+| `powerRevoked` | A power loses its final source, including an origin power removed on reload | `player`, `powerId` |
 | `powerActivated` | A cooldown-based active power **successfully** fires (after cooldown/cost is paid) | `player`, `powerId` |
-| `powerTick` | Every server tick, per active power, per player | `player`, `powerId` |
+| `powerTick` | Every server tick for each power the player holds, even when its condition blocks the native tick | `player`, `powerId` |
+
+A Java addon can trigger `powerGranted` through `NeoOriginsAPI.grantPower`
+and `powerRevoked` through `NeoOriginsAPI.revokePower` when it adds the
+first source or removes the last. A condition changing from true to false
+leaves the power granted. A `powerTick` listener still runs, so check the
+power ID and the conditions your effect needs before applying it.
 
 `powerGranted` / `powerRevoked` do not fire on login (powers are re-applied,
 not re-granted), for global powers, for powers swapped by an evolution-tier
@@ -323,14 +345,25 @@ load runs, drops the callbacks and JS power handlers registered from a
 registered from `startup_scripts/`. Registering the same id from a server script
 takes the id over, and that registration goes with the reload like any other.
 
-So from a reloadable script, register from a handler that runs on (re)load:
+Put these calls directly in the file. The active handler below prints a message
+to make its invocation easy to check. Replace its body with your movement logic.
 
 ```js
-ServerEvents.loaded(event => {
-    NeoOrigins.registerCallback('mypack:shout', player => player.tell('hi'))
-    NeoOrigins.registerActivePower('mypack:dash', { onUse: p => { /* ... */ return true } })
+// kubejs/server_scripts/powers.js
+NeoOrigins.registerCallback('mypack:shout', player => player.tell('hi'))
+NeoOrigins.registerActivePower('mypack:dash', {
+    onUse: player => {
+        player.tell('Dash activated')
+        return true
+    }
 })
+console.log(NeoOrigins.hasCallback('mypack:shout'))
+console.log(NeoOrigins.hasActivePower('mypack:dash'))
 ```
+
+Look for two `true` values when the server starts, after reloading the server
+scripts and after a full restart. Use a different ID for any startup handler
+you want to keep across reloads.
 
 Events registered on `NeoOriginsEvents` follow normal KubeJS reload rules and do
 not need this treatment.

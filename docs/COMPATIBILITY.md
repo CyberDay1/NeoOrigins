@@ -645,7 +645,7 @@ no change on the server or in DS's own config.
 
 What a quest author can use differs by Minecraft version:
 
-| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+| Feature | 1.21.1 | 26.1.2 | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|---|---|
 | "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No | No |
 | `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No | No |
@@ -673,7 +673,7 @@ Not every integration is compiled into every build. "Yes" means the build
 contains the integration's code; the other mod still has to exist for that
 Minecraft version.
 
-| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+| Integration | 1.21.1 | 26.1.2 | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|---|---|
 | Accessories | Yes | No | No | No | No |
 | EMI | Yes | No | No | No | No |
@@ -733,7 +733,7 @@ sync. Nothing here classloads when AppleSkin is absent.
 
 With Jade enabled, look at a mob with an assigned origin. The tooltip shows `Origin: namespace:id`, including for mobs you first see after they spawned. Players and unassigned mobs have no origin line. The [mob commands](COMMANDS.md) update nearby observers when an operator applies or clears an origin. Leaving tracking range or disconnecting clears the cached origin. The One Probe reads the server attachment directly.
 
-Use a Jade build for your Minecraft version in `mods/`. On 26.1.x and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
+Use a Jade build for your Minecraft version in `mods/`. On 26.1.2 and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
 
 For Minecraft 26.4 with NeoForge 26.4.0.9-beta, use Jade 26.4.2. We verified client startup and dedicated server reload with that build. Jade 26.4.1 passed a server check but crashed on the client while loading `CustomizeGuiOverlayEvent$BossEventProgress`. The 26.3.5 jar references an obsolete permission field and can stop a 26.4 server from starting.
 

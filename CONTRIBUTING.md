@@ -142,26 +142,30 @@ case "origins:my_type" -> {
 
 ## Adding an Origin
 
-Create a JSON file at `data/<namespace>/origins/origins/<name>.json`:
+This example gives Reef Diver two powers that ship with NeoOrigins. Save
+the following file as `data/mypack/origins/origins/reef_diver.json`.
 
 ```json
 {
-  "name": "My Origin",
-  "description": "A one-line description shown in the UI.",
-  "icon": "minecraft:some_item",
-  "impact": "medium",
+  "name": "Reef Diver",
+  "description": "Breathe underwater and move faster through water.",
+  "icon": "minecraft:nautilus_shell",
+  "impact": "low",
   "powers": [
-    "neoorigins:some_power",
-    "neoorigins:another_power"
+    "neoorigins:merling_water_breathing",
+    "neoorigins:merling_aquatic_speed"
   ]
 }
 ```
 
-Valid `impact` values: `"none"`, `"low"`, `"medium"`, `"high"`.
+For `impact`, choose `none`, `low`, `medium` or `high`.
 
-Register the origin in the layer file at `data/<namespace>/origins/origin_layers/origin.json`:
+Add Reef Diver to the shared origin picker in
+`data/mypack/origins/origin_layers/origin.json`. If that file already
+exists, append `mypack:reef_diver` to its `origins` array.
+
 ```json
-{ "origins": [{"type": "origins", "origins": ["<namespace>:<name>"]}] }
+{ "replace": false, "origins": ["mypack:reef_diver"] }
 ```
 
 ---

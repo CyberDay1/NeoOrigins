@@ -50,7 +50,7 @@ Controls XP cost behaviour when a player uses an Orb of Origin or Orb of Class.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `enabled` | bool | `false` | When true, new players are automatically assigned `neoorigins:human` on the origin layer and skip straight to the class selection screen. Useful for servers that want to bypass origin selection entirely. |
+| `enabled` | bool | `false` | When true, new players are automatically assigned `neoorigins:human` on the origin layer and skip straight to the class selection screen. If the layer is unique and another player holds Human, the picker opens for the remaining choice. |
 
 ## `[skip_initial_selection]`: no origin at all
 
@@ -62,8 +62,14 @@ Controls XP cost behaviour when a player uses an Orb of Origin or Orb of Class.
 
 | Option | Type | Default | Range | Description |
 |---|---|---|---|---|
-| `mode` | enum | `DISABLED` | | When to randomly assign origins. `DISABLED`: players choose normally. `FIRST_JOIN`: origins are randomly assigned on first join (no selection screen). `EVERY_DEATH`: origins are randomly re-assigned on each respawn. |
+| `mode` | enum | `DISABLED` | | When to randomly assign origins. `DISABLED`: players choose normally. `FIRST_JOIN`: origins are randomly assigned on first join (no selection screen). `EVERY_DEATH` rerolls on a death respawn. Returning from the End keeps the current selection. |
 | `rerolls` | int | `0` | -1 – 100 | Intended as the number of times a player may reroll after random assignment (`0` none, `-1` unlimited). **Currently has no effect:** the value is defined but no code reads it. |
+
+After the last required layer is filled, automatic selection, picker
+confirmation and administrative assignment all finish the player's setup.
+Starting gear arrives immediately. If a layer still needs a choice, the
+picker opens for it. A death reroll restores global powers and keeps the
+record of starting items already granted.
 
 ## `[upgrade_announcements]`: origin upgrade announcements
 

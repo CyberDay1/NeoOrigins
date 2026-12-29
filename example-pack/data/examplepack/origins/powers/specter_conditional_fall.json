@@ -1,7 +1,8 @@
 {
-  "type": "neoorigins:conditional",
-  "condition": "climbing",
-  "inner_power": "examplepack:specter_no_fall_base",
+  "type": "neoorigins:prevent_action",
+  "action": "fall_damage",
+  "power_condition": { "type": "neoorigins:climbing" },
+  "power_condition_mode": "ALLOW",
   "name": "power.examplepack.specter_conditional_fall.name",
   "description": "power.examplepack.specter_conditional_fall.description"
 }
