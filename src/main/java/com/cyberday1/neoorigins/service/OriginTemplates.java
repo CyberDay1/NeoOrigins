@@ -14,6 +14,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -119,22 +120,87 @@ public final class OriginTemplates {
 
     /** Serialize a template list to a single JSON string for transport. */
     public static String toJson(List<OriginTemplate> templates) {
+        return GSON.toJson(templateBundle(templates));
+    }
+
+    /** Sent in order, after the permission check and before the screen opens. */
+    public static List<String> creatorPages(boolean includeTemplates) {
+        var pages = new CatalogPages();
+        var included = new java.util.HashSet<Identifier>();
+        if (includeTemplates) {
+            for (var template : collect()) {
+                JsonObject entry = templateJson(template);
+                if (!pages.reserve(entry, 1)) continue;
+                pages.items.add(entry);
+                included.addAll(template.powers().keySet());
+                included.addAll(template.tierPowers().keySet());
+            }
+        }
+        for (var id : PowerDataManager.INSTANCE.getAllPowers().keySet()) {
+            if (included.contains(id)) continue;
+            var body = PowerDataManager.INSTANCE.getRawPowerJson(id);
+            // Resource ids are ASCII. Reserve both quotes, the colon and a comma.
+            if (body != null && pages.reserve(body, id.toString().length() + 4)) {
+                pages.imports.add(id.toString(), body);
+            }
+        }
+        pages.flush(); // Even an empty catalog must clear the previous session.
+        return pages.result;
+    }
+
+    /** Keep every packet below 1 MiB including the envelope and UTF length prefix. */
+    private static final class CatalogPages {
+        private static final int BUDGET = 1024 * 1024 - 1024;
+        private final List<String> result = new ArrayList<>();
+        private JsonArray items = new JsonArray();
+        private JsonObject imports = new JsonObject();
+        private int remaining = BUDGET;
+
+        boolean reserve(JsonObject entry, int overhead) {
+            int bytes = GSON.toJson(entry).getBytes(StandardCharsets.UTF_8).length + overhead;
+            if (bytes > BUDGET) {
+                com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn(
+                    "Skipping an oversized creator entry ({} bytes)", bytes);
+                return false;
+            }
+            if (bytes > remaining) flush();
+            remaining -= bytes;
+            return true;
+        }
+
+        void flush() {
+            JsonObject page = new JsonObject();
+            page.add("items", items);
+            page.add("imports", imports);
+            if (!result.isEmpty()) page.addProperty("append", true);
+            result.add(GSON.toJson(page));
+            items = new JsonArray();
+            imports = new JsonObject();
+            remaining = BUDGET;
+        }
+    }
+
+    private static JsonObject templateBundle(List<OriginTemplate> templates) {
         JsonArray arr = new JsonArray();
         for (OriginTemplate t : templates) {
-            JsonObject o = new JsonObject();
-            o.addProperty("originId", t.originId().toString());
-            o.addProperty("layerId", t.layerId().toString());
-            o.addProperty("displayName", t.displayName());
-            o.addProperty("icon", t.icon().toString());
-            o.addProperty("impact", t.impact());
-            o.addProperty("originBody", t.originBody());
-            o.add("powers", bodies(t.powers()));
-            o.add("tierPowers", bodies(t.tierPowers()));
-            arr.add(o);
+            arr.add(templateJson(t));
         }
         JsonObject root = new JsonObject();
         root.add("items", arr);
-        return GSON.toJson(root);
+        return root;
+    }
+
+    private static JsonObject templateJson(OriginTemplate t) {
+        JsonObject o = new JsonObject();
+        o.addProperty("originId", t.originId().toString());
+        o.addProperty("layerId", t.layerId().toString());
+        o.addProperty("displayName", t.displayName());
+        o.addProperty("icon", t.icon().toString());
+        o.addProperty("impact", t.impact());
+        o.addProperty("originBody", t.originBody());
+        o.add("powers", bodies(t.powers()));
+        o.add("tierPowers", bodies(t.tierPowers()));
+        return o;
     }
 
     private static JsonArray bodies(Map<Identifier, String> map) {
@@ -164,7 +230,15 @@ public final class OriginTemplates {
     public static List<OriginTemplate> fromJson(String json) {
         if (json == null || json.isBlank()) return List.of();
         try {
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            return fromBundle(JsonParser.parseString(json).getAsJsonObject());
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    /** Decode a page already parsed by the client catalog. */
+    public static List<OriginTemplate> fromBundle(JsonObject root) {
+        try {
             if (!root.has("items") || !root.get("items").isJsonArray()) return List.of();
             List<OriginTemplate> out = new ArrayList<>();
             for (var el : root.getAsJsonArray("items")) {

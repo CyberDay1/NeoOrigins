@@ -6,11 +6,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /**
- * Server→client snapshot of every origin currently loaded on the server,
- * shipped as the JSON shape produced by {@code OriginTemplates.toJson} so the
- * in-game creator's "Load template" picker has data to show. Pushed once
- * alongside {@link OpenEditorScreenPayload} when the creator is opened, and
- * cached in {@code ClientTemplateCache} until the next reopen.
+ * Authorized creator snapshot. Both editors receive importable power bodies.
+ * The player editor also receives origin templates. The first page replaces the previous catalog.
  *
  * <p>Body can be hundreds of KB on packs with many origins — use the wide
  * UTF limit on read/write so we don't get a misleading "string too large"

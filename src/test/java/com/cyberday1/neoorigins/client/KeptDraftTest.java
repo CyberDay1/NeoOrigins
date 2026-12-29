@@ -55,6 +55,60 @@ class KeptDraftTest {
     }
 
     @Test
+    void aSecondClickCannotReplaceTheOutstandingSnapshotInEitherReplyOrder() {
+        for (boolean first : new boolean[]{true, false}) {
+            var kept = store();
+            var draft = kept.open();
+            draft.name = "A";
+            kept.saveSent(draft);
+            draft.name = "AB";
+            kept.saveSent(draft);
+            kept.result(first);
+            kept.result(!first);
+            assertSame(draft, kept.open());
+            assertEquals("AB", kept.open().name);
+        }
+    }
+
+    @Test
+    void onlyOneSaveApplyOrEggRequestCanBeInFlightAcrossBothEditors() {
+        ClientCreatorState.endSession();
+        try {
+            var sent = new java.util.ArrayList<String>();
+            var origins = ClientCreatorState.originDraft();
+            var mobs = ClientCreatorState.mobDraft();
+            var a = origins.open();
+            var b = mobs.open();
+            a.name = "A";
+            b.name = "Wolf";
+            ClientCreatorState.submit(origins, a, () -> sent.add("A"));
+            a.name = "AB";
+            ClientCreatorState.clear(); // closing and reopening the other editor
+            ClientCreatorState.submit(origins, a, () -> sent.add("AB"));
+            ClientCreatorState.submit(mobs, b, () -> sent.add("Wolf"));
+            ClientCreatorState.submit(() -> sent.add("Apply"));
+            assertEquals(java.util.List.of("A"), sent);
+            ClientCreatorState.setResult(true, "A saved");
+            assertSame(a, origins.open());
+            assertSame(b, mobs.open());
+            ClientCreatorState.submit(origins, a, () -> sent.add("AB"));
+            ClientCreatorState.setResult(false, "Rate limited");
+            ClientCreatorState.submit(() -> sent.add("Apply"));
+            ClientCreatorState.submit(mobs, b, () -> sent.add("Wolf"));
+            ClientCreatorState.setResult(true, "Applied");
+            assertSame(a, origins.open());
+            assertSame(b, mobs.open());
+            ClientCreatorState.submit(mobs, b, () -> sent.add("Wolf"));
+            ClientCreatorState.setResult(true, "Mob saved");
+            assertNotSame(b, mobs.open());
+            assertEquals("AB", origins.open().name);
+            assertEquals(java.util.List.of("A", "AB", "Apply", "Wolf"), sent);
+        } finally {
+            ClientCreatorState.endSession();
+        }
+    }
+
+    @Test
     void aRejectedSaveKeepsTheDraft() {
         KeptDraft<OriginDraft> kept = store();
         OriginDraft d = kept.open();
@@ -158,7 +212,7 @@ class KeptDraftTest {
         OriginDraft d = ClientCreatorState.originDraft().open();
         assertSame(d, ClientCreatorState.originDraft().open());
 
-        ClientCreatorState.originDraft().saveSent(d);
+        ClientCreatorState.submit(ClientCreatorState.originDraft(), d, () -> {});
         ClientCreatorState.setResult(true, "Saved");
         assertNotSame(d, ClientCreatorState.originDraft().open());
 
