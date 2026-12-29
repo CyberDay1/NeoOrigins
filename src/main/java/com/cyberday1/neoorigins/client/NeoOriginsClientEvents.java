@@ -26,7 +26,14 @@ public class NeoOriginsClientEvents {
 
     @SubscribeEvent
     public static void onEntityLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
-        if (event.getLevel().isClientSide()) ClientMobOriginCache.remove(event.getEntity().getId());
+        if (!event.getLevel().isClientSide()) return;
+        int id = event.getEntity().getId();
+        ClientMobOriginCache.remove(id);
+        if (event.getEntity() instanceof net.minecraft.world.entity.player.Player) {
+            ClientMorphState.set(id, null);
+            ClientInvisibilityArmorState.set(id, false);
+            ClientElytraFlightState.set(id, false, false, null);
+        }
     }
 
     private static boolean wasJumping = false;

@@ -84,17 +84,9 @@ public class PlayerOriginData {
      *  been committed yet. The first successful ChooseOrigin after this flag is set
      *  performs the actual revoke/XP/stack-shrink; picker-close clears it. */
     private transient boolean pendingOrbCommit = false;
-    /** Session-only — true while a scoped layer picker is open and its deferred
-     *  commit (XP cost + optional class-orb consume) hasn't fired yet. Unlike
-     *  {@link #pendingOrbCommit} the scoped layers have already been cleared (so the
-     *  picker shows only them); the first successful ChooseOrigin performs the
-     *  deferred work, and a picker-close restores {@link #pendingLayerPickerPrev}.
-     *  Generalizes the former Orb-of-Class flow to any layer subset (the
-     *  {@code neoorigins:open_layer_picker} action, {@code /neoorigins gui <player> <layer>},
-     *  and the Orb of Class all route through it). */
+    /** Deferred picks keep the live selection (and its powers) until the server accepts a replacement. */
     private transient boolean pendingLayerPickerCommit = false;
-    /** Session-only — the prior origin of each scoped layer that HAD one before the
-     *  picker opened, so a cancelled pick can be rolled back layer-by-layer. */
+    /** Snapshot for callers inspecting a pending picker. Cancellation needs no rollback. */
     private transient Map<ResourceLocation, ResourceLocation> pendingLayerPickerPrev = new HashMap<>();
     /** Session-only — XP levels to charge when the scoped picker's first pick commits. */
     private transient int pendingLayerPickerCost = 0;
@@ -103,7 +95,7 @@ public class PlayerOriginData {
      *  itself here; the {@code open_layer_picker} action stores the held item when
      *  {@code consume_item} is set. Null = consume nothing. */
     private transient net.minecraft.world.item.Item pendingLayerPickerConsumeItem = null;
-    /** Session-only permission for /origin gui <player> [layers]. Null means no permission,
+    /** Session-only picker scope for a deferred pick or /origin gui. Null means no permission,
      *  an empty set means all layers, and a scoped picker may change only the named layers. */
     private transient Set<ResourceLocation> pendingAdminReselectLayers;
     /** Set when the player closes the origin picker without committing any
@@ -443,8 +435,21 @@ public class PlayerOriginData {
 
     public boolean isPendingOrbCommit() { return pendingOrbCommit; }
     public void setPendingOrbCommit(boolean pending) {
-        if (pending) setPendingAdminReselect(false);
+        if (pending) cancelPicker();
         this.pendingOrbCommit = pending;
+    }
+
+    public void cancelPicker() {
+        pendingOrbCommit = false;
+        pendingAdminReselectLayers = null;
+        clearLayerPickerCost();
+    }
+
+    public void clearLayerPickerCost() {
+        pendingLayerPickerCommit = false;
+        pendingLayerPickerPrev.clear();
+        pendingLayerPickerCost = 0;
+        pendingLayerPickerConsumeItem = null;
     }
 
     public boolean isPendingLayerPickerCommit() { return pendingLayerPickerCommit; }
@@ -473,6 +478,7 @@ public class PlayerOriginData {
         pendingAdminReselectLayers = pending ? Set.of() : null;
     }
     public void setPendingAdminReselect(List<ResourceLocation> layers) {
+        cancelPicker();
         pendingAdminReselectLayers = new LinkedHashSet<>(layers);
     }
     /** A scoped GUI grants one confirmation per requested layer. */
@@ -774,10 +780,15 @@ public class PlayerOriginData {
     }
 
     public void clear() {
+        grantedEquipmentPowers.clear();
+        clearForReroll();
+    }
+
+    /** A death reroll changes the loadout but does not reset one-time equipment receipts. */
+    public void clearForReroll() {
         origins.clear();
         hadAllOrigins = false;
-        pendingAdminReselectLayers = null;
-        grantedEquipmentPowers.clear();
+        cancelPicker();
         shadowOrbs.clear();
         orbGroups.clear();
         toggledOffPowers.clear();

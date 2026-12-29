@@ -1,6 +1,9 @@
 package com.cyberday1.neoorigins.compat;
 
 import com.cyberday1.neoorigins.compat.action.TargetActionParser;
+import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.config.ContentTogglesConfig;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
@@ -53,6 +56,62 @@ class LegacyMobPowersTest {
             {"type":"origins:passenger","compare_to":0,"comparison":">","bientity_condition":{"type":"origins:actor_condition",
               "condition":{"type":"origins:sneaking"}}}]},
           "if_action":{"type":"origins:change_resource","resource":"test:fox_0","change":1}}}""";
+
+    @Test void nestedGrantsChooseTheLedgerForEachRecipient() {
+        com.cyberday1.neoorigins.rig.RealDatapack.load();
+        var actor = com.cyberday1.neoorigins.rig.PlayerLifecycle.realPlayer();
+        var target = com.cyberday1.neoorigins.rig.PlayerLifecycle.realPlayer();
+        target.connection = org.mockito.Mockito.mock(net.minecraft.server.network.ServerGamePacketListenerImpl.class);
+        var id = ResourceLocation.parse("neoorigins:air_mage_mana");
+        LegacyMobPowers.load(Map.of(id, json("""
+            {"type":"origins:resource","min":0,"max":100,"start_value":20}""")), Map.of());
+        var area = """
+            {"type":"origins:area_of_effect","radius":8,"shape":"cube","ignore_friendly_fire":true,
+             "include_source":true,"entity_action":{"type":"origins:and","actions":[
+              {"type":"origins:%s","power_id":"neoorigins:air_mage_mana"}]}}""";
+        var grant = com.cyberday1.neoorigins.compat.action.ActionParser.parse(
+            json(area.formatted("grant_power")), "test:area");
+        var revoke = com.cyberday1.neoorigins.compat.action.ActionParser.parse(
+            json(area.formatted("revoke_power")), "test:area");
+        LegacyMobPowers.loaded();
+        actor.connection = org.mockito.Mockito.mock(net.minecraft.server.network.ServerGamePacketListenerImpl.class);
+        var playerKey = com.cyberday1.neoorigins.attachment.OriginAttachments.originData();
+        var mobKey = com.cyberday1.neoorigins.attachment.EntityAttachments.mobPowerData();
+        var mob = org.mockito.Mockito.mock(net.minecraft.world.entity.LivingEntity.class);
+        var state = new com.cyberday1.neoorigins.attachment.MobPowerData();
+        org.mockito.Mockito.when(mob.getData(mobKey)).thenReturn(state);
+        org.mockito.Mockito.when(mob.hasData(mobKey)).thenReturn(true);
+        org.mockito.Mockito.when(mob.position()).thenReturn(actor.position());
+        org.mockito.Mockito.when(actor.level().getEntitiesOfClass(
+            org.mockito.Mockito.eq(net.minecraft.world.entity.LivingEntity.class),
+            org.mockito.Mockito.any(net.minecraft.world.phys.AABB.class)))
+            .thenReturn(java.util.List.of(actor, target, mob));
+        boolean admin = InMemoryConfig.loadIfAbsent(AdminConfig.SPEC);
+        boolean toggles = InMemoryConfig.loadIfAbsent(ContentTogglesConfig.SPEC);
+        try {
+            grant.execute(actor);
+            for (var player : java.util.List.of(actor, target)) {
+                assertTrue(player.getData(playerKey).hasDynamicGrant(id));
+                assertFalse(player.getData(mobKey).powers.contains(id));
+            }
+            assertTrue(state.powers.contains(id));
+            assertEquals(20, state.resources.get(id));
+            assertEquals(actor.getUUID(), state.granter.orElseThrow());
+
+            revoke.execute(actor);
+            for (var player : java.util.List.of(actor, target)) {
+                assertFalse(player.getData(playerKey).hasDynamicGrant(id));
+                assertFalse(player.getData(mobKey).powers.contains(id));
+            }
+            assertFalse(state.powers.contains(id));
+            assertFalse(state.resources.containsKey(id));
+        } finally {
+            org.mockito.Mockito.when(mob.isRemoved()).thenReturn(true);
+            LegacyMobPowers.tick(actor.level().getServer());
+            if (toggles) InMemoryConfig.unload(ContentTogglesConfig.SPEC);
+            if (admin) InMemoryConfig.unload(AdminConfig.SPEC);
+        }
+    }
 
     @Test void aMobCanHoldAPowerItCanFullyRun() {
         parts(TIMER, TICK, "{\"type\":\"origins:model_color\",\"alpha\":0.5}",

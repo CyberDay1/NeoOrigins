@@ -17,11 +17,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Moves online players onto the new definitions when a datapack reload changes what a
- * power id they hold does. Without this a player kept the old definition's applied
- * effects until relog, and a later revoke ran the new definition's onRevoked, leaking
- * the old effect. A power whose definition is unchanged is not touched, so its state
- * (resource values, toggles, cooldowns) survives a plain {@code /reload}.
+ * Moves online players onto the new origin memberships and power definitions.
+ * A power still held through any layer, dynamic grant or API grant keeps its
+ * state (resource values, toggles, cooldowns) if its definition did not change.
  */
 public final class PowerReloadReconciler {
 
@@ -66,7 +64,7 @@ public final class PowerReloadReconciler {
                 if (n > 0) com.cyberday1.neoorigins.network.NeoOriginsNetwork.syncToPlayer(sp);
                 total += n;
             }
-            NeoOrigins.LOGGER.info("Reload: re-applied {} held power definition(s) that changed", total);
+            NeoOrigins.LOGGER.info("Reload: reconciled {} change(s) to held powers", total);
         } finally {
             before = null;
             heldBefore = null;
@@ -74,30 +72,20 @@ public final class PowerReloadReconciler {
     }
 
     /**
-     * Revokes through the old definition and grants through the new one for each held
-     * id whose definition changed, once per id. A held id that lost its definition is
-     * revoked; one that gained a definition is granted. Returns how many ids changed.
+     * Revoke lost powers through the old generation and grant new ones through
+     * the new generation. A definition change on its own rebinds the effect
+     * without reporting a change of ownership.
      */
     public static int reconcile(ServerPlayer player, Definitions before, Definitions after,
                                 Set<ResourceLocation> heldBefore, Set<ResourceLocation> heldNow) {
-        Set<ResourceLocation> changedIds = new java.util.LinkedHashSet<>();
-        for (ResourceLocation id : heldBefore) {
-            PowerHolder<?> old = before.holder(id);
-            PowerHolder<?> now = after.holder(id);
-            if (old == null && now == null) continue;
-            if (now == null) {
-                changedIds.add(id);
-                continue;
-            }
-            // An id the player stopped holding (an origin dropped it) is not a definition change.
-            if (!heldNow.contains(id)) continue;
-            if (old == null) {
-                changedIds.add(id);
-                continue;
-            }
-            if (Objects.equals(before.fingerprint(id), after.fingerprint(id))) continue;
-            changedIds.add(id);
-        }
+        Set<ResourceLocation> changedIds = new java.util.LinkedHashSet<>(heldBefore);
+        changedIds.addAll(heldNow);
+        changedIds.removeIf(id -> {
+            PowerHolder<?> old = heldBefore.contains(id) ? before.holder(id) : null;
+            PowerHolder<?> now = heldNow.contains(id) ? after.holder(id) : null;
+            if (old == null || now == null) return old == now;
+            return Objects.equals(before.fingerprint(id), after.fingerprint(id));
+        });
         if (changedIds.isEmpty()) return 0;
 
         float maxHealthBefore = player.getMaxHealth();
@@ -109,8 +97,11 @@ public final class PowerReloadReconciler {
             // must see the old definitions too, not just EmbeddedPower.holder().
             com.cyberday1.neoorigins.data.EmbeddedPowerLoading.withGeneration(before, () -> {
                 for (ResourceLocation id : changedIds) {
+                    if (!heldBefore.contains(id)) continue;
                     PowerHolder<?> old = before.holder(id);
-                    if (old != null) old.onRevoked(player);
+                    if (old == null) continue;
+                    if (heldNow.contains(id)) old.onRevoked(player);
+                    else PowerGrantService.fireRevoked(player, id, old);
                 }
             });
             for (ResourceLocation id : changedIds) {
@@ -119,7 +110,8 @@ public final class PowerReloadReconciler {
                 // A parent's revoke may have ended its child grant. The parent's new
                 // onGranted can recreate it; applying it again here would leak effects.
                 if (actualBefore.contains(id) && !ActiveOriginService.activePowerIds(player).contains(id)) continue;
-                now.onGranted(player);
+                if (heldBefore.contains(id)) now.onGranted(player);
+                else PowerGrantService.fireGranted(player, id, now);
             }
         } finally {
             if (previous == null) PASS.remove(); else PASS.set(previous);

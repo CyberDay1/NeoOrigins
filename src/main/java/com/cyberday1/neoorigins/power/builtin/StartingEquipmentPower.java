@@ -36,7 +36,7 @@ import java.util.List;
  * leaves the original origin's items in the inventory (issue #22).
  *
  * <p>Gate: {@link PlayerOriginData#isHadAllOrigins()} must be true when onGranted fires.
- * {@link NeoOriginsNetwork#handleChooseOrigin} calls {@link #grantAllPending} once that flag
+ * The selection service calls {@link #grantAllPending} once that flag
  * flips so any deferred grants catch up.
  *
  * <p>Dedup: {@code grantId} is stored in {@link PlayerOriginData#grantedEquipmentPowers} so the
@@ -150,14 +150,14 @@ public class StartingEquipmentPower extends PowerType<StartingEquipmentPower.Con
         // Defer until the player has committed to their full origin set.
         // Otherwise a player can pick an origin, receive its items, click "back",
         // and pick a different origin — keeping the first origin's items. See
-        // handleChooseOrigin which calls grantAllPending once hadAllOrigins flips.
+        // OriginChangeService.completeSelection, which drains all pending grants.
         if (!data.isHadAllOrigins()) return;
         grantIfUngranted(player, config, data);
     }
 
     /**
      * Runs all currently-active StartingEquipmentPower grants for the player.
-     * Called by handleChooseOrigin once the picker commits (hadAllOrigins true)
+     * Called on manual, automatic and administrative completion (hadAllOrigins true)
      * so previously-deferred grants catch up. Idempotent: grantId flags prevent
      * double-granting.
      */

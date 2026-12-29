@@ -120,22 +120,21 @@ public class CraftingPowerEvents {
 
     @SubscribeEvent
     public static void onEnchantmentLevelSet(EnchantmentLevelSetEvent event) {
-        // EnchantmentLevelSetEvent has no player ref — spatial query for nearby players
-        if (!(event.getLevel() instanceof ServerLevel sl)) return;
-        BlockPos pos = event.getPos();
-        var nearby = sl.getEntitiesOfClass(ServerPlayer.class,
-            new net.minecraft.world.phys.AABB(pos).inflate(8));
-        for (ServerPlayer sp : nearby) {
-            // better_enchanting moved to action_on_event (MOD_ENCHANT_LEVEL).
-            // Modifier is applied to the current level as the base.
+        int original = event.getEnchantLevel();
+        if (original <= 0 || !(event.getLevel() instanceof ServerLevel sl)) return;
+        // NeoForge passes the exact input stack from EnchantmentMenu.slotsChanged.
+        // Two players at the same table can have identical items but never share this stack.
+        var input = event.getItem();
+        if (input == null || input.isEmpty()) return;
+        for (ServerPlayer sp : sl.players()) {
+            if (!(sp.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu menu)
+                    || menu.getSlot(0).getItem() != input) continue;
             float chained = com.cyberday1.neoorigins.service.EventPowerIndex.dispatchModifier(
                 sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_ENCHANT_LEVEL,
-                event, (float) event.getEnchantLevel());
-            int finalLevel = Math.max(1, Math.round(chained));
-            if (finalLevel != event.getEnchantLevel()) {
-                event.setEnchantLevel(finalLevel);
-                return;
-            }
+                event, original);
+            int adjusted = Math.max(1, Math.round(chained));
+            if (adjusted != original) event.setEnchantLevel(adjusted);
+            return;
         }
     }
 

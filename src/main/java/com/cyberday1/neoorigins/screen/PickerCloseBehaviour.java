@@ -32,7 +32,7 @@ final class PickerCloseBehaviour {
      * <p>Escape stays allowed for the cases where backing out is intended:
      * <ul>
      *   <li>{@code isOrb} — an orb re-roll is voluntary and
-     *       {@link #onPickerClosed} refunds/cancels it.</li>
+     *       {@link #onPickerClosed} cancels an unfinished pick.</li>
      *   <li>the player already has all origins and is not midway through a
      *       transformation requiring confirmation of a form.</li>
      *   <li>the local selection is already complete ({@code presenter.isDone()})
@@ -62,22 +62,15 @@ final class PickerCloseBehaviour {
         // nitwit choice anyway makes the server reject it with a "non-existent
         // origin" warning. Mirror the presenter's availability filter so we stay
         // silent when there's nothing to assign.
-        // Never auto-assign on an orb-driven close: the server refunds/rolls back
-        // a cancelled orb use (CancelOrbPayload). For the Orb of Class this keeps
-        // ESC a true free cancel that restores the previous class instead of
-        // silently locking in nitwit; the Orb of Origin clears every layer so
-        // hasAnyOrigin is already false here anyway.
+        // Neither an orb nor a scoped picker should silently select a default class.
         boolean nitwitAssigned = false;
         if (!isOrb && !presenter.isScoped() && hasAnyOrigin && !hasClass && isNitwitAssignable()) {
             PacketDistributor.sendToServer(new ChooseOriginPayload(CLASS_LAYER_ID, NITWIT_ORIGIN_ID));
             nitwitAssigned = true;
         }
-        // Tell the server to cancel any pending orb-of-origin commit. If the
-        // player already picked at least once during this picker session, the
-        // commit already fired and the server's flag is already cleared, so
-        // this is a no-op. If they never picked, the orb stays in the
-        // inventory and no XP is charged.
-        if (isOrb) {
+        // A final confirmation closes the screen optimistically. A trailing cancel would
+        // invalidate the retry session if the server vetoes the choice and reopens it.
+        if (isOrb && !presenter.confirmedFinalChoice()) {
             PacketDistributor.sendToServer(new com.cyberday1.neoorigins.network.payload.CancelOrbPayload());
         }
         // Non-orb picker closed with an INCOMPLETE pick (zero origins OR some

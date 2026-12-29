@@ -100,9 +100,9 @@ public final class AdminConfig {
                 "Layers in which each origin can be claimed by only one player on the server.",
                 "List the layer IDs that should enforce uniqueness; layers not listed are unaffected.",
                 "Once a player picks an origin in a listed layer, no one else can pick that same",
-                "origin there. Claims are released only by /neoorigins unlock, an Orb of Origin",
-                "re-pick, or /neoorigins reset. Operators in creative mode (and /neoorigins set)",
-                "bypass the lock and take over the claim.",
+                "origin there. Changing or clearing the selection releases the old claim.",
+                "Creative operators can inspect claimed entries. The picker and automatic",
+                "assignment respect ownership. Use /neoorigins set to transfer a claim.",
                 "Format: list of layer IDs. Example: [\"neoorigins:origin\"]")
             .defineListAllowEmpty("unique_origin_layers", List.of(), o -> o instanceof String);
 
@@ -293,7 +293,7 @@ public final class AdminConfig {
     // Rebuilt on each access from the TOML list to keep in sync with config reloads.
 
     private static volatile Map<String, Set<ResourceKey<Level>>> parsedRestrictions;
-    private static volatile int lastConfigHash;
+    private static volatile List<? extends String> lastRules;
     private static volatile int restrictionsVersionCounter;
 
     public static boolean isPowerRestrictedInDimension(ResourceLocation powerId, ResourceKey<Level> dimension) {
@@ -315,34 +315,44 @@ public final class AdminConfig {
 
     private static Map<String, Set<ResourceKey<Level>>> getParsedRestrictions() {
         List<? extends String> rules = DIMENSION_RESTRICTIONS.get();
-        int hash = rules.hashCode();
-        if (parsedRestrictions == null || hash != lastConfigHash) {
+        if (parsedRestrictions == null || !rules.equals(lastRules)) {
             Map<String, Set<ResourceKey<Level>>> map = new HashMap<>();
-            for (String rule : rules) {
-                int eq = rule.indexOf('=');
-                if (eq < 0) continue;
-                String powerId = rule.substring(0, eq).trim();
-                String[] dims = rule.substring(eq + 1).split(",");
-                Set<ResourceKey<Level>> dimSet = map.computeIfAbsent(powerId, k -> new HashSet<>());
-                for (String dim : dims) {
-                    String trimmed = dim.trim();
-                    if (!trimmed.isEmpty()) {
-                        dimSet.add(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(trimmed)));
-                    }
+            for (Object raw : rules) {
+                Restriction rule = parseRestriction(raw);
+                if (rule == null) {
+                    com.cyberday1.neoorigins.NeoOrigins.LOGGER.warn("Ignoring invalid dimension restriction: {}", raw);
+                    continue;
                 }
+                map.computeIfAbsent(rule.power(), k -> new HashSet<>()).addAll(rule.dimensions());
             }
             parsedRestrictions = map;
-            lastConfigHash = hash;
+            lastRules = new java.util.ArrayList<>(rules);
             restrictionsVersionCounter++;
         }
         return parsedRestrictions;
     }
 
+    private record Restriction(String power, Set<ResourceKey<Level>> dimensions) {}
+
     private static boolean validateRestrictionRule(Object obj) {
-        if (!(obj instanceof String s)) return false;
-        int eq = s.indexOf('=');
-        if (eq < 0) return false;
-        String powerId = s.substring(0, eq).trim();
-        return powerId.contains(":");
+        return parseRestriction(obj) != null;
+    }
+
+    // The config validator and the refresh path must accept exactly the same syntax.
+    private static Restriction parseRestriction(Object obj) {
+        if (!(obj instanceof String rule)) return null;
+        int eq = rule.indexOf('=');
+        if (eq < 1) return null;
+        String power = rule.substring(0, eq).trim();
+        if (power.indexOf(':') < 1 || power.endsWith(":") || ResourceLocation.tryParse(power) == null) return null;
+        Set<ResourceKey<Level>> dimensions = new HashSet<>();
+        for (String part : rule.substring(eq + 1).split(",", -1)) {
+            String name = part.trim();
+            if (name.isEmpty() || name.startsWith(":") || name.endsWith(":")) return null;
+            var id = ResourceLocation.tryParse(name);
+            if (id == null) return null;
+            dimensions.add(ResourceKey.create(Registries.DIMENSION, id));
+        }
+        return new Restriction(power, dimensions);
     }
 }

@@ -41,6 +41,7 @@ public class OriginSelectionPresenter {
 
     private List<OriginLayer> pendingLayers  = List.of();
     private int currentLayerIndex            = 0;
+    private boolean confirmedFinalChoice;
     private ResourceLocation selectedOriginId      = null;
     private int listScrollOffset             = 0;
     private String searchText                = "";
@@ -272,8 +273,12 @@ public class OriginSelectionPresenter {
         currentLayerIndex++;
         selectedOriginId = null;
         skipEmptyLayers();
+        confirmedFinalChoice = isDone();
         return !isDone();
     }
+
+    /** A completed walk may still be waiting for the server to validate the final choice. */
+    boolean confirmedFinalChoice() { return confirmedFinalChoice; }
 
     /** Go back one layer. Returns true if successful. */
     public boolean back() {
@@ -281,6 +286,7 @@ public class OriginSelectionPresenter {
         while (previous >= 0 && !needsChoice(pendingLayers.get(previous))) previous--;
         if (previous < 0) return false;
         sections.reset();
+        confirmedFinalChoice = false;
         currentLayerIndex = previous;
         selectedOriginId = null;
         return true;
@@ -339,7 +345,7 @@ public class OriginSelectionPresenter {
 
     public boolean isDone()                    { return currentLayerIndex >= pendingLayers.size(); }
     boolean isScoped()                         { return !scopedLayerIds.isEmpty(); }
-    boolean cancelledReselection()             { return forceReselect && (!isDone() || allOriginIds.isEmpty()); }
+    boolean cancelledReselection()             { return forceReselect && !confirmedFinalChoice; }
     public OriginLayer currentLayer()          { return pendingLayers.get(currentLayerIndex); }
     public int currentLayerIndex()             { return currentLayerIndex; }
     public int totalLayers()                   { return pendingLayers.size(); }

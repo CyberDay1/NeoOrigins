@@ -112,6 +112,7 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Resour
         return !NeoOrigins.MOD_ID.equals(file.getNamespace())
             && !path.startsWith("origins/powers/")
             && !path.startsWith("origins/origin_layers/")
+            && !path.startsWith("origins/layer_additions/")
             && !path.startsWith("origins/mob_origins/");
     }
 
@@ -168,6 +169,8 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Resour
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> pObject, ResourceManager pResourceManager, ProfilerFiller pProfiler) {
+        // Whichever reload listener runs first must capture both sides before either changes.
+        com.cyberday1.neoorigins.service.PowerReloadReconciler.captureBeforeReload();
         Map<ResourceLocation, Origin> loaded = new HashMap<>();
         Map<ResourceLocation, Origin> classic = new HashMap<>();
         Map<ResourceLocation, JsonObject> rawSnapshot = new HashMap<>();
@@ -193,6 +196,8 @@ public class OriginDataManager extends SimplePreparableReloadListener<Map<Resour
                 // Normalize Origins-format origin fields to NeoOrigins format
                 if (OriginsFormatDetector.isOriginsOriginFormat(json)) {
                     json = OriginsOriginTranslator.normalize(id, json);
+                } else {
+                    OriginsOriginTranslator.addMissingNativeLabels(id, json);
                 }
 
                 // Rewrite multiple-power references for EVERY origin, native or

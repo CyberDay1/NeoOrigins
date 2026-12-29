@@ -270,27 +270,64 @@ public final class ConfigMigrator {
         if (server == null) return;
 
         Path dir = server.getWorldPath(new LevelResource("serverconfig"));
+        migrateWorldOverride(dir, dir,
+            config -> event.getConfig().getLoadedConfig().config().putAll(config));
+    }
+
+    static void migrateWorldOverride(Path dir, Path destination, java.util.function.Consumer<CommentedConfig> load) {
         Path legacy = dir.resolve("neoorigins-server.toml");
-        if (!Files.exists(legacy)) return;
-        Path override = dir.resolve("neoorigins").resolve("content.toml");
+        Path override = destination.resolve("neoorigins/content.toml");
+        Path source = legacy;
+        if (!Files.exists(source)) return;
         try {
-            if (!Files.exists(override)) {
-                Files.createDirectories(override.getParent());
-                Files.copy(legacy, override);
-                // This load already resolved to the global config/ file (the
-                // override didn't exist when NeoForge resolved paths), so push
-                // the world's legacy values into the live config for this boot.
-                CommentedConfig parsed = parseToml(legacy);
-                if (parsed != null) {
-                    event.getConfig().getLoadedConfig().config().putAll(parsed);
-                }
+            // Validate the source before creating a directory, touching the live config or retiring it.
+            CommentedConfig parsed = parseToml(source);
+            if (parsed == null || !validContent(parsed, ContentTogglesConfig.SPEC.getSpec())) {
+                NeoOrigins.LOGGER.error("[config] Invalid content override {}. Repair it and restart.", source);
+                return;
             }
-            Files.move(legacy, markMigrated(legacy), StandardCopyOption.REPLACE_EXISTING);
-            NeoOrigins.LOGGER.info(
-                "[config] Migrated world serverconfig neoorigins-server.toml -> serverconfig/neoorigins/content.toml");
-        } catch (IOException e) {
-            NeoOrigins.LOGGER.error("[config] Failed to migrate world serverconfig neoorigins-server.toml", e);
+            if (Files.exists(override)) {
+                CommentedConfig existing = parseToml(override);
+                if (existing == null || !validContent(existing, ContentTogglesConfig.SPEC.getSpec())) {
+                    NeoOrigins.LOGGER.error("[config] Invalid existing override {}. Keeping {} for recovery.", override, source);
+                    return;
+                }
+            } else {
+                // Complete partial older files so a partial [classes] table cannot erase other keys.
+                ContentTogglesConfig.SPEC.correct(parsed);
+                Files.createDirectories(override.getParent());
+                Path staged = Files.createTempFile(override.getParent(), "content-", ".tmp");
+                try {
+                    try (Writer writer = Files.newBufferedWriter(staged)) {
+                        new TomlWriter().write(parsed, writer);
+                    }
+                    if (Files.exists(override)) return;
+                    Files.move(staged, override, StandardCopyOption.ATOMIC_MOVE);
+                } finally {
+                    Files.deleteIfExists(staged);
+                }
+                load.accept(parsed);
+            }
+            Files.move(legacy, markMigrated(legacy));
+            NeoOrigins.LOGGER.info("[config] Completed world override migration from {} to {}", source, override);
+        } catch (IOException | RuntimeException e) {
+            NeoOrigins.LOGGER.error("[config] Failed to migrate world override {}. Keeping the source.", source, e);
         }
+    }
+
+    /** Older files can omit newer keys. Every supplied value must match its content toggle. */
+    private static boolean validContent(UnmodifiableConfig input, UnmodifiableConfig spec) {
+        for (var entry : input.entrySet()) {
+            Object rule = spec.get(List.of(entry.getKey()));
+            Object value = entry.getValue();
+            if (rule instanceof UnmodifiableConfig section) {
+                if (!(value instanceof UnmodifiableConfig nested) || !validContent(nested, section)) return false;
+            } else if (!(rule instanceof net.neoforged.neoforge.common.ModConfigSpec.ValueSpec setting)
+                    || !setting.test(value)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static CommentedConfig parseToml(Path path) {

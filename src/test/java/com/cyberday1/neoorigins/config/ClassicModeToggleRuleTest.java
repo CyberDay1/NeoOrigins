@@ -22,6 +22,26 @@ class ClassicModeToggleRuleTest {
     }
 
     @Test
+    void freshContentConfigIncludesBothClassicClassSwitchesAndReadsEachIndependently() {
+        for (boolean classic : new boolean[] {false, true}) {
+            var config = com.electronwill.nightconfig.core.CommentedConfig.inMemory();
+            config.set("classic_mode", classic);
+            ContentTogglesConfig.SPEC.correct(config);
+            var paths = Set.of("class_farmer", "class_rancher");
+            for (String path : paths) assertEquals(Boolean.TRUE, config.get("classes." + path));
+            for (String disabled : paths) {
+                config.set("classes." + disabled, false);
+                for (String path : paths) {
+                    assertEquals(!classic || disabled.equals(path),
+                        ContentTogglesConfig.isBuiltInDisabled(path, classic,
+                            id -> Boolean.FALSE.equals(config.get("classes." + id))));
+                }
+                config.set("classes." + disabled, true);
+            }
+        }
+    }
+
+    @Test
     void classicModeHidesEveryNonClassicBuiltIn() {
         assertTrue(disabled("sword_immortal", true));
         assertTrue(disabled("caveborn", true));

@@ -36,6 +36,15 @@ public class CompatPower extends PowerType<CompatPower.Config> {
             && holder.config() instanceof Config config && config.capabilities() == null;
     }
 
+    /** A restricted login may rebuild subscriptions, but must never run a grant reward. */
+    public record EventRegistration(Consumer<ServerPlayer> gained,
+                                    Consumer<ServerPlayer> register) implements Consumer<ServerPlayer> {
+        @Override public void accept(ServerPlayer player) {
+            if (gained != null) gained.accept(player);
+            register.accept(player);
+        }
+    }
+
     public record Config(
         Consumer<ServerPlayer> onGranted,
         // Only the powers that store per-player state need this; see onLogin below.
@@ -75,6 +84,7 @@ public class CompatPower extends PowerType<CompatPower.Config> {
 
         public static final class Builder {
             private Consumer<ServerPlayer> onGranted, onLogin, onRevoked, onTick, onActivated, onRespawn, onHit, onKill;
+            private Consumer<ServerPlayer> registration;
             private Consumer<LivingIncomingDamageEvent> onIncomingDamage;
             private BiConsumer<ServerPlayer, LivingIncomingDamageEvent> onOutgoingDamage;
             private BiConsumer<ServerPlayer, LivingEntity> onDealDamage;
@@ -83,6 +93,7 @@ public class CompatPower extends PowerType<CompatPower.Config> {
             private Set<String> capabilities;
             private Predicate<ServerPlayer> capabilityCondition;
 
+            public Builder registerEvents(Consumer<ServerPlayer> c) { registration = c; return this; }
             public Builder onGranted(Consumer<ServerPlayer> c)   { onGranted   = c; return this; }
             public Builder onLogin(Consumer<ServerPlayer> c)     { onLogin     = c; return this; }
             public Builder onRevoked(Consumer<ServerPlayer> c)   { onRevoked   = c; return this; }
@@ -119,7 +130,8 @@ public class CompatPower extends PowerType<CompatPower.Config> {
             }
 
             public Config build() {
-                return new Config(onGranted, onLogin, onRevoked, onTick, onActivated, onRespawn,
+                Consumer<ServerPlayer> grant = registration == null ? onGranted : new EventRegistration(onGranted, registration);
+                return new Config(grant, onLogin, onRevoked, onTick, onActivated, onRespawn,
                     onHit, onKill, onIncomingDamage, onDealDamage, cooldownTicks, hotkeyless,
                     capabilities, capabilityCondition, onOutgoingDamage);
             }

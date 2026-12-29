@@ -155,11 +155,10 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
             // by the selector, but the legacy portal-lock flag still applies.
             if (!mob.canUsePortal(false)) continue;
             // Greedy: ran out of resource/hunger → tame what we could, stop.
-            if (!canAffordOne(player, config, resourceConfigured, barsDisabled)) break;
+            if (!payForOne(player, config, resourceConfigured, barsDisabled)) break;
 
             applyTame(player, mob, config.despawnTicks(), config.deathDamage());
 
-            chargeOne(player, config, resourceConfigured, barsDisabled);
             tamedCount++;
             lastTamed = mob;
         }
@@ -251,32 +250,16 @@ public class TameMobPower extends AbstractActivePower<TameMobPower.Config> {
         return mob;
     }
 
-    /**
-     * True if the player can pay for one more tame. Uses the resource bar when a
-     * resource is configured and bars are enabled; otherwise charges hunger —
-     * either the configured resource amount (bars disabled fallback) or the
-     * legacy hunger_cost when no resource is configured.
-     */
-    private static boolean canAffordOne(ServerPlayer player, Config config,
+    /** Pay before changing ownership so a rejected external debit leaves the target alone. */
+    private static boolean payForOne(ServerPlayer player, Config config,
             boolean resourceConfigured, boolean barsDisabled) {
         if (resourceConfigured && !barsDisabled) {
-            return com.cyberday1.neoorigins.power.builtin.ResourcePower.getValue(
-                player, config.tameResourceId()) >= config.tameResourceAmount();
+            return ResourcePower.deduct(player, config.tameResourceId(), config.tameResourceAmount());
         }
         int h = resourceConfigured ? config.tameResourceAmount() : config.hungerCostLegacy();
-        return com.cyberday1.neoorigins.util.FoodCost.canAfford(player, h);
-    }
-
-    /** Debit the cost of one tame, mirroring {@link #canAffordOne}'s mode. */
-    private static void chargeOne(ServerPlayer player, Config config,
-            boolean resourceConfigured, boolean barsDisabled) {
-        if (resourceConfigured && !barsDisabled) {
-            com.cyberday1.neoorigins.power.builtin.ResourcePower.deduct(
-                player, config.tameResourceId(), config.tameResourceAmount());
-            return;
-        }
-        int h = resourceConfigured ? config.tameResourceAmount() : config.hungerCostLegacy();
+        if (!com.cyberday1.neoorigins.util.FoodCost.canAfford(player, h)) return false;
         com.cyberday1.neoorigins.util.FoodCost.spend(player, h);
+        return true;
     }
 
     /**

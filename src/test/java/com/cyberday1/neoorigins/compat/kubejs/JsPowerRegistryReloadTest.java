@@ -1,5 +1,7 @@
 package com.cyberday1.neoorigins.compat.kubejs;
 
+import com.cyberday1.neoorigins.compat.kubejs.plugin.NeoOriginsBindings;
+import com.cyberday1.neoorigins.rig.RealDatapack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +24,38 @@ class JsPowerRegistryReloadTest {
     void tearDown() {
         JsPowerRegistry.clearAll();
         KubeJSCallbacks.clearAll();
+    }
+
+    @Test
+    void documentedTopLevelServerRegistrationsReturnOnReloadAndOnRestart() throws Exception {
+        var guide = java.nio.file.Files.readString(RealDatapack.projectPath("docs/KUBEJS.md"))
+            .replace("\r\n", "\n");
+        var example = guide.split("// kubejs/server_scripts/powers.js\n", 2)[1].split("```", 2)[0];
+        assertTrue(example.startsWith("NeoOrigins.registerCallback('mypack:shout',"));
+        assertTrue(example.contains("\nNeoOrigins.registerActivePower('mypack:dash',"));
+        assertFalse(example.contains("ServerEvents.loaded"));
+
+        var bindings = NeoOriginsBindings.INSTANCE;
+        var calls = new java.util.ArrayList<Integer>();
+        for (int round = 0; round < 3; round++) {
+            if (round == 1) {
+                KubeJSCallbacks.clearReloadable();
+                JsPowerRegistry.clearReloadable();
+            } else {
+                KubeJSCallbacks.clearAll();
+                JsPowerRegistry.clearAll();
+            }
+            assertFalse(bindings.hasCallback("mypack:shout"));
+            assertFalse(bindings.hasActivePower("mypack:dash"));
+            int generation = round;
+            bindings.registerCallback("mypack:shout", player -> calls.add(generation));
+            bindings.registerActivePower("mypack:dash", player -> calls.add(generation));
+            assertTrue(bindings.hasCallback("mypack:shout"));
+            assertTrue(bindings.hasActivePower("mypack:dash"));
+            KubeJSCallbacks.invoke("mypack:shout", null);
+            assertTrue(JsPowerRegistry.invokeOnUse("mypack:dash", null));
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(0, 0, 1, 1, 2, 2), calls);
     }
 
     @Test

@@ -375,8 +375,9 @@ public final class NeoOriginsAPI {
     }
 
     /**
-     * Takes {@code amount} if the player has at least that much, the way a {@code resource_cost}
-     * is paid. @return false, taking nothing, when they have less.
+     * Spends a nonnegative amount without going below zero or the resource minimum.
+     * Returns true only for a full debit (or a zero cost). External pools must reflect writes
+     * immediately. A failed or unavailable backing does not authorize a purchase.
      */
     public static boolean spendResource(ServerPlayer player, ResourceLocation resource, int amount) {
         if (!ResourcePower.deduct(player, resource.toString(), amount)) return false;

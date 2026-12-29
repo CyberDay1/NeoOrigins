@@ -242,7 +242,10 @@ public class SummonMinionPower extends AbstractActivePower<SummonMinionPower.Con
             && config.summonResourceAmount() > 0;
         boolean barsDisabled = resourceConfigured
             && com.cyberday1.neoorigins.config.ContentTogglesConfig.isResourceBarsDisabled();
-        if (!canAffordSummon(player, config, resourceConfigured, barsDisabled)) {
+        var cost = com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge.of(
+            resourceConfigured ? 0 : config.hungerCostLegacy(),
+            config.summonResourceId(), config.summonResourceAmount(), barsDisabled);
+        if (!cost.affordable(player)) {
             player.sendSystemMessage(Component.translatable(resourceConfigured && !barsDisabled
                     ? "power.neoorigins.summon_minion.no_resource"
                     : "power.neoorigins.summon_minion.not_enough_hunger")
@@ -250,6 +253,10 @@ public class SummonMinionPower extends AbstractActivePower<SummonMinionPower.Con
             return false;
         }
 
+        return cost.tryActivate(player, () -> summon(player, config, alive));
+    }
+
+    private static boolean summon(ServerPlayer player, Config config, int alive) {
         // Resolve entity type
         var entityTypeOpt = BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(config.mobType()));
         if (entityTypeOpt.isEmpty()) return false;
@@ -317,37 +324,7 @@ public class SummonMinionPower extends AbstractActivePower<SummonMinionPower.Con
             spawnPos.x, spawnPos.y + 0.2, spawnPos.z,
             10, 0.3, 0.3, 0.3, 0.01);
 
-        // Consume the cost (once per activation, regardless of count spawned)
-        chargeSummon(player, config, resourceConfigured, barsDisabled);
-
         return true;
-    }
-
-    /**
-     * True when the player can pay for one activation: the named resource when
-     * one is configured and bars are enabled, otherwise hunger — either the
-     * configured resource amount (bars-disabled fallback) or the legacy
-     * {@code hunger_cost} when no resource is configured.
-     */
-    private static boolean canAffordSummon(ServerPlayer player, Config config,
-            boolean resourceConfigured, boolean barsDisabled) {
-        if (resourceConfigured && !barsDisabled) {
-            return ResourcePower.getValue(player, config.summonResourceId())
-                >= config.summonResourceAmount();
-        }
-        int h = resourceConfigured ? config.summonResourceAmount() : config.hungerCostLegacy();
-        return com.cyberday1.neoorigins.util.FoodCost.canAfford(player, h);
-    }
-
-    /** Debit one activation, mirroring {@link #canAffordSummon}'s mode. */
-    private static void chargeSummon(ServerPlayer player, Config config,
-            boolean resourceConfigured, boolean barsDisabled) {
-        if (resourceConfigured && !barsDisabled) {
-            ResourcePower.deduct(player, config.summonResourceId(), config.summonResourceAmount());
-            return;
-        }
-        int h = resourceConfigured ? config.summonResourceAmount() : config.hungerCostLegacy();
-        com.cyberday1.neoorigins.util.FoodCost.spend(player, h);
     }
 
     /**

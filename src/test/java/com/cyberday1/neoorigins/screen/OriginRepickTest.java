@@ -76,6 +76,24 @@ class OriginRepickTest {
     }
 
     @Test
+    void anOrbCloseCancelsOnlyWhenNoFinalChoiceWasSent() {
+        for (boolean force : List.of(false, true)) {
+            var picker = new OriginSelectionPresenter();
+            picker.setForceReselect(force);
+            picker.setScopedLayers(List.of(LAYER));
+            assertTrue(picker.init());
+            picker.buildRows();
+            assertTrue(PickerCloseBehaviour.shouldCloseOnEsc(true, picker));
+            assertFalse(picker.confirmedFinalChoice(), "Escape must still cancel a pending payment");
+            try (var network = Mockito.mockStatic(PacketDistributor.class)) {
+                picker.select(FOX);
+                assertFalse(picker.confirm());
+                assertTrue(picker.confirmedFinalChoice(), "do not cancel a retry after the final choice");
+            }
+        }
+    }
+
+    @Test
     void hiddenBodySizeNeedsAnExplicitScopeAndEscapeReleasesTheGrant() {
         var id = ResourceLocation.parse("thorigins:foxsize");
         var option = ResourceLocation.parse("test:choice_0");

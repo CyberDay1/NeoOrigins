@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -43,7 +44,7 @@ public final class PowerUpkeep {
         public static Charge of(int hunger, String resource, int amount, boolean barsDisabled) {
             int h = Math.max(0, hunger);
             boolean hasResource = resource != null && !resource.isEmpty() && amount > 0;
-            if (hasResource && barsDisabled) return new Charge(h + amount, "", 0);
+            if (hasResource && barsDisabled) return new Charge((int) Math.min(Integer.MAX_VALUE, (long) h + amount), "", 0);
             return hasResource ? new Charge(h, resource, amount) : new Charge(h, "", 0);
         }
 
@@ -57,21 +58,35 @@ public final class PowerUpkeep {
 
         public boolean affordable(ServerPlayer player) {
             if (hunger > 0 && !FoodCost.canAfford(player, hunger)) return false;
-            return amount <= 0 || ResourcePower.getValue(player, resource) >= amount;
+            return amount <= 0 || ResourcePower.canAfford(player, resource, amount);
         }
 
-        /** Deducts the cost. Call only after {@link #affordable}. */
+        /** Retained for callers that check affordability before performing an action. */
         public void spend(ServerPlayer player) {
-            if (hunger > 0) FoodCost.spend(player, hunger);
-            if (amount > 0) ResourcePower.deduct(player, resource, amount);
+            pay(player);
         }
 
-        /** Pays the whole cost or none of it. */
+        /** A backing may reject a write even after a successful affordability check. */
         public boolean pay(ServerPlayer player) {
-            if (isFree()) return true;
-            if (!affordable(player)) return false;
-            spend(player);
-            return true;
+            return tryActivate(player, () -> true);
+        }
+
+        /**
+         * Reserve the resource before an effect can run. Reading a sufficient balance
+         * does not prove a provider will accept the debit. Failed/no-op uses release the
+         * reservation and never spend hunger or start a cooldown.
+         */
+        public boolean tryActivate(ServerPlayer player, BooleanSupplier action) {
+            if (hunger > 0 && !FoodCost.canAfford(player, hunger)) return false;
+            if (amount > 0 && !ResourcePower.deduct(player, resource, amount)) return false;
+            boolean activated = false;
+            try {
+                activated = action.getAsBoolean();
+            } finally {
+                if (!activated && amount > 0) ResourcePower.refund(player, resource, amount);
+            }
+            if (activated && hunger > 0) FoodCost.spend(player, hunger);
+            return activated;
         }
     }
 

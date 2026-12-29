@@ -569,6 +569,13 @@ public final class ActiveOriginService {
      */
     public static void applyOriginPowers(ServerPlayer player, ResourceLocation layerId,
                                           ResourceLocation oldOriginId, ResourceLocation newOriginId) {
+        applyOriginPowers(player, layerId, oldOriginId, newOriginId,
+            player.getData(OriginAttachments.originData()).getEvolutionTier());
+    }
+
+    // An accepted origin orb resets evolution before granting the new origin. Revoke at the old tier.
+    static void applyOriginPowers(ServerPlayer player, ResourceLocation layerId,
+                                  ResourceLocation oldOriginId, ResourceLocation newOriginId, int previousTier) {
         // Snapshot max_health before grant/revoke so we can fill the newly-gained
         // hearts below. attribute_modifier powers raise max_health at grant time
         // but never touch current health, so picking a +HP origin would otherwise
@@ -586,7 +593,7 @@ public final class ActiveOriginService {
         if (oldOriginId != null) {
             Origin oldOrigin = OriginDataManager.INSTANCE.getOrigin(oldOriginId);
             if (oldOrigin != null) {
-                for (ResourceLocation powerId : distinctLayerPowers(layerId, oldOrigin, tier)) {
+                for (ResourceLocation powerId : distinctLayerPowers(layerId, oldOrigin, previousTier)) {
                     if (heldElsewhere.contains(powerId)) continue;
                     PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(powerId);
                     if (holder != null) {

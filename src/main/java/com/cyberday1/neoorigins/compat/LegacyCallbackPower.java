@@ -41,10 +41,8 @@ final class LegacyCallbackPower {
             chosen.execute(player);
         };
         return CompatPower.Config.builder()
-            .onGranted(player -> {
-                gained.execute(player);
-                EventPowerIndex.setChoiceHandler(player, id, handler);
-            })
+            .onGranted(gained::execute)
+            .registerEvents(player -> EventPowerIndex.setChoiceHandler(player, id, handler))
             .onRevoked(player -> {
                 EventPowerIndex.setChoiceHandler(player, id, null);
                 lost.execute(player);

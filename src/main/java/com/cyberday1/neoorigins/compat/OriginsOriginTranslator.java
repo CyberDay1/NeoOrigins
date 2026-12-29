@@ -60,6 +60,22 @@ public final class OriginsOriginTranslator {
         }
     }
 
+    /** The native editor schema allows either label to be absent. Preserve
+     * language lookup on the client and supply a readable untranslated fallback. */
+    public static void addMissingNativeLabels(ResourceLocation id, JsonObject json) {
+        if (json.has("name") && json.has("description")) return;
+        String base = "origins." + id.getNamespace() + "." + id.getPath().replace('/', '.') + ".";
+        if (!json.has("name")) json.add("name", label(base + "name", deriveNameFromId(id)));
+        if (!json.has("description")) json.add("description", label(base + "description", ""));
+    }
+
+    private static JsonObject label(String key, String fallback) {
+        var component = new JsonObject();
+        component.addProperty("translate", key);
+        component.addProperty("fallback", fallback);
+        return component;
+    }
+
     private static JsonObject doNormalize(ResourceLocation id, JsonObject src) {
         JsonObject out = new JsonObject();
 
