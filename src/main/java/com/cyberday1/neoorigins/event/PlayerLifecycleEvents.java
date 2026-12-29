@@ -6,6 +6,7 @@ import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.OriginClaimsData;
 import com.cyberday1.neoorigins.service.RandomOriginPool;
+import com.cyberday1.neoorigins.service.OriginChangeService;
 import com.cyberday1.neoorigins.config.GameplayConfig.RandomMode;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
 import com.cyberday1.neoorigins.attachment.PlayerOriginData;
@@ -242,6 +243,7 @@ public class PlayerLifecycleEvents {
         com.cyberday1.neoorigins.compat.CompatAttachments.dropStaleResources(sp);
 
         ActiveOriginService.forEach(sp, holder -> holder.onLogin(sp));
+        com.cyberday1.neoorigins.service.EventPowerIndex.restoreRestrictedHandlers(sp);
 
         // Clamp health to the (possibly changed) max — catches stale health
         // from modifier loss, evolution tier changes while offline, or attribute
@@ -278,13 +280,14 @@ public class PlayerLifecycleEvents {
     private static void checkAndPromptOrigin(ServerPlayer sp) {
         PlayerOriginData data = sp.getData(OriginAttachments.originData());
 
-        // If the player has any stored origins, they are a returning player — don't
-        // force a full re-selection. This covers both the hadAllOrigins flag and legacy
-        // players from before the flag was set during manual GUI selection.
+        // Reconcile any previously deferred equipment on returning or legacy saves.
         if (data.isHadAllOrigins() || !data.getOrigins().isEmpty()) {
-            // Backfill the flag for legacy saves so future checks are fast
-            if (!data.isHadAllOrigins() && !data.getOrigins().isEmpty()) {
-                data.setHadAllOrigins(true);
+            // Only a completed selection can release pending equipment. A partial
+            // first pick may have been interrupted between layers.
+            if (!data.isHadAllOrigins() && OriginChangeService.needsChoice(sp)) {
+                NeoOriginsNetwork.openSelectionScreen(sp, false);
+            } else {
+                OriginChangeService.completeSelection(sp);
             }
             return;
         }
@@ -304,7 +307,7 @@ public class PlayerLifecycleEvents {
                 // selection "complete" so the first-pick invulnerability guard
                 // releases and this check doesn't re-prompt on every relog. They
                 // stay origin-less until granted one later (e.g. Orb of Origin).
-                data.setHadAllOrigins(true);
+                OriginChangeService.completeSelection(sp);
                 NeoOrigins.LOGGER.info("Skipped initial origin selection for {} (skip_initial_selection)",
                     sp.getName().getString());
             } else if (GameplayConfig.isAutoHuman()) {
@@ -385,7 +388,10 @@ public class PlayerLifecycleEvents {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        // Only the open picker session ends. Its unconfirmed selections stayed equipped.
+        if (sp.hasData(OriginAttachments.originData())) sp.getData(OriginAttachments.originData()).cancelPicker();
         var uuid = sp.getUUID();
+        com.cyberday1.neoorigins.service.ProjectileActionRegistry.playerLeft(uuid);
         pendingOriginCheck.remove(uuid);
         pendingPowerReapply.remove(uuid);
         pendingResync.remove(uuid);
@@ -478,7 +484,7 @@ public class PlayerLifecycleEvents {
         NeoOriginsNetwork.clearDebounce(sp.getUUID());
         // A respawned player starts with no delay-condition history.
         com.cyberday1.neoorigins.compat.condition.DelayCondition.clearPlayer(sp.getUUID());
-        if (GameplayConfig.getRandomMode() == RandomMode.EVERY_DEATH) {
+        if (!event.isEndConquered() && GameplayConfig.getRandomMode() == RandomMode.EVERY_DEATH) {
             ActiveOriginService.revokeAllPowers(sp);
             PlayerOriginData data = sp.getData(OriginAttachments.originData());
             // The reroll gives these up, so their unique-layer claims must go too.
@@ -486,10 +492,13 @@ public class PlayerLifecycleEvents {
             data.getOrigins().forEach((layer, origin) -> {
                 if (AdminConfig.isUniqueLayer(layer)) claims.releaseIfOwner(layer, origin, sp.getUUID());
             });
-            data.clear();
+            data.clearForReroll();
+            com.cyberday1.neoorigins.service.GlobalPowerService.reconcilePlayer(sp);
             assignRandomOrigins(sp);
+            com.cyberday1.neoorigins.service.EventPowerIndex.restoreRestrictedHandlers(sp);
         } else {
             ActiveOriginService.forEach(sp, holder -> holder.onRespawn(sp));
+            com.cyberday1.neoorigins.service.EventPowerIndex.restoreRestrictedHandlers(sp);
             NeoOriginsNetwork.syncToPlayer(sp);
             // Vanilla creates the respawned ServerPlayer with default (20) max_health
             // and fills it, THEN onRespawn re-applies the origin's max_health modifier
@@ -596,8 +605,8 @@ public class PlayerLifecycleEvents {
 
                 // An OriginChangedEvent listener may cancel or redirect the upgrade, and a
                 // unique origin another player holds blocks it.
-                var outcome = com.cyberday1.neoorigins.service.OriginChangeService.change(
-                    sp, layerId, upgrade.origin(), com.cyberday1.neoorigins.service.OriginChangeService.Mode.NORMAL, true);
+                var outcome = OriginChangeService.change(
+                    sp, layerId, upgrade.origin(), OriginChangeService.Mode.NORMAL, true);
                 if (outcome.origin() == null) {
                     NeoOrigins.LOGGER.info("Skipped {}'s upgrade on layer {} to {}: {}",
                         sp.getName().getString(), layerId, upgrade.origin(), outcome.result());
@@ -621,9 +630,10 @@ public class PlayerLifecycleEvents {
         Identifier originLayer = Identifier.parse("neoorigins:origin");
         Identifier humanOrigin = Identifier.parse("neoorigins:human");
 
-        if (!data.hasOriginForLayer(originLayer) && OriginDataManager.INSTANCE.hasOrigin(humanOrigin)) {
-            com.cyberday1.neoorigins.service.OriginChangeService.change(
-                sp, originLayer, humanOrigin, com.cyberday1.neoorigins.service.OriginChangeService.Mode.ADMIN, true);
+        if (!data.hasOriginForLayer(originLayer) && OriginDataManager.INSTANCE.hasOrigin(humanOrigin)
+                && !claimBlocker(sp, originLayer).test(humanOrigin)) {
+            OriginChangeService.change(
+                sp, originLayer, humanOrigin, OriginChangeService.Mode.ADMIN, true);
             NeoOrigins.LOGGER.info("Auto-assigned human origin to {}", sp.getName().getString());
         }
 
@@ -633,35 +643,12 @@ public class PlayerLifecycleEvents {
         // so treating it as pending would open a screen the client silently skips and
         // leave the player stuck in the first-pick invulnerability state forever
         // (issue #113). Mirrors the unfillable-layer handling in assignRandomOrigins.
-        boolean needsMore = false;
-        for (var layer : LayerDataManager.INSTANCE.getSortedLayers()) {
-            if (data.hasOriginForLayer(layer.id())) continue;
-            if (layerHasSelectableOrigin(data, layer)) {
-                needsMore = true;
-                break;
-            }
-        }
+        boolean needsMore = OriginChangeService.needsChoice(sp);
         if (needsMore) {
             NeoOriginsNetwork.openSelectionScreen(sp, false);
         } else {
-            data.setHadAllOrigins(true);
+            OriginChangeService.completeSelection(sp);
         }
-    }
-
-    /**
-     * True when {@code layer} offers at least one origin the player could actually
-     * pick: available under the layer's conditions, present in the datapack, and not
-     * disabled via {@link ContentTogglesConfig}. A layer with no selectable origin is
-     * unfillable and must not keep the initial-pick flow (and its invulnerability
-     * grace) open.
-     */
-    private static boolean layerHasSelectableOrigin(PlayerOriginData data, OriginLayer layer) {
-        for (Identifier id : layer.getAvailableOriginIds(data.getOrigins())) {
-            if (!OriginDataManager.INSTANCE.hasOrigin(id)) continue;
-            if (ContentTogglesConfig.isOriginDisabled(id)) continue;
-            return true;
-        }
-        return false;
     }
 
     /**
@@ -681,9 +668,9 @@ public class PlayerLifecycleEvents {
         return o != null && !o.unchoosable() && !ContentTogglesConfig.isOriginDisabled(id);
     }
 
-    /** Origins another player holds in a unique layer; an OP in creative is not blocked, as in the picker. */
+    /** Automatic assignment can never authorize a transfer of someone else's claim. */
     private static java.util.function.Predicate<Identifier> claimBlocker(ServerPlayer sp, Identifier layerId) {
-        if (!AdminConfig.isUniqueLayer(layerId) || NeoOriginsNetwork.bypassesUniqueLock(sp)) return id -> false;
+        if (!AdminConfig.isUniqueLayer(layerId)) return id -> false;
         OriginClaimsData claims = OriginClaimsData.get(sp.level().getServer());
         return id -> claims.isClaimedByOther(layerId, id, sp.getUUID());
     }
@@ -700,12 +687,12 @@ public class PlayerLifecycleEvents {
             Identifier picked = pickRandomOrigin(layer, data.getOrigins(),
                 id -> isOffered(id) && !heldByOther.test(id), sp.getRandom()::nextInt);
             if (picked == null) continue;
-            com.cyberday1.neoorigins.service.OriginChangeService.change(
-                sp, layerId, picked, com.cyberday1.neoorigins.service.OriginChangeService.Mode.ADMIN, false);
+            OriginChangeService.change(
+                sp, layerId, picked, OriginChangeService.Mode.ADMIN, false);
             assigned.add(picked.toString());
         }
 
-        data.setHadAllOrigins(true);
+        OriginChangeService.completeSelection(sp);
         NeoOriginsNetwork.syncToPlayer(sp);
         NeoOriginsNetwork.syncClaimsToAll(sp.level().getServer());
         NeoOrigins.LOGGER.info("Randomly assigned origins to {}: {}",
@@ -819,9 +806,13 @@ public class PlayerLifecycleEvents {
         return true;
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    // Wait for the victim's death saves and the killer's cancel_event before
+    // removing kept items from live slots or discarding the owner's summons.
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer sp)) return;
+        // Only the open picker session ends. Its unconfirmed selections stayed equipped.
+        if (sp.hasData(OriginAttachments.originData())) sp.getData(OriginAttachments.originData()).cancelPicker();
         var inv = sp.getInventory();
         var kept = new java.util.ArrayList<KeptStack>();
         // armor (36-39), offhand (40), main (0-35)

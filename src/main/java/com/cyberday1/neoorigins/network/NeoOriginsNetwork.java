@@ -490,22 +490,10 @@ public class NeoOriginsNetwork {
     }
 
     /**
-     * Reusable scoped layer-picker entry point (generalizes the former Orb-of-Class
-     * flow). Clears the given {@code layers} (revoking their powers), marks selection
-     * incomplete, and reopens the picker scoped to just those layers — so an
-     * already-filled layer can be re-shown while every other layer stays chosen.
-     *
-     * <p>Unknown or hidden layers are skipped with a warning; if none remain valid
-     * the method returns without opening a picker.
-     *
-     * <p>When {@code deferred} is true the destructive commit (XP charge + optional
-     * class-orb consume) is deferred to the first successful pick via
-     * {@link OriginPicker#commitLayerPicker}, and closing the picker is a free cancel that
-     * restores the prior origins ({@link OriginPicker#handleCancelOrb}); {@code isOrb=true} on
-     * the open routes ESC through {@link CancelOrbPayload}.
-     * When {@code deferred} is false the {@code cost} is charged immediately and no
-     * pending state is set (closing the picker leaves the layers empty — the normal
-     * auto-default path handles e.g. class → nitwit).
+     * Opens a picker for the requested enabled, visible layers. A deferred picker keeps
+     * the current origins, grants and claims until the first approved replacement. XP and
+     * the optional item are charged once. Closing the picker leaves unpicked layers intact.
+     * Immediate mode clears the requested layers and charges XP when the picker opens.
      *
      * @param consumeItem if non-null, one of this item is removed from the player's
      *                    inventory when the pick commits (the Orb of Class passes

@@ -57,6 +57,45 @@ class ResourceApiTest {
     }
 
     @Test
+    void anActivationReservesTheWholeCostAndReturnsItOnFailure() {
+        var sp = player();
+        registerBar(ENERGY, 5, 50);
+        var cost = new com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge(0, ENERGY.toString(), 5);
+        NeoOriginsAPI.setResource(sp, ENERGY, 51);
+        assertFalse(cost.tryActivate(sp, () -> false));
+        assertEquals(OptionalInt.of(51), NeoOriginsAPI.getResource(sp, ENERGY));
+        NeoOriginsAPI.setResource(sp, ENERGY, 10);
+        assertTrue(cost.tryActivate(sp, () -> {
+            assertFalse(NeoOriginsAPI.spendResource(sp, ENERGY, 1), "a nested use cannot spend reserved credit");
+            return true;
+        }));
+        assertEquals(OptionalInt.of(5), NeoOriginsAPI.getResource(sp, ENERGY));
+        assertFalse(cost.tryActivate(sp, () -> { throw new AssertionError("minimum cannot pay"); }));
+        assertEquals(Integer.MAX_VALUE, com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge.of(
+            2, ENERGY.toString(), Integer.MAX_VALUE, true).hunger());
+    }
+
+    @Test
+    void spendingUsesOnlyTheBalanceAboveTheMinimum() {
+        var sp = player();
+        registerBar(ENERGY, 5, 50);
+        NeoOriginsAPI.setResource(sp, ENERGY, 6);
+        assertFalse(NeoOriginsAPI.spendResource(sp, ENERGY, 5));
+        assertFalse(NeoOriginsAPI.spendResource(sp, ENERGY, Integer.MAX_VALUE));
+        assertFalse(NeoOriginsAPI.spendResource(sp, ENERGY, -1));
+        assertEquals(OptionalInt.of(6), NeoOriginsAPI.getResource(sp, ENERGY));
+        assertTrue(NeoOriginsAPI.spendResource(sp, ENERGY, 1));
+        assertTrue(NeoOriginsAPI.spendResource(sp, ENERGY, 0));
+        assertFalse(NeoOriginsAPI.spendResource(sp, ENERGY, 1));
+        var cost = new com.cyberday1.neoorigins.power.util.PowerUpkeep.Charge(2, ENERGY.toString(), 1);
+        assertFalse(cost.affordable(sp));
+        int food = sp.getFoodData().getFoodLevel();
+        assertFalse(cost.pay(sp));
+        assertEquals(food, sp.getFoodData().getFoodLevel());
+        assertEquals(OptionalInt.of(5), NeoOriginsAPI.getResource(sp, ENERGY));
+    }
+
+    @Test
     void spendTakesNothingWhenThereIsNotEnough() {
         ServerPlayer sp = player();
         registerBar(ENERGY, 0, 20);

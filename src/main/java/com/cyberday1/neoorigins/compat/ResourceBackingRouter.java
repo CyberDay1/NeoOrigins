@@ -176,6 +176,22 @@ public final class ResourceBackingRouter {
         }
     }
 
+    /** Unlike add(), success means the backing actually accepted the entire payment. */
+    public static boolean spend(ServerPlayer player, String key, int amount, int minimum) {
+        if (amount <= 0) return amount == 0;
+        ResourceBacking backing = usable(key);
+        if (backing == null) return false;
+        try {
+            int before = backing.read(player);
+            if ((long) before - amount < minimum) return false;
+            backing.add(player, -amount);
+            return backing.read(player) == before - amount;
+        } catch (RuntimeException e) {
+            warnFailed(key, e);
+            return false;
+        }
+    }
+
     /**
      * Applies an additive delta to a backed resource (negative to spend). Returns true when
      * the key is backed, so the caller skips the internal store, even if the write was dropped.
