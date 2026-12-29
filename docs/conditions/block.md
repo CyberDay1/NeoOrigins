@@ -148,7 +148,7 @@ Combine nested block conditions, each tested at the same position. `and` needs e
 
 ## `neoorigins:offset`
 
-Evaluates the nested condition at the position shifted by whole blocks: the Apoli wrapper for checks like "a basin two blocks below the block I clicked".
+Evaluates the nested condition at the position shifted by whole blocks: the Apoli wrapper for checks like "a basin two blocks below the block I clicked". It also works directly as an [entity condition](entity.md#neooriginsoffset).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

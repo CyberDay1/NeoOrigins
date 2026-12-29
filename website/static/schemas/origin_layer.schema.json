@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neoorigins.example/schema/origin_layer.schema.json",
+  "title": "NeoOrigins Origin Layer",
+  "description": "A picker layer — ordered list of origin IDs the player can select from. File path: data/<namespace>/origins/origin_layers/<layer>.json. Use namespace=neoorigins, layer=origin to merge into the main picker tab.",
+  "type": "object",
+  "required": ["origins"],
+  "properties": {
+    "origins": {
+      "description": "Ordered list of origin entries. First entry is the default selection. Each entry is either a plain origin ID string, an object pairing an origin ID with a layer condition that gates its visibility based on choices made in other layers, or a conditioned batch sharing one condition across several origin IDs.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/origin_entry_string" },
+          { "$ref": "#/$defs/origin_entry_object" },
+          { "$ref": "#/$defs/origin_batch" }
+        ]
+      },
+      "minItems": 1
+    },
+    "name": {
+      "description": "Optional display name for this layer. Either a literal/translation-key string, or a text component object — LayerDataManager.normalizeLayerJson reads `translate`, else `text`, else falls back to the layer's path.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "properties": {
+            "translate": {
+              "description": "Translation key, preferred over `text` when both are present.",
+              "type": "string"
+            },
+            "text": {
+              "description": "Literal display text, used when there is no `translate`.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "standalone": {
+      "description": "If true, this layer opts out of the same-path auto-merge — a foreign-namespace layer whose path is `origin` or `class` normally folds into neoorigins:origin / neoorigins:class so the picker shows one tab. Set true to keep it as its own tab. Default false.",
+      "type": "boolean"
+    },
+    "order": {
+      "description": "Lower values render earlier in the picker. Default 0.",
+      "type": "integer"
+    },
+    "enabled": {
+      "description": "If false, the layer is loaded but skipped by the picker. Default true.",
+      "type": "boolean"
+    },
+    "allow_random": {
+      "description": "If true, this layer participates in random-origin assignment. Default false.",
+      "type": "boolean"
+    },
+    "exclude_random": {
+      "description": "Origin IDs in this layer that a random roll never lands on: the Random button and server-side random assignment both skip them. They stay pickable directly. Additive layer files add to the list.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$" }
+    },
+    "default_origin": {
+      "description": "Origin ID auto-assigned when the layer is resolved without a player choice.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+    },
+    "auto_choose": {
+      "description": "If true, the layer auto-selects when only one origin is available, skipping the picker screen for it. Default false.",
+      "type": "boolean"
+    },
+    "hidden": {
+      "description": "If true, the layer is resolved but never shown as a picker tab. Default false.",
+      "type": "boolean"
+    },
+    "replace": {
+      "description": "If true, this file fully replaces earlier definitions of the same layer ID from lower-priority datapacks. Default false (merge).",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "origin_entry_string": {
+      "description": "A bare origin ID, always visible.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+    },
+    "origin_entry_object": {
+      "description": "One origin ID with an optional layer condition gating its visibility.",
+      "type": "object",
+      "required": ["origin"],
+      "properties": {
+        "origin": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$" },
+        "condition": { "$ref": "#/$defs/layer_condition" }
+      },
+      "additionalProperties": false
+    },
+    "origin_batch": {
+      "description": "Conditioned batch: one condition shared by several origin IDs. LayerDataManager.normalizeLayerJson expands it into one entry per ID, copying the condition onto each, so it is pure shorthand for a run of origin_entry_object entries.",
+      "type": "object",
+      "required": ["origins"],
+      "properties": {
+        "condition": { "$ref": "#/$defs/layer_condition" },
+        "origins": {
+          "description": "Origin IDs the shared condition applies to. Nested entry objects are passed through untouched and keep their own condition instead.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/origin_entry_string" },
+              { "$ref": "#/$defs/origin_entry_object" }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "layer_condition": {
+      "description": "Condition over the player's previous layer choices. Type namespaces origins:, apace: and neoorigins: are interchangeable.",
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "properties": {
+            "type": { "enum": ["origins:origin", "apace:origin", "neoorigins:origin"] },
+            "layer": {
+              "description": "Layer whose choice is tested. Defaults to neoorigins:origin (the main origin layer).",
+              "type": "string",
+              "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+            },
+            "origin": {
+              "description": "Origin that must have been chosen in that layer.",
+              "type": "string",
+              "pattern": "^[a-z0-9_.-]+:[a-z0-9_./\\-]+$"
+            },
+            "inverted": {
+              "description": "If true, passes when the origin was NOT chosen. Default false.",
+              "type": "boolean"
+            }
+          },
+          "required": ["type", "origin"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "type": { "enum": ["origins:and", "apace:and", "neoorigins:and", "origins:or", "apace:or", "neoorigins:or"] },
+            "conditions": {
+              "description": "Sub-conditions: all must pass for and, any for or.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/layer_condition" },
+              "minItems": 1
+            }
+          },
+          "required": ["type", "conditions"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

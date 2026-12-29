@@ -141,12 +141,7 @@ public final class SchemaNodeBuilder {
             }
             case REF -> {
                 if (fs.ref() != null) {
-                    if (widenActionConditionRefs
-                            && ("action.schema.json".equals(fs.ref())
-                                || "condition.schema.json".equals(fs.ref()))) {
-                        // Native power CODECs accept a single object OR a JSON array
-                        // of these (sequential actions / AND-combined conditions),
-                        // via {Action,Condition}Parser.parseField.
+                    if (fs.scalarOrArrayRef(widenActionConditionRefs)) {
                         JsonArray oneOf = new JsonArray();
                         JsonObject single = new JsonObject();
                         single.addProperty("$ref", fs.ref());

@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified condition verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|attribute|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|elytra_flight_possible|enchantment|entity_group|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|gamemode|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_snow|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:actor_condition|advancement|air|all_of|always_active|amount|and|any_of|armor_value|attribute|biome|block|block_collision|block_in_radius|body_temperature|brightness|can_see|climbing|climbing_gate|close_to_ground|collided_horizontally|command|config_flag|constant|cooldown|cover|covered_by_block|creative_flying|creative_mode|damage_name|damage_tag|damage_type|daytime|delay|dimension|distance|distance_from_coordinates|elytra_flight_possible|enchantment|entity_group|entity_type|equal|equipped_item|exists|exposed_to_sky|exposed_to_sun|fall_distance|fall_flying|fire|fluid_height|food|food_item_id|food_item_in_config_list|food_item_in_tag|food_level|from_explosion|from_fire|from_projectile|gamemode|hardness|has_effect|has_ingredient|health|height|hit_dealt_amount|hit_taken_amount|in_block|in_block_anywhere|in_rain|in_set|in_snow|in_tag|in_water|inventory|invisible|light_level|living|moon_phase|moving|name|nbt|near_block|near_entity|near_villager|nearby_entities|night|no_minions_alive|not|offset|on_block|on_fire|on_ground|or|origin|out_of_combat|owner|passenger|power|power_active|power_type|predicate|raycast|relative_health|replacable|replaceable|resource|resource_level|riding|saturation_level|scoreboard|sneaking|sprinting|statistic|status_effect|submerged_in|submerged_in_water|swimming|tamed|target_condition|target_group|target_type|temperature|thundering|ticking|time_of_day|using_effective_tool|using_item|weather|xp_level|xp_levels|xp_points)$"
     }
   },
   "oneOf": [
@@ -164,15 +164,23 @@
           ]
         },
         "conditions": {
-          "description": "List of sub-conditions; all must pass (absent/empty → true).",
-          "type": "array",
-          "items": {
-            "$ref": "#"
-          }
+          "description": "One condition or a list. All must pass. An empty list passes.",
+          "oneOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#"
+              }
+            }
+          ]
         }
       },
       "required": [
-        "type"
+        "type",
+        "conditions"
       ]
     },
     {
@@ -1510,12 +1518,25 @@
           ]
         },
         "effect": {
-          "description": "Mob-effect id the player must currently have (absent → false).",
+          "description": "Mob effect id required on the player or living target.",
           "type": "string"
+        },
+        "amplifier": {
+          "description": "Exact zero-based amplifier. Overrides the lower and upper bounds.",
+          "type": "integer"
+        },
+        "min_amplifier": {
+          "description": "Lowest acceptable amplifier, inclusive. Level I is 0.",
+          "type": "integer"
+        },
+        "max_amplifier": {
+          "description": "Highest acceptable amplifier, inclusive. Omit for no upper limit.",
+          "type": "integer"
         }
       },
       "required": [
-        "type"
+        "type",
+        "effect"
       ]
     },
     {
@@ -2364,6 +2385,43 @@
       ]
     },
     {
+      "$comment": "neoorigins:offset",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:offset",
+            "apace:offset",
+            "origins:offset",
+            "apoli:offset",
+            "apugli:offset"
+          ]
+        },
+        "condition": {
+          "description": "Block condition tested at the shifted position.",
+          "$ref": "block_condition.schema.json"
+        },
+        "x": {
+          "description": "X offset in blocks, from the targeted block or else the player's own block.",
+          "type": "integer",
+          "default": 0
+        },
+        "y": {
+          "description": "Y offset in blocks, from the targeted block or else the player's own block.",
+          "type": "integer",
+          "default": 0
+        },
+        "z": {
+          "description": "Z offset in blocks, from the targeted block or else the player's own block.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ]
+    },
+    {
       "$comment": "neoorigins:on_block",
       "properties": {
         "type": {
@@ -2441,15 +2499,23 @@
           ]
         },
         "conditions": {
-          "description": "List of sub-conditions; at least one must pass (absent/empty → false).",
-          "type": "array",
-          "items": {
-            "$ref": "#"
-          }
+          "description": "One condition or a list. At least one must pass. An empty list fails.",
+          "oneOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#"
+              }
+            }
+          ]
         }
       },
       "required": [
-        "type"
+        "type",
+        "conditions"
       ]
     },
     {
@@ -3006,24 +3072,25 @@
           ]
         },
         "effect": {
-          "description": "Mob-effect id the player must have (absent → false).",
+          "description": "Mob effect id required on the player or living target.",
           "type": "string"
         },
         "amplifier": {
-          "description": "Exact amplifier to require (sets both min and max).",
+          "description": "Exact zero-based amplifier. Overrides the lower and upper bounds.",
           "type": "integer"
         },
         "min_amplifier": {
-          "description": "Lowest acceptable amplifier (default -1 = any).",
+          "description": "Lowest acceptable amplifier, inclusive. Level I is 0.",
           "type": "integer"
         },
         "max_amplifier": {
-          "description": "Highest acceptable amplifier (default unbounded).",
+          "description": "Highest acceptable amplifier, inclusive. Omit for no upper limit.",
           "type": "integer"
         }
       },
       "required": [
-        "type"
+        "type",
+        "effect"
       ]
     },
     {
@@ -3556,6 +3623,7 @@
               "apace:night",
               "apace:no_minions_alive",
               "apace:not",
+              "apace:offset",
               "apace:on_block",
               "apace:on_fire",
               "apace:on_ground",
@@ -3686,6 +3754,7 @@
               "apoli:night",
               "apoli:no_minions_alive",
               "apoli:not",
+              "apoli:offset",
               "apoli:on_block",
               "apoli:on_fire",
               "apoli:on_ground",
@@ -3816,6 +3885,7 @@
               "apugli:night",
               "apugli:no_minions_alive",
               "apugli:not",
+              "apugli:offset",
               "apugli:on_block",
               "apugli:on_fire",
               "apugli:on_ground",
@@ -3946,6 +4016,7 @@
               "neoorigins:night",
               "neoorigins:no_minions_alive",
               "neoorigins:not",
+              "neoorigins:offset",
               "neoorigins:on_block",
               "neoorigins:on_fire",
               "neoorigins:on_ground",
@@ -4076,6 +4147,7 @@
               "origins:night",
               "origins:no_minions_alive",
               "origins:not",
+              "origins:offset",
               "origins:on_block",
               "origins:on_fire",
               "origins:on_ground",

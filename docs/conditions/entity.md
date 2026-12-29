@@ -38,7 +38,7 @@ True while the eye position is inside water. No fields.
 
 ## `neoorigins:fall_flying`
 
-True while elytra-gliding. No fields.
+True while the player is gliding with an elytra or a power. Takes no fields. See [`stop_fall_flying`](../actions/effects.md#neooriginsstop_fall_flying) for a swooping attack that ends the glide.
 
 ## `neoorigins:invisible`
 
@@ -85,21 +85,20 @@ Both weather-damage conditions — `exposed_to_sun` and `in_rain` — share one 
 
 An item counts as an umbrella if either of these holds:
 
-- It is in the `neoorigins:umbrellas` item tag. This is the datapack-facing route: declare `data/<your-pack>/tags/item/umbrellas.json` with `"replace": false` and append your own items. NeoOrigins ships the tag with `artifacts:umbrella` (from the **Artifacts** mod) as an optional entry, so it resolves when Artifacts is installed and silently no-ops when it is not.
+- It belongs to the `neoorigins:umbrellas` item tag. NeoOrigins already adds `artifacts:umbrella` when Artifacts is installed.
 - **Vampires Need Umbrellas** is installed and the item comes from the `vampiresneedumbrellas` namespace. The whole namespace is accepted, so items from that mod need no tag entry.
 
-The tag is consulted regardless of which mods are loaded, so it is the supported way to register an umbrella NeoOrigins does not know about:
+To add your own parasol, create `data/neoorigins/tags/item/umbrellas.json`
+inside your datapack. The tag belongs to `neoorigins` even when your item
+belongs to `mypack`. Use `"replace": false` to keep other packs' umbrellas.
 
 ```json
-{
-  "replace": false,
-  "values": [
-    { "id": "somemod:parasol", "required": false }
-  ]
-}
+{ "replace": false, "values": ["mypack:parasol"] }
 ```
 
-Use `"required": false` for items from mods that may not be installed, so tag loading does not error when they are absent.
+For an optional mod, use `{ "id": "mypack:parasol", "required": false }`
+as the entry in `values`. Hold the item in either hand to block both
+`exposed_to_sun` and `in_rain`.
 
 ## `neoorigins:on_fire` (alias `neoorigins:fire`)
 
@@ -564,6 +563,23 @@ Block check at the entity's current position: accepts either a nested `block_con
 **Wrapper form:** inside `block_condition`, a node that uses `tag` needs `"type": "neoorigins:in_tag"` or `"type": "neoorigins:block"`; a node with `block`/`id` works with or without a type. The wrapper's `inverted` and the outer condition's `inverted` are separate, and each applies once.
 
 A condition with none of these fields (no `block_condition`, `block`, `id` or `tag`), or an empty `block_condition`, means "any block". A block condition the game cannot read means **no** block — see the note under `neoorigins:in_block_anywhere`.
+
+## `neoorigins:offset`
+
+Tests a [block condition](block.md) at a block shifted by `x`/`y`/`z`. The shift starts from the targeted block when there is one, such as the block just clicked or hit. Otherwise it starts from the player's own block, the one at their feet. The [`offset` action](../actions/meta.md#neooriginsoffset) starts from the same block.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `condition` | [block condition](block.md) | yes | none | Condition tested at the shifted block. False when missing or unreadable |
+| `x` | int | no | `0` | X offset in blocks |
+| `y` | int | no | `0` | Y offset in blocks |
+| `z` | int | no | `0` | Z offset in blocks |
+
+**Example: water directly under the player**
+```json
+{ "type": "neoorigins:offset", "y": -1,
+  "condition": { "type": "neoorigins:block", "block": "minecraft:water" } }
+```
 
 ## `neoorigins:in_block`
 
@@ -1093,15 +1109,22 @@ True when there's an active thunderstorm **and** rain falls on the player, by th
 
 ## `neoorigins:has_effect`
 
-True when the player has the specified MobEffect active. Useful for gating passives on consumable-applied buffs (mirrors the `FortuneWhenEffectPower` gate pattern for DSL authors).
+Checks for a mob effect on a player or living target. With no amplifier
+fields, any level counts. The optional bounds work exactly as they do for
+[`status_effect`](#neooriginsstatus_effect).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `effect` | resource location | yes | — | MobEffect ID (e.g. `minecraft:luck`, `minecraft:haste`) |
+| `effect` | resource location | yes | — | Mob effect ID, such as `minecraft:luck` |
+| `amplifier` | int | no | — | Exact zero-based level. Overrides both bounds. |
+| `min_amplifier` | int | no | `-1` | Inclusive lower bound |
+| `max_amplifier` | int | no | unbounded | Inclusive upper bound |
 
 ## `neoorigins:status_effect`
 
-True when the player has the specified MobEffect active within an amplifier range. Apoli-parity sibling of `has_effect`: `has_effect` is presence-only, while `status_effect` can additionally gate on the effect's amplifier.
+The effect must be present on the player or living target. Amplifiers are
+zero-based. Level I is `0` and level II is `1`. Both bounds are inclusive.
+An exact `amplifier` takes priority over both bounds.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -1152,7 +1175,10 @@ Typically combined with `near_block` or `biome` in an `neoorigins:and` so the bu
 
 ## `neoorigins:cover` (alias `neoorigins:covered_by_block`)
 
-True when the column directly above the player contains a non-air block within `distance` blocks, the "standing under cover" check (inverse of seeing the sky overhead, scoped to a single column). Apoli-parity pair; MoR Wood Elf uses `medievalorigins:cover`, which dispatches here via the namespace fallback.
+Looks up the player's column for any non-air block. If the feet block is
+at Y, `distance: 1` checks Y + 2. A distance of 3 checks Y + 2 through
+Y + 4, including both ends. Crouching keeps the same starting block.
+The scan stops at the build ceiling.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|

@@ -29,7 +29,8 @@ final class DelegatedActions {
                     .doc("Optional filter — only entities matching are hit."),
                 new FieldSpec("bientity_condition", FormFieldSpec.Kind.REF, false).ref("condition.schema.json")
                     .doc("Apoli form: filter evaluated as (caster, caught entity). A filter that cannot be evaluated against a non-player entity skips the entity fan-out entirely."),
-                new FieldSpec("shape", FormFieldSpec.Kind.ENUM, false).def("sphere")
+                new FieldSpec("shape", FormFieldSpec.Kind.MIXED, false).def("sphere")
+                    .mixedTypes("string", "object")
                     .options("sphere", "cube")
                     .doc("AoE shape (default sphere). May also be an object — { \"type\": \"cone\", \"angle\": 60 } restricts the sphere to a cone of that full width around the caster's look direction."),
                 new FieldSpec("include_source", FormFieldSpec.Kind.BOOLEAN, false).def(true)

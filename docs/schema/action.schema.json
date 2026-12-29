@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified action verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|stop_fall_flying|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
     }
   },
   "oneOf": [
@@ -315,10 +315,29 @@
         },
         "shape": {
           "description": "AoE shape (default sphere). May also be an object — { \"type\": \"cone\", \"angle\": 60 } restricts the sphere to a cone of that full width around the caster's look direction.",
-          "type": "string",
-          "enum": [
-            "sphere",
-            "cube"
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "sphere",
+                "cube"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9_.-]+:)?(?:cone|sphere|cube)$"
+                },
+                "angle": {
+                  "type": "number"
+                }
+              }
+            }
           ],
           "default": "sphere"
         },
@@ -1718,17 +1737,17 @@
           "$ref": "#"
         },
         "x": {
-          "description": "X offset in blocks (applied to the context block position).",
+          "description": "X offset in blocks, from the targeted block or else the player's own block.",
           "type": "number",
           "default": 0.0
         },
         "y": {
-          "description": "Y offset in blocks (applied to the context block position).",
+          "description": "Y offset in blocks, from the targeted block or else the player's own block.",
           "type": "number",
           "default": 0.0
         },
         "z": {
-          "description": "Z offset in blocks (applied to the context block position).",
+          "description": "Z offset in blocks, from the targeted block or else the player's own block.",
           "type": "number",
           "default": 0.0
         }
@@ -1758,7 +1777,7 @@
           }
         },
         "commit_mode": {
-          "description": "`deferred` (default): the cost is charged on the first pick and closing the picker is a free cancel that restores the prior origins. `immediate`: the cost is charged up front and closing the picker leaves the layers empty (the auto-default fills them).",
+          "description": "`deferred` (default) keeps existing choices until approval and charges once on the first approved pick. Closing keeps confirmed changes. `immediate` clears the selected layers and charges XP on opening.",
           "type": "string",
           "enum": [
             "deferred",
@@ -1777,7 +1796,7 @@
           "type": "string"
         },
         "consume_item": {
-          "description": "When true, one of the player's main-hand item (the item that triggered this action, e.g. a datapack orb) is removed when the pick commits. Creative players keep the item. Use with an item-use trigger; on a keybind it would consume whatever is held. Default false.",
+          "description": "In deferred mode, remember the main-hand item type when opening and consume one matching item from inventory on the first approved pick. Creative players keep it. Default false.",
           "type": "boolean",
           "default": false
         }
@@ -2613,11 +2632,41 @@
         },
         "orb_color": {
           "description": "Core orb color. Accepts an RGB array [r,g,b] (0-255) or a hex string \"#RRGGBB\". Overrides the effect_type color.",
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})$"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
         },
         "glow_color": {
           "description": "Outer-glow color (RGB array [r,g,b] or hex \"#RRGGBB\"). Defaults to the orb_color when omitted.",
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})$"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          ]
         },
         "size": {
           "description": "Core quad scale (renderer default 0.3).",
@@ -2919,6 +2968,23 @@
           "description": "Equipment slot to steal from: mainhand/offhand/head/chest/legs/feet (default mainhand). Item goes to the actor's inventory, or drops at the actor if full.",
           "type": "string",
           "default": "mainhand"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:stop_fall_flying",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:stop_fall_flying",
+            "apace:stop_fall_flying",
+            "origins:stop_fall_flying",
+            "apoli:stop_fall_flying",
+            "apugli:stop_fall_flying"
+          ]
         }
       },
       "required": [
@@ -3419,6 +3485,7 @@
               "apace:spawn_telegraph",
               "apace:spawn_tornado",
               "apace:steal_item",
+              "apace:stop_fall_flying",
               "apace:strip",
               "apace:swap_positions",
               "apace:swap_with_entity",
@@ -3521,6 +3588,7 @@
               "apoli:spawn_telegraph",
               "apoli:spawn_tornado",
               "apoli:steal_item",
+              "apoli:stop_fall_flying",
               "apoli:strip",
               "apoli:swap_positions",
               "apoli:swap_with_entity",
@@ -3623,6 +3691,7 @@
               "apugli:spawn_telegraph",
               "apugli:spawn_tornado",
               "apugli:steal_item",
+              "apugli:stop_fall_flying",
               "apugli:strip",
               "apugli:swap_positions",
               "apugli:swap_with_entity",
@@ -3725,6 +3794,7 @@
               "neoorigins:spawn_telegraph",
               "neoorigins:spawn_tornado",
               "neoorigins:steal_item",
+              "neoorigins:stop_fall_flying",
               "neoorigins:strip",
               "neoorigins:swap_positions",
               "neoorigins:swap_with_entity",
@@ -3827,6 +3897,7 @@
               "origins:spawn_telegraph",
               "origins:spawn_tornado",
               "origins:steal_item",
+              "origins:stop_fall_flying",
               "origins:strip",
               "origins:swap_positions",
               "origins:swap_with_entity",

@@ -59,7 +59,8 @@ public final class ApiConditions {
         public <T> DataResult<Pair<Predicate<ServerPlayer>, T>> decode(DynamicOps<T> ops, T input) {
             JsonElement json;
             try {
-                json = ops.convertTo(JsonOps.INSTANCE, input);
+                // JsonOps converts nested JSON nulls to Java null during a redundant round trip.
+                json = input instanceof JsonElement source ? source : ops.convertTo(JsonOps.INSTANCE, input);
             } catch (Exception e) {
                 return DataResult.error(() -> "condition: could not convert to JSON: " + e.getMessage());
             }

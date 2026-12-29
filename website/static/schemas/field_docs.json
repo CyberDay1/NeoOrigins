@@ -1,0 +1,40 @@
+{
+  "*": {
+    "name": "Display name for this power (optional; overrides the default).",
+    "description": "Tooltip/description text for this power (optional).",
+    "hidden": "If true, this power is not listed on the origin screen.",
+    "condition": "Only applies while this condition passes (a DSL condition object — use pick)."
+  },
+  "neoorigins:effect_immunity": {
+    "effects": "List of mob-effect ids whose application to the player is cancelled."
+  },
+  "neoorigins:particle": {
+    "count": "Particles spawned each emission (default 1, min 0).",
+    "frequency": "Emit every N ticks (20 = 1s; default 8, min 1).",
+    "offset": "[x,y,z] offset in blocks from the player to spawn at (default [0,1,0]).",
+    "particle": "Particle id, or object form like {type:minecraft:dust,color,scale}.",
+    "speed": "Particle motion speed passed to the spawn call (default 0.0 = still).",
+    "spread": "[x,y,z] random spread radius in blocks (default [0.25,0.5,0.25])."
+  },
+  "neoorigins:resource": {
+    "color": "Hex color (#RRGGBB or #AARRGGBB) for the HUD resource bar fill. Any other value falls back to #55AAFF.",
+    "label": "Display name shown on the HUD resource bar (e.g. \"Mana\").",
+    "max": "Maximum value the resource can hold (default 100).",
+    "max_action": "EntityAction run once when the resource rises to its max.",
+    "min": "Minimum value the resource can drop to (default 0).",
+    "min_action": "EntityAction run once when the resource falls to its min.",
+    "regen_condition": "EntityCondition that must pass for regen to apply (default always).",
+    "regen_interval": "Ticks between regen ticks (20 = 1s; default 20, min 1).",
+    "regen_rate": "Amount added each regen interval; 0 disables regen (default 0).",
+    "start_value": "Value the resource starts at when first granted (default max)."
+  },
+  "neoorigins:starting_equipment": {
+    "components": "SNBT data-component patch applied to the granted item.",
+    "count": "Stack size of the granted item (default 1).",
+    "enchantments": "List of {id, level} enchantments applied to the granted item.",
+    "grant_id": "Unique id tracked so the item is granted only once per player.",
+    "item": "Item id granted once after the player commits their origin.",
+    "legacy_tag": "Apoli-style flat SNBT translated into data components on the item.",
+    "stacks": "Plural multi-item shape (v2.2.0): array of {item, count, enchantments, legacy_tag, components} entries granted in order; takes precedence over the singular root fields when non-empty."
+  }
+}

@@ -139,14 +139,24 @@ Server-side only.
 
 ## `neoorigins:offset`
 
-Positional wrapper: runs its inner `action` with the current context block position shifted by `x`/`y`/`z` blocks — Apoli's positional offset verb. When the dispatch context resolves a block position (`block_use` / `bonemeal` events, `raycast` block hits, `block_action_at`, the `area_of_effect` block fan-out), the shifted position is published as the context block for the inner action, so block verbs (`grow`, `transform_block`, `execute_command` with `~ ~ ~`) act on the shifted block. When no block context resolves, or all three offsets are 0, the inner action runs unchanged (transparent pass-through).
+Runs its inner `action` on a block shifted by `x`/`y`/`z`. The shift starts from the targeted block: a `block_use` or `bonemeal` event, a `raycast` or projectile block hit, `block_action_at`, or the `area_of_effect` block fan-out. With no targeted block it starts from the player's own block, the one at their feet. Block verbs (`set_block`, `grow`, `transform_block`, `execute_command` with `~ ~ ~`) act on the shifted block.
+
+Inside a shifted action the block replaces the event's target, so put `target_action` or `cancel_event` beside the `offset`, not inside it. With all three offsets at 0 the inner action runs unchanged.
+
+To test a shifted block, use the [`offset` condition](../conditions/entity.md#neooriginsoffset).
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `action` | action | no | noop | Inner action to run at the offset block position |
-| `x` | int | no | `0` | X offset in blocks (applied to the context block position) |
-| `y` | int | no | `0` | Y offset in blocks (applied to the context block position) |
-| `z` | int | no | `0` | Z offset in blocks (applied to the context block position) |
+| `action` | action | no | noop | Action to run at the shifted block. The loader logs a warning when it is missing |
+| `x` | int | no | `0` | X offset in blocks |
+| `y` | int | no | `0` | Y offset in blocks |
+| `z` | int | no | `0` | Z offset in blocks |
+
+**Example: turn the block under the player to stone**
+```json
+{ "type": "neoorigins:offset", "y": -1,
+  "action": { "type": "neoorigins:set_block", "block": "minecraft:stone" } }
+```
 
 **Example: bonemeal the block two above the one you hit**
 ```json
