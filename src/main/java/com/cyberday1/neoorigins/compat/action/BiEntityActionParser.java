@@ -179,9 +179,8 @@ public final class BiEntityActionParser {
      * projectile / on-hit power), {@link TargetActionParser} provides a
      * {@link TargetAction} for the subset of verbs whose effect is
      * entity-general ({@code apply_effect}, {@code damage}, {@code set_on_fire},
-     * …) so those run against the mob. Player-only verbs ({@code grant_power},
-     * resources, inventory, …) are not generalizable, so on a mob target they
-     * silently no-op — the long-standing behaviour for that case.
+     * …) so those run against the mob. Legacy mob-compatible powers
+     * can also be granted and revoked. Player inventory actions skip mobs.
      */
     private static BiEntityAction parseTargetAction(JsonObject json, String contextId) {
         return onTarget(ActionParser.parseField(json, "action", contextId),

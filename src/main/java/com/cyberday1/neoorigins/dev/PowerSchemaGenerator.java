@@ -143,12 +143,14 @@ public final class PowerSchemaGenerator {
         JsonObject powerConditionMode = new JsonObject();
         powerConditionMode.addProperty("description",
             "How power_condition gates: ALLOW makes the power active while the condition is "
-            + "true; DENY (the default) disables it while the condition is true.");
+            + "true. DENY (the default) disables it while the condition is true. Case-insensitive.");
         powerConditionMode.addProperty("type", "string");
         JsonArray modes = new JsonArray();
         modes.add("ALLOW");
         modes.add("DENY");
-        powerConditionMode.add("enum", modes);
+        // Validate imported spellings case-insensitively. Offer only canonical values in forms.
+        powerConditionMode.addProperty("pattern", "^(?:[Aa][Ll][Ll][Oo][Ww]|[Dd][Ee][Nn][Yy])$");
+        powerConditionMode.add("x-editor-options", modes);
         properties.add("power_condition_mode", powerConditionMode);
 
         root.add("properties", properties);

@@ -234,6 +234,35 @@ Writes directly to the target's `fallDistance` field: useful to cancel imminent 
 
 ---
 
+## `neoorigins:stop_fall_flying`
+
+Ends the player's current glide immediately. Works with an equipped elytra and with the `natural_glide`, `elytra_flight` and `flight` powers. The player keeps their equipment, velocity and fall distance, and can start gliding again normally. The action does nothing outside a glide, including during creative flight.
+
+The action takes no fields. In an existing `actor_action` sequence, put this object where you want the attacker to fold their wings.
+
+```json
+{ "type": "neoorigins:stop_fall_flying" }
+```
+
+**Swooping attack**
+
+This power ends the attacker's glide when they [attack an entity](../EVENTS.md#attack). The attack continues and the target keeps its own flight state.
+
+```json
+{
+  "type": "neoorigins:action_on_event",
+  "event": "attack",
+  "condition": { "type": "neoorigins:fall_flying" },
+  "entity_action": { "type": "neoorigins:stop_fall_flying" }
+}
+```
+
+The [`fall_flying`](../conditions/entity.md#neooriginsfall_flying) condition becomes false as soon as the action runs. If a damage bonus depends on that condition, use [`hit_dealt`](../EVENTS.md#hit_dealt) to fold the wings after NeoOrigins calculates damage against a living target.
+
+To keep blocking glides while a condition holds, use a separate [`prevent_action` power](../powers/core.md#neooriginsprevent_action) with `"action": "elytra"`.
+
+---
+
 ## `neoorigins:play_sound`
 
 Plays a sound from the target's position.
@@ -330,6 +359,13 @@ Server-side only; on client worlds the action silently no-ops.
 ---
 
 ## `neoorigins:spawn_projectile`
+
+A successful launch registers `on_hit_action` for one impact. Failed
+spawns leave no pending action. The server clears unused callbacks when
+the projectile leaves the level, its owner or power holder disconnects,
+or the server stops. It also checks every 20 server ticks for callbacks
+at least 1,200 ticks old. This timeout applies to the callback and leaves
+the projectile's own lifetime unchanged.
 
 Spawns a projectile from the target's eye height, aimed along their look vector. `neoorigins:fire_projectile` is accepted as a legacy Apoli alias for the canonical `spawn_projectile`. Non-projectile entity types fall back to a linear velocity shove along look.
 
@@ -825,6 +861,11 @@ Mutates the target's food/saturation levels. **Gotcha:** upstream Apoli's `modif
 
 Sets a dynamic grant for a registered power. As with [`/power grant`](../COMMANDS.md#power-commands-for-datapacks), naming a `multiple` grants each of its child powers, including nested children. Use a child's ID to grant it alone.
 
+The recipient determines where the grant is stored. In an area action, each
+player uses their own dynamic grants and resources, including the caster if
+targeted. Mobs use the supported legacy mob powers. This also applies to
+nested target actions and to `revoke_power`.
+
 On a mob, for example through `target_action`, only a power from an Origins or Apoli pack can be granted. The mob runs its `resource`, `action_over_time`, `action_on_callback` and `invulnerability` parts and goes without its visual parts. If any other part or action needs a player, the mob skips the grant and every other action in the same sequence.
 
 On a player, the first grant applies the power, posts `PowerGrantedEvent` and syncs the player. Repeating the action does nothing. If an origin or Java addon already supplies the power, the action records the grant without applying the effect again.
@@ -876,15 +917,17 @@ Triggers another power's activation exactly as if the player pressed its key: th
 
 ## `neoorigins:open_layer_picker`
 
-Reopens the origin selection screen scoped to an author-specified subset of layers, so a pack can offer a "re-pick these layers" item or power for any layer set (generalizes the Orb of Class). The scoped layers are cleared (their powers revoked) and the picker re-shows them; every other layer stays chosen. Runs server-side.
+Opens the picker for selected layers. The current choices and powers stay active by default. On the server, manual and random picks use the same validation. A listener can veto or redirect the choice. The server checks the final unique claim, XP and required item before replacing the old choice. A rejected pick leaves the current selection and payment intact.
+
+A multi-layer picker charges once, on the first approved choice. Closing it keeps every approved change and leaves unconfirmed layers alone. A parent change still clears dependent choices that no longer qualify. Use `immediate` only when opening the picker should itself clear the selected layers.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `layers` | array of resource ids | yes | — | Layer ids to reopen the picker for. Unknown or hidden layers are skipped; if none are valid the action does nothing |
-| `commit_mode` | enum | no | `"deferred"` | `deferred`: `cost` is charged on the first pick and closing the picker is a free cancel that restores the prior origins. `immediate`: `cost` is charged up front and closing the picker leaves the layers empty (the auto-default fills them, e.g. class → nitwit) |
+| `commit_mode` | enum | no | `"deferred"` | `deferred` charges on the first approved pick. `immediate` clears the named layers and charges XP when the picker opens. Closing it leaves unpicked layers empty. |
 | `cost` | int | no | `0` | XP levels charged when the player commits a pick (deferred) or immediately (immediate). 0 = free |
 | `message` | string | no | — | Chat line shown to the player when the picker opens. A translation key resolves against the active language; a plain string is shown as-is |
-| `consume_item` | bool | no | `false` | When true, one of the player's main-hand item (the item that triggered this action, e.g. a datapack orb) is removed when the pick commits. Creative players keep the item. Pair with an item-use trigger: on a keybind it would consume whatever is held |
+| `consume_item` | bool | no | `false` | In deferred mode, capture the main-hand item type when opening and consume one matching item from inventory on the first approved pick. Creative players keep it. |
 
 **Example:**
 ```json

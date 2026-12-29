@@ -30,12 +30,34 @@ public final class CompatPolicy {
      */
     private static final ThreadLocal<Integer> FAIL_CLOSED_COUNT = ThreadLocal.withInitial(() -> 0);
 
+    /**
+     * [0] invalid conditions the enclosing group must fail for, [1] {@code or} branches dropped.
+     * Separate from the counter above, which loaders reset and read for every failure.
+     */
+    private static final ThreadLocal<int[]> GROUP_VALIDITY = ThreadLocal.withInitial(() -> new int[2]);
+
     /** Increment the fail-closed counter. Called by ConditionParser.failClosed(). */
-    public static void recordFailClosed() { FAIL_CLOSED_COUNT.set(FAIL_CLOSED_COUNT.get() + 1); }
+    public static void recordFailClosed() {
+        FAIL_CLOSED_COUNT.set(FAIL_CLOSED_COUNT.get() + 1);
+        GROUP_VALIDITY.get()[0]++;
+    }
 
     /** Reset the counter before parsing a condition tree. */
     public static void resetFailClosedCount() { FAIL_CLOSED_COUNT.set(0); }
 
     /** Returns how many conditions failed closed since the last reset. */
     public static int failClosedCount() { return FAIL_CLOSED_COUNT.get(); }
+
+    /** Compare before and after a parse to see whether anything in that tree makes it invalid. */
+    public static int invalidCount() { return GROUP_VALIDITY.get()[0]; }
+
+    /** Changes when an {@code or} dropped a branch. Its result must not be negated. */
+    public static int droppedBranchCount() { return GROUP_VALIDITY.get()[1]; }
+
+    /** An {@code or} with a usable branch forgives its invalid ones, back to {@code invalidBefore}. */
+    public static void dropInvalidBranches(int invalidBefore) {
+        int[] validity = GROUP_VALIDITY.get();
+        validity[0] = invalidBefore;
+        validity[1]++;
+    }
 }

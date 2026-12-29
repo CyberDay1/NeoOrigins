@@ -97,7 +97,7 @@ Equivalent spellings include `riding` → `passenger`, `fire` → `on_fire`, `fo
 ### Environment
 [`neoorigins:biome`](conditions/entity.md#neooriginsbiome) • [`neoorigins:dimension`](conditions/entity.md#neooriginsdimension) • [`neoorigins:in_tag`](conditions/entity.md#neooriginsin_tag) • [`neoorigins:submerged_in`](conditions/entity.md#neooriginssubmerged_in) •
 [`neoorigins:submerged_in_water`](conditions/entity.md#neooriginssubmerged_in_water) • [`neoorigins:in_water`](conditions/entity.md#neooriginsin_water) • [`neoorigins:in_block`](conditions/entity.md#neooriginsin_block) •
-[`neoorigins:on_block`](conditions/entity.md#neooriginson_block) • [`neoorigins:block`](conditions/entity.md#neooriginsblock) • [`neoorigins:block_collision`](conditions/entity.md#neooriginsblock_collision) •
+[`neoorigins:on_block`](conditions/entity.md#neooriginson_block) • [`neoorigins:block`](conditions/entity.md#neooriginsblock) • [`neoorigins:offset`](conditions/entity.md#neooriginsoffset) • [`neoorigins:block_collision`](conditions/entity.md#neooriginsblock_collision) •
 [`neoorigins:on_ground`](conditions/entity.md#neooriginson_ground) • [`neoorigins:on_fire`](conditions/entity.md#neooriginson_fire-alias-neooriginsfire) • [`neoorigins:in_rain`](conditions/entity.md#neooriginsin_rain) • [`neoorigins:temperature`](conditions/entity.md#neooriginstemperature) •
 [`neoorigins:weather`](conditions/entity.md#neooriginsweather) • [`neoorigins:brightness`](conditions/entity.md#neooriginsbrightness) • [`neoorigins:light_level`](conditions/entity.md#neooriginslight_level) •
 [`neoorigins:exposed_to_sky`](conditions/entity.md#neooriginsexposed_to_sky) • [`neoorigins:exposed_to_sun`](conditions/entity.md#neooriginsexposed_to_sun) • [`neoorigins:daytime`](conditions/entity.md#neooriginsdaytime) •
@@ -191,6 +191,7 @@ Equivalent spellings include `all_of` → `and`, `bonemeal` → `grow`, `modify_
 
 ### Movement & position
 [`neoorigins:add_velocity`](actions/effects.md#neooriginsadd_velocity) • [`neoorigins:launch`](actions/effects.md#neooriginslaunch) • [`neoorigins:set_fall_distance`](actions/effects.md#neooriginsset_fall_distance) •
+[`neoorigins:stop_fall_flying`](actions/effects.md#neooriginsstop_fall_flying) •
 [`neoorigins:dismount`](actions/effects.md#neooriginsdismount) • [`neoorigins:throw_target`](actions/targeted.md#neooriginsthrow_target) • [`neoorigins:dash`](actions/targeted.md#neooriginsdash) •
 [`neoorigins:mount`](actions/effects.md#neooriginsmount) • [`neoorigins:random_teleport`](actions/targeted.md#neooriginsrandom_teleport) • [`neoorigins:swap_positions`](actions/targeted.md#neooriginsswap_positions) •
 [`neoorigins:swap_with_entity`](actions/targeted.md#neooriginsswap_with_entity) • [`neoorigins:teleport_target_to_self`](actions/targeted.md#neooriginsteleport_target_to_self) •

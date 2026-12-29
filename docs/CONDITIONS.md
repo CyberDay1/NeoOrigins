@@ -9,7 +9,11 @@ condition parser checks an exact registered ID before applying
 an exact match, `and` and `apoli:and` both resolve to `neoorigins:and`.
 The parser logs `[2.0-legacy]` once per rewritten namespaced ID.
 
-**Fail-closed semantics:** a malformed or unsupported condition logs a warning and returns `false` rather than throwing. Bientity / damage / food conditions that require a dispatch context also return `false` when evaluated outside that context.
+**Invalid conditions** return `false` and log a warning. Use a string for
+`type` and a JSON boolean for `inverted`. An `and` with an invalid condition
+fails. An `or` skips the invalid one and tests the rest, unless the `or` is
+inside `not` or an inverted condition: then the whole rule fails. An entity
+condition that needs an event context also returns `false` outside that event.
 
 **Object or array.** A power's own condition field (`condition`, `regen_condition`, …) accepts either a single condition object **or** an array. An array is combined as logical AND (an implicit `neoorigins:and`): every element must pass. An empty array is treated as always-true. *(Previously a bare array in these fields silently no-opped.)* Inside a condition, a single-condition field (`not`'s `condition`, `actor_condition`'s `condition`, …) must be an object; the `conditions` list of `and`/`or` accepts an array or a single object.
 
@@ -40,6 +44,27 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 **Common comparison fields:** most numeric conditions accept `"comparison"` (one of `==`, `!=`, `<`, `<=`, `>`, `>=`) and `"compare_to"` (number). Defaults to `">="` and `0` unless stated otherwise.
 
 **Item conditions**, the separate verb set that matches against an `ItemStack` (used inside `equipped_item` / `inventory` entity conditions, event-power `item_condition` filters, and `if_else` item actions), is documented on the [Item conditions](conditions/item.md) page. **Block conditions**, which match one block position (every `block_condition` field), and the **fluid conditions** a `fluid` block condition nests, are on the [Block conditions](conditions/block.md) page.
+
+## Gating a whole power
+
+Disable Wraith phasing in water during the day. Phasing still works in
+water at midnight and on dry ground at noon. Use `daytime` here because
+`exposed_to_sun` already excludes entities in water.
+
+```json
+{
+  "type": "neoorigins:wraith_phase",
+  "blocked_blocks": ["minecraft:obsidian"],
+  "power_condition": {
+    "type": "neoorigins:and",
+    "conditions": [
+      { "type": "neoorigins:in_water" },
+      { "type": "neoorigins:daytime" }
+    ]
+  },
+  "power_condition_mode": "DENY"
+}
+```
 
 ---
 
@@ -118,6 +143,7 @@ The `inverted` flag is also honored on nested conditions inside `and` / `or` / `
 | <a id="neooriginsmoon_phase"></a>[`neoorigins:moon_phase`](conditions/entity.md#neooriginsmoon_phase) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginson_block"></a>[`neoorigins:on_block`](conditions/entity.md#neooriginson_block) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsblock"></a>[`neoorigins:block`](conditions/entity.md#neooriginsblock) | [Entity conditions](conditions/entity.md) |
+| <a id="neooriginsoffset"></a>[`neoorigins:offset`](conditions/entity.md#neooriginsoffset) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsin_block"></a>[`neoorigins:in_block`](conditions/entity.md#neooriginsin_block) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginsin_block_anywhere"></a><a id="when-a-block-condition-cannot-be-read"></a>[`neoorigins:in_block_anywhere`](conditions/entity.md#neooriginsin_block_anywhere) | [Entity conditions](conditions/entity.md) |
 | <a id="neooriginshardness"></a>[`neoorigins:hardness`](conditions/entity.md#neooriginshardness) | [Entity conditions](conditions/entity.md) |

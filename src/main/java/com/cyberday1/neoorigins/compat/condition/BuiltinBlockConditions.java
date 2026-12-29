@@ -166,9 +166,11 @@ public final class BuiltinBlockConditions {
         define("block_state", List.of(
             new FieldSpec("property", FormFieldSpec.Kind.STRING, true)
                 .doc("Blockstate property name (e.g. waterlogged, facing, level). A block without it never matches."),
-            new FieldSpec("value", FormFieldSpec.Kind.STRING, false)
+            new FieldSpec("value", FormFieldSpec.Kind.MIXED, false)
+                .mixedTypes("string", "boolean", "number", "array")
                 .doc("Required property value, or a list of accepted values. Booleans and numbers may be written unquoted."),
-            new FieldSpec("enum", FormFieldSpec.Kind.STRING, false)
+            new FieldSpec("enum", FormFieldSpec.Kind.MIXED, false)
+                .mixedTypes("string", "boolean", "number", "array")
                 .doc("Origins spelling of `value` for named properties (e.g. \"south\"); a list is also accepted."),
             new FieldSpec("comparison", FormFieldSpec.Kind.ENUM, false)
                 .options("==", "!=", ">", ">=", "<", "<=")

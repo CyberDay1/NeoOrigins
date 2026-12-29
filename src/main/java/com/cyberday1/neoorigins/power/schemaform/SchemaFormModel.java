@@ -203,7 +203,8 @@ public final class SchemaFormModel {
         }
 
         List<String> enumVals = new ArrayList<>();
-        if (p.has("enum")) for (JsonElement e : p.getAsJsonArray("enum")) enumVals.add(e.getAsString());
+        JsonArray options = p.getAsJsonArray(p.has("enum") ? "enum" : "x-editor-options");
+        if (options != null) for (JsonElement e : options) enumVals.add(e.getAsString());
 
         Double min = null, max = null;
         if (p.has("minimum")) min = p.get("minimum").getAsDouble();

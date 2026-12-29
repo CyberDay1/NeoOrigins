@@ -61,6 +61,7 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="neooriginsdismount"></a>[`neoorigins:dismount`](actions/effects.md#neooriginsdismount) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsmount"></a>[`neoorigins:mount`](actions/effects.md#neooriginsmount) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsset_fall_distance"></a>[`neoorigins:set_fall_distance`](actions/effects.md#neooriginsset_fall_distance) | [Core effect verbs](actions/effects.md) |
+| <a id="neooriginsstop_fall_flying"></a>[`neoorigins:stop_fall_flying`](actions/effects.md#neooriginsstop_fall_flying) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsplay_sound"></a>[`neoorigins:play_sound`](actions/effects.md#neooriginsplay_sound) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsemit_game_event"></a>[`neoorigins:emit_game_event`](actions/effects.md#neooriginsemit_game_event) | [Core effect verbs](actions/effects.md) |
 | <a id="neooriginsswing_hand"></a>[`neoorigins:swing_hand`](actions/effects.md#neooriginsswing_hand) | [Core effect verbs](actions/effects.md) |

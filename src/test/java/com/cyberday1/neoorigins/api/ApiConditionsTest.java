@@ -81,4 +81,108 @@ class ApiConditionsTest {
     void aNonObjectIsADecodeError() {
         assertTrue(NeoOriginsAPI.conditionCodec().parse(JsonOps.INSTANCE, JsonParser.parseString("\"x\"")).isError());
     }
+
+    @Test
+    void malformedConditionsStayClosedThroughGroupsAndInversion() {
+        ServerPlayer sp = PlayerLifecycle.realPlayer();
+        for (String input : java.util.List.of(
+                "{\"type\":null}", "{\"type\":[]}", "{\"type\":42,\"inverted\":true}",
+                "{\"type\":\"neoorigins:swimming\",\"inverted\":{}}",
+                "{\"type\":\"neoorigins:swimming\",\"inverted\":\"true\"}",
+                "{\"type\":\"demo:missing\",\"inverted\":true}",
+                "{\"type\":\"neoorigins:not\",\"condition\":{\"type\":null}}",
+                "{\"type\":\"neoorigins:and\",\"conditions\":[false],\"inverted\":true}",
+                "{\"type\":\"neoorigins:or\",\"conditions\":[{\"type\":{},\"inverted\":true}],\"inverted\":true}",
+                "{\"type\":\"neoorigins:status_effect\",\"effect\":{},\"inverted\":true}",
+                "[null]", "[{\"type\":\"neoorigins:constant\",\"value\":true},5]")) {
+            var source = JsonParser.parseString(input);
+            if (source.isJsonObject()) {
+                assertFalse(NeoOriginsAPI.parseCondition(source.getAsJsonObject(), "test:bad").test(sp), input);
+            }
+            assertFalse(NeoOriginsAPI.conditionCodec().parse(JsonOps.INSTANCE, source).getOrThrow().test(sp), input);
+        }
+        assertTrue(NeoOriginsAPI.parseCondition(json(
+            "{\"type\":\"neoorigins:constant\",\"value\":false,\"inverted\":true}"), "test:valid").test(sp));
+    }
+
+    @Test
+    void malformedEffectStaysClosedUnderNotAndAnd() {
+        var actor = PlayerLifecycle.realPlayer();
+        var mob = org.mockito.Mockito.mock(net.minecraft.world.entity.LivingEntity.class);
+        for (String bad : java.util.List.of(
+                "{\"type\":\"neoorigins:has_effect\"}",
+                "{\"type\":\"neoorigins:status_effect\",\"effect\":\"\"}",
+                "{\"type\":\"neoorigins:status_effect\",\"effect\":[\"minecraft:strength\"]}",
+                "{\"type\":\"neoorigins:has_effect\",\"effect\":12}",
+                "{\"type\":\"neoorigins:has_effect\",\"effect\":\"minecraft:strength\",\"amplifier\":{}}",
+                "{\"type\":\"neoorigins:has_effect\",\"effect\":\"minecraft:strength\",\"min_amplifier\":1.5}",
+                "{\"type\":\"neoorigins:has_effect\",\"effect\":\"minecraft:strength\",\"max_amplifier\":[2]}",
+                "{\"type\":null}",
+                "{\"type\":\"neoorigins:constant\",\"inverted\":[]}")) {
+            for (var source : java.util.List.of(
+                    json("{\"type\":\"neoorigins:not\",\"condition\":" + bad + "}"),
+                    json("{\"type\":\"neoorigins:and\",\"conditions\":[" + bad +
+                        ",{\"type\":\"neoorigins:constant\",\"value\":true}]}"))) {
+                assertFalse(NeoOriginsAPI.parseCondition(source, "test:bad").test(actor), source.toString());
+                assertFalse(NeoOriginsAPI.conditionCodec().parse(JsonOps.INSTANCE, source)
+                    .getOrThrow().test(actor), source.toString());
+                var target = com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parse(source, "test:bad");
+                assertFalse(target.test(mob, actor), source.toString());
+            }
+        }
+    }
+
+    @Test
+    void inclusiveAmplifierBoundsApplyToPlayersAndLivingTargets() {
+        var actor = PlayerLifecycle.realPlayer();
+        var player = PlayerLifecycle.realPlayer();
+        var mob = org.mockito.Mockito.mock(net.minecraft.world.entity.LivingEntity.class);
+        var strength = net.minecraft.world.effect.MobEffects.DAMAGE_BOOST;
+        for (int amp : new int[] {-1, 0, 1}) {
+            var effect = amp < 0 ? null : new net.minecraft.world.effect.MobEffectInstance(strength, 200, amp);
+            if (effect != null) player.getActiveEffectsMap().put(strength, effect);
+            org.mockito.Mockito.when(mob.getEffect(strength)).thenReturn(effect);
+            org.mockito.Mockito.when(mob.hasEffect(strength)).thenReturn(effect != null);
+            for (String verb : java.util.List.of("status_effect", "has_effect")) {
+                for (String bound : java.util.List.of("", "min_amplifier", "max_amplifier", "amplifier")) {
+                    var rule = new JsonObject();
+                    rule.addProperty("type", "neoorigins:" + verb);
+                    rule.addProperty("effect", "minecraft:strength");
+                    if (!bound.isEmpty()) rule.addProperty(bound, bound.equals("max_amplifier") ? 0 : 1);
+                    boolean expected = switch (bound) {
+                        case "" -> amp >= 0;
+                        case "max_amplifier" -> amp == 0;
+                        default -> amp == 1;
+                    };
+                    var target = com.cyberday1.neoorigins.compat.condition.TargetConditionParser.parse(rule, "test");
+                    assertEquals(expected, NeoOriginsAPI.parseCondition(rule, "test").test(player));
+                    assertEquals(expected, target.test(player, actor));
+                    assertEquals(expected, target.test(mob, actor));
+                }
+            }
+        }
+    }
+
+    @Test
+    void coverCountsFromAboveTheHeadAndStopsAtBuildHeight() {
+        var player = PlayerLifecycle.realPlayer();
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
+        var first = player.blockPosition().above(2);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        org.mockito.Mockito.when(level.getMaxBuildHeight()).thenReturn(first.getY() + 2);
+        org.mockito.Mockito.when(level.getBlockState(first)).thenReturn(stone);
+        var rule = json("{\"type\":\"neoorigins:cover\",\"distance\":1}");
+        var cover = NeoOriginsAPI.parseCondition(rule, "test");
+        assertTrue(cover.test(player));
+        player.setPose(net.minecraft.world.entity.Pose.CROUCHING);
+        assertTrue(cover.test(player));
+        org.mockito.Mockito.when(level.getBlockState(first)).thenReturn(air);
+        org.mockito.Mockito.when(level.getBlockState(first.above())).thenReturn(stone);
+        assertFalse(cover.test(player));
+        rule.addProperty("distance", Integer.MAX_VALUE);
+        assertTrue(NeoOriginsAPI.parseCondition(rule, "test").test(player));
+        org.mockito.Mockito.when(level.getMaxBuildHeight()).thenReturn(first.getY() + 1);
+        assertFalse(NeoOriginsAPI.parseCondition(rule, "test").test(player));
+    }
 }

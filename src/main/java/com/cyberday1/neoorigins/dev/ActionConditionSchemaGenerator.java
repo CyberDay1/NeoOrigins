@@ -448,7 +448,9 @@ public final class ActionConditionSchemaGenerator {
                 imported.getAsJsonObject("properties").getAsJsonObject("stop_at_hit").addProperty("default", true);
                 oneOf.add(imported);
             } else {
-                oneOf.add(SchemaNodeBuilder.buildBranch(d.canonicalId(), ids, d.fields()));
+                JsonObject branch = SchemaNodeBuilder.buildBranch(d.canonicalId(), ids, d.fields());
+                constrainMixedFields(which, d.canonicalId(), branch.getAsJsonObject("properties"));
+                oneOf.add(branch);
             }
         }
 
@@ -492,4 +494,41 @@ public final class ActionConditionSchemaGenerator {
             .create()
             .toJson(root) + "\n";
     }
+    // FieldSpec describes the form control and the accepted JSON types. Keep
+    // validation inside each arm too, so a malformed RGB triple or cone fails.
+    private static void constrainMixedFields(String which, String id, JsonObject props) {
+        if (ACTION.equals(which) && "neoorigins:spawn_projectile".equals(id)) {
+            for (String name : List.of("orb_color", "glow_color")) {
+                JsonObject field = props.getAsJsonObject(name);
+                arm(field, "string").addProperty("pattern", "^#?(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{6})$");
+                JsonObject rgb = arm(field, "array");
+                rgb.addProperty("minItems", 3);
+                rgb.addProperty("maxItems", 3);
+                rgb.add("items", JsonParser.parseString("""
+                    {"type":"integer","minimum":0,"maximum":255}
+                    """));
+            }
+        } else if (ACTION.equals(which) && "neoorigins:area_of_effect".equals(id)) {
+            JsonObject shape = arm(props.getAsJsonObject("shape"), "object");
+            shape.add("required", JsonParser.parseString("[\"type\"]"));
+            shape.add("properties", JsonParser.parseString("""
+                {"type":{"type":"string","pattern":"^(?:[a-z0-9_.-]+:)?(?:cone|sphere|cube)$"},
+                 "angle":{"type":"number"}}
+                """));
+        } else if (BLOCK_CONDITION.equals(which) && "neoorigins:block_state".equals(id)) {
+            for (String name : List.of("value", "enum")) {
+                arm(props.getAsJsonObject(name), "array").add("items", JsonParser.parseString("""
+                    {"type":["string","number","boolean"]}
+                    """));
+            }
+        }
+    }
+
+    private static JsonObject arm(JsonObject field, String type) {
+        for (JsonElement node : field.getAsJsonArray("oneOf")) {
+            if (type.equals(node.getAsJsonObject().get("type").getAsString())) return node.getAsJsonObject();
+        }
+        throw new IllegalStateException("Missing " + type + " alternative for " + field);
+    }
+
 }
