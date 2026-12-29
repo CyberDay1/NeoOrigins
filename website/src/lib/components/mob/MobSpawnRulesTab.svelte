@@ -88,7 +88,7 @@
 					value={$draft.weight}
 					oninput={(e) => set('weight', num(e))}
 				/>
-				<small class="hint">Chance per eligible spawn. Use 0.25 for 25% or 1 for every match. The first successful roll wins.</small>
+				<small class="hint">Chance per eligible spawn. Omitted or zero means never. Use 0.25 for 25% or 1 for every match. The first successful roll wins.</small>
 			</div>
 
 			<div class="row">

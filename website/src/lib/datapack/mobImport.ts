@@ -28,7 +28,8 @@ export interface MobImportResult {
 	warnings: string[];
 }
 
-// Baseline defaults — must mirror `createMobDraft()` in mobOriginDraft.ts.
+// Inactive controls use the new-draft presets. An imported rules object
+// instead gets the game codec defaults, including zero for omitted rolls.
 // Kept inline so this module stays a pure transform with no `$app` dependency
 // (loadable from the tsx test runner).
 function blankDraft(): MobOriginDraft {
@@ -215,7 +216,8 @@ export function importMobDatapack(bytes: Uint8Array): MobImportResult {
 	if (json.spawn_rules && typeof json.spawn_rules === 'object') {
 		const s = json.spawn_rules as Record<string, unknown>;
 		draft.spawnRulesEnabled = true;
-		if (typeof s.weight === 'number') draft.weight = s.weight;
+		draft.weight = typeof s.weight === 'number' ? s.weight : 0;
+		if (s.weight === undefined) draft.omitSpawnWeight = true;
 		const tod = asString(s.time_of_day);
 		if (tod === 'day' || tod === 'night' || tod === 'any') draft.timeOfDay = tod;
 		if (Array.isArray(s.spawn_reasons)) {
@@ -266,7 +268,8 @@ export function importMobDatapack(bytes: Uint8Array): MobImportResult {
 		draft.dropsEnabled = true;
 		if (dr.mode === 'replace') draft.dropMode = 'replace';
 		if (dr.strategy === 'weighted_pool') draft.dropStrategy = 'weighted_pool';
-		if (typeof dr.pool_rolls === 'number') draft.dropPoolRolls = dr.pool_rolls;
+		draft.dropPoolRolls = typeof dr.pool_rolls === 'number' ? dr.pool_rolls : 0;
+		if (dr.pool_rolls === undefined) draft.omitPoolRolls = true;
 		if (Array.isArray(dr.entries)) {
 			const rows: DropRow[] = [];
 			for (const raw of dr.entries) {

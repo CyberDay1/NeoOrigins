@@ -10,6 +10,8 @@
 // this into svelte-check / a real runner if they want.
 
 import { readFileSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -70,6 +72,63 @@ function findField(fields: FormFieldSpec[], name: string): FormFieldSpec {
 }
 
 console.log('parsePowerSchema');
+
+check('guide examples and negative controls match the parser alternatives', () => {
+	const ajv = new Ajv2020({ allErrors: false, strict: false });
+	addFormats(ajv);
+	for (const schema of [powerSchema, conditionSchema, actionSchema, blockConditionSchema, itemConditionSchema, itemActionSchema]) {
+		ajv.addSchema(schema);
+	}
+
+	function example(guide: string, marker: string) {
+		const source = readFileSync(resolve(repoRoot, 'docs', guide + '.md'), 'utf-8').replace(/\r\n/g, '\n');
+		const block = [...source.matchAll(/^```json\n([\s\S]*?)^```$/gm)].find(m => m[1].includes(marker));
+		assert(block, 'missing example in ' + guide + ' for ' + marker);
+		return JSON.parse(block[1]);
+	}
+	function expectShape(id: string, data: unknown, valid = true) {
+		const checkShape = ajv.getSchema(id);
+		assert(checkShape, 'unresolved schema ' + id);
+		assert(checkShape(data) === valid, 'unexpected validation for ' + JSON.stringify(data).slice(0, 250));
+	}
+
+	const orb = example('CUSTOM_PROJECTILES', '"orb_color"');
+	expectShape(actionSchema.$id, orb);
+	expectShape(actionSchema.$id, example('actions/effects', '"orb_color"'));
+	expectShape(actionSchema.$id, { ...orb, orb_color: '#abc', glow_color: [0, 128, 255] });
+	for (const invalid of [[1, 2], [1, 2, 'blue'], {}, '#bogus']) {
+		expectShape(actionSchema.$id, { ...orb, orb_color: invalid }, false);
+	}
+	const cone = example('actions/meta', '"type": "cone"');
+	expectShape(actionSchema.$id, cone);
+	expectShape(actionSchema.$id, { ...cone, shape: 'cube' });
+	expectShape(actionSchema.$id, { ...cone, shape: { type: 'origins:cone', angle: 60 } });
+	expectShape(actionSchema.$id, { ...cone, shape: { type: 'cone', angle: 'wide' } }, false);
+
+	const block = example('conditions/block', '"property": "waterlogged"');
+	expectShape(blockConditionSchema.$id, block);
+	expectShape(blockConditionSchema.$id, { ...block, value: [false, true] });
+	expectShape(blockConditionSchema.$id, { ...block, value: [{}] }, false);
+	const all = example('conditions/meta', 'apoli:all_of');
+	expectShape(conditionSchema.$id, all);
+	expectShape(conditionSchema.$id, { ...all, type: 'neoorigins:or', conditions: [all.conditions] });
+	expectShape(conditionSchema.$id, { ...all, conditions: 1 }, false);
+	const conditions = findField(parseRefSchema('condition', conditionSchema, fieldDocs, 'apoli:all_of'), 'conditions');
+	assert(conditions.kind === 'ARRAY_REF' && conditions.scalarOrArray, 'preserve a single condition in the list editor');
+
+	const sword = example('powers/items', 'example_sword');
+	expectShape(powerSchema.$id, sword);
+	expectShape(powerSchema.$id, { ...sword, components: '{}', stacks: [sword] });
+	expectShape(powerSchema.$id, { ...sword, components: 3 }, false);
+	const tags = example('powers/items', '#minecraft:pickaxes');
+	expectShape(powerSchema.$id, tags);
+	expectShape(powerSchema.$id, { ...tags, items: ['#bad id'] }, false);
+	const phase = example('CONDITIONS', 'neoorigins:wraith_phase');
+	for (const mode of ['DENY', 'deny', 'allow', 'aLlOw']) {
+		expectShape(powerSchema.$id, { ...phase, power_condition_mode: mode });
+	}
+	expectShape(powerSchema.$id, { ...phase, power_condition_mode: 'sometimes' }, false);
+});
 
 check('whole-power gates and the condition alias preserve their distinct shapes', () => {
 	for (const type of powerSchema.properties.type.enum as string[]) {

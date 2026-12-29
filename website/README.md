@@ -23,7 +23,9 @@ npm run build
 npm run preview
 ```
 
-The checks cover Svelte diagnostics, catalog drift, schema parsing, field defaults, datapack import and export, mob origins, templates, block states and bar styles. The static build goes into `build/`. Use the production path above when previewing.
+The checks cover Svelte diagnostics, catalog drift, schema parsing, field defaults, datapack import and export, mob origins, templates, block states and bar styles. Run `npm run check:recovery` separately to exercise import confirmation, storage failure, recovery and navigation for both editors. Their existing storage keys now hold the current draft and one previous snapshot in a single write. Older entries containing only a current draft still load.
+
+The static build goes into `build/`. Use the production path above when previewing.
 
 Before publishing, try the [round-trip checklist](../docs/guides/testing.md#editor-round-trip)
 in the production preview. Check a class with a tier-only power file, then switch

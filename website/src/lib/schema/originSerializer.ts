@@ -22,6 +22,8 @@
 //     The origin's `powers[]` is the fully-qualified power id list
 //     prefixed with the origin's namespace.
 
+import { resolvePowerReferences } from './powerReferences';
+import { layerFiles, type LayerFile } from '../datapack/layers';
 import type { OriginDraft, PowerDraft } from '$lib/stores/originDraft';
 
 // ── public output shape ─────────────────────────────────────────────────────
@@ -102,23 +104,7 @@ export interface SerializedDatapackBundle {
 	/** `data/<namespace>/origins/origins/<localId>.json`. */
 	originPath: string;
 	powers: SerializedPowerEntry[];
-	/**
-	 * Layer-extension file path, e.g.
-	 * `data/<userNamespace>/origins/origin_layers/<layerPath>.json`.
-	 *
-	 * The layer-extension file lives under the USER'S pack namespace,
-	 * not `neoorigins:` — the loader's `LayerDataManager` merges
-	 * same-path layer files across namespaces back onto the canonical
-	 * layer (see `LayerDataManager.mergeForeignSamePathLayers`). This
-	 * matches what `examples/custom_class/` ships.
-	 */
-	layerExtensionPath: string;
-	/**
-	 * Contents of the layer-extension file. `replace: false` is the
-	 * additive default — without it, the user's pack would wipe the
-	 * vanilla layer entries instead of adding to them.
-	 */
-	layerExtension: { replace: boolean; origins: string[] };
+	layers: LayerFile[];
 }
 
 // ── implementation ──────────────────────────────────────────────────────────
@@ -202,6 +188,7 @@ export function serializeOrigin(draft: OriginDraft): SerializedDatapackBundle {
 	// Read the two halves directly off the draft — no `:` splitting. The
 	// draft model mirrors the in-game Java editor, which stores the path
 	// segment alongside a separately-managed namespace.
+	draft = resolvePowerReferences(draft);
 	const namespace = draft.namespace;
 	const localId = draft.path;
 
@@ -264,24 +251,12 @@ export function serializeOrigin(draft: OriginDraft): SerializedDatapackBundle {
 		}
 	}
 
-	// Layer-extension file path uses the path-portion of the layer id
-	// (e.g. `neoorigins:class` → `class.json`). The file itself lives
-	// under the USER'S namespace so the loader's same-path merger folds
-	// it onto the canonical layer.
-	const layerPath = draft.layerId.includes(':')
-		? draft.layerId.split(':', 2)[1]
-		: draft.layerId;
-
 	return {
 		namespace,
 		localId,
 		origin,
 		originPath: `data/${namespace}/origins/origins/${localId}.json`,
 		powers,
-		layerExtensionPath: `data/${namespace}/origins/origin_layers/${layerPath}.json`,
-		layerExtension: {
-			replace: false,
-			origins: [`${namespace}:${localId}`]
-		}
+		layers: layerFiles(draft)
 	};
 }

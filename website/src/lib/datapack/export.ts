@@ -10,10 +10,8 @@
 //   data/<ns>/origins/origin_layers/<layerPath>.json   (layer-extension)
 //   data/<ns>/origins/powers/<powerLocalId>.json       (one per power)
 //
-// The layer-extension file is REQUIRED for the origin to appear in any
-// picker — without it, the loader's `LayerDataManager` merger has
-// nothing to fold onto the canonical layer. We ship one for both layer
-// choices (origin and class).
+// New drafts add an entry to their picker. Imported drafts can have several
+// layer documents, each written back to its original path and namespace.
 //
 // `fflate.zipSync` is fine here — the payloads are a handful of small
 // JSON files (KB-range), so the sync cost is negligible and we dodge
@@ -24,6 +22,7 @@ import { zipSync, type Zippable } from 'fflate';
 import { serializeOrigin } from '$lib/schema/originSerializer';
 import type { OriginDraft } from '$lib/stores/originDraft';
 import { namespaceError, pathError, resourceIdError } from './ids';
+import { validLayerFile } from './layers';
 
 /** Default datapack format for MC 1.21.1; the UI passes the selected version's format. */
 const DEFAULT_PACK_FORMAT = 48;
@@ -90,7 +89,13 @@ export function validateDraftIds(draft: OriginDraft): DraftIssue[] {
 		});
 	}
 	const layer = draft.layerId ?? '';
-	const layerErr = resourceIdError(layer) ?? pathError(layer.slice(layer.indexOf(':') + 1));
+	const layerErr = (layer.includes(':') ? namespaceError(layer.split(':')[0]) : null)
+		?? resourceIdError(layer) ?? pathError(layer.slice(layer.indexOf(':') + 1));
+	for (const file of draft.importedLayers ?? []) {
+		if (!validLayerFile(file.file)) {
+			issues.push({ scope: 'origin', field: 'layerId', message: 'Invalid layer file ' + file.file });
+		}
+	}
 	if (layerErr) {
 		issues.push({ scope: 'origin', field: 'layerId', message: `Layer id "${draft.layerId}" ${layerErr}.` });
 	}
@@ -225,11 +230,11 @@ export async function exportDatapack(
 	const enc = new TextEncoder();
 	const entries: Zippable = {
 		'pack.mcmeta': enc.encode(JSON.stringify(mcmeta, null, 2)),
-		[bundle.originPath]: enc.encode(JSON.stringify(bundle.origin, null, 2)),
-		[bundle.layerExtensionPath]: enc.encode(
-			JSON.stringify(bundle.layerExtension, null, 2)
-		)
+		[bundle.originPath]: enc.encode(JSON.stringify(bundle.origin, null, 2))
 	};
+	for (const layer of bundle.layers) {
+		entries[layer.path] = enc.encode(JSON.stringify(layer.json, null, 2));
+	}
 	for (const power of bundle.powers) {
 		entries[power.path] = enc.encode(JSON.stringify(power.json, null, 2));
 	}

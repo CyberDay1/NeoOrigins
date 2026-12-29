@@ -167,6 +167,33 @@ async function exportBytes(d: MobOriginDraft, packFormat?: number): Promise<Uint
 
 console.log('importMobDatapack');
 
+await check('absent and explicit spawn/loot numbers survive all five targets', async () => {
+	const text = new TextEncoder();
+	const path = 'data/demo/origins/mob_origins/wolf.json';
+	for (const version of ['1.21.1', '26.1', '26.2', '26.3', '26.4'] as const) {
+		const format = packFormatFor(version);
+		for (const value of [undefined, 0, 1]) {
+			const input = {
+				name: 'Wolf', target: { entity_type: 'minecraft:wolf' },
+				spawn_rules: { time_of_day: 'night', weight: value },
+				drops: { strategy: 'weighted_pool', pool_rolls: value, entries: [{ item: 'minecraft:diamond' }] }
+			};
+			const { draft } = importMobDatapack(zipSync({
+				'pack.mcmeta': text.encode(JSON.stringify({ pack: { pack_format: format } })),
+				[path]: text.encode(JSON.stringify(input))
+			}));
+			assert(draft.weight === (value ?? 0) && draft.dropPoolRolls === (value ?? 0), version);
+			const read = async () => JSON.parse(new TextDecoder().decode(unzipSync(await exportBytes(draft, format))[path]));
+			const result = await read();
+			assert(result.spawn_rules.weight === value && result.drops.pool_rolls === value, version);
+			draft.weight = 0.25;
+			draft.dropPoolRolls = 2;
+			const modified = await read();
+			assert(modified.spawn_rules.weight === 0.25 && modified.drops.pool_rolls === 2, version);
+		}
+	}
+});
+
 await check('round-trips a minimal draft exactly, with no warnings', async () => {
 	const original = minimalDraft();
 	const res = importMobDatapack(await exportBytes(original));

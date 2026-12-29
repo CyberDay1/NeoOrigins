@@ -31,6 +31,8 @@ export function loadTemplate(entry: TemplateEntry, manifest: TemplateManifest): 
 	);
 
 	const result = buildDraft(files, 'template');
+	// Templates can be renamed before entering an editor or selecting the destination namespace.
+	for (const power of result.draft.powers) power.referenceId = ns + ':' + power.id;
 	if (entry.tierPowerCount > 0) {
 		result.warnings.unshift(
 			`"${entry.name}" has ${entry.tierPowerCount} evolution (tier_powers) ` +

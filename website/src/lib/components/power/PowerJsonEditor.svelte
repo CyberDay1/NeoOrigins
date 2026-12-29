@@ -14,22 +14,35 @@
 	// Keep the author's spacing and caret while editing. The store holds parsed
 	// data plus the exact unfinished text only while a syntax error exists.
 	let text = $state(untrack(() => powerText(power)));
+	let lastSerialized = $state(untrack(() => powerText(power)));
 	let editor: HTMLTextAreaElement;
+
 	let error = $state(untrack(() => power.unfinishedJson === undefined ? '' : editPower(power, text).error ?? ''));
 	let status = $state('');
 	const inputId = $derived('power-json-' + index);
 
+	// A rename in a different card can update a resource or power ID here.
+	// Keep local whitespace and the caret when the stored content is unchanged.
+	$effect(() => {
+		const current = powerText(power);
+		if (current !== lastSerialized) {
+			lastSerialized = current;
+			text = current;
+			status = '';
+		}
+	});
 	function change(value: string) {
 		text = value;
 		status = '';
 		const result = editPower(power, value);
 		error = result.error ?? '';
+		lastSerialized = powerText(result.power);
 		onChange(result.power);
 	}
 
 	function restore() {
 		const valid = lastValidPower(power);
-		text = powerText(valid);
+		text = lastSerialized = powerText(valid);
 		error = status = '';
 		onChange(valid);
 	}

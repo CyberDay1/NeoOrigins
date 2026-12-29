@@ -104,8 +104,16 @@
 	function setHidden(v: boolean) {
 		draft.update((d) => ({ ...d, hidden: v }));
 	}
-	function setLayerId(v: string) {
-		draft.update((d) => ({ ...d, layerId: v }));
+	function setLayerId(select: HTMLSelectElement) {
+		const value = select.value;
+		if (value === $draft.layerId) return;
+		if ($draft.importedLayers?.length && !confirm(
+			'Changing layers will remove the imported layer files, including their choices and settings, from this export. Continue?'
+		)) {
+			select.value = $draft.layerId;
+			return;
+		}
+		draft.update((d) => ({ ...d, layerId: value, importedLayers: undefined }));
 	}
 	function setTargetVersion(v: TargetMcVersion) {
 		targetVersion.set(v);
@@ -155,13 +163,19 @@
 		<select
 			id="origin-layer"
 			value={$draft.layerId}
-			onchange={(e) => setLayerId((e.currentTarget as HTMLSelectElement).value)}
+			onchange={(e) => setLayerId(e.currentTarget)}
 		>
+			{#if !KNOWN_LAYERS.some((l) => l.id === $draft.layerId)}
+				<option value={$draft.layerId}>Imported ({$draft.layerId})</option>
+			{/if}
 			{#each KNOWN_LAYERS as l (l.id)}
 				<option value={l.id}>{l.label} ({l.id})</option>
 			{/each}
 		</select>
-		{#if $draft.layerId === CLASS_LAYER_ID}
+		{#if $draft.importedLayers?.length}
+			<small class="hint">Keeps the layer settings and members from
+				{$draft.importedLayers.map((layer) => layer.file).join(', ')}.</small>
+		{:else if $draft.layerId === CLASS_LAYER_ID}
 			<small class="accent">This origin will be a CLASS (neoorigins:class layer).</small>
 		{:else}
 			<small class="hint">Appears as a normal origin in the chosen picker.</small>

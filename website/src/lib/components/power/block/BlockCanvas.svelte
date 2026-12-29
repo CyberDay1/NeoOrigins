@@ -12,6 +12,7 @@
 	import { get, type Writable } from 'svelte/store';
 	import { draft as originDraftStore, type PowerDraft } from '$lib/stores/originDraft';
 	import { palette } from '$lib/stores/themeStore';
+	import { powerMoves, resolvePowerReferences, rewriteReferences, type PowerReferenceDraft } from '$lib/schema/powerReferences';
 	import type { RefSchemas } from '$lib/schema/refSchemaContext';
 	import {
 		buildBlockRegistry,
@@ -22,14 +23,12 @@
 	import {
 		draftToState,
 		stateToDraft,
+		syncPowerBlocks,
 		powerBlockId,
 		type AuthoredFields
 	} from '$lib/blockly/blockState';
 
-	// `powersStore` defaults to the player Origin draft (so the Origin editor is
-	// unchanged); the Mob Origin editor passes its own store. Only `powers` is
-	// read/written — the `{ ...d }` spread on save preserves every other field
-	// of the concrete store at runtime.
+	// The mob editor passes its own draft. Both editors keep reference metadata.
 	let {
 		powerSchema,
 		refSchemas,
@@ -86,7 +85,8 @@
 					grid: { spacing: 24, length: 2, colour: 'rgba(255,255,255,0.05)', snap: false }
 				});
 
-				const initialPowers = get(powersStore).powers;
+				const initial: PowerReferenceDraft = get(powersStore);
+				const initialPowers = initial.powers;
 				// Off-schema power types can't be rendered — set them aside so the
 				// canvas neither shows nor clobbers them, and re-attach on save AT
 				// THEIR ORIGINAL INDEX (powers order is authored data).
@@ -102,9 +102,13 @@
 				// rather than rebuilding from scratch and dropping the rest. Index
 				// must match draftToState's enumeration of the same array.
 				const preserveByBlockId = new Map<string, Record<string, unknown>>();
+				const originalIds = new Map<string, string>();
 				initialPowers.forEach((p, i) => {
 					if (reg.blockTypeForId.has(regKey('power', p.type))) {
-						preserveByBlockId.set(powerBlockId(i), p.fields ?? {});
+						const blockId = powerBlockId(i);
+						preserveByBlockId.set(blockId, p.fields ?? {});
+						const ref = p.referenceId ?? (initial.namespace && p.id && initial.namespace + ':' + p.id);
+						if (ref) originalIds.set(blockId, ref);
 					}
 				});
 
@@ -147,14 +151,42 @@
 					const ws = Blockly.serialization.workspaces.save(workspace) as Parameters<
 						typeof stateToDraft
 					>[1];
-					const powers = stateToDraft(reg, ws, preserveByBlockId, authored);
+					const powers = stateToDraft(reg, ws, preserveByBlockId, authored, originalIds);
 					// Re-insert the unrenderable powers where they were. `preserved` is
 					// in ascending original order, so sequential splices rebuild the
 					// original interleaving; the clamp covers blocks added/removed.
 					const merged = [...powers];
 					for (const { p, at } of preserved) merged.splice(Math.min(at, merged.length), 0, p);
-					lastPowers = merged;
-					powersStore.update((d) => ({ ...d, powers: merged }));
+					powersStore.update((d: PowerReferenceDraft) => {
+						const pending = { ...d, powers: merged };
+						const moves = powerMoves(pending);
+						const next = resolvePowerReferences(pending, moves);
+						if (moves && d.namespace) {
+							// Reflect the same edit in the live fields without creating
+							// another edit or a second undo step. Track new blocks too.
+							Blockly.Events.disable();
+							try {
+								syncPowerBlocks(ws, d.namespace, originalIds, moves, (id, name, value) => {
+									const block = workspace?.getBlockById(id);
+									if (!block) return;
+									if (name === null) block.data = value;
+									else block.setFieldValue(value, name);
+								});
+							} finally {
+								Blockly.Events.enable();
+							}
+							if (moves.size) {
+								for (const [id, fields] of preserveByBlockId) {
+									preserveByBlockId.set(id, rewriteReferences(fields, moves) as typeof fields);
+								}
+								for (const entry of preserved) {
+									entry.p = next.powers[merged.indexOf(entry.p)];
+								}
+							}
+						}
+						lastPowers = next.powers;
+						return next;
+					});
 				};
 
 				workspace.addChangeListener((event: import('blockly').Events.Abstract) => {

@@ -16,6 +16,7 @@
 //   - power bodies reuse the player serializer's `serializePower` (the mod
 //     delegates mob power shaping to the same `CustomPackSerializer.powerJson`).
 
+import { resolvePowerReferences } from './powerReferences';
 import { selectedReasons } from '../datapack/spawnReasons';
 import { DEFAULT_TARGET_VERSION, type TargetMcVersion } from '../datapack/versions';
 import type { MobOriginDraft } from '$lib/stores/mobOriginDraft';
@@ -49,7 +50,7 @@ export interface SerializedLocation {
 }
 
 export interface SerializedSpawnRules {
-	weight: number;
+	weight?: number;
 	time_of_day?: string;
 	spawn_reasons?: string[];
 	mutex_group?: string;
@@ -161,7 +162,8 @@ function locationJson(d: MobOriginDraft): SerializedLocation | undefined {
 }
 
 function spawnRulesJson(d: MobOriginDraft, version: TargetMcVersion): SerializedSpawnRules {
-	const s: SerializedSpawnRules = { weight: d.weight };
+	const s: SerializedSpawnRules = {};
+	if (!d.omitSpawnWeight || d.weight !== 0) s.weight = d.weight;
 	if (d.timeOfDay !== 'any') s.time_of_day = d.timeOfDay;
 	if (d.spawnReasons.length > 0) s.spawn_reasons = selectedReasons(d.spawnReasons, version);
 	if (d.mutexGroup && d.mutexGroup.trim() !== '') s.mutex_group = d.mutexGroup.trim();
@@ -179,7 +181,7 @@ function dropsJson(d: MobOriginDraft): SerializedDrops {
 	const weighted = d.dropStrategy === 'weighted_pool';
 	if (weighted) {
 		drops.strategy = 'weighted_pool';
-		drops.pool_rolls = Math.max(0, d.dropPoolRolls);
+		if (!d.omitPoolRolls || d.dropPoolRolls !== 0) drops.pool_rolls = Math.max(0, d.dropPoolRolls);
 	}
 	for (const r of d.dropEntries) {
 		if (!r.item || r.item.trim() === '') continue;
@@ -210,6 +212,7 @@ export function serializeMobOrigin(
 	draft: MobOriginDraft,
 	version: TargetMcVersion = DEFAULT_TARGET_VERSION
 ): SerializedMobOriginBundle {
+	draft = resolvePowerReferences(draft);
 	const namespace = draft.namespace;
 	const localId = draft.path;
 

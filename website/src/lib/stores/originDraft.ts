@@ -1,7 +1,7 @@
-import { autosave } from './autosave';
+import { validImportedLayers } from '../datapack/layers';
+import { editorPersistence } from './editorPersistence';
 import { TARGET_VERSIONS, DEFAULT_TARGET_VERSION, type TargetMcVersion } from '../datapack/versions';
 import { writable } from 'svelte/store';
-import { browser } from '$app/environment';
 
 /**
  * In-memory draft model for the Origin editor.
@@ -32,22 +32,10 @@ export interface OriginDraft {
 	namespace: string;
 	/** Path segment of the id (everything after `:`), e.g. `wizard`. */
 	path: string;
-	/**
-	 * Layer this origin lives in. Defaults to `'neoorigins:origin'`
-	 * (a normal origin). Set to `'neoorigins:class'` to author a class.
-	 *
-	 * Field is `string` to leave the door open for custom layers in
-	 * other namespaces — the UI just defaults to a `<select>` over the
-	 * two built-ins (see {@link KNOWN_LAYERS}). The layer-extension file
-	 * `data/<userNs>/origins/origin_layers/<layerPath>.json` is emitted
-	 * unconditionally by the exporter — without it, the loader's layer
-	 * merger (`LayerDataManager.mergeForeignSamePathLayers`) never picks
-	 * the origin up, regardless of which layer was chosen.
-	 *
-	 * IMPORTANT: layer ids use the `neoorigins:` namespace, NOT
-	 * `origins:` — `origins:*` is reserved for the Apoli compat layer.
-	 */
+	/** Picker destination. New drafts use the built-in origin or class layer. */
 	layerId: string;
+	/** ZIP memberships with metadata, custom destinations or conditional entries. */
+	importedLayers?: import('../datapack/layers').ImportedLayer[];
 	name: string;
 	description: string;
 	/** Text glyph for MVP, e.g. "✦" or "@". No item picker yet. */
@@ -108,6 +96,8 @@ export interface OriginDraft {
 export interface PowerDraft {
 	/** Local id within the origin namespace. */
 	id: string;
+	/** Last qualified ID used by references. Editor metadata, never part of a power file. */
+	referenceId?: string;
 	/** Power type id, e.g. "neoorigins:starting_equipment". */
 	type: string;
 	/** Field values keyed by schema field name. */
@@ -214,29 +204,8 @@ export function resetDraft(): void {
 	activeTab.set('identity');
 }
 
-// ── localStorage autosave ────────────────────────────────────────────────
-//
-// Single key, versioned suffix — bump the suffix if the persisted shape
-// ever stops being assignable to the current draft + target + tab.
-// Writes are debounced ~300 ms so per-keystroke churn doesn't hammer
-// storage. Reads happen once on `initPersistence()` (called from the
-// editor route's `onMount`). A corrupt or older payload is discarded
-// silently — the editor falls back to a fresh draft.
-//
-// Include unfinished JSON so a refresh does not destroy an in-progress edit.
-
+// Keep the existing key so earlier sessions remain recoverable.
 export const STORAGE_KEY = 'neoorigins.editor.draft.v1';
-const DEBOUNCE_MS = 300;
-
-interface PersistedShape {
-	draft: OriginDraft;
-	targetVersion: TargetMcVersion;
-	activeTab: EditorTab;
-}
-
-function isTargetVersion(v: unknown): v is TargetMcVersion {
-	return TARGET_VERSIONS.some((option) => option.id === v);
-}
 
 function isEditorTab(v: unknown): v is EditorTab {
 	return (
@@ -251,6 +220,7 @@ function looksLikeDraft(d: unknown): d is OriginDraft {
 		typeof o.namespace === 'string' &&
 		typeof o.path === 'string' &&
 		typeof o.layerId === 'string' &&
+		validImportedLayers(o.importedLayers) &&
 		typeof o.name === 'string' &&
 		typeof o.description === 'string' &&
 		typeof o.icon === 'string' &&
@@ -265,77 +235,5 @@ function looksLikeDraft(d: unknown): d is OriginDraft {
 	);
 }
 
-let persistenceInitialized = false;
-const save = autosave<PersistedShape>(STORAGE_KEY, DEBOUNCE_MS);
-
-/**
- * Restore the persisted draft / target version / active tab from
- * localStorage if a valid entry exists, then subscribe the three stores
- * so subsequent writes are autosaved (debounced).
- *
- * Idempotent — safe to call from `onMount` even across HMR. Returns
- * silently on the server (no `window`).
- */
-export function initPersistence(): void {
-	if (!browser || persistenceInitialized) return;
-	persistenceInitialized = true;
-
-	window.addEventListener('pagehide', save.flush);
-	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
-		if (raw) {
-			const parsed = JSON.parse(raw) as unknown;
-			if (parsed && typeof parsed === 'object') {
-				const p = parsed as Record<string, unknown>;
-				if (looksLikeDraft(p.draft)) {
-					draft.set(p.draft);
-				}
-				if (isTargetVersion(p.targetVersion)) {
-					targetVersion.set(p.targetVersion);
-				}
-				if (isEditorTab(p.activeTab)) {
-					activeTab.set(p.activeTab);
-				}
-			}
-		}
-	} catch {
-		// Corrupt / older / non-JSON payload — discard silently and start
-		// fresh. The next write will overwrite the bad blob.
-	}
-
-	// Snapshot reader — assembled from the three live store values so we
-	// don't need a derived store just for serialization. The subscribers
-	// below all funnel through here.
-	let currentDraft = createDraft();
-	let currentVersion: TargetMcVersion = DEFAULT_TARGET_VERSION;
-	let currentTab: EditorTab = 'identity';
-
-	draft.subscribe((v) => {
-		currentDraft = v;
-		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
-	});
-	targetVersion.subscribe((v) => {
-		currentVersion = v;
-		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
-	});
-	activeTab.subscribe((v) => {
-		currentTab = v;
-		save.schedule({ draft: currentDraft, targetVersion: currentVersion, activeTab: currentTab });
-	});
-}
-
-/**
- * Wipe the persisted draft from localStorage and reload the page so the
- * editor reboots from defaults. Caller is responsible for `confirm()` —
- * this is destructive.
- */
-export function clearPersistedDraft(): void {
-	if (!browser) return;
-	save.cancel();
-	try {
-		localStorage.removeItem(STORAGE_KEY);
-	} catch {
-		// Ignore — we're about to reload anyway.
-	}
-	window.location.reload();
-}
+export const { initPersistence, flushDraft, clearPersistedDraft, hasPrevious, replaceDraft, restorePrevious } =
+	editorPersistence(STORAGE_KEY, createDraft, draft, targetVersion, activeTab, 'identity', looksLikeDraft, isEditorTab);

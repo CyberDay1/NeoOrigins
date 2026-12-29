@@ -19,13 +19,9 @@
 // use the compat layout exclusively, and reading only the native form made
 // every third-party pack unimportable.
 //
-// Import is best-effort and lossy in the same places the serializer is
-// lossy: component-form `name`/`description` are flattened to plain
-// strings (the MVP editor has no translation UI), and a layer-extension
-// file only records the layer's *path* segment — so the reconstructed
-// `layerId` always uses the `neoorigins:` namespace. Anything we can't
-// faithfully reconstruct is reported via `warnings` rather than thrown,
-// so the user gets the draft plus a heads-up about what was approximated.
+// Component-form name and description are flattened to plain strings.
+// Preserve the matching layer documents, including their paths, members
+// and metadata. Surface lossy conversions before replacing a live draft.
 //
 // Top-level origin keys with no editor UI (`tier_powers`, `spawn_location`,
 // `required_mods`, `special`, `figura_model`, `figura_models`) are NOT
@@ -36,6 +32,7 @@
 // Fatal problems (not a zip, or no origin file at all) throw `ImportError`.
 
 import { importPowerFiles, isSingularPower, readPowerFile } from './powerFiles';
+import { layerMembers, readLayers } from './layers';
 import { unzipSync, strFromU8 } from 'fflate';
 import { importedFormat, targetVersionForPackFormat } from './versions';
 
@@ -94,24 +91,45 @@ function blankDraft(): OriginDraft {
 // origin named `powers/foo`.
 const ORIGIN_RE = /^data\/([^/]+)\/origins\/origins\/(.+)\.json$/;
 const ORIGIN_COMPAT_RE =
-	/^data\/([^/]+)\/origins\/(?!origins\/|origin_layers\/|powers\/|mob_origins\/)(.+)\.json$/;
-const LAYER_RE = /^data\/([^/]+)\/origins\/origin_layers\/(.+)\.json$/;
-const LAYER_COMPAT_RE = /^data\/([^/]+)\/origin_layers\/(.+)\.json$/;
+	/^data\/([^/]+)\/origins\/(?!origins\/|origin_layers\/|layer_additions\/|powers\/|mob_origins\/)(.+)\.json$/;
 
-/** Keys matching either the native or the compat form, native first. */
-function keysMatching(
-	files: Record<string, Uint8Array>,
-	native: RegExp,
-	compat: RegExp
-): { key: string; match: RegExpMatchArray }[] {
-	const out: { key: string; match: RegExpMatchArray }[] = [];
-	for (const re of [native, compat]) {
-		for (const k of Object.keys(files)) {
-			const m = k.match(re);
-			if (m && !out.some((e) => e.key === k)) out.push({ key: k, match: m });
+/** Native, flat and singular definitions have the same priority as the game loaders. */
+function originFiles(files: Record<string, Uint8Array>) {
+	const candidates: { key: string; namespace: string; path: string; priority: number }[] = [];
+	const keys = Object.keys(files).sort();
+	let explicit: Set<string> | undefined;
+	for (const key of keys) {
+		const native = key.match(ORIGIN_RE);
+		const match = native ?? key.match(ORIGIN_COMPAT_RE);
+		if (!match) continue;
+		const [, namespace, path] = match;
+		if (native) {
+			candidates.push({ key, namespace, path, priority: 0 });
+			continue;
 		}
+		if (/^(layer|origin|power)\//.test(path)) {
+			const body = parseJson(files, key);
+			if (path.startsWith('power/') && namespace !== 'neoorigins' && isSingularPower(body)) continue;
+			if (body && typeof body === 'object') {
+				if (path.startsWith('layer/') && 'origins' in body && !('powers' in body)) continue;
+				if (path.startsWith('origin/') && 'powers' in body && namespace !== 'neoorigins') {
+					explicit ??= layerMembers(keys, (file) => parseJson(files, file));
+					if (!explicit.has(namespace + ':' + path)) {
+						candidates.push({ key, namespace, path: path.slice('origin/'.length), priority: 2 });
+						continue;
+					}
+				}
+			}
+		}
+		candidates.push({ key, namespace, path, priority: 1 });
 	}
-	return out;
+	const seen = new Set<string>();
+	return candidates.sort((a, b) => a.priority - b.priority).filter(({ namespace, path }) => {
+		const id = namespace + ':' + path;
+		if (seen.has(id)) return false;
+		seen.add(id);
+		return true;
+	});
 }
 
 const IMPACTS = ['none', 'low', 'medium', 'high'] as const;
@@ -192,10 +210,7 @@ export function buildDraft(
 	const warnings: string[] = [];
 
 	// ── locate the origin file ───────────────────────────────────────────
-	const originEntries = keysMatching(files, ORIGIN_RE, ORIGIN_COMPAT_RE).filter(({ key, match }) =>
-		match[1] === 'neoorigins' || !key.startsWith(`data/${match[1]}/origins/power/`) ||
-		!isSingularPower(parseJson(files, key))
-	);
+	const originEntries = originFiles(files);
 	if (originEntries.length === 0) {
 		throw new ImportError(
 			'No origin file found (expected data/<namespace>/origins/origins/<id>.json ' +
@@ -209,8 +224,8 @@ export function buildDraft(
 		);
 	}
 	const originKey = originEntries[0].key;
-	const namespace = originEntries[0].match[1];
-	const localId = originEntries[0].match[2];
+	const namespace = originEntries[0].namespace;
+	const localId = originEntries[0].path;
 
 	// ── target version from pack.mcmeta ──────────────────────────────────
 	let targetVersion: TargetMcVersion = '1.21.1';
@@ -299,8 +314,8 @@ export function buildDraft(
 		draft.extras = extras;
 		warnings.push(
 			`Carried ${extraKeys.length} field${extraKeys.length === 1 ? '' : 's'} the editor ` +
-				`has no UI for (${extraKeys.join(', ')}). They are preserved exactly on ` +
-				`export, but you can only change them by hand.`
+				`has no UI for (${extraKeys.join(', ')}). Export keeps these fields and ` +
+				`updates matching power references when you rename a power.`
 		);
 	}
 
@@ -336,29 +351,6 @@ export function buildDraft(
 		}
 	}
 
-	// ── layer id (from the layer-extension that lists this origin) ───────
-	const fullOriginId = `${namespace}:${localId}`;
-	const layerEntries = keysMatching(files, LAYER_RE, LAYER_COMPAT_RE);
-	let matchedLayerPath: string | undefined;
-	for (const { key, match } of layerEntries) {
-		const ext = parseJson(files, key) as { origins?: unknown };
-		if (Array.isArray(ext.origins) && ext.origins.includes(fullOriginId)) {
-			matchedLayerPath = match[2];
-			break;
-		}
-	}
-	if (matchedLayerPath) {
-		draft.layerId = `neoorigins:${matchedLayerPath}`;
-	} else if (layerEntries.length > 0) {
-		const guess = layerEntries[0].match[2];
-		draft.layerId = `neoorigins:${guess}`;
-		warnings.push(
-			`No layer-extension file lists "${fullOriginId}"; assuming layer ` +
-				`"neoorigins:${guess}" from ${layerEntries[0].key}.`
-		);
-	} else {
-		warnings.push('No layer-extension file found; defaulting layer to "neoorigins:origin".');
-	}
-
+	readLayers(draft, Object.keys(files), (key) => parseJson(files, key), warnings, source === 'template');
 	return { draft, targetVersion, warnings };
 }

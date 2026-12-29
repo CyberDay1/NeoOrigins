@@ -31,6 +31,7 @@
 <script lang="ts">
 	import type { Writable } from 'svelte/store';
 	import { draft as originDraftStore, powersView, type PowerDraft } from '$lib/stores/originDraft';
+	import { renamePower, resolvePowerReferences } from '$lib/schema/powerReferences';
 	import { originValidation } from '$lib/stores/originValidation';
 	import { setRefSchemas, type RefSchemas } from '$lib/schema/refSchemaContext';
 	import {
@@ -42,12 +43,7 @@
 	import BlockCanvas from './power/block/BlockCanvas.svelte';
 	import BuiltinPowerPicker from './BuiltinPowerPicker.svelte';
 
-	// Which draft store backs the powers list. Defaults to the player Origin
-	// draft so the Origin editor's `<PowersTab />` is unchanged; the Mob Origin
-	// editor passes its own store. Only the `powers` field is touched here, so
-	// any store whose value carries `powers: PowerDraft[]` works — the cast
-	// preserves the concrete store's other fields at runtime (the `{ ...d }`
-	// spread keeps them) while keeping this component store-shape-agnostic.
+	// Both editors carry the namespace and any imported references at runtime.
 	let {
 		powersStore = originDraftStore as unknown as Writable<{ powers: PowerDraft[] }>
 	}: { powersStore?: Writable<{ powers: PowerDraft[] }> } = $props();
@@ -196,19 +192,21 @@
 
 	function replacePower(index: number, next: PowerDraft) {
 		powersView.set('json');
-		powersStore.update((d) => ({ ...d, powers: d.powers.map((p, i) => i === index ? next : p) }));
+		powersStore.update((d) => d.powers[index]?.id !== next.id
+			? renamePower(d, index, next.id)
+			: resolvePowerReferences({ ...d, powers: d.powers.map((p, i) => (i === index ? next : p)) }));
 	}
 
 	function duplicate(power: PowerDraft) {
 		powersStore.update((d) => ({
 			...d,
-			powers: [...d.powers, { ...structuredClone($state.snapshot(power)), id: nextPowerId(d.powers) }]
+			powers: [...d.powers, { ...structuredClone($state.snapshot(power)), referenceId: undefined, id: nextPowerId(d.powers) }]
 		}));
 	}
 
 	function removePower(index: number) {
 		listRevision++;
-		powersStore.update((d) => ({
+		powersStore.update((d) => resolvePowerReferences({
 			...d,
 			powers: d.powers.filter((_, i) => i !== index)
 		}));
@@ -223,10 +221,7 @@
 	}
 
 	function updatePowerId(index: number, id: string) {
-		powersStore.update((d) => ({
-			...d,
-			powers: d.powers.map((p, i) => (i === index ? { ...p, id } : p))
-		}));
+		powersStore.update((d) => renamePower(d, index, id));
 	}
 
 	function updatePowerType(index: number, type: string) {
@@ -235,7 +230,7 @@
 		// invalid JSON downstream. The PowerEditor surfaces the inline toast.
 		powersStore.update((d) => ({
 			...d,
-			powers: d.powers.map((p, i) => (i === index ? { id: p.id, type, fields: {} } : p))
+			powers: d.powers.map((p, i) => (i === index ? { id: p.id, referenceId: p.referenceId, type, fields: {} } : p))
 		}));
 	}
 

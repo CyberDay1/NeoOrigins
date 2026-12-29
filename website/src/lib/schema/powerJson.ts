@@ -32,7 +32,9 @@ export function editPower(power: PowerDraft, text: string): JsonEdit {
 		if (typeof type !== 'string' || !type.trim()) {
 			return invalid('Include a nonempty "type" string, such as "neoorigins:resource".');
 		}
-		return { power: filePower(power.id, type, fields) };
+		const edited = filePower(power.id, type, fields);
+		if (power.referenceId) edited.referenceId = power.referenceId;
+		return { power: edited };
 	} catch (e) {
 		return invalid(e instanceof Error ? e.message : 'Invalid JSON.');
 	}

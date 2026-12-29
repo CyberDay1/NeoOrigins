@@ -128,7 +128,7 @@
 					value={$draft.dropPoolRolls}
 					oninput={(e) => set('dropPoolRolls', numInput(e))}
 				/>
-				<small class="hint">How many times the weighted pool is drawn per kill.</small>
+				<small class="hint">Draws per kill. An omitted or zero value makes no draws.</small>
 			</div>
 		{/if}
 	</fieldset>

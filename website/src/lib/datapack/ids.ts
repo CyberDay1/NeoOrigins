@@ -18,6 +18,7 @@ function describeBadChars(value: string, allowed: RegExp): string {
 /** Why `ns` is not a valid namespace, or null. */
 export function namespaceError(ns: string): string | null {
 	if (ns === '') return 'is blank';
+	if (ns === '.' || ns === '..') return 'is a reserved directory name';
 	if (!NAMESPACE_CHARS.test(ns)) return `${describeBadChars(ns, /[a-z0-9_.-]/)} — use lowercase a-z, 0-9, _ . -`;
 	return null;
 }

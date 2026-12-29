@@ -1,3 +1,4 @@
+import { validImportedLayers } from '../layers.js';
 // Round-trip test for `importDatapack` — the inverse of `exportDatapack`.
 // Run with:
 //
@@ -91,6 +92,39 @@ async function exportBytes(d: OriginDraft, packFormat?: number): Promise<Uint8Ar
 
 console.log('importDatapack');
 
+await check('every singular origin, layer and power ZIP ordering keeps its IDs and class membership', async () => {
+	const enc = new TextEncoder();
+	const layer = ['data/demo/origins/layer/class.json', enc.encode('{"origins":["demo:swift"]}')] as const;
+	const origin = ['data/demo/origins/origin/swift.json', enc.encode('{"powers":["demo:speed"]}')] as const;
+	const speed = ['data/demo/origins/power/speed.json', enc.encode('{"type":"neoorigins:resource","max":4}')] as const;
+	for (const entries of [[layer, origin, speed], [layer, speed, origin], [origin, layer, speed],
+		[origin, speed, layer], [speed, origin, layer], [speed, layer, origin]]) {
+		const result = importDatapack(zipSync(Object.fromEntries(entries)));
+		for (const draft of [result.draft, importDatapack(await exportBytes(result.draft)).draft]) {
+			assert(draft.path === 'swift' && draft.namespace === 'demo', draft.path);
+			assert(draft.layerId === 'neoorigins:class', draft.layerId);
+			assert(draft.powers.length === 1 && draft.powers[0].id === 'speed', 'lost speed');
+			assert(draft.powers[0].fields.max === 4, 'lost speed body');
+		}
+	}
+});
+
+await check('real nested IDs survive singular-folder detection and native definitions take priority', async () => {
+	const enc = new TextEncoder();
+	for (const path of ['power/fox', 'layer/fox', 'origin/fox', 'forest/fox']) {
+		const result = importDatapack(zipSync({
+			['data/demo/origins/' + path + '.json']: enc.encode('{"powers":[]}'),
+			'data/demo/origins/layer/class.json': enc.encode(JSON.stringify({ origins: ['demo:' + path] }))
+		}));
+		assert(result.draft.path === path && result.draft.layerId === 'neoorigins:class', path);
+	}
+	const native = importDatapack(zipSync({
+		'data/demo/origins/origin/fox.json': enc.encode('{"name":"Alias","powers":[]}'),
+		'data/demo/origins/origins/fox.json': enc.encode('{"name":"Native","powers":[]}')
+	}));
+	assert(native.draft.path === 'fox' && native.draft.name === 'Native', 'lost native definition');
+});
+
 await check('round-trips an origin-layer draft exactly, with no warnings', async () => {
 	const original = makeDraft();
 	const res = importDatapack(await exportBytes(original));
@@ -142,6 +176,66 @@ for (const [version, format] of [['26.1', 101], ['26.2', 107], ['26.3', 121], ['
 await check('infers target version 26.1 from pack_format 84', async () => {
 	const res = importDatapack(await exportBytes(makeDraft(), 84));
 	assert(res.targetVersion === '26.1', `got ${res.targetVersion}`);
+});
+
+await check('standalone, foreign, short and additive layer files preserve their exact memberships', async () => {
+	const enc = new TextEncoder();
+	const origin = 'data/demo/origins/origins/a.json';
+	const layer = {
+		standalone: true, replace: true, name: { text: 'Jobs' }, order: 8, default_origin: 'demo:a',
+		exclude_random: ['demo:a', 'demo:b'], extra: { keep: true },
+		origins: ['demo:b', { origin: 'demo:a', condition: { type: 'demo:test' } },
+			{ origins: ['demo:c', 'demo:a'], condition: { type: 'demo:other' } }]
+	};
+	const sources = {
+		'data/demo/origins/origin_layers/class.json': layer,
+		'data/other/origins/origin_layers/career.json': { origins: ['other:z', 'demo:a'] },
+		'data/second/origin_layers/career.json': { origins: ['demo:a'], enabled: true },
+		'data/base/origins/layer_additions/profession.json': { origins: ['demo:a'] }
+	};
+	for (const format of [48, 101, 107, 121, 129]) {
+		const input = zipSync({
+			'pack.mcmeta': enc.encode(JSON.stringify({ pack: { pack_format: format } })),
+			[origin]: enc.encode(JSON.stringify({ name: 'A', description: 'Test', powers: [] })),
+			...Object.fromEntries(Object.entries(sources).map(([k, body]) => [k, enc.encode(JSON.stringify(body))]))
+		});
+		const { draft, warnings } = importDatapack(input);
+		assert(warnings.length === 0, warnings.join(' '));
+		assert(draft.layerId === 'demo:class', draft.layerId);
+		const output = unzipSync(await exportBytes(draft, format));
+		for (const [path, original] of Object.entries(sources)) {
+			assert(deepEqual(JSON.parse(new TextDecoder().decode(output[path])), original), path);
+		}
+		assert(!output['data/demo/origins/origin_layers/career.json'], 'rerouted a foreign picker');
+		draft.path = 'new';
+		const renamed = unzipSync(await exportBytes(draft, format));
+		const edited = JSON.parse(new TextDecoder().decode(renamed[Object.keys(sources)[0]]));
+		assert(edited.origins[0] === 'demo:b' && edited.origins[1].origin === 'demo:new', 'wrong rename');
+		assert(edited.origins[2].origins.join(',') === 'demo:c,demo:new', 'batch lost membership');
+		assert(edited.default_origin === 'demo:new' && edited.exclude_random[0] === 'demo:new', 'stale layer reference');
+		assert(draft.importedLayers?.[0].body.default_origin === 'demo:a', 'mutated the input');
+	}
+});
+
+await check('a foreign career picker keeps its namespace and rejects invalid layer paths', async () => {
+	const files = unzipSync(await exportBytes(makeDraft()));
+	const original = files['data/mypack/origins/origin_layers/origin.json'];
+	delete files['data/mypack/origins/origin_layers/origin.json'];
+	files['data/other/origins/origin_layers/career.json'] = original;
+	const { draft } = importDatapack(zipSync(files));
+	assert(draft.layerId === 'other:career', draft.layerId);
+	assert(validImportedLayers(undefined), 'an earlier autosave without layers is supported');
+	assert(validImportedLayers(draft.importedLayers), 'a preserved layer is valid');
+	assert(!validImportedLayers([null]), 'malformed saved layer');
+	assert(!validImportedLayers([{ ...draft.importedLayers![0], file: 3 }]), 'bad saved path');
+	assert(!validImportedLayers([{ ...draft.importedLayers![0], body: {} }]), 'missing saved members');
+	assert(!!unzipSync(await exportBytes(draft))['data/other/origins/origin_layers/career.json'], 'foreign layer missing');
+	for (const file of ['data/../origins/origin_layers/x.json', 'data/x/origins/origin_layers/../x.json', 'pack.mcmeta']) {
+		draft.importedLayers![0].file = file;
+		let rejected = false;
+		try { await exportBytes(draft); } catch { rejected = true; }
+		assert(rejected, file);
+	}
 });
 
 await check('round-trips a class-layer draft (layerId reconstructed)', async () => {

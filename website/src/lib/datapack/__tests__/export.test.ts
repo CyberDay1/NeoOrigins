@@ -78,6 +78,19 @@ function makeClassDraft(): OriginDraft {
 console.log('exportDatapack');
 
 // We run the checks sequentially to keep output ordered.
+await check('optional labels produce the native loader fixtures for all five targets', async () => {
+	for (const format of [48, 101, 107, 121, 129]) {
+		for (const name of ['', 'Owl']) for (const description of ['', 'Flies']) {
+			const draft = { ...makeDraft(), name, description, namespace: 'demo', path: 'sky_owl',
+				powers: [], icon: '', impact: 'none' as const, order: 0 };
+			const files = unzipSync(new Uint8Array(await (await exportDatapack(draft, format)).arrayBuffer()));
+			const body = JSON.parse(new TextDecoder().decode(files['data/demo/origins/origins/sky_owl.json']));
+			const expected = { ...(name && { name }), ...(description && { description }), powers: [] };
+			assert(JSON.stringify(body) === JSON.stringify(expected), JSON.stringify(body));
+		}
+	}
+});
+
 await check('exports non-empty Blob with application/zip MIME', async () => {
 	const blob = await exportDatapack(makeDraft());
 	assert(blob instanceof Blob, 'expected a Blob');

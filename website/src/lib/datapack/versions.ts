@@ -10,7 +10,7 @@ export interface TargetVersionOption {
 
 export const TARGET_VERSIONS: readonly TargetVersionOption[] = [
 	{ id: '1.21.1', label: 'MC 1.21.1', packFormat: 48 },
-	{ id: '26.1', label: 'MC 26.1', packFormat: 101 },
+	{ id: '26.1', label: 'MC 26.1.2', packFormat: 101 },
 	{ id: '26.2', label: 'MC 26.2', packFormat: 107 },
 	{ id: '26.3', label: 'MC 26.3', packFormat: 121 },
 	{ id: '26.4', label: 'MC 26.4 (beta)', packFormat: 129 }

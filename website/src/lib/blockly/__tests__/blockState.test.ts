@@ -17,9 +17,10 @@ import { dirname, resolve } from 'node:path';
 import * as Blockly from 'blockly';
 
 import { serializePower } from '../../schema/originSerializer.js';
+import { powerMoves, resolvePowerReferences } from '../../schema/powerReferences.js';
 import { filePower } from '../../schema/powerJson.js';
 import { buildBlockRegistry, regKey, renderOf, POWER_ID_FIELD, conditionRowType, type BlockKind } from '../blockRegistry.js';
-import { draftToState, stateToDraft, powerBlockId, type AuthoredFields } from '../blockState.js';
+import { draftToState, stateToDraft, powerBlockId, syncPowerBlocks, type AuthoredFields } from '../blockState.js';
 import { choiceOption, isBooleanStringChoice, type FormFieldSpec } from '../../schema/FormFieldSpec.js';
 import type { PowerDraft } from '../../stores/originDraft.js';
 
@@ -79,6 +80,60 @@ const power = (type: string, fields: Record<string, unknown>): PowerDraft => ({
 // ── the reported case ───────────────────────────────────────────────────────
 
 console.log('blockState round-trip — the reported defect');
+
+check('Blocks edits keep Wraith tier references tied to the original block across keystrokes', () => {
+	const authored: AuthoredFields = new Map();
+	const id = 'wraith_phase';
+	const ws = draftToState(reg, [{ id, type: 'neoorigins:wraith_phase', fields: {} }], authored);
+	const refs = new Map([[powerBlockId(0), 'demo:' + id]]);
+	const extras = { tier_powers: [{ remove: ['demo:' + id] }] };
+	const block = ws.blocks.blocks[0] as unknown as { fields: Record<string, unknown> };
+	for (const next of ['', 'phase', 'phase2', id]) {
+		block.fields[POWER_ID_FIELD] = next;
+		const powers = stateToDraft(reg, ws, undefined, authored, refs);
+		const draft = resolvePowerReferences({ namespace: 'demo', powers, extras });
+		assert(draft.extras.tier_powers[0].remove[0] === 'demo:' + (next || id), 'tier reference for ' + next);
+	}
+});
+
+check('new blocks follow consecutive renames in the live fields and hidden addon data', () => {
+	const ws = new Blockly.Workspace();
+	const authored: AuthoredFields = new Map();
+	const ids = new Map<string, string>();
+	const origin: PowerDraft[] = [
+		{ id: 'mana', type: 'neoorigins:resource', fields: { min: 0, max: 10 } },
+		{ id: 'use', type: 'neoorigins:active_ability', fields: {
+			resource_cost: 'demo:mana',
+			entity_action: { type: 'neoorigins:change_resource', resource: 'demo:mana', change: 1 },
+			addon: { power: 'demo:mana', item: 'demo:mana' }
+		} }
+	];
+	try {
+		Blockly.serialization.workspaces.load(draftToState(reg, origin, authored) as object, ws);
+		const save = () => Blockly.serialization.workspaces.save(ws) as Parameters<typeof stateToDraft>[1];
+		for (const name of ['mana', 'charge', 'spark', 'mana']) {
+			ws.getBlockById(powerBlockId(0))!.setFieldValue(name, POWER_ID_FIELD);
+			const before = save();
+			const powers = stateToDraft(reg, before, undefined, authored, ids);
+			const moves = powerMoves({ namespace: 'demo', powers });
+			assert(moves, 'valid batch');
+			syncPowerBlocks(before, 'demo', ids, moves, (id, key, value) => {
+				const block = ws.getBlockById(id)!;
+				if (key === null) block.data = value;
+				else block.setFieldValue(value, key);
+			});
+			const expected = 'demo:' + name;
+			const use = ws.getBlockById(powerBlockId(1))!;
+			assert(use.getFieldValue('resource_cost') === expected, 'visible resource cost');
+			assert(use.getInputTargetBlock('entity_action')?.getFieldValue('resource') === expected, 'visible nested reference');
+			const fields = stateToDraft(reg, save(), undefined, authored, ids).find((p) => p.id === 'use')!.fields;
+			const addon = fields.addon as { power: string; item: string };
+			assert(addon.power === expected && addon.item === 'demo:mana', 'off-schema reference');
+		}
+	} finally {
+		ws.dispose();
+	}
+});
 
 check('a halve-damage power does not gain set_total / max_total / min_total', () => {
 	const before = { multiplier: 0.5 };
@@ -228,6 +283,17 @@ check('unmodelled fields are still carried by the preserve map', () => {
 	const powers = [power('neoorigins:modify_damage', { multiplier: 0.5, legacy_extra: 'keep me' })];
 	const after = roundTrip(powers)[0].fields;
 	assert(after.legacy_extra === 'keep me', 'preserve map regressed');
+});
+
+check('a swooping attack keeps its fieldless stop_fall_flying action', () => {
+	const action = { type: 'neoorigins:stop_fall_flying' };
+	assert(reg.blockTypeForId.has(regKey('action', action.type)), 'missing stop_fall_flying block');
+	const [swoop] = roundTrip([power('neoorigins:action_on_event', {
+		event: 'attack',
+		condition: { type: 'neoorigins:fall_flying' },
+		entity_action: action
+	})]);
+	assert(JSON.stringify(swoop.fields.entity_action) === JSON.stringify(action), 'glide action changed');
 });
 
 // ── optional object whose children are REQUIRED ──────────────────────────────

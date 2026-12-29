@@ -388,8 +388,10 @@ function mapProperty(
 	} as const;
 
 	// ENUM beats type: a `string` with an `enum` is rendered as a dropdown.
-	if (Array.isArray(p['enum'])) {
-		const options = (p['enum'] as JsonValue[]).filter(
+	// Case-insensitive fields can suggest canonical values without rejecting imports.
+	const choices = p['enum'] ?? p['x-editor-options'];
+	if (Array.isArray(choices)) {
+		const options = (choices as JsonValue[]).filter(
 			(v): v is string => typeof v === 'string'
 		);
 		const def = typeof p['default'] === 'string' ? (p['default'] as string) : null;

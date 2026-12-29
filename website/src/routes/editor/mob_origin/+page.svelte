@@ -10,6 +10,10 @@
 		targetVersion,
 		packFormatFor,
 		initPersistence,
+		flushDraft,
+		hasPrevious,
+		replaceDraft,
+		restorePrevious,
 		clearPersistedDraft,
 		type MobEditorTab
 	} from '$lib/stores/mobOriginDraft';
@@ -23,8 +27,13 @@
 	import MobJsonPreviewTab from '$lib/components/mob/MobJsonPreviewTab.svelte';
 
 	// Restore draft + tab from localStorage and start autosaving. Idempotent.
+	let importGeneration = 0;
 	onMount(() => {
 		initPersistence();
+		return () => {
+			importGeneration++;
+			flushDraft();
+		};
 	});
 
 	let downloadMessage = $state<string>('');
@@ -45,6 +54,7 @@
 
 	function onReset() {
 		if (confirm('Reset the draft? Unsaved changes will be lost.')) {
+			importGeneration++;
 			resetDraft();
 			downloadMessage = '';
 		}
@@ -53,11 +63,15 @@
 	function onClearPersisted() {
 		const ok = confirm(
 			'Reset draft and clear saved progress?\n\n' +
-				'This permanently deletes the autosaved mob-origin draft from this browser ' +
+				'This permanently deletes the autosaved draft and its recovery copy from this browser ' +
 				'and reloads the page. This cannot be undone.'
 		);
 		if (ok) {
-			clearPersistedDraft();
+			try {
+				clearPersistedDraft();
+			} catch {
+				importError = 'Could not clear saved data in this browser.';
+			}
 		}
 	}
 
@@ -79,6 +93,18 @@
 		}
 	}
 
+	function onRestore() {
+		try {
+			if (!restorePrevious()) return;
+			importGeneration++;
+			importWarnings = [];
+			importError = '';
+			downloadMessage = '';
+		} catch (err) {
+			importError = err instanceof Error ? err.message : 'Could not restore the previous draft.';
+		}
+	}
+
 	function onImportClick() {
 		fileInput?.click();
 	}
@@ -94,12 +120,12 @@
 		importWarnings = [];
 		downloadMessage = '';
 		try {
+			const generation = ++importGeneration;
 			const bytes = new Uint8Array(await file.arrayBuffer());
+			if (generation !== importGeneration) return;
 			const res = importMobDatapack(bytes);
-			draft.set(res.draft);
-			targetVersion.set(res.targetVersion);
+			if (!replaceDraft(res)) return;
 			importWarnings = res.warnings;
-			activeTab.set('identity');
 		} catch (err) {
 			importError =
 				err instanceof MobImportError
@@ -126,6 +152,9 @@
 			aria-label="Import datapack zip file"
 			onchange={onImportFile}
 		/>
+		{#if $hasPrevious}
+			<button type="button" class="btn-secondary" onclick={onRestore}>Restore previous</button>
+		{/if}
 		<button type="button" class="btn-secondary" onclick={onReset}>Reset</button>
 		<button
 			type="button"

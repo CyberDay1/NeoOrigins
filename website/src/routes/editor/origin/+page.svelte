@@ -8,6 +8,10 @@
 		targetVersion,
 		packFormatFor,
 		initPersistence,
+		flushDraft,
+		hasPrevious,
+		replaceDraft,
+		restorePrevious,
 		clearPersistedDraft,
 		type EditorTab
 	} from '$lib/stores/originDraft';
@@ -22,8 +26,13 @@
 
 	// Restore draft + tab + target version from localStorage and start
 	// autosaving subsequent edits. Idempotent — safe under HMR.
+	let importGeneration = 0;
 	onMount(() => {
 		initPersistence();
+		return () => {
+			importGeneration++;
+			flushDraft();
+		};
 	});
 
 	let downloadMessage = $state<string>('');
@@ -45,6 +54,7 @@
 
 	function onReset() {
 		if (confirm('Reset the draft? Unsaved changes will be lost.')) {
+			importGeneration++;
 			resetDraft();
 			downloadMessage = '';
 		}
@@ -53,11 +63,15 @@
 	function onClearPersisted() {
 		const ok = confirm(
 			'Reset draft and clear saved progress?\n\n' +
-				'This permanently deletes the autosaved draft from this browser ' +
+				'This permanently deletes the autosaved draft and its recovery copy from this browser ' +
 				'and reloads the page. This cannot be undone.'
 		);
 		if (ok) {
-			clearPersistedDraft();
+			try {
+				clearPersistedDraft();
+			} catch {
+				importError = 'Could not clear saved data in this browser.';
+			}
 		}
 	}
 
@@ -84,6 +98,19 @@
 		}
 	}
 
+	function onRestore() {
+		try {
+			if (!restorePrevious()) return;
+			importGeneration++;
+			importWarnings = [];
+			importError = '';
+			downloadMessage = '';
+			exportBlockedIssues = [];
+		} catch (err) {
+			importError = err instanceof Error ? err.message : 'Could not restore the previous draft.';
+		}
+	}
+
 	function onImportClick() {
 		fileInput?.click();
 	}
@@ -97,11 +124,11 @@
 		downloadMessage = '';
 		templatePickerOpen = false;
 		try {
+			importGeneration++;
 			const res = loadTemplate(entry, manifest);
-			draft.set(res.draft);
-			targetVersion.set(res.targetVersion);
+			if (!replaceDraft(res)) return;
+			exportBlockedIssues = [];
 			importWarnings = res.warnings;
-			activeTab.set('identity');
 		} catch (err) {
 			importError = `Couldn't load that template: ${err instanceof Error ? err.message : String(err)}`;
 		}
@@ -118,12 +145,13 @@
 		importWarnings = [];
 		downloadMessage = '';
 		try {
+			const generation = ++importGeneration;
 			const bytes = new Uint8Array(await file.arrayBuffer());
+			if (generation !== importGeneration) return;
 			const res = importDatapack(bytes);
-			draft.set(res.draft);
-			targetVersion.set(res.targetVersion);
+			if (!replaceDraft(res)) return;
+			exportBlockedIssues = [];
 			importWarnings = res.warnings;
-			activeTab.set('identity');
 		} catch (err) {
 			importError =
 				err instanceof ImportError
@@ -153,6 +181,9 @@
 			aria-label="Import datapack zip file"
 			onchange={onImportFile}
 		/>
+		{#if $hasPrevious}
+			<button type="button" class="btn-secondary" onclick={onRestore}>Restore previous</button>
+		{/if}
 		<button type="button" class="btn-secondary" onclick={onReset}>Reset</button>
 		<button
 			type="button"

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { loadTemplate } from '../templateDraft.js';
 import type { TemplateEntry, TemplateManifest } from '../vanillaTemplates.js';
+import { renamePower, resolvePowerReferences } from '../../schema/powerReferences.js';
 import { serializeOrigin } from '../../schema/originSerializer.js';
 
 let failed = 0;
@@ -76,6 +77,87 @@ check('every template exports its power bodies unchanged', () => {
 		}
 	}
 	assert(bad.length === 0, `${bad.length} changed:\n${bad.slice(0, 5).join('\n')}`);
+});
+
+check('Wraith phase renames follow tier removals in previews, saved drafts and exports', () => {
+	const entry = manifest.entries.find((e) => e.id === 'neoorigins:wraith')!;
+	const draft = loadTemplate(entry, manifest).draft;
+	const index = draft.powers.findIndex((p) => p.id === 'wraith_phase');
+	assert(index >= 0, 'missing Wraith phase');
+	const direct = structuredClone(draft);
+	direct.powers[index].id = 'wraith_phase_2';
+	const editing = renamePower(draft, index, '');
+	const renamed = renamePower(structuredClone(editing), index, 'wraith_phase_2');
+	for (const copy of [direct, renamed]) {
+		const { origin, powers } = serializeOrigin(copy);
+		assert(powers.some((p) => p.fullId === 'neoorigins:wraith_phase_2'), 'missing renamed file');
+		const tiers = origin.tier_powers as { remove: string[] }[];
+		assert(tiers[0].remove[0] === 'neoorigins:wraith_phase_2', 'stale tier removal');
+	}
+	assert(draft.powers[index].id === 'wraith_phase', 'mutated original');
+});
+
+check('two edits can swap names without rewriting either reference twice', () => {
+	const draft = {
+		namespace: 'demo',
+		powers: [
+			{ id: 'red', type: 'demo:example', fields: { resource: 'demo:blue' } },
+			{ id: 'blue', type: 'demo:example', fields: { resource: 'demo:red' } }
+		],
+		extras: { tier_powers: [{ add: ['demo:red'], remove: ['demo:blue'] }] }
+	};
+	const conflict = renamePower(draft, 0, 'blue');
+	assert(conflict.extras.tier_powers[0].add[0] === 'demo:red', 'conflicting move took effect');
+	const swapped = renamePower(conflict, 1, 'red');
+	const tier = swapped.extras.tier_powers[0];
+	assert(tier.add[0] === 'demo:blue' && tier.remove[0] === 'demo:red', 'swapped tier');
+	assert(swapped.powers[0].fields.resource === 'demo:red', 'first reference');
+	assert(swapped.powers[1].fields.resource === 'demo:blue', 'second reference');
+	const chain = renamePower(conflict, 1, 'green');
+	assert(chain.powers[0].fields.resource === 'demo:green', 'destination was freed');
+	assert(chain.powers[1].fields.resource === 'demo:blue', 'chained rename ran twice');
+});
+
+check('renames update only exact power and resource references, including tier-only files', () => {
+	const draft = {
+		namespace: 'demo',
+		powers: [
+			{ id: 'mana', type: 'neoorigins:resource', fields: {} },
+			{ id: 'use', type: 'demo:mana', fields: {
+				resource_cost: 'demo:mana', item: 'demo:mana', grant_id: 'demo:mana',
+				action: { resource: 'demo:mana', power_id: 'other:mana' }
+			} }
+		],
+		extras: { tier_powers: [{ add: ['demo:mana', 'other:mana'], remove: ['demo:mana'] }] },
+		tierPowerFiles: { 'demo:advanced': { type: 'demo:mana', power: 'demo:mana' } }
+	};
+	const conflict = renamePower(draft, 0, 'use');
+	assert(conflict.powers[1].fields.resource_cost === 'demo:mana', 'ambiguous intermediate rename');
+	const updated = renamePower(conflict, 0, 'energy');
+	const { fields, type } = updated.powers[1];
+	assert(type === 'demo:mana' && fields.item === 'demo:mana' && fields.grant_id === 'demo:mana', 'non-power field');
+	assert(fields.resource_cost === 'demo:energy' && fields.action?.resource === 'demo:energy', 'resource');
+	assert(fields.action?.power_id === 'other:mana', 'other namespace');
+	assert(updated.tierPowerFiles['demo:advanced'].power === 'demo:energy', 'tier file');
+	const tier = updated.extras.tier_powers[0];
+	assert(tier.add.join(',') === 'demo:energy,other:mana' && tier.remove[0] === 'demo:energy', 'tier');
+});
+
+check('a rename waits for unfinished JSON in another power without discarding the edit', () => {
+	const draft = {
+		namespace: 'demo',
+		powers: [
+			{ id: 'mana', type: 'neoorigins:resource', fields: {} },
+			{ id: 'use', type: 'neoorigins:active_ability', fields: { resource_cost: 'demo:mana' },
+				unfinishedJson: '{"resource_cost":"demo:mana"' }
+		]
+	};
+	const pending = renamePower(draft, 0, 'charge');
+	assert(pending.powers[1].unfinishedJson === draft.powers[1].unfinishedJson, 'lost the unfinished edit');
+	assert(pending.powers[1].fields.resource_cost === 'demo:mana', 'updated too early');
+	delete pending.powers[1].unfinishedJson;
+	const resolved = resolvePowerReferences(pending);
+	assert(resolved.powers[1].fields.resource_cost === 'demo:charge', 'stale reference after repair');
 });
 
 check('new drafts default to the creator namespace, never neoorigins', () => {

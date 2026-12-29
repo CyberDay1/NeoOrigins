@@ -13,6 +13,7 @@ import {
 	fromRefList,
 	isBooleanStringChoice
 } from '$lib/schema/FormFieldSpec';
+import { rewriteReferences } from '$lib/schema/powerReferences';
 import type { PowerDraft } from '$lib/stores/originDraft';
 import {
 	STR_ITEM_TYPE,
@@ -366,6 +367,45 @@ function carryOf(state: BlockState): Carry {
 	}
 }
 
+/**
+ * Keep the live canvas in sync with a valid rename. Patching only affected
+ * fields preserves positions, detached blocks and the undo history.
+ * On-block data can hold references the schema has no widget for.
+ */
+export function syncPowerBlocks(
+	ws: WorkspaceState,
+	namespace: string,
+	ids: Map<string, string>,
+	moves: ReadonlyMap<string, string>,
+	update: (id: string, field: string | null, value: string) => void
+): void {
+	function visit(block: BlockState, input = ''): void {
+		if (block.id) {
+			const id = block.fields?.[POWER_ID_FIELD];
+			if (typeof id === 'string' && id) ids.set(block.id, namespace + ':' + id);
+			if (moves.size) {
+				for (const [name, value] of Object.entries(block.fields ?? {})) {
+					if (typeof value !== 'string') continue;
+					const key = block.type === STR_ITEM_TYPE ? input : name.split('.').pop();
+					const next = rewriteReferences(value, moves, key);
+					if (typeof next === 'string' && next !== value) update(block.id, name, next);
+				}
+				if (block.data) {
+					const carry = carryOf(block);
+					const next = JSON.stringify(rewriteReferences(carry, moves));
+					if (next !== JSON.stringify(carry)) update(block.id, null, next);
+				}
+			}
+		}
+		if (!moves.size) return;
+		for (const [name, child] of Object.entries(block.inputs ?? {})) {
+			if (child.block) visit(child.block, name);
+		}
+		if (block.next?.block) visit(block.next.block, input);
+	}
+	for (const block of ws.blocks?.blocks ?? []) visit(block);
+}
+
 /** Nothing was read back for the key, so the carried original stands in. */
 function isBlank(v: unknown): boolean {
 	return v === undefined || isEmptyList(v) || (isRecord(v) && Object.keys(v).length === 0);
@@ -628,7 +668,8 @@ export function stateToDraft(
 	reg: BlockRegistry,
 	ws: WorkspaceState,
 	preserveByBlockId?: Map<string, Record<string, unknown>>,
-	authored?: AuthoredFields
+	authored?: AuthoredFields,
+	originalIds?: ReadonlyMap<string, string>
 ): PowerDraft[] {
 	const ctx: ReadCtx = { reg, authored };
 	const powers: PowerDraft[] = [];
@@ -652,6 +693,8 @@ export function stateToDraft(
 			if (!Object.hasOwn(valueObj, field.name)) delete merged[field.name];
 		}
 		const power: PowerDraft = { id, type: entry.typeId, fields: merged };
+		const source = block.id && originalIds?.get(block.id);
+		if (source) power.referenceId = source;
 		const literal = carryOf(block).literalFields;
 		if (literal?.length) power.literalFields = literal;
 		powers.push(power);

@@ -1,7 +1,6 @@
 import { DEFAULT_TARGET_VERSION, TARGET_VERSIONS, type TargetMcVersion } from '../datapack/versions';
-import { autosave } from './autosave';
+import { editorPersistence } from './editorPersistence';
 import { writable } from 'svelte/store';
-import { browser } from '$app/environment';
 import type { PowerDraft } from '$lib/stores/originDraft';
 
 /**
@@ -49,6 +48,9 @@ export interface MobOriginDraft {
 	// ── spawn rules ────────────────────────────────────────────────────────
 	spawnRulesEnabled: boolean;
 	weight: number;
+	/** Keep omitted codec defaults absent until the author enters a nonzero value. */
+	omitSpawnWeight?: boolean;
+	omitPoolRolls?: boolean;
 	timeOfDay: 'any' | 'day' | 'night';
 	mutexGroup: string;
 	replace: boolean;
@@ -201,18 +203,8 @@ export function resetDraft(): void {
 	activeTab.set('identity');
 }
 
-// ── localStorage autosave ────────────────────────────────────────────────
-//
-// Separate key from the player editor so the two drafts don't collide.
-
+// Keep the existing key so earlier sessions remain recoverable.
 export const STORAGE_KEY = 'neoorigins.mobeditor.draft.v1';
-const DEBOUNCE_MS = 300;
-
-interface PersistedShape {
-	draft: MobOriginDraft;
-	activeTab: MobEditorTab;
-	targetVersion: TargetMcVersion;
-}
 
 function isMobEditorTab(v: unknown): v is MobEditorTab {
 	return (KNOWN_TABS as readonly string[]).includes(v as string);
@@ -234,71 +226,5 @@ function looksLikeDraft(d: unknown): d is MobOriginDraft {
 	);
 }
 
-let persistenceInitialized = false;
-const save = autosave<PersistedShape>(STORAGE_KEY, DEBOUNCE_MS);
-
-/**
- * Restore the persisted draft / active tab from localStorage if a valid
- * entry exists, then subscribe so subsequent writes autosave (debounced).
- * Idempotent — safe to call from `onMount` even across HMR.
- */
-export function initPersistence(): void {
-	if (!browser || persistenceInitialized) return;
-	persistenceInitialized = true;
-
-	window.addEventListener('pagehide', save.flush);
-	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
-		if (raw) {
-			const parsed = JSON.parse(raw) as unknown;
-			if (parsed && typeof parsed === 'object') {
-				const p = parsed as Record<string, unknown>;
-				if (looksLikeDraft(p.draft)) {
-					// Merge over a fresh draft so any field added since the blob
-					// was written gets its default rather than `undefined`.
-					draft.set({ ...createMobDraft(), ...(p.draft as MobOriginDraft) });
-				}
-				if (TARGET_VERSIONS.some((opt) => opt.id === p.targetVersion)) {
-					targetVersion.set(p.targetVersion as TargetMcVersion);
-				}
-				if (isMobEditorTab(p.activeTab)) {
-					activeTab.set(p.activeTab);
-				}
-			}
-		}
-	} catch {
-		// Corrupt / older payload — discard silently and start fresh.
-	}
-
-	let currentDraft = createMobDraft();
-	let currentVersion = DEFAULT_TARGET_VERSION;
-	let currentTab: MobEditorTab = 'identity';
-
-	draft.subscribe((v) => {
-		currentDraft = v;
-		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
-	});
-	targetVersion.subscribe((v) => {
-		currentVersion = v;
-		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
-	});
-	activeTab.subscribe((v) => {
-		currentTab = v;
-		save.schedule({ draft: currentDraft, activeTab: currentTab, targetVersion: currentVersion });
-	});
-}
-
-/**
- * Wipe the persisted draft from localStorage and reload the page so the
- * editor reboots from defaults. Caller is responsible for `confirm()`.
- */
-export function clearPersistedDraft(): void {
-	if (!browser) return;
-	save.cancel();
-	try {
-		localStorage.removeItem(STORAGE_KEY);
-	} catch {
-		// Ignore — about to reload anyway.
-	}
-	window.location.reload();
-}
+export const { initPersistence, flushDraft, clearPersistedDraft, hasPrevious, replaceDraft, restorePrevious } =
+	editorPersistence(STORAGE_KEY, createMobDraft, draft, targetVersion, activeTab, 'identity', looksLikeDraft, isMobEditorTab);
