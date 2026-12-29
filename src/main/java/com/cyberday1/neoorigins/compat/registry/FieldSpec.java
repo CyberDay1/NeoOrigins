@@ -279,12 +279,21 @@ public record FieldSpec(
         return toFormSpec(false);
     }
 
-    /** Power codecs accept one action/condition or a list, as the generated schema does. */
+    /**
+     * A REF with the same itemsRef accepts one object or a list. Native power
+     * codecs also accept both shapes for action and condition fields.
+     */
+    public boolean scalarOrArrayRef(boolean widenActionConditionRefs) {
+        return kind == FormFieldSpec.Kind.REF && ref != null
+            && (ref.equals(itemsRef) || (widenActionConditionRefs
+                && ("action.schema.json".equals(ref) || "condition.schema.json".equals(ref))));
+    }
+
+    /** Keep the form's single-or-list control in sync with the generated schema. */
     public FormFieldSpec toFormSpec(boolean widenActionConditionRefs) {
         List<FormFieldSpec> childSpecs = children.stream()
             .map(child -> child.toFormSpec(widenActionConditionRefs)).toList();
-        if (widenActionConditionRefs && kind == FormFieldSpec.Kind.REF
-                && ("action.schema.json".equals(ref) || "condition.schema.json".equals(ref))) {
+        if (scalarOrArrayRef(widenActionConditionRefs)) {
             return new FormFieldSpec(name, FormFieldSpec.Kind.ARRAY, required, defaultValue,
                 enumValues, min, max, description, null, ref, childSpecs, itemPattern, true, pattern, mixedTypes);
         }
