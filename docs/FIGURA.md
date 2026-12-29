@@ -59,7 +59,7 @@ except the `powers` keys, which must parse as resource ids.
 | Sub-map | Key | Value | Meaning |
 |---|---|---|---|
 | `tiers` | evolution tier index, as a string integer (`"1"`, `"2"`, `"3"`) | model key | Tier-driven model. The highest index that is at most the player's current evolution tier overrides the base `figura_model`. Non-integer keys are ignored. |
-| `powers` | power id (`mypack:shield_wall`) | model key | The key is reported "on" (by `getActiveFiguraModelKeys`) while that power is active on the player. |
+| `powers` | power id (`mypack:shield_wall`) | model key | The key is reported "on" (by `getActiveFiguraModelKeys`) while the player has the power and its toggle is on. A power without a toggle counts whenever granted. |
 | `capabilities` | capability tag (`natural_glide`) | model key | The key is reported "on" while that capability tag is present on the player. |
 | `vocab` | model key | friendly label | Purely for discovery: lets a generic avatar UI list the managed keys with human names. Has no gameplay effect. |
 
@@ -91,9 +91,9 @@ except the `powers` keys, which must parse as resource ids.
 - **Tier model** (`getFiguraModelTier`) = the base, overridden by the highest
   `tiers` entry whose integer index is at most the player's current evolution tier.
   At tier 0 (or with no matching entry) it stays the base.
-- **Active reactive keys** (`getActiveFiguraModelKeys`) = every `powers` key whose
-  power is currently active, plus every `capabilities` key whose tag is currently
-  present. These describe transient state ("is the shield wall up right now?").
+- **Active reactive keys** (`getActiveFiguraModelKeys`) include the `powers`
+  entries whose grant and toggle pass `isPowerActive`, plus `capabilities`
+  entries whose tags are present.
 - **Vocab** = the author-declared `key` to `label` map, for discovery only.
 
 ## Avatar author side (Lua)
@@ -107,7 +107,7 @@ for other players too, not only yourself). All methods are namespaced `neoorigin
 | `neoorigins:getOrigin()` | string or nil | The player's origin id on the primary `neoorigins:origin` layer (falls back to the first origin on any layer), or nil. |
 | `neoorigins:getOrigins()` | table of strings | Every origin id the player has, across all layers. |
 | `neoorigins:hasPower(id)` | boolean | True if the player has the given power granted, regardless of toggle state. |
-| `neoorigins:isPowerActive(id)` | boolean | True if the player has the power AND it is currently active (toggled on, condition satisfied). |
+| `neoorigins:isPowerActive(id)` | boolean | Checks the synchronized grant and toggle. A granted power with no toggle returns true even when its condition is false. |
 | `neoorigins:getPowers()` | table of strings | Every power id granted to the player, regardless of toggle state. |
 | `neoorigins:hasCapability(tag)` | boolean | True if any currently-active power grants the given capability tag. |
 | `neoorigins:getCapabilities()` | table of strings | All active capability tags on the player. |
@@ -116,6 +116,15 @@ for other players too, not only yourself). All methods are namespaced `neoorigin
 | `neoorigins:getFiguraModelTier()` | string or nil | The base key overridden by the highest `figura_models.tiers` entry at most the player's current evolution tier. |
 | `neoorigins:getActiveFiguraModelKeys()` | table of strings | Every `figura_models` key currently "on": capabilities (sorted by tag) then powers (sorted by id). Order is stable, not a priority ranking. |
 | `neoorigins:getFiguraModelVocab()` | table (key to label) | The origin's `figura_models.vocab` map as a Lua table, indexed `vocab[key] == label`. |
+
+For a water-only visual, give a `walk_on_water` power an `in_water` gate
+in `ALLOW` mode. Use `neoorigins:hasCapability("walk_on_water")` to show
+the effect. On dry land the power can still pass `isPowerActive` while
+the capability is absent. Any other power granting the same capability
+can also make the tag present.
+
+Clients receive the current morph, armor visibility and wing appearance
+when they start tracking a player again, including cleared visuals.
 
 `getFiguraModelVocab()` returns a Lua table keyed by the model key: iterate it with
 `pairs()`. All list-returning methods return array-style Lua tables (iterate with

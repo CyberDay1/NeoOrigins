@@ -71,11 +71,8 @@
   "power.examplepack.specter_scare_endermen.name": "Void Kin",
   "power.examplepack.specter_scare_endermen.description": "Endermen recognize a kindred spirit and refuse to fight.",
 
-  "power.examplepack.specter_no_fall_base.name": "Spectral Landing",
-  "power.examplepack.specter_no_fall_base.description": "Passes through the air without suffering fall damage.",
-
   "power.examplepack.specter_conditional_fall.name": "Spider's Drift",
-  "power.examplepack.specter_conditional_fall.description": "Takes no fall damage while clinging to walls.",
+  "power.examplepack.specter_conditional_fall.description": "Takes no fall damage while on a climbable block.",
 
   "power.examplepack.paladin_helm_of_valor.name": "Helm of Valor",
   "power.examplepack.paladin_helm_of_valor.description": "Wearing any helmet grants +1 melee damage.",

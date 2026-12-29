@@ -18,6 +18,12 @@ Types on this page: [`resource`](#neooriginsresource) · [`variable`](#neoorigin
 
 ## `neoorigins:resource`
 
+A resource cost can spend only the balance above zero and the bar's minimum.
+At a minimum of 5, a balance of 6 can pay 1 once. A larger cost fails in
+full. Active powers reserve the cost before the effect runs and return it
+on a failed use. See [resource backings](../JAVA_API.md#resource-backings)
+for the requirements on external pools.
+
 A named, persistent, HUD-visible resource bar. Values are stored per-player and synced to the client for rendering. Supports regeneration with conditions, threshold actions when min/max are hit, and compatibility with the Origins `change_resource` / `resource` condition system.
 
 | Field | Type | Required | Default | Description |
@@ -41,7 +47,7 @@ Set `"backing": "irons_spellbooks:mana"` to make the bar's value **read from and
 - **Reads** (the HUD bar, the `resource` condition, `resource_cost` gating) observe the live mana value.
 - **Writes** are **additive-only**: `change_resource` adds its `change` amount (positive to grant, negative to drain), `regen_rate` adds per interval, and `resource_cost` deductions subtract. All of these add a delta to the pool; NeoOrigins never overwrites mana absolutely (that would fight Iron's own regen and casting bookkeeping).
 - **Absolute sets are ignored.** `set_resource` and `change_resource` with `"operation": "set"` are no-ops on a mana-backed bar (logged once). Use additive `change_resource` instead.
-- **`min`/`max` are optional and ignored: the bar auto-scales.** A mana-backed bar uses `min = 0` and `max =` Iron's **live** max mana, which is the `MAX_MANA` attribute (it moves with gear, level, and effects), so you don't declare a static scale. Iron's own mana bar reads the same attribute, so the two bars fill identically. Any author `min`/`max` on a mana-backed power is accepted but has no effect (they still matter for ordinary, non-backed resources). A drain is floor-clamped so mana never goes below 0.
+- The pool supplies its live maximum, which can change with gear, level and effects. Leave `min` at zero to let a power spend the full balance. A positive `min` reserves that much mana from NeoOrigins resource costs.
 - **The dynamic max is pushed live.** Because the max can change mid-game (e.g. a gear swap that grants more max mana), the periodic value sync carries the current max, so the HUD re-scales without waiting for a full re-sync.
 - **Iron's Spells is a soft dependency.** If it isn't installed, the bar reads empty and writes do nothing (logged once); it does **not** fall back to an internal value. Gate the origin/power with `"required_mods": ["irons_spellbooks"]` if the bar should only exist when Iron's is present.
 

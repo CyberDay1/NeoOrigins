@@ -11,14 +11,15 @@ grants new powers and may replace or remove earlier ones. Classes do not evolve.
 
 When you evolve, your health is restored to full.
 
-**Classic mode:** the per-origin tables below describe the default NeoOrigins
-content. While `classic_mode = true` in `config/neoorigins/content.toml`, the ten
-classic origins (Human, Merling, Avian, Blazeborn, Elytrian, Enderian, Arachnid,
-Shulk, Phantom, Feline) load their classic definitions instead, and none of those
-declares `tier_powers`: they have no evolution tiers at all. Every other built-in
-origin is hidden from selection, so no built-in on offer evolves while the mode is
-on. Datapack and originpack origins are unaffected and keep whatever tiers they
-declare. See `CONTENT_CONFIG.md` for the mode's full reach.
+**Classic mode pauses evolution for every origin**, including those
+supplied by datapacks and originpacks. Qualifying kills give no evolution
+credit and pending choices stay hidden. Turning classic mode off resumes
+progress from the saved tier and kill count. Kills during the pause do
+not count retroactively.
+
+The tables below describe the normal NeoOrigins preset. The ten classic
+origins load definitions without `tier_powers`. Addon origins keep their
+definitions and remain selectable. See [classic mode](CONTENT_CONFIG.md#classic-mode).
 
 ## Kill Thresholds (configurable)
 

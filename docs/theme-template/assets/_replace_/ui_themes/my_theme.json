@@ -1,9 +1,9 @@
 {
   "_comment": [
-    "Theme definition. Filename stem (here: 'my_theme') becomes part of the",
-    "theme id — this file is loaded as '_replace_:my_theme'. Rename both the",
-    "folder ('_replace_') AND this file's stem to whatever suits your pack;",
-    "then point data/_replace_/neoorigins/active_theme.json at the new id.",
+    "Replace '_replace_' with the namespace and 'my_theme' with the theme name.",
+    "For examplepack:dark_woods use assets/examplepack/ui_themes/dark_woods.json.",
+    "Set theme in data/examplepack/neoorigins/active_theme.json to examplepack:dark_woods.",
+    "Update panel_background to examplepack:textures/gui/themes/dark_woods/panel.png.",
     "",
     "Every field below is OPTIONAL. Missing fields keep the built-in",
     "'neoorigins:parchment' defaults — you can ship a JSON containing just",
@@ -23,7 +23,7 @@
     "  \"font\": \"_replace_:my_theme_font\" below."
   ],
 
-  "panel_background": "_replace_:textures/gui/themes/_replace_/panel.png",
+  "panel_background": "_replace_:textures/gui/themes/my_theme/panel.png",
 
   "overlay_color":            "0xCC060610",
   "name_color":               "0xFF2A1810",

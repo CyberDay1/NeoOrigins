@@ -154,6 +154,10 @@ a distinctive color-name without the overhead of a new renderer.
 
 ## Level 2: Procedural custom renderer
 
+The shard uses the bundled `neoorigins:textures/entity/magic_orb.png`.
+To draw a custom texture, ship it under `assets/yourmod/textures/entity/`
+and update the renderer’s namespace and filename together.
+
 **Goal:** a spinning crystal shard that scales larger as it travels and
 pulses red → orange → red instead of spinning. Can't be done with the
 default `magic_orb` because the animation is different.
@@ -214,7 +218,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public class CrystalShardRenderer extends ProceduralQuadRenderer<CrystalShardProjectile, CrystalShardRenderState> {
     private static final ResourceLocation TEXTURE =
-        ResourceLocation.fromNamespaceAndPath("yourmod", "textures/entity/crystal_shard.png");
+        ResourceLocation.fromNamespaceAndPath("neoorigins", "textures/entity/magic_orb.png");
     private static final RenderType RENDER_TYPE = RenderType.entityTranslucentEmissive(TEXTURE);
 
     public CrystalShardRenderer(EntityRendererProvider.Context ctx) { super(ctx); }

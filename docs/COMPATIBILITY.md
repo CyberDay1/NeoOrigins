@@ -396,7 +396,7 @@ The override requires the addon powers. It does not install the addon or port it
 | Mod | Mod id | What it adds |
 |---|---|---|
 | **Curios API** | `curios` | Lets conditions inspect equipped curio slots: the `equipped_item` condition's `accessory` slot (optionally narrowed by `slot_type`) and umbrella detection both read worn curios, and `neoorigins:keep_inventory` keeps matching curio-slot items through death. Reflection-based, no hard dependency. |
-| **Accessories** | `accessories` | Wisp Forest's accessory system. The `equipped_item` condition's `accessory` slot, umbrella detection and `keep_inventory` also cover worn Accessories, alongside Curios. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2, 26.3 and 26.4 builds contain no Accessories code). |
+| **Accessories** | `accessories` | Wisp Forest's accessory system. The `equipped_item` condition's `accessory` slot, umbrella detection and `keep_inventory` also cover worn Accessories, alongside Curios. Compile-only soft dependency; **1.21.1 only** (the 26.1.2, 26.2, 26.3 and 26.4 builds contain no Accessories code). |
 | **Vampires Need Umbrellas** | `vampiresneedumbrellas` | An equipped umbrella shields the holder from both weather-damage conditions: `exposed_to_sun` (sun-burn origins) and `in_rain` (rain/water-damage origins like Wet Fur and True Hydrophobia). Every item in the `vampiresneedumbrellas` namespace is treated as an umbrella, detected in either hand or any Curios/Accessories slot. |
 | **Artifacts** | `artifacts` | The Artifacts umbrella (`artifacts:umbrella`) shields the holder from `exposed_to_sun` and `in_rain`, the same as a Vampires Need Umbrellas umbrella. Wired through the `neoorigins:umbrellas` item tag as an optional entry — no dependency, and the entry no-ops when Artifacts is absent. Datapacks can add their own umbrellas to that tag; see [Umbrella items](conditions/entity.md#umbrella-items). |
 | **Ars Nouveau** | `ars_nouveau` | A player whose `neoorigins:entity_group` power uses a group with `invert_instant_effects` (the undead behaviour) is healed rather than harmed by a spell containing Ars Nouveau's Harm effect, mirroring vanilla undead behaviour. Reflection-based. |
@@ -411,7 +411,7 @@ The override requires the addon powers. It does not install the addon or port it
 | **Build A Spell** | `buildaspell` | The `neoorigins:cast_spell` action casts an inline Build A Spell spell (`delivery` plus an ordered `components` list) from an origin power. Without Build A Spell installed the action logs a warning and does nothing. Compiled against a checked-in API stub, never bundled. See [Targeted, block & integration verbs](actions/targeted.md#neooriginscast_spell). |
 | **GeckoLib** | `geckolib` | The `neoorigins:trigger_morph_animation` action starts or stops a triggerable animation on the morph model a player is drawn as, when that model is a GeckoLib entity. Only animation names the mob's own author registered can be triggered. Reflection-based. See [Targeted, block & integration verbs](actions/targeted.md#neooriginstrigger_morph_animation). |
 | **Aliens vs Predator** | (targets `com.alien.common.util.AlienPredicates`) | A player holding a `neoorigins:xeno_passive` power is not a viable facehugger host: an optional mixin makes the mod's host check return false for them. Nothing ships that grants the power; pair it with a `mobs_ignore_player` power for the targeting half. The mixin is skipped when the mod is absent. |
-| **Sable** | `sable` | For a player standing on a Sable sub-level (e.g. a Create Aeronautics airship): `neoorigins:active_teleport` converts its ship-space landing spot to real-world space, and `active_teleport`, `active_swap` and the `teleport_to_marker`, `random_teleport` and `swap_positions` actions detach the moved entities from the deck. Compile-only soft dependency; **1.21.1 only** (the 26.1, 26.2, 26.3 and 26.4 builds contain no Sable code). |
+| **Sable** | `sable` | For a player standing on a Sable sub-level (e.g. a Create Aeronautics airship): `neoorigins:active_teleport` converts its ship-space landing spot to real-world space, and `active_teleport`, `active_swap` and the `teleport_to_marker`, `random_teleport` and `swap_positions` actions detach the moved entities from the deck. Compile-only soft dependency; **1.21.1 only** (the 26.1.2, 26.2, 26.3 and 26.4 builds contain no Sable code). |
 | **Iron's Spells 'n Spellbooks** | `irons_spellbooks` | Three surfaces: the `neoorigins:cast_iron_spell` action casts an Iron's spell from an origin power; a `neoorigins:resource` power can back its bar with the player's Iron's mana pool (`"backing": "irons_spellbooks:mana"`); and `attribute_modifier` powers can modify Iron's custom attributes (max mana, spell power, cooldown reduction, …). Compile-only soft dependency (never bundled). See the full [Iron's Spells 'n Spellbooks](#irons-spells-n-spellbooks) section below. |
 | **Modded attributes** | (any) | `attribute_modifier` powers can target attributes added by other mods (e.g. Iron's Spells, Apothic Attributes). Attribute IDs resolve with or without the `generic.`/`player.` prefix. For Iron's specifically, see the [Iron's Spells 'n Spellbooks](#irons-spells-n-spellbooks) section. |
 | **Figura** | `figura` | Exposes a read-only `neoorigins` Lua global to Figura avatars, so a custom-avatar script can react to the wearer's origin, active powers, capabilities, and evolution tier (e.g. swap models per origin or per tier). Origins declare opaque model keys via the `figura_model` / `figura_models` datapack fields. Compile-only soft dependency; Figura only ever reads NeoOrigins state. Full reference: [FIGURA.md](FIGURA.md). |
@@ -636,7 +636,7 @@ no change on the server or in DS's own config.
 
 What a quest author can use differs by Minecraft version:
 
-| Feature | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+| Feature | 1.21.1 | 26.1.2 | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|---|---|
 | "NeoOrigins: Grant Loot Pool" reward type (`neoorigins:loot_pool`) | Yes | Yes | No | No | No |
 | `neoorigins_loot_pool_grant:<table_id>` quest tag | Yes | Yes | No | No | No |
@@ -664,7 +664,7 @@ Not every integration is compiled into every build. "Yes" means the build
 contains the integration's code; the other mod still has to exist for that
 Minecraft version.
 
-| Integration | 1.21.1 | 26.1 | 26.2 | 26.3 | 26.4 |
+| Integration | 1.21.1 | 26.1.2 | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|---|---|
 | Accessories | Yes | No | No | No | No |
 | EMI | Yes | No | No | No | No |
@@ -693,7 +693,7 @@ Minecraft version.
 |---|---|---|
 | **JEI** | `jei` | Adds an information panel for the Orb of Origin item. On NeoForge 26.2.0.81, JEI 30.11.0.68 logged a missing `ContainerScreenEvent$Render$Foreground` while registering its GUI plugin. The client continued to run. |
 | **REI** | `roughlyenoughitems` | Adds the Orb of Origin to the item list. |
-| **EMI** | `emi` | Adds an information panel for the Orb of Origin item (the same copy as the JEI panel). **1.21.1 only**: the 26.1, 26.2, 26.3 and 26.4 builds contain no EMI plugin. |
+| **EMI** | `emi` | Adds an information panel for the Orb of Origin item (the same copy as the JEI panel). **1.21.1 only**: the 26.1.2, 26.2, 26.3 and 26.4 builds contain no EMI plugin. |
 
 > **1.21.1 vs 26.x:** the EMI information panel ships on 1.21.1 only; the 26.x builds contain no EMI plugin, since EMI publishes no 26.x NeoForge build.
 
@@ -725,7 +725,7 @@ sync. Nothing here classloads when AppleSkin is absent.
 
 With Jade enabled, look at a mob with an assigned origin. The tooltip shows `Origin: namespace:id`, including for mobs you first see after they spawned. Players and unassigned mobs have no origin line. The [mob commands](COMMANDS.md) update nearby observers when an operator applies or clears an origin. Leaving tracking range or disconnecting clears the cached origin. The One Probe reads the server attachment directly.
 
-Use a Jade build for your Minecraft version in `mods/`. On 26.1.x and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
+Use a Jade build for your Minecraft version in `mods/`. On 26.1.2 and 26.2, older Jade builds can report `Failed to collect shearable blocks` during startup and reload. NeoOrigins supplies the current server loot tables when the older collector lacks them. We verified custom shears drops on Jade 26.1.1 and 26.2.8 and on the updated 26.1.12 and 26.2.10 builds. The updated collector needs no intervention.
 
 For Minecraft 26.4 with NeoForge 26.4.0.9-beta, use Jade 26.4.2. We verified client startup and dedicated server reload with that build. Jade 26.4.1 passed a server check but crashed on the client while loading `CustomizeGuiOverlayEvent$BossEventProgress`. The 26.3.5 jar references an obsolete permission field and can stop a 26.4 server from starting.
 

@@ -15,7 +15,14 @@ import java.io.ByteArrayInputStream;
 import java.util.Map;
 import java.util.Optional;
 
+import com.cyberday1.neoorigins.client.NeoOriginsClientConfig;
+import com.cyberday1.neoorigins.data.ActiveThemeManager;
+import com.cyberday1.neoorigins.rig.InMemoryConfig;
+import com.cyberday1.neoorigins.rig.RealDatapack;
+import java.nio.file.Files;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A theme naming a panel PNG that no pack ships must draw parchment's panel, not the checkerboard. */
 class ThemePanelFallbackTest {
@@ -28,6 +35,48 @@ class ThemePanelFallbackTest {
     @AfterEach
     void reset() {
         UIThemeManager.INSTANCE.apply(Map.of(), Mockito.mock(ResourceManager.class), InactiveProfiler.INSTANCE);
+    }
+
+    @Test
+    void renamingTheExampleSelectsItsPanelWithDefaultClientSettings() throws Exception {
+        var template = RealDatapack.projectPath("docs/theme-template");
+        var descriptor = template.resolve("data/_replace_/neoorigins/active_theme.json");
+        var file = template.resolve("assets/_replace_/ui_themes/my_theme.json");
+        var id = ResourceLocation.parse("examplepack:dark_woods");
+        var panel = ResourceLocation.parse("examplepack:textures/gui/themes/dark_woods/panel.png");
+        assertTrue(Files.exists(template.resolve("assets/_replace_/textures/gui/themes/my_theme/PANEL_PNG_GOES_HERE.txt")));
+        var selection = JsonParser.parseString(rename(Files.readString(descriptor)));
+        var theme = JsonParser.parseString(rename(Files.readString(file)));
+        var resources = Mockito.mock(ResourceManager.class);
+        var png = new Resource(Mockito.mock(PackResources.class), () -> new ByteArrayInputStream(new byte[0]));
+        Mockito.when(resources.getResource(panel)).thenReturn(Optional.of(png));
+
+        class ServerThemes extends ActiveThemeManager {
+            void loadSelection() {
+                apply(Map.of(ResourceLocation.parse("examplepack:active_theme"), selection),
+                    resources, InactiveProfiler.INSTANCE);
+            }
+        }
+        var server = new ServerThemes();
+        server.loadSelection();
+        assertEquals(id, server.getSelected());
+        boolean loaded = InMemoryConfig.loadIfAbsent(NeoOriginsClientConfig.SPEC);
+        try {
+            assertEquals("", NeoOriginsClientConfig.UI_THEME_OVERRIDE.get());
+            assertEquals(false, NeoOriginsClientConfig.isClassicPickerStyle());
+            ActiveThemeRegistry.setClientOverride("");
+            ActiveThemeRegistry.setServerDeclared(server.getSelected());
+            UIThemeManager.INSTANCE.apply(Map.of(id, theme), resources, InactiveProfiler.INSTANCE);
+            assertEquals(id, ActiveThemeRegistry.resolve());
+            assertEquals(panel, UITheme.current().panelBackground());
+        } finally {
+            ActiveThemeRegistry.clearServerDeclared();
+            if (loaded) InMemoryConfig.unload(NeoOriginsClientConfig.SPEC);
+        }
+    }
+
+    private static String rename(String text) {
+        return text.replace("_replace_", "examplepack").replace("my_theme", "dark_woods");
     }
 
     @Test

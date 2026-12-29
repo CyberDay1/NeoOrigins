@@ -109,7 +109,7 @@ Use [mob_behavior](powers/mobs.md#neooriginsmob_behavior) to add targeting goals
 
 ## Spawn eggs and commands
 
-Open `/neoorigins mob editor`, save the origin, then choose **Give Spawn Egg** on **Identity**. For a tag or list, choose a specific entity type. The egg uses the saved origin. You can also use `/neoorigins mob egg <origin> [entity_type] [count]`. Using the egg on a spawner marks its future spawns with that origin.
+Open `/neoorigins mob editor` and enter a valid ID. Choose **Save**, wait for confirmation, then choose **Apply** and wait for the reload to finish. Scroll down **Identity** and choose **Give Spawn Egg**. For a tag or list, choose a matching entity type. Eggs use the current server registry. Unsaved edits and saved changes awaiting reload are unavailable. You can also use `/neoorigins mob egg <origin> [entity_type] [count]`. Using the egg on a spawner marks its future spawns with that origin.
 
 Use [mob commands](COMMANDS.md) with permission level 2 to test an existing mob. `mob apply <targets> <origin>` assigns the origin directly to non-player living entities, bypassing the target and spawn rules. Use `mob get <targets>` to check it and `mob clear <targets>` to remove it.
 

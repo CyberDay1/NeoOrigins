@@ -2,7 +2,7 @@
 
 ## Overview
 
-NeoOrigins is a NeoForge mod (MC 1.21.1, 26.1, 26.2, 26.3 and 26.4) that implements an Origins-style ability system.
+NeoOrigins is a NeoForge mod (MC 1.21.1, 26.1.2, 26.2, 26.3 and 26.4) that implements an Origins-style ability system.
 Players choose an origin at first login; each origin grants a set of passive and active powers.
 The [compatibility layer](COMPATIBILITY.md) reads supported Origins pack data in two stages. Addon Java code still requires a compatible mod.
 

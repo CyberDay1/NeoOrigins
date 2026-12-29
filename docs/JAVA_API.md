@@ -199,7 +199,7 @@ Full method list:
 | `hasResource(player, resource)` | True if the player has the resource. |
 | `changeResource(player, resource, delta)` | Add to a resource, or take away with a negative delta, within the bar's min and max. |
 | `setResource(player, resource, value)` | Set a resource's value directly. |
-| `spendResource(player, resource, amount)` | Take an amount only if the player has that much. Returns `false`, taking nothing, otherwise. |
+| `spendResource(player, resource, amount)` | Returns `true` for a full debit or a zero cost. A negative cost, insufficient spendable balance or a refused write returns `false`. |
 | `registerResourceBacking(id, backing)` | Register an external pool that resource bars can name with `"backing"`. See [Resource backings](#resource-backings). |
 | `registerResourceBacking(id, factory)` | Register a backing built once per bar from that bar's declared `min`, `max` and `start_value`. |
 
@@ -389,6 +389,10 @@ Predicate<ServerPlayer> submerged = NeoOriginsAPI.parseCondition(
     "mymod:stone_skin");
 ```
 
+Use a string `type` and a boolean `inverted`. Unsupported types, invalid
+addon configs and malformed groups fail closed. Inverting a malformed rule
+or wrapping it in `not` still gives a predicate that returns `false`.
+
 `conditionCodec()` lets pack authors set conditions inside your own power
 type's config:
 
@@ -498,7 +502,7 @@ Pack authors can then write
 goes, including inside `and`, `or` and `if_else`. `inverted` works as on every
 other condition. `parseCondition` and `conditionCodec` resolve it too. Exact
 registered IDs win over the legacy namespace fallback. A malformed config is
-logged and evaluates false (true when inverted); it never falls back to a
+logged and evaluates to false even when inverted. It never falls back to a
 built-in. Duplicate IDs and the reserved namespaces are rejected, and
 registrations survive `/reload`. Register on the client too for the in-game
 condition picker.
@@ -658,6 +662,10 @@ float amount = config.resource()
 - `changeResource` keeps the value within the bar's `min` and `max`, or a
   variable's declared bounds, as the `change_resource` action does.
 - `setResource` sets the value without clamping, as `set_resource` does.
+- For a purchase, check the result of `spendResource` before giving the reward.
+  The spendable balance is the current value above the higher of zero and the
+  configured minimum. With a minimum of 5 and a balance of 6, spending 1
+  succeeds once. Spending 5 fails without reducing the balance.
 - A resource with a `backing` reads and writes its pool. A pool that only
   takes additive changes ignores `setResource`; use `changeResource` there.
 - Each change is sent to the player's HUD straight away. Call these on the
@@ -666,6 +674,14 @@ float amount = config.resource()
 ---
 
 ## Resource backings
+
+Active powers reserve the resource before running their effect. A refused
+debit aborts activation. If an effect reports no use or throws, NeoOrigins
+returns the reserved amount and skips the hunger cost. External providers
+must support positive refunds and negative debits. A partial or delayed
+write fails verification. The provider controls any balance it has already
+changed, so implement each individual write atomically.
+
 
 A `neoorigins:resource` bar normally keeps its value in NeoOrigins' own
 per-player store. A bar with `"backing": "<id>"` reads and writes another
@@ -689,7 +705,7 @@ A pack then uses `"backing": "mymod:stamina"` on a resource power.
 | Method | Required | Purpose |
 |---|---|---|
 | `read(player)` | yes | The player's current value. Read by the HUD, the `resource` condition and `resource_cost`. |
-| `add(player, delta)` | yes | Add `delta` (negative to spend). Regen, `change_resource` and `resource_cost` all arrive here. Your pool applies its own limits. |
+| `add(player, delta)` | yes | Apply a signed delta synchronously. A charge must be visible in the next `read`. Reject a debit in full if you cannot apply it exactly. |
 | `max(player)` | no | The live maximum the bar scales to. Return 0 or less (the default) to use the bar's declared `max`. |
 | `set(player, value)` | no | Absolute set, for `set_resource` and `change_resource` with `"operation": "set"`. Return `false` (the default) to refuse it; the set is then ignored with one warning. |
 | `available()` | no | Return `false` while the pool can't be used, e.g. when an optional dependency is missing. The bar then reads empty and writes do nothing, with one warning. Default `true`. |
@@ -746,6 +762,13 @@ All four are posted on `NeoForge.EVENT_BUS`.
 | `OriginsLoadedEvent` | After the origin JSONs are applied, on every datapack load, including the first one at server start. Layers are reloaded after it, so layer data is not yet current when it fires. | None: it extends `Event` and has no getters. |
 | `PowerGrantedEvent` | A power was granted through an origin change, a global power, an API grant, `/power grant`, the `grant_power` action, or a datapack reload that added it to an origin. | `getEntity()` (`ServerPlayer`), `getPowerId()`, `getPower()` (`PowerHolder`), `getPowerType()`, `getPowerTypeId()`, `getConfig()` |
 | `PowerRevokedEvent` | A power was revoked through an origin change, a global power, an API revoke, `/power revoke`, the `revoke_power` action, or a datapack reload that removed it from an origin. | `getEntity()` (`ServerPlayer`), `getPowerId()`, `getPower()` (`PowerHolder`), `getPowerType()`, `getPowerTypeId()`, `getConfig()` |
+
+On datapack reload NeoOrigins compares all sources held by each online player.
+Removing a power from one origin keeps it active if another layer or grant
+still supplies it. Removing its last source revokes the old definition once.
+Adding the first source grants the new definition once. Editing only the
+definition rebinds the effect without posting an ownership change. An
+unchanged power keeps its state.
 
 `PowerGrantedEvent` / `PowerRevokedEvent` are not posted on every path that
 runs a power's `onGranted` / `onRevoked`: an evolution-tier change and a

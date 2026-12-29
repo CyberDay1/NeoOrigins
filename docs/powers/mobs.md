@@ -18,6 +18,10 @@ Types on this page: [`summon_minion`](#neooriginssummon_minion) · [`tame_mob`](
 
 ## `neoorigins:summon_minion`
 
+A tracked minion cannot hurt its owner with melee or a projectile it fires.
+For example, your skeleton's arrow cannot injure you. Arrows from ordinary
+skeletons and other players' skeletons still use the usual damage rules.
+
 Active power that summons a mob near the player. Summoned mobs are tracked with caps, despawn timers, and death-damage feedback. Equipment can be configured per slot; all equipment drop chances are zeroed so summoned mobs never drop loot.
 
 | Field | Type | Required | Default | Description |

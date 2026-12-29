@@ -590,7 +590,7 @@ Prevents a specific harmful action or event from affecting the player.
 | `water_damage` | Accepted, but currently has no effect: nothing reads it |
 | `swim` | Prevents swimming in water: no swim pose (so no sprint-swim speed) and no swimming upward while jump is held in deep water. The player sinks instead, sprinting or not, and walks along the bottom at their land speed, `movement_speed` changes included, through full `water_movement_efficiency` while the prevention is active. The attribute reads `1.0` on land too, where it does nothing: the game only uses it in water. It is capped at `1.0`, so Depth Strider and other sources add nothing on top. Sprinting on the bottom gives land sprint speed. Jumping still works where the water is shallow enough to jump out of. Lava is unaffected, so the player can still swim up out of it. `active_when` and `power_condition` switch all of it on and off together |
 | `sleep` | Prevents sleeping (bed use returns a "no sleep" message). Clicking a vanilla bed still sets the respawn point before the sleep is refused. |
-| `elytra` | Prevents elytra flight (player is stopped from gliding each tick) |
+| `elytra` | Stops gliding each tick while this power is active. To end just the current glide, use the [`stop_fall_flying` entity action](../actions/effects.md#neooriginsstop_fall_flying). |
 
 **Example: fire immunity**
 ```json
@@ -618,25 +618,20 @@ Prevents a specific harmful action or event from affecting the player.
 
 ## `neoorigins:conditional`
 
-Currently only one combination does anything: `condition: "climbing"` with an `inner_power` whose path contains `no_fall` cancels fall damage while the player is on a climbable block. The inner power itself is not gated: it runs unconditionally, and every other condition/inner-power combination has no effect. The inner power must be a separately defined power that is also listed in the origin's power list.
+This legacy power recognizes `condition: "climbing"` when the `inner_power` path contains `no_fall`. The movement handler checks the path and the player's climbable-block state. It does not control an independently granted power. Other combinations have no effect.
 
-| Field | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `condition` | string | no | `always` | `climbing`, `in_water`, `on_ground`, or `always` |
-| `inner_power` | Identifier | yes | — | The power to conditionally enable |
+For new packs, put the condition directly on the power. Specter's `examplepack:specter_conditional_fall` uses this definition.
 
-**Example: no fall damage only while climbing**
 ```json
 {
-  "type": "neoorigins:conditional",
-  "condition": "climbing",
-  "inner_power": "examplepack:specter_no_fall_base",
-  "name": "Spider's Grip",
-  "description": "Takes no fall damage while clinging to walls."
+  "type": "neoorigins:prevent_action",
+  "action": "fall_damage",
+  "power_condition": { "type": "neoorigins:climbing" },
+  "power_condition_mode": "ALLOW"
 }
 ```
 
-> The `inner_power` must also be listed in the origin's `powers` array for it to be registered.
+Grant only the gated power. On an ordinary landing, fall damage still applies. A second ungated `prevent_action` for `fall_damage` would cancel every fall.
 
 ---
 

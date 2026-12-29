@@ -47,13 +47,18 @@ dimension(s).
 | Key | `rules`, a list of strings. Default `[]`. |
 | Format | `"<power_id> = <dimension1>, <dimension2>, ..."` |
 | Example | `"neoorigins:elytrian_flight = minecraft:the_nether, minecraft:the_end"` |
-| Validation | Each rule must contain an `=`, and the power id before it must contain a `:`. Invalid rules are rejected by the config loader. |
+| Validation | Use a namespaced power ID and a nonempty comma-separated list of dimension IDs. The loader validates every ID. If a malformed rule reaches a live refresh, NeoOrigins logs it, skips that rule and continues applying the other rules. |
 | Reloads | The parsed rule set is cached and rebuilt whenever the loaded list's contents change (checked on each lookup), so a config file reload takes effect without a restart. |
 
 ```toml
 [dimension_restrictions]
     rules = ["neoorigins:elytrian_flight = minecraft:the_nether, minecraft:the_end"]
 ```
+
+Event actions and modifiers check the current dimension and rules each
+time they run. A denied callback stays silent even if the player received
+the power elsewhere. Returning to an allowed dimension or removing a rule
+enables the callback again, including after a login in a denied dimension.
 
 ## `unique_origin_layers`: one player per origin
 
@@ -65,11 +70,12 @@ claimed by only one player on the server.
 | Key | `unique_origin_layers`, a list of layer IDs. Default `[]`. |
 | Scope | Per-layer: only the layer IDs listed are affected. Example: `["neoorigins:origin"]`. |
 | Effect | Once a player picks an origin in a listed layer, no one else can pick that same origin there. |
-| Release | A claim is released when its holder's origin on that layer changes (an upgrade, `/neoorigins set`, or another mod through the API) or the layer is cleared, and by `/neoorigins unlock`, an Orb of Origin re-pick, `/neoorigins reset`, or an `every_death` random reroll. |
+| Release | A successful change or clear releases the old claim, including dependent layers that become unavailable. A pending or rejected deferred choice keeps the existing claim. `/neoorigins unlock`, `/neoorigins reset` and `every_death` rerolls can also release claims. |
 | Picker | An origin another player holds stays listed but is marked claimed, with the holder's name. Confirm is disabled on it and the Random button skips it. The server refuses it either way. |
-| Random assignment | `random_assignment` never hands out an origin someone else holds, and claims the one it hands out. |
+| Automatic selection | Random assignment skips other players' claims even for Creative operators. If Human is already claimed, auto-Human leaves the origin choice for the picker. |
 | Upgrades | An origin's `upgrades` entry does not switch a player to an origin another player holds; the upgrade and its announcement are skipped. An upgrade into an unclaimed origin claims it. |
-| Bypass | Operators in creative mode (and `/neoorigins set`) bypass the lock and take over the claim. |
+| Creative operators | The picker can show a claimed origin as available to a Creative operator. The server still refuses an ordinary selection while another player holds the claim. |
+| Transfer a claim | An authorized operator can run `/neoorigins set <player> <layer> <origin>` to assign the origin and transfer the claim. |
 
 ## Legacy callback timing
 

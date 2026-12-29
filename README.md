@@ -2,7 +2,7 @@
 
 Choose an origin and a class in Minecraft, or build your own with JSON powers, actions and conditions. NeoOrigins runs on **NeoForge** and imports supported Origins, Apoli, Apace and Apugli data.
 
-**This checkout targets Minecraft 1.21.1 with Java 21.** Builds cover 1.21.1 and 26.1.x through 26.4.1. Check the [version table](docs/guides/upgrade.md#choose-the-right-build) before installing a jar. The 26.4 loader is in beta.
+**This checkout targets Minecraft 1.21.1 with Java 21.** Builds cover 1.21.1 and 26.1.2 through 26.4.1. Check the [version table](docs/guides/upgrade.md#choose-the-right-build) before installing a jar. The 26.4 loader is in beta.
 
 [Start here](docs/START_HERE.md) · [First origin](docs/guides/getting-started.md) · [Documentation](https://cyberday1.github.io/NeoOrigins/) · [Web editor](https://cyberday1.github.io/NeoOrigins/editor/) · [Releases](https://github.com/CyberDay1/NeoOrigins/releases)
 
@@ -389,14 +389,18 @@ The same dimension/biome/structure fields can gate a `neoorigins:attribute_modif
 
 ## Advancement-Based Origin Upgrades
 
-Any origin can declare upgrade paths that fire when the player earns specific advancements. This is fully datapack-driven: no Java code required.
-
-Add an `upgrades` list to any origin JSON:
+The Ember Scout starts with fire immunity and becomes a Strider when
+the player earns the Nether advancement. Save this example in
+`data/mypack/origins/origins/ember_scout.json` and [add the origin to
+the picker](CONTRIBUTING.md#adding-an-origin). Supply a translation for
+`mypack.upgrade.strider` or omit the optional `announcement` field.
 
 ```json
 {
-  "name": "...",
-  "powers": ["..."],
+  "name": "Ember Scout",
+  "description": "Resist fire and become a Strider on entering the Nether.",
+  "icon": "minecraft:blaze_powder",
+  "powers": ["neoorigins:strider_fire_immunity"],
   "upgrades": [
     {
       "advancement": "minecraft:story/enter_the_nether",

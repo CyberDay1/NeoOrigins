@@ -31,41 +31,29 @@ A combined **resource pack + data pack** that:
 - declares it as the active theme via `data/<ns>/neoorigins/active_theme.json`
 - ships an optional custom panel PNG and font
 
-Players just install the pack: no client config, no separate datapack juggling.
+Enable the data on the server and the resources on each client.
 
 ## Steps
 
-1. **Rename the placeholders.** Every directory and file named `_replace_`
-   should become your pack's namespace (e.g. `mymodpack`). Required renames:
+Use different placeholders for the namespace and the theme name.
+For `examplepack:dark_woods`, replace `_replace_` with `examplepack`
+and `my_theme` with `dark_woods` in both the paths and the JSON.
+Check all three locations together.
 
-   ```
-   assets/_replace_/                    -> assets/<your_ns>/
-   assets/<your_ns>/textures/gui/themes/_replace_/
-                                        -> assets/<your_ns>/textures/gui/themes/<your_id>/
-   data/_replace_/                      -> data/<your_ns>/
-   ```
+| File in your pack | What to set |
+|---|---|
+| `assets/examplepack/ui_themes/dark_woods.json` | Set `"panel_background": "examplepack:textures/gui/themes/dark_woods/panel.png"`. |
+| `data/examplepack/neoorigins/active_theme.json` | Set `"theme": "examplepack:dark_woods"`. |
+| `assets/examplepack/textures/gui/themes/dark_woods/panel.png` | Replace the text placeholder with a 256 × 256 PNG. To keep the built-in panel, omit `panel_background` instead. |
 
-   Inside the JSONs, every `_replace_` string should be your namespace too.
-   (Your editor's "find and replace in folder" is the fast path.)
+The filename determines the registered theme ID. If you rename it later,
+update the active descriptor, the panel folder and the texture reference too.
+Colours are optional. For a custom font, follow `font/your_font_goes_here.txt`.
 
-2. **Pick a theme id.** Rename `assets/<your_ns>/ui_themes/my_theme.json` to
-   `<your_id>.json`. The id the mod registers is `<your_ns>:<your_id>`.
-
-3. **Edit the colours.** Open `ui_themes/<your_id>.json` and tune the ARGB
-   hex values. Every field is optional; delete any you want to inherit from
-   `neoorigins:parchment`.
-
-4. **(Optional) Drop in a panel PNG.** Replace
-   `textures/gui/themes/<your_id>/PANEL_PNG_GOES_HERE.txt` with a 256x256
-   `panel.png`. Skip this step entirely if you only want to recolour text.
-
-5. **(Optional) Ship a TTF font.** Follow `font/your_font_goes_here.txt`: it
-   has the font JSON to create and the `font` line to add to your theme.
-   Skip this step to inherit Newsreader from the base mod.
-
-6. **Point `active_theme.json` at your id.** Open
-   `data/<your_ns>/neoorigins/active_theme.json` and confirm `"theme"` matches
-   `<your_ns>:<your_id>`.
+Enable both the resource pack on the client and the datapack in the world.
+For a clean test, set `theme_override = ""` and `classic_picker_style = false`
+in `[ui]` in `config/neoorigins/client.toml`. Reload the resources and run
+`/reload` on the server. Open the picker and check the colours and panel.
 
 ## Shipping the pack
 

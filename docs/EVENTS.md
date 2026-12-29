@@ -203,7 +203,9 @@ counters, on-hit resource gain, big-hit screen shake.
 
 ## `kill`
 
-Fires when the player kills a living entity.
+Runs when a player would kill a living entity. A `kill` handler can still
+cancel the death. Put any reward that depends on that decision after your
+own cancellation checks.
 
 **Context:** `KillContext(killed, event)`: the `LivingEntity` that just died
 plus the cancellable `LivingDeathEvent`, which is what lets
@@ -220,7 +222,11 @@ mechanics.
 
 ## `death`
 
-Fires when the player themself dies.
+Runs when a player would die, before the killer's `kill` handlers. Cancelling
+either event prevents NeoOrigins from dropping extra inventory, stashing
+items for respawn, removing minions, applying owner penalties or recording
+a kill for evolution. Actions already executed by your event chain still
+have their normal effects.
 
 **Context:** the cancellable `LivingDeathEvent` itself, so
 `neoorigins:cancel_event` can veto the death. A player still at 0 HP is lifted
@@ -1049,10 +1055,10 @@ growth. The extras do not consult that roll.
 
 ## `mod_enchant_level`
 
-Modifies the level shown on an enchanting-table slot. Note: the
-`EnchantmentLevelSetEvent` has no player reference, so NeoOrigins runs a
-spatial query for players within 8 blocks of the table and dispatches to
-each. First player whose modifier changes the level wins.
+Adjusts an enabled offer for the player using the enchanting table. The
+server matches the input stack to that player's open enchanting menu.
+Bystanders have no effect, even if they hold identical items. A disabled
+row stays disabled. The original level stands if no menu matches.
 
 **Context:** the `EnchantmentLevelSetEvent`. Base value is the vanilla
 level as a float.

@@ -4,25 +4,32 @@ NeoOrigins lets addon packs reskin the origin selection / info screens
 (panel texture, font, text colours, 9-slice insets) without code. As of the
 addon-pack rewrite the system is **multi-theme aware**: pack authors register
 themes by id, then declare which one is active from inside the pack itself.
-Players don't have to install separate resource packs and datapacks: a single
-addon (zip or mod jar) carries everything.
+A single ZIP or mod JAR can carry both halves. The server needs the data
+and each client needs the resources.
 
 ## Quickstart: make your own theme
 
 A copy-and-edit template lives in [`docs/theme-template/`](./theme-template).
-The short version:
 
-1. Copy `docs/theme-template/` somewhere.
-2. Rename every `_replace_` folder + string to your pack's namespace
-   (e.g. `mymodpack`) and rename `my_theme.json` to whatever you want the id
-   to be.
-3. (Optional) drop a 256x256 `panel.png` into
-   `assets/<ns>/textures/gui/themes/<id>/`.
-4. (Optional) put a `.ttf` in `assets/<ns>/font/` and update
-   `my_theme_font.json`.
-5. Zip it (or wrap it in a mod jar) and ship.
+Use different placeholders for the namespace and the theme name.
+For `examplepack:dark_woods`, replace `_replace_` with `examplepack`
+and `my_theme` with `dark_woods` in both the paths and the JSON.
+Check all three locations together.
 
-The template's README walks through each step in more detail.
+| File in your pack | What to set |
+|---|---|
+| `assets/examplepack/ui_themes/dark_woods.json` | Set `"panel_background": "examplepack:textures/gui/themes/dark_woods/panel.png"`. |
+| `data/examplepack/neoorigins/active_theme.json` | Set `"theme": "examplepack:dark_woods"`. |
+| `assets/examplepack/textures/gui/themes/dark_woods/panel.png` | Replace the text placeholder with a 256 × 256 PNG. To keep the built-in panel, omit `panel_background` instead. |
+
+The filename determines the registered theme ID. If you rename it later,
+update the active descriptor, the panel folder and the texture reference too.
+Colours are optional. For a custom font, follow `font/your_font_goes_here.txt`.
+
+Enable both the resource pack on the client and the datapack in the world.
+For a clean test, set `theme_override = ""` and `classic_picker_style = false`
+in `[ui]` in `config/neoorigins/client.toml`. Reload the resources and run
+`/reload` on the server. Open the picker and check the colours and panel.
 
 ## Theme discovery
 

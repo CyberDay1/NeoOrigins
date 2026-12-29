@@ -206,7 +206,11 @@ No fields beyond `name` / `description`.
 
 ## `neoorigins:thorns_on_hit`
 
-Passive thorns: when the player takes damage from a living attacker (including the owner of a projectile), the attacker takes damage back. Optionally sets the attacker on fire. A hit that the player's damage cooldown will drop does not trigger it. Applied via `CombatPowerEvents`.
+When a living attacker hurts the player, this power returns damage to the
+attacker, including the owner of a projectile. It can also set them on fire.
+Self-hits, cancelled hits, hits blocked by the damage cooldown and incoming
+`minecraft:thorns` damage cannot trigger a reflection. Two players wearing
+the power cannot bounce the same hit back and forth.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
