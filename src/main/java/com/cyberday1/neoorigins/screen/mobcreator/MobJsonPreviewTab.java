@@ -1,26 +1,19 @@
 package com.cyberday1.neoorigins.screen.mobcreator;
 
 import com.cyberday1.neoorigins.screen.creator.CreatorStyle;
-import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
 import com.cyberday1.neoorigins.screen.creator.widget.ScrollPanel;
 import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
-import com.cyberday1.neoorigins.service.MobCustomPackSerializer;
+import com.cyberday1.neoorigins.service.CreatorPreview;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Read-only preview of exactly what Save will write for the mob origin
- * (the {@code origins/mob_origins/<id>.json} body + each power file). No layer
- * patch (mobs aren't layered). The authoritative validation is server-side
- * ({@code MobCreatorValidator}); this tab is the "what will be written" mirror.
- */
+/** File previews use the writer's serializers. IDs belong in the path headings. */
 public final class MobJsonPreviewTab implements MobCreatorTab {
 
     private static final int LINE_H = 10;
@@ -53,18 +46,11 @@ public final class MobJsonPreviewTab implements MobCreatorTab {
         lines.clear();
         MobOriginDraft d = parent.draft();
         try {
-            Identifier originId = d.originId();
-            section("data/" + originId.getNamespace() + "/origins/mob_origins/"
-                + originId.getPath() + ".json");
-            JsonObject body = MobCustomPackSerializer.mobOriginJson(d);
-            body.addProperty("id", originId.toString());
-            emit(body);
-            for (OriginDraft.PowerDraft p : d.powers) {
-                String path = p.powerId != null ? p.powerId.getPath() : "(unsaved)";
-                section("data/" + OriginDraft.CUSTOM_NAMESPACE
-                    + "/origins/powers/" + path + ".json");
-                if (p.bodyOrNull() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
-                else emit(MobCustomPackSerializer.powerJson(p));
+            lines.add("# Provisional paths. Save resolves power ID collisions.");
+            for (var file : CreatorPreview.files(d)) {
+                section(file.path());
+                if (file.body() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
+                else emit(file.body());
             }
         } catch (RuntimeException e) {
             section("(preview unavailable — check the Identity tab)");

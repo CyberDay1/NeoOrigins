@@ -1,6 +1,7 @@
 package com.cyberday1.neoorigins.data;
 
 import com.cyberday1.neoorigins.NeoOrigins;
+import com.cyberday1.neoorigins.api.origin.ConditionedOrigin;
 import com.cyberday1.neoorigins.api.origin.OriginCondition;
 import com.cyberday1.neoorigins.api.origin.OriginLayer;
 import com.google.gson.JsonArray;
@@ -23,8 +24,10 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
     public static final LayerDataManager INSTANCE = new LayerDataManager();
     // NeoOrigins format: data/<ns>/origins/origin_layers/<name>.json
     private static final FileToIdConverter FILE_CONVERTER = FileToIdConverter.json("origins/origin_layers");
-    // Origins mod format: data/<ns>/origin_layers/<name>.json
+    // Membership-only additions are resolved after the standard and legacy layers.
+    private static final FileToIdConverter ADDITIONS = FileToIdConverter.json("origins/layer_additions");
     private static final FileToIdConverter SINGULAR = FileToIdConverter.json("origins/layer");
+    // Origins mod format: data/<ns>/origin_layers/<name>.json
     private static final FileToIdConverter COMPAT_CONVERTER = FileToIdConverter.json("origin_layers");
 
     private static final Identifier ORIGINS_ORIGIN = Identifier.fromNamespaceAndPath("origins", "origin");
@@ -67,6 +70,10 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
         // Authors who actually want a separate picker tab opt out via
         // "standalone": true on their layer JSON.
         mergeForeignSamePathLayers(map);
+        // Resolve the exact picker the author saw, after legacy aliases are folded.
+        // Additions cannot create a layer or replace its metadata, even when
+        // the original layer comes from a lower-priority or short-path pack.
+        scanConverterStacks(ADDITIONS, resourceManager, map);
         return map;
     }
 
@@ -86,6 +93,26 @@ public class LayerDataManager extends SimplePreparableReloadListener<Map<Identif
                     JsonElement parsed = JsonParser.parseReader(reader);
                     if (!parsed.isJsonObject()) continue;
                     JsonObject obj = parsed.getAsJsonObject();
+                    if (converter == ADDITIONS) {
+                        JsonObject target = map.get(id);
+                        if (target == null || !obj.has("origins") || !obj.get("origins").isJsonArray()) {
+                            NeoOrigins.LOGGER.warn("Ignoring layer addition {} without a matching layer or origins list", id);
+                            continue;
+                        }
+                        JsonObject patch = new JsonObject();
+                        patch.add("origins", obj.get("origins"));
+                        // Expand conditioned batches before validating each entry. A malformed
+                        // addition must never prevent the target layer itself from loading.
+                        normalizeLayerJson(id, patch);
+                        var valid = new JsonArray();
+                        for (JsonElement member : patch.getAsJsonArray("origins")) {
+                            if (ConditionedOrigin.CODEC.parse(JsonOps.INSTANCE, member).isSuccess()) valid.add(member);
+                            else NeoOrigins.LOGGER.warn("Ignoring invalid origin in layer addition {}: {}", id, member);
+                        }
+                        patch.add("origins", valid);
+                        mergeOrigins(target, patch);
+                        continue;
+                    }
                     if (converter == SINGULAR && (!obj.has("origins")
                             || !obj.get("origins").isJsonArray() || obj.has("powers"))) continue;
 
