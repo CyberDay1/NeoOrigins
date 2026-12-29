@@ -18,12 +18,12 @@ Match the Minecraft version on the server and clients. These are the declared Ne
 | Minecraft | Java | NeoForge minimum declared by NeoOrigins | Build target | Source branch |
 |---|---|---|---|---|
 | 1.21.1 | 21 | `21.1.224` | `21.1.265` | `1.21.1` |
-| 26.1.x | 25 | `26.1.2.29-beta` | `26.1.2.107` | `master` |
+| 26.1.2 | 25 | `26.1.2.29-beta` | `26.1.2.107` | `master` |
 | 26.2 | 25 | `26.2.0.3-beta` | `26.2.0.81` | `26.2` |
 | 26.3 | 25 | `26.3.0.83` | `26.3.0.95` | `26.3` |
 | 26.4 and 26.4.1 (beta) | 25 | `26.4.0.6-beta` | `26.4.0.9-beta` | `26.4` |
 
-The 26.1.x build targets Minecraft 26.1.2. The mod's Minecraft version range alone cannot establish compatibility with a particular loader build. A Java addon built for 1.21.1 still needs a corresponding build to run on 26.x.
+Use the `+26.1` JAR on Minecraft 26.1.2 only. Earlier patches have no NeoForge build that meets the minimum. A Java addon built for 1.21.1 still needs a corresponding build to run on 26.x.
 
 Use the same `+26.4` JAR for 26.4 and 26.4.1. Choose a NeoForge build for the exact Minecraft version you run. The listed compile target keeps the JAR compatible with earlier 26.4 loaders. For 26.4.1 we tested NeoForge `26.4.1.5-beta`.
 

@@ -70,6 +70,11 @@ Use a disposable copy of your pack. See the [editor guide](editors.md) for where
 | Origin or class | Import a ZIP, change one field and cycle through Form, Blocks and JSON. | The selected layer, nested conditions and external grants survive. A tier-only power remains a separate file and activates at its intended tier. |
 | JSON | Leave a brace unfinished and try to export or save. | The editor flags the power. Finish the text or restore the last valid JSON before continuing. |
 | Mob origin | Pick the target version, set a tag, enable a trial spawner and export. | The JSON has one target form and `trial_spawner`. Try the [egg test](../MOB_ORIGINS.md#file-shape) for direct assignment and test spawn rules separately. |
+| Custom layer | Export an origin listed on a standalone class layer and a shared layer. | Both files keep their paths, members and settings. The same pickers appear on reload. |
+| Recovery | Start unfinished JSON, cancel an import, then approve it and refresh. | Cancel preserves the text. **Restore previous** recovers it after the approved import. Try both editors. |
+| Mob defaults | Round-trip a weighted pool without `pool_rolls` and spawn rules without `weight`. | Neither field gains a positive value. The mob gains no extra rolls or automatic spawns. |
+| In-game saves | Edit while a save is pending. Try another save, then reopen the creator. | The first reply confirms only its original snapshot. Later edits remain. |
+| Spawn egg | Try an invalid ID, then a valid new mob. Save and Apply before requesting its egg. | Invalid input disables the button. The server uses the loaded definition after the reload. |
 | In-game creator | Change GUI scale during an edit, return to the draft and save it in a test world. | The draft survives resizing. Confirm the saved files and check the reload log. |
 | Edit HUD | Link two conditional bars above a third, then hide each in turn. | The remaining bars close the gap. Shift-dragging a separate bar only aligns it. |
 

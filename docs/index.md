@@ -8,7 +8,7 @@ permalink: /
 # NeoOrigins
 {: .fs-9 }
 
-Choose an origin and a class, run a NeoForge server or build powers from JSON. Find instructions for Minecraft 1.21.1 and 26.1.x through 26.4.1.
+Choose an origin and a class, run a NeoForge server or build powers from JSON. Find instructions for Minecraft 1.21.1 and 26.1.2 through 26.4.1.
 {: .fs-5 .fw-300 }
 
 [Get Started](START_HERE){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
@@ -29,7 +29,7 @@ Choose an origin and a class, run a NeoForge server or build powers from JSON. F
 | Bringing an older pack | [Import support and limits](COMPATIBILITY) | [Legacy aliases](MIGRATION) |
 | Maintaining an addon | [Check the dependency range](JAVA_API#moving-a-2x-addon-to-30) | [Register and grant powers](JAVA_API) |
 
-The shared site follows the 26.1.x source branch. For other Minecraft versions, check the matching [build and pack metadata](guides/upgrade#choose-the-right-build) before copying a version-specific example.
+The shared site follows the 26.1.2 source branch. For other Minecraft versions, check the matching [build and pack metadata](guides/upgrade#choose-the-right-build) before copying a version-specific example.
 
 ## Reference
 

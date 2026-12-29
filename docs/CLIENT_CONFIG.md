@@ -33,8 +33,8 @@ vanilla bindings; slots left unbound are for players who want them.
 | View Origin Info | **O** | Opens the origin/class info screen. |
 | Toggle Night Vision | **K** | Personal on/off switch for night vision from your origin or class. |
 | Edit HUD | unbound | Opens the HUD editor, where you can move and resize the ability cluster, [link resource bars into stacks](concepts/cooldowns-and-hud.md#link-resource-bars-in-301), and change each bar’s size, name or count display. The pause menu has an Edit HUD button too, while you have a resource bar or an ability slot. |
-| Open Origin Creator | unbound | Pack-authoring tool; server-gated. |
-| Open Mob Origin Creator | unbound | Pack-authoring tool; server-gated. |
+| Open Origin Creator | unbound | Opens the [pack creator](guides/editors.md#edit-in-game) for game masters or Creative players on an integrated server. |
+| Open Mob Origin Creator | unbound | Opens the [pack creator](guides/editors.md#edit-in-game) for game masters or Creative players on an integrated server. |
 
 **Toggle Night Vision** exists because some origins (Caveborn, Feline, Phantom
 and friends) and the Miner, Archer and Cleric classes light the world up
@@ -59,7 +59,7 @@ Pack-declared abilities beyond the six origin slots land in a second category,
 | `theme_override` | string | `""` | Force a specific UI theme id (e.g. `neoorigins:parchment`, `examplepack:dark_woods`) regardless of what the server's datapacks declared. Only takes effect when the named theme is actually loaded. Empty = follow the server / datapack-declared theme. See [THEMING.md](THEMING.md). |
 | `classic_picker_style` | bool | `false` | Revert the origin/class selection screens to the original flat high-contrast skin (dark panels, light text, vanilla font) instead of the parchment scroll. Enable if the parchment theme's brown-on-paper text is hard to read. |
 | `picker_layout` | enum | `TWO_PANEL` | Arrangement of the origin/class selection screen. `TWO_PANEL` (default): scrolling list on the left, details on the right. `CAROUSEL`: one origin at a time with prev/next arrows, closest to the original Origins mod's chooser. `GRID`: a paged wall of origin cards, click a card for its details. This is layout only: colours and font stay under `theme_override` / `classic_picker_style`, and any skin works with any layout. See below. |
-| `show_origin_editor` | bool | `false` | Show the in-game Origin Editor button on the origin info screen for **all** players, not just those in Creative. The editor is a pack-authoring tool, creative-only by default. Enable if you author origins in survival or want testers to reach it without `/gamemode`. |
+| `show_origin_editor` | bool | `false` | Show **Edit** on the origin info screen outside Creative. It opens controls for changing a selection, testing granted toggles and resizing resource bars. This setting grants no permission to write datapacks. For pack creation see [Edit in game](guides/editors.md#edit-in-game). |
 | `default_sort` | enum | `MANUAL` | Initial sort order for the origin selection / info screens, used until you cycle the on-screen sort button (your cycled choice then wins for the rest of the session). Values: `MANUAL` (the author-set `order` field ascending, alphabetical tie-break), `CLASS` (grouped by mod/namespace, alphabetical within), `NAME_ASC` (flat alphabetical), `NAME_DESC` (flat reverse-alphabetical), `IMPACT_ASC` (by origin impact: none → low → medium → high). |
 
 ### Choosing a picker layout
