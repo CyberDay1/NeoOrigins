@@ -12,7 +12,6 @@ import com.cyberday1.neoorigins.network.payload.ChooseOriginPayload;
 import com.cyberday1.neoorigins.network.payload.OpenOriginScreenPayload;
 import com.cyberday1.neoorigins.network.payload.PickerAbandonedPayload;
 import com.cyberday1.neoorigins.network.payload.SyncOriginClaimsPayload;
-import com.cyberday1.neoorigins.service.ActiveOriginService;
 import com.cyberday1.neoorigins.service.OriginChangeService;
 import com.cyberday1.neoorigins.service.OriginLayerChoices;
 
@@ -44,28 +43,9 @@ final class OriginPicker {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             PlayerOriginData data = sp.getData(OriginAttachments.originData());
-            data.setPendingOrbCommit(false);
-
-            // Scoped layer-picker cancel: the scoped layers were cleared up front,
-            // so an uncommitted close must roll each back to its previous origin
-            // (and re-grant its powers) rather than leave the player without them.
-            // No orb was consumed and no XP was charged (deferred to first commit).
-            if (data.isPendingLayerPickerCommit()) {
-                for (var entry : data.getPendingLayerPickerPrev().entrySet()) {
-                    Identifier layer = entry.getKey();
-                    Identifier prev = entry.getValue();
-                    if (prev != null && !data.hasOriginForLayer(layer)) {
-                        data.setOrigin(layer, prev);
-                        ActiveOriginService.applyOriginPowers(sp, layer, null, prev);
-                    }
-                }
-                data.setHadAllOrigins(true);
-                data.setPendingLayerPickerCommit(false);
-                data.setPendingLayerPickerPrev(new HashMap<>());
-                data.setPendingLayerPickerCost(0);
-                data.setPendingLayerPickerConsumeItem(null);
-                PlayerSync.syncToPlayer(sp);
-            }
+            // The saved selection, layer grants and claims were never cleared.
+            data.cancelPicker();
+            PlayerSync.syncToPlayer(sp);
         });
     }
 
@@ -74,8 +54,7 @@ final class OriginPicker {
             if (!(ctx.player() instanceof ServerPlayer sp)) return;
             PlayerOriginData data = sp.getData(OriginAttachments.originData());
             data.setPickerAbandoned(!data.isHadAllOrigins());
-            // Abandoning the picker also ends any OP-granted re-selection.
-            data.setPendingAdminReselect(false);
+            data.cancelPicker();
         });
     }
 
@@ -108,9 +87,9 @@ final class OriginPicker {
 
             // Unique-origin enforcement. For layers configured as unique
             // (unique_origin_layers), an origin already claimed by another
-            // player cannot be taken. An operator in creative mode bypasses
-            // the lock (the admin override path). Checked BEFORE any orb is
-            // consumed below so a rejected pick never wastes the player's orb.
+            // player cannot be taken. Creative operators can inspect locked entries,
+            // but the normal commit still enforces ownership. Only an administrative
+            // set command can transfer a claim.
             boolean uniqueLayer = AdminConfig.isUniqueLayer(layerId);
             boolean uniqueBypass = bypassesUniqueLock(sp);
             if (uniqueLayer && !uniqueBypass
@@ -122,58 +101,8 @@ final class OriginPicker {
                 return;
             }
 
-            // First commit after an orb-of-origin use: perform the deferred
-            // destructive work now (revoke prior powers, reset flags, deduct
-            // XP, consume one orb from inventory, bump orb-use counter).
-            // Deferring to first-pick means closing the picker without picking
-            // anything is a free cancel — the player keeps their orb and
-            // origins.
-            if (data.isPendingOrbCommit()) {
-                // The orb re-picks only the origin layer, so release just that
-                // layer's unique-origin claim (if any). Capture before the commit
-                // clears it; the class/other layers keep their claims since the orb
-                // no longer resets them.
-                Identifier orbLayer =
-                    com.cyberday1.neoorigins.content.OrbOfOriginItem.ORIGIN_LAYER;
-                Identifier preOrbOrigin = data.getOrigin(orbLayer);
-                commitOrbUse(sp, data);
-                if (preOrbOrigin != null && AdminConfig.isUniqueLayer(orbLayer)) {
-                    OriginClaimsData.get(sp.level().getServer())
-                        .releaseIfOwner(orbLayer, preOrbOrigin, sp.getUUID());
-                }
-            }
-
-            // First commit after a scoped layer-picker was opened (Orb of Class,
-            // open_layer_picker action, /neoorigins gui <player> <layer>): the scoped
-            // layers were cleared up front, so this fires on the first pick of any
-            // of them. Charge the deferred XP cost and (for the Orb of Class)
-            // consume one orb. Deferring to first pick means closing the picker is
-            // a free cancel (handleCancelOrb restores the prior origins). The
-            // reselection anti-cheat gate below tolerates this because the layer
-            // was cleared, so oldOrigin is null.
-            if (data.isPendingLayerPickerCommit()) {
-                commitLayerPicker(sp, data);
-            }
-
-            // Any pick re-engages the player — a previous picker-abandon no
-            // longer applies.
-            data.setPickerAbandoned(false);
-
+            // Never authorize a re-pick by temporarily erasing an existing selection.
             Identifier oldOrigin = data.getOrigin(layerId);
-
-            // Server-authoritative re-selection gate. Changing a layer that
-            // already holds an origin (once the player has completed initial
-            // selection) is only permitted via an Orb of Origin commit (the
-            // paid path — handled just above, which clears the layer so
-            // oldOrigin is null here), an OP-granted re-selection
-            // (/neoorigins gui <player>, sets pendingAdminReselect on the target),
-            // or a sender who is themselves OP. First-time selection
-            // (oldOrigin == null) and the initial multi-layer walkthrough
-            // (hadAllOrigins still false, incl. back-button re-picks) are
-            // always allowed. Without this a non-OP player could reset their
-            // origin for free via /neoorigins gui or a crafted ChooseOrigin packet.
-            // Re-confirming the same origin still fires CHOSEN callbacks. This
-            // needs the same permission as changing it, including on forms.
             boolean isReselection = oldOrigin != null && data.isHadAllOrigins();
             if (isReselection
                     && !data.isPendingOrbCommit()
@@ -185,12 +114,16 @@ final class OriginPicker {
                 return;
             }
 
-            // Event, data, claims and this layer's powers; the handler syncs once below.
-            var outcome = OriginChangeService.change(sp, layerId, originId, OriginChangeService.Mode.NORMAL, false);
+            // A listener may veto or redirect to a claimed origin. Charge only once the
+            // final target has passed all checks, before any new power callbacks run.
+            var outcome = OriginChangeService.change(sp, layerId, originId, OriginChangeService.Mode.NORMAL,
+                false, () -> commitPickerCost(sp, data));
             if (outcome.origin() == null) {
-                if (data.hasScopedAdminReselect()) reopenAfterRefusal(sp, data);
+                if (data.isPendingOrbCommit() || data.hasScopedAdminReselect()) reopenAfterRefusal(sp, data);
+                else PlayerSync.syncToPlayer(sp);
                 return;
             }
+            data.setPickerAbandoned(false);
             data.consumeScopedAdminReselect(layerId);
             final Identifier chosenOrigin = outcome.origin();
             // CHOSEN runs the origin's entity_action_chosen callbacks
@@ -208,7 +141,7 @@ final class OriginPicker {
                 com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
                     sp, com.cyberday1.neoorigins.service.EventPowerIndex.Event.CHOSEN, chosenOrigin);
             }
-            // KubeJS: originChosen is UI-specific (first pick via the picker).
+            // originChosen means a UI selection into an empty layer. Orb replacements retain oldOrigin.
             // originChanged is fired from inside applyOriginPowers so admin /set,
             // /reset, and cascade invalidation all cover it.
             if (oldOrigin == null) {
@@ -227,9 +160,16 @@ final class OriginPicker {
                     .anyMatch(co -> co.origin().equals(chosenInOther)
                         && co.isAvailable(cascadeChoices, check -> check.matches(sp)));
                 if (!stillValid) {
-                    ActiveOriginService.applyOriginPowers(sp, otherLayer.id(), chosenInOther, null);
-                    data.removeOrigin(otherLayer.id());
+                    OriginChangeService.clear(sp, otherLayer.id(), false);
                 }
+            }
+
+            // The client skips layers with no available entries. Drop a finished scope
+            // even if a parent choice just removed the last remaining option.
+            if (data.hasScopedAdminReselect() && LayerDataManager.INSTANCE.getSortedLayers().stream()
+                    .filter(l -> data.isPendingAdminReselect(l.id()))
+                    .allMatch(l -> OriginLayerChoices.offered(l, data.getOrigins(), check -> check.matches(sp)).isEmpty())) {
+                data.cancelPicker();
             }
 
             // Mark complete once every layer the picker would actually show
@@ -257,14 +197,10 @@ final class OriginPicker {
             // spawn_location. Capture before setHadAllOrigins flips the flag.
             boolean firstTimeAllFilled = allFilled && !data.isHadAllOrigins();
             if (allFilled) {
-                data.setHadAllOrigins(true);
+                OriginChangeService.completeSelection(sp);
                 // Unscoped grants end with the walk. A scoped grant is instead
                 // consumed one layer at a time on a successful choice above.
                 if (!data.hasScopedAdminReselect()) data.setPendingAdminReselect(false);
-                // Fire any StartingEquipmentPower grants that were deferred during
-                // the picker walk-through. The power's onGranted gates on
-                // hadAllOrigins to prevent back-button dupes (issue #22).
-                com.cyberday1.neoorigins.power.builtin.StartingEquipmentPower.grantAllPending(sp);
             }
 
             PlayerSync.syncToPlayer(sp);
@@ -358,10 +294,9 @@ final class OriginPicker {
         } else if (data.hasScopedAdminReselect()) {
             var remaining = LayerDataManager.INSTANCE.getSortedLayers().stream().map(OriginLayer::id)
                 .filter(data::isPendingAdminReselect).toList();
-            openSelectionScreen(sp, false, true, remaining);
+            openSelectionScreen(sp, data.isPendingLayerPickerCommit(), true, remaining);
         } else {
-            // A deferred layer picker keeps its free cancel; its layers are already cleared.
-            openSelectionScreen(sp, data.isPendingLayerPickerCommit(), false);
+            openSelectionScreen(sp, false, false);
         }
     }
 
@@ -375,54 +310,46 @@ final class OriginPicker {
             : id.toString();
     }
 
-    /**
-     * Perform the deferred orb-of-origin commit: revoke the ORIGIN layer's powers,
-     * clear only that layer, deduct XP, shrink one orb from the player's inventory,
-     * and bump the orb-use counter. Called from the first ChooseOrigin after an orb
-     * is used — the orb's use() only stages the intent, so closing the picker
-     * without picking is a free cancel.
-     *
-     * <p>Scoped to {@link com.cyberday1.neoorigins.content.OrbOfOriginItem#ORIGIN_LAYER}
-     * (issue #113): the Orb of Origin no longer resets the Class (or any other)
-     * layer — that is the Orb of Class's job. Class/global powers stay granted; a
-     * class whose conditions depend on the origin is cleaned up by the cascade
-     * invalidation in {@link #handleChooseOrigin}. The equipment-grant ledger is
-     * intentionally NOT cleared: wiping it would let {@code grantAllPending} re-issue
-     * the untouched class's starting equipment (a dupe), while the new origin's
-     * grant carries a fresh grantId and is issued normally.
-     */
-    private static void commitOrbUse(ServerPlayer sp, PlayerOriginData data) {
-        int cost = com.cyberday1.neoorigins.content.OrbOfOriginItem.computeCost(data.getOrbUseCount());
-
-        Identifier originLayer = com.cyberday1.neoorigins.content.OrbOfOriginItem.ORIGIN_LAYER;
-        Identifier prevOrigin = data.getOrigin(originLayer);
-        if (prevOrigin != null) {
-            ActiveOriginService.applyOriginPowers(sp, originLayer, prevOrigin, null);
-        }
-        data.removeOrigin(originLayer);
-        data.setHadAllOrigins(false);
-
-        if (!sp.isCreative() && cost > 0) {
-            sp.giveExperienceLevels(-cost);
-        }
+    /** Recheck the inventory and XP at commit. A moved item cannot buy a free re-pick. */
+    private static boolean commitPickerCost(ServerPlayer sp, PlayerOriginData data) {
+        boolean orb = data.isPendingOrbCommit();
+        if (!orb && !data.isPendingLayerPickerCommit()) return true;
+        int cost = orb ? com.cyberday1.neoorigins.content.OrbOfOriginItem.computeCost(data.getOrbUseCount())
+                       : data.getPendingLayerPickerCost();
         if (!sp.isCreative()) {
-            shrinkOrbFromInventory(sp);
+            var item = data.getPendingLayerPickerConsumeItem();
+            if (sp.experienceLevel < cost || ((orb || (item != null && item != net.minecraft.world.item.Items.AIR))
+                    && !consumeOne(sp, orb, item))) {
+                data.cancelPicker();
+                sp.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.neoorigins.picker_cost_changed").withStyle(net.minecraft.ChatFormatting.RED));
+                return false;
+            }
+            if (cost > 0) sp.giveExperienceLevels(-cost);
         }
-        data.incrementOrbUseCount();
-        data.resetEvolution();
-        data.setPendingOrbCommit(false);
+        if (orb) {
+            data.incrementOrbUseCount();
+            data.resetEvolution();
+            data.setPendingOrbCommit(false);
+        } else {
+            // Multi-layer pickers charge only once. Keep the remaining layer permissions.
+            data.clearLayerPickerCost();
+        }
+        return true;
     }
 
-    private static void shrinkOrbFromInventory(ServerPlayer sp) {
+    private static boolean consumeOne(ServerPlayer sp, boolean orb, net.minecraft.world.item.Item item) {
         var inv = sp.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
-            var s = inv.getItem(i);
-            if (!s.isEmpty()
-                && s.getItem() instanceof com.cyberday1.neoorigins.content.OrbOfOriginItem) {
-                s.shrink(1);
-                return;
+            var stack = inv.getItem(i);
+            if (!stack.isEmpty() && (orb
+                    ? stack.getItem() instanceof com.cyberday1.neoorigins.content.OrbOfOriginItem
+                    : stack.getItem() == item)) {
+                stack.shrink(1);
+                return true;
             }
         }
+        return false;
     }
 
     static void beginLayerPicker(ServerPlayer sp, List<Identifier> layers,
@@ -438,37 +365,32 @@ final class OriginPicker {
                 NeoOrigins.LOGGER.warn("[LayerPicker] unknown layer '{}' — skipped", id);
                 continue;
             }
-            if (layer.hidden()) {
-                NeoOrigins.LOGGER.warn("[LayerPicker] layer '{}' is hidden — skipped", id);
+            if (!layer.enabled() || layer.hidden()) {
+                NeoOrigins.LOGGER.warn("[LayerPicker] layer '{}' is disabled or hidden — skipped", id);
                 continue;
             }
             valid.add(id);
         }
         if (valid.isEmpty()) return;
-        data.setPendingAdminReselect(false);
-
-        // Clear each scoped layer (revoking its powers) and remember the prior
-        // origin of layers that HAD one, so a cancelled pick can roll them back.
-        Map<Identifier, Identifier> prevMap = new HashMap<>();
-        for (Identifier layer : valid) {
-            Identifier prev = data.getOrigin(layer);
-            if (prev != null) {
-                ActiveOriginService.applyOriginPowers(sp, layer, prev, null);
-                prevMap.put(layer, prev);
-            }
-            data.removeOrigin(layer);
-        }
-        // Selection is no longer complete until the scoped layers are re-picked.
-        data.setHadAllOrigins(false);
-
         if (deferred) {
+            // A scoped walk shows filled layers too. Grant just one confirmation per requested layer.
+            data.setPendingAdminReselect(valid);
+            Map<Identifier, Identifier> before = new HashMap<>();
+            for (var id : valid) {
+                var previous = data.getOrigin(id);
+                if (previous != null) before.put(id, previous);
+            }
             data.setPendingLayerPickerCommit(true);
-            data.setPendingLayerPickerPrev(prevMap);
+            data.setPendingLayerPickerPrev(before);
             data.setPendingLayerPickerCost(cost);
             data.setPendingLayerPickerConsumeItem(consumeItem);
-        } else if (!sp.isCreative() && cost > 0) {
-            // Immediate: charge now; no pending state (close = leave layers empty).
-            sp.giveExperienceLevels(-cost);
+        } else {
+            // Explicit immediate mode remains destructive even if the picker is closed.
+            data.cancelPicker();
+            for (var layer : valid) OriginChangeService.clear(sp, layer, false);
+            // Keep the completion flag. Re-opening one layer must not replay first-join
+            // teleports, grace or CHOSEN callbacks on the player's other layers.
+            if (!sp.isCreative() && cost > 0) sp.giveExperienceLevels(-cost);
         }
 
         PlayerSync.syncToPlayer(sp);
@@ -481,38 +403,6 @@ final class OriginPicker {
         // so a plain string renders as-is while a translation key resolves.
         if (message != null && !message.isBlank()) {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.translatable(message));
-        }
-    }
-
-    /**
-     * Commit a deferred scoped layer-picker on the first successful pick: charge the
-     * stored XP cost and, when the Orb of Class opened it, consume one orb. Clears
-     * all pending layer-picker state so this fires exactly once.
-     */
-    private static void commitLayerPicker(ServerPlayer sp, PlayerOriginData data) {
-        int cost = data.getPendingLayerPickerCost();
-        if (!sp.isCreative() && cost > 0) {
-            sp.giveExperienceLevels(-cost);
-        }
-        net.minecraft.world.item.Item consumeItem = data.getPendingLayerPickerConsumeItem();
-        if (consumeItem != null && consumeItem != net.minecraft.world.item.Items.AIR && !sp.isCreative()) {
-            shrinkItemFromInventory(sp, consumeItem);
-        }
-        data.setPendingLayerPickerCommit(false);
-        data.setPendingLayerPickerPrev(new HashMap<>());
-        data.setPendingLayerPickerCost(0);
-        data.setPendingLayerPickerConsumeItem(null);
-    }
-
-    /** Remove one of {@code item} from the player's inventory (first match). */
-    private static void shrinkItemFromInventory(ServerPlayer sp, net.minecraft.world.item.Item item) {
-        var inv = sp.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            var s = inv.getItem(i);
-            if (!s.isEmpty() && s.getItem() == item) {
-                s.shrink(1);
-                return;
-            }
         }
     }
 }

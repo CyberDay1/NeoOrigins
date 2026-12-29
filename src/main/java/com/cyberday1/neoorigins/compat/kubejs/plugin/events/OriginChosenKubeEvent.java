@@ -5,9 +5,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Fired when a player picks an origin for a layer for the first time
- * (no prior origin on that layer). For any-time origin changes, listen
- * to {@link OriginChangedKubeEvent} instead.
+ * Fired when a successful picker confirmation fills a currently empty layer.
+ * Clearing a layer makes this possible again. Keep a persistent per-player,
+ * per-layer marker for one-time rewards. For swaps see {@link OriginChangedKubeEvent}.
  *
  * <p>JS:
  * <pre>

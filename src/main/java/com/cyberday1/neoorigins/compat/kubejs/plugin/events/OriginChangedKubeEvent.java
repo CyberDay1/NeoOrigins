@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Fired whenever a player's active origin on a layer changes — including
- * the first selection (oldOriginId is null), admin /set, or reset.
+ * a pick into an empty layer, admin /set or a single-layer clear.
  *
  * <p>JS:
  * <pre>
@@ -31,8 +31,8 @@ public class OriginChangedKubeEvent implements KubeEvent {
 
     public ServerPlayer getPlayer() { return player; }
     public Identifier getLayerId() { return layerId; }
-    /** Null when this is a first-time selection. */
+    /** Null when the layer was empty. */
     public Identifier getOldOriginId() { return oldOriginId; }
-    /** Null when the origin is being cleared (reset). */
+    /** Null when the layer is being cleared. */
     public Identifier getNewOriginId() { return newOriginId; }
 }

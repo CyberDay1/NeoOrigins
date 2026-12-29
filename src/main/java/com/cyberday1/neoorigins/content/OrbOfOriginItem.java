@@ -69,7 +69,7 @@ public class OrbOfOriginItem extends Item {
         data.setPendingOrbCommit(true);
         // Scope the picker to just the origin layer so the Orb of Origin re-picks
         // origin only. forceReselect re-shows the (still-filled) layer; the actual
-        // clear/revoke is deferred to commitOrbUse on the first pick.
+        // replacement occurs only after listener and claim checks.
         NeoOriginsNetwork.openSelectionScreen(sp, true, true, java.util.List.of(ORIGIN_LAYER));
 
         return InteractionResult.CONSUME;

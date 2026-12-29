@@ -83,9 +83,9 @@ public class NeoOriginsFiguraGlobal implements FiguraAPI {
     }
 
     /**
-     * True if the player has the given power granted AND it's currently active
-     * (non-toggleable, or toggleable and toggled on, with its top-level condition
-     * satisfied). This is the "is it doing something right now?" query.
+     * True while the power is granted and its toggle, if present, is on.
+     * A top-level condition can block its effect while this still returns true.
+     * Use {@link #hasCapability(String)} for a condition-gated capability tag.
      */
     @LuaWhitelist
     public boolean isPowerActive(String id) {
@@ -188,13 +188,11 @@ public class NeoOriginsFiguraGlobal implements FiguraAPI {
     }
 
     /**
-     * Every reactive model key that is currently "on" for this player, from the
-     * origin's {@code figura_models} maps: every {@code capabilities} key whose tag
-     * is present, then every {@code powers} key whose power is active. Deterministic
-     * order: capabilities first (sorted by tag), then powers (sorted by power id).
-     * This is declaration-independent ordering for stability, NOT a priority ranking:
-     * an avatar script should treat the list as an unordered set of active keys, or
-     * apply its own precedence. Empty table when nothing is on / no maps declared.
+     * Returns the model keys that match this player. Each {@code capabilities}
+     * entry checks for its tag, and each {@code powers} entry checks
+     * {@link #isPowerActive(String)}. Capabilities come first, sorted by tag,
+     * followed by powers sorted by ID. Scripts can apply their own precedence.
+     * Returns an empty table when no keys match.
      */
     @LuaWhitelist
     public List<String> getActiveFiguraModelKeys() {

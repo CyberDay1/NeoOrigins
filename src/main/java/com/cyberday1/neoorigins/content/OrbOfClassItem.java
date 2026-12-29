@@ -16,11 +16,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * Cheaper sibling of the Orb of Origin: resets ONLY the {@code neoorigins:class}
- * layer and reopens the picker scoped to just that layer (the main origin layer
- * stays chosen, so the picker's unfilled-layer filter skips it). Destructive
- * work (XP deduct + orb consume) is deferred until the player commits a new
- * class, so closing the picker refunds the orb and restores the prior class.
+ * Opens the class layer for a deferred replacement. The current class, powers,
+ * XP and item stay intact until the server approves a choice.
  */
 public class OrbOfClassItem extends Item {
 
@@ -61,10 +58,8 @@ public class OrbOfClassItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        // Clear ONLY the class layer up front so the picker shows just that layer.
-        // XP + orb consumption are deferred to the first pick (consumeClassOrb=true),
-        // and a cancelled pick rolls the class back. Routed through the reusable
-        // scoped layer-picker session.
+        // Keep the current class and its grants equipped until the server accepts a pick.
+        // On success the scoped picker charges the cost and consumes the orb exactly once.
         NeoOriginsNetwork.beginLayerPicker(sp, java.util.List.of(CLASS_LAYER), true, cost, stack.getItem(), null);
 
         return InteractionResult.CONSUME;

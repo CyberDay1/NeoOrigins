@@ -4,10 +4,13 @@ import com.cyberday1.neoorigins.api.NeoOriginsAPI;
 import com.cyberday1.neoorigins.api.power.CodePowerOptions;
 import com.cyberday1.neoorigins.api.power.PowerDisplay;
 import com.cyberday1.neoorigins.compat.CompatPower;
+import com.cyberday1.neoorigins.compat.kubejs.KubeJSEventBridge;
 import com.cyberday1.neoorigins.config.AdminConfig;
+import com.cyberday1.neoorigins.event.PlayerLifecycleEvents;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.data.PowerDataManager;
 import com.cyberday1.neoorigins.event.PlayerLifecycleEvents;
+import com.cyberday1.neoorigins.client.ClientPlayerPowers;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
 import com.cyberday1.neoorigins.power.builtin.CobwebAffinityPower;
 import com.cyberday1.neoorigins.power.builtin.EnhancedVisionPower;
@@ -147,6 +150,36 @@ class GatedClientTagResyncTest {
     }
 
     @Test
+    void figuraClientQueriesDistinguishGrantToggleAndWaterCapability() {
+        var player = join();
+        var owner = player.getUUID();
+        var stealth = Identifier.parse("neoorigins:class_rogue_stealth");
+        NeoOriginsAPI.grantPower(player, WATER_WALK, SOURCE);
+        NeoOriginsAPI.grantPower(player, stealth, SOURCE);
+        var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        try {
+            for (boolean inWater : new boolean[] {true, false}) {
+                WATER_OPEN.set(inWater);
+                for (boolean enabled : new boolean[] {true, false}) {
+                    data.setPowerToggledOff(stealth.toString(), !enabled);
+                    var viewer = join();
+                    PlayerLifecycleEvents.onStartTracking(new PlayerEvent.StartTracking(viewer, player));
+                    var packet = ActivePowerSyncCapture.sent(viewer, SyncPlayerPowersPayload.class).getLast();
+                    ClientPlayerPowers.set(packet.playerId(), packet.origins(), packet.powers(),
+                        packet.capabilities(), packet.evolutionTier());
+                    assertTrue(ClientPlayerPowers.isPowerActive(owner, WATER_WALK));
+                    assertEquals(inWater, ClientPlayerPowers.hasCapability(owner, "walk_on_water"));
+                    assertTrue(ClientPlayerPowers.hasPower(owner, stealth));
+                    assertEquals(enabled, ClientPlayerPowers.isPowerActive(owner, stealth));
+                }
+            }
+        } finally {
+            ClientPlayerPowers.remove(owner);
+        }
+        assertFalse(ClientPlayerPowers.isPowerActive(owner, WATER_WALK));
+    }
+
+    @Test
     void trackingUsesOneLiveEvaluationOfAnAddonPower() {
         ServerPlayer tracked = join();
         ServerPlayer observer = join();
@@ -168,6 +201,28 @@ class GatedClientTagResyncTest {
         assertEquals(Boolean.TRUE, closed.powers().get(WATER_WALK));
         assertFalse(closed.capabilities().contains("walk_on_water"));
         assertEquals(2, WATER_CHECKS.get());
+    }
+
+    @Test
+    void javaGrantAndRevokeBracketTheKubeTickEvenWhenTheWaterGateCloses() {
+        var player = org.mockito.Mockito.spy(join());
+        org.mockito.Mockito.doReturn(false).when(player).onClimbable();
+        try (var bridge = org.mockito.Mockito.mockStatic(KubeJSEventBridge.class)) {
+            bridge.when(KubeJSEventBridge::powerTickHasListeners).thenReturn(true);
+            NeoOriginsAPI.grantPower(player, WATER_WALK, SOURCE);
+            bridge.verify(() -> KubeJSEventBridge.firePowerGranted(player, WATER_WALK));
+            var water = PowerDataManager.INSTANCE.getPower(WATER_WALK);
+            assertTrue(water.isConditionSatisfied(player));
+            WATER_OPEN.set(false);
+            assertFalse(water.isConditionSatisfied(player));
+            PlayerLifecycleEvents.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre(player));
+            bridge.verify(() -> KubeJSEventBridge.firePowerTick(player, WATER_WALK));
+            bridge.verify(() -> KubeJSEventBridge.firePowerRevoked(player, WATER_WALK), org.mockito.Mockito.never());
+            assertTrue(NeoOriginsAPI.revokePower(player, WATER_WALK, SOURCE));
+            bridge.verify(() -> KubeJSEventBridge.firePowerRevoked(player, WATER_WALK));
+            PlayerLifecycleEvents.onPlayerTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre(player));
+            bridge.verify(() -> KubeJSEventBridge.firePowerTick(player, WATER_WALK));
+        }
     }
 
     @Test

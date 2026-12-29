@@ -1773,7 +1773,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
                 if (fallModifier != null) unregisterFallDamageHandler(player, idStr);
             });
         if (fallModifier != null) {
-            builder.onGranted(player -> registerFallDamageHandler(player, idStr, fallModifier, condition));
+            builder.registerEvents(player -> registerFallDamageHandler(player, idStr, fallModifier, condition));
         }
         return builder.build();
     }
@@ -2131,7 +2131,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         final EntityCondition condition = parseConditionField(json, "condition", idStr);
 
         return CompatPower.Config.builder()
-            .onGranted(player -> registerFallDamageHandler(player, idStr, modifier, condition))
+            .registerEvents(player -> registerFallDamageHandler(player, idStr, modifier, condition))
             .onRevoked(player -> unregisterFallDamageHandler(player, idStr))
             .build();
     }
@@ -2275,7 +2275,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         }
         EntityCondition condition = parseConditionField(json, "condition", idStr);
         return CompatPower.Config.builder()
-            .onGranted(player -> registerLegacyModifier(player, idStr,
+            .registerEvents(player -> registerLegacyModifier(player, idStr,
                 com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_NATURAL_REGEN, mods, condition))
             .onRevoked(player -> unregisterLegacyModifier(player, idStr,
                 com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_NATURAL_REGEN))
@@ -2306,7 +2306,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
         }
         EntityCondition condition = parseConditionField(json, "condition", idStr);
         return CompatPower.Config.builder()
-            .onGranted(player -> registerLegacyModifier(player, idStr,
+            .registerEvents(player -> registerLegacyModifier(player, idStr,
                 com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_POTION_DURATION, mods, condition))
             .onRevoked(player -> unregisterLegacyModifier(player, idStr,
                 com.cyberday1.neoorigins.service.EventPowerIndex.Event.MOD_POTION_DURATION))
@@ -2341,7 +2341,7 @@ public class OriginsCompatPowerLoader extends SimplePreparableReloadListener<Map
             parseBiEntityActionField(json, "bientity_action", idStr);
         EntityCondition condition = parseConditionField(json, "condition", idStr);
         return CompatPower.Config.builder()
-            .onGranted(player -> registerDeathActionHandler(player, idStr, action, biAction, condition))
+            .registerEvents(player -> registerDeathActionHandler(player, idStr, action, biAction, condition))
             .onRevoked(player -> unregisterDeathActionHandler(player, idStr))
             .build();
     }

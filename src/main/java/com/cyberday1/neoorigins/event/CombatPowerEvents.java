@@ -174,8 +174,10 @@ public class CombatPowerEvents {
         // via THORNS (Guardian's "aura of thorns" reflect). Covers direct
         // attacks and any indirect owner damage like thorn/AoE reflects.
         var directEntity = event.getSource().getDirectEntity();
-        if (directEntity != null
-            && com.cyberday1.neoorigins.service.MinionTracker.isTrackedMinionOf(directEntity, sp.getUUID())) {
+        var causingEntity = event.getSource().getEntity();
+        if (com.cyberday1.neoorigins.service.MinionTracker.isTrackedMinionOf(directEntity, sp.getUUID())
+                || (causingEntity != directEntity
+                    && com.cyberday1.neoorigins.service.MinionTracker.isTrackedMinionOf(causingEntity, sp.getUUID()))) {
             event.setCanceled(true);
             return;
         }
@@ -337,9 +339,10 @@ public class CombatPowerEvents {
             // entity_action (reads HitTakenContext.amount × amount_ratio).
             // The HIT_TAKEN dispatch above runs any such powers.
 
-            // ThornsOnHitPower — reflect damage + optional fire to melee attacker
-            if (event.getSource().getEntity() instanceof LivingEntity attacker
-                    && attacker != sp) {
+            // Reflected damage reaches this handler synchronously, before vanilla's cooldown.
+            // Let ordinary hit callbacks see the hit, but never reflect thorns back at its source.
+            if (!event.getSource().is(DamageTypes.THORNS)
+                    && event.getSource().getEntity() instanceof LivingEntity attacker && attacker != sp) {
                 ActiveOriginService.forEachOfType(sp, ThornsOnHitPower.class, cfg -> {
                     attacker.hurt(sp.damageSources().thorns(sp), cfg.damage());
                     if (cfg.fireTicks() > 0) attacker.setRemainingFireTicks(cfg.fireTicks());
@@ -489,8 +492,7 @@ public class CombatPowerEvents {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
-        // Check if the dying entity is a tracked minion (notify summoner)
-        com.cyberday1.neoorigins.service.MinionTracker.onEntityDeath(event.getEntity());
+        if (event.isCanceled()) return;
 
         // Slime death save — if the player has the power and enough moisture,
         // cancel the death and trigger the split mechanic instead.
@@ -544,14 +546,11 @@ public class CombatPowerEvents {
                 if (dyingSp.getHealth() <= 0.0f) dyingSp.setHealth(1.0f);
                 return;
             }
-            // ExtraInventoryPower drop-on-death: drop or clear extra inventory contents.
-            handleExtraInventoryDeath(dyingSp);
         }
 
         var killer = event.getSource().getEntity();
         if (!(killer instanceof ServerPlayer sp)) return;
         LivingEntity killed = event.getEntity();
-        ActiveOriginService.forEach(sp, holder -> holder.onKill(sp, killed));
         com.cyberday1.neoorigins.service.EventPowerIndex.dispatch(
             sp,
             com.cyberday1.neoorigins.service.EventPowerIndex.Event.KILL,
@@ -559,11 +558,19 @@ public class CombatPowerEvents {
         // A KILL handler may have spared the victim via cancel_event — patch
         // its health like the DEATH path above (fallback; cancel_event already
         // lifts it) and skip the kill bookkeeping.
-        if (event.isCanceled()) {
-            if (killed.getHealth() <= 0.0f) killed.setHealth(1.0f);
-            return;
-        }
+        if (event.isCanceled() && killed.getHealth() <= 0.0f) killed.setHealth(1.0f);
+    }
 
+    /** Both DEATH and KILL can veto the same hit. Commit side effects only after those decisions. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onConfirmedDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) return;
+        LivingEntity killed = event.getEntity();
+        com.cyberday1.neoorigins.service.MinionTracker.onEntityDeath(killed);
+        if (killed instanceof ServerPlayer player) handleExtraInventoryDeath(player);
+
+        if (!(event.getSource().getEntity() instanceof ServerPlayer sp)) return;
+        ActiveOriginService.forEach(sp, holder -> holder.onKill(sp, killed));
         // ── Essence Evolution: track mob kills ─────────────────────────
         if (!(killed instanceof net.minecraft.world.entity.player.Player)
                 && GameplayConfig.isEvolutionEnabled()) {
@@ -591,6 +598,14 @@ public class CombatPowerEvents {
             if (chained <= 0.0f) { event.setCanceled(true); return; }
             if (!Float.isFinite(chained)) chained = Float.MAX_VALUE;
             event.setStrength(chained);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onProjectileLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel
+                && event.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
+            com.cyberday1.neoorigins.service.ProjectileActionRegistry.discard(projectile.getUUID());
         }
     }
 
@@ -630,6 +645,8 @@ public class CombatPowerEvents {
                     com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev);
                 }
             }
+        } else if (proj.level() instanceof net.minecraft.server.level.ServerLevel) {
+            com.cyberday1.neoorigins.service.ProjectileActionRegistry.discard(proj.getUUID());
         }
 
         if (!(event.getRayTraceResult() instanceof EntityHitResult ehr)) return;

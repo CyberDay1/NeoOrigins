@@ -4,7 +4,10 @@ import com.cyberday1.neoorigins.config.AdminConfig;
 import com.cyberday1.neoorigins.config.ContentTogglesConfig;
 import com.cyberday1.neoorigins.network.payload.SyncAbilitySlotsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncActivePowersPayload;
+import com.cyberday1.neoorigins.network.payload.SyncElytraFlightPayload;
 import com.cyberday1.neoorigins.network.payload.SyncFoodNutritionPayload;
+import com.cyberday1.neoorigins.network.payload.SyncInvisibilityArmorPayload;
+import com.cyberday1.neoorigins.network.payload.SyncPlayerMorphPayload;
 import com.cyberday1.neoorigins.network.payload.SyncNightVisionPayload;
 import com.cyberday1.neoorigins.network.payload.SyncOriginsPayload;
 import com.cyberday1.neoorigins.network.payload.SyncPlayerPowersPayload;
@@ -67,14 +70,14 @@ class NetworkSyncContractTest {
     }
 
     @Test
-    void trackingDoesNotConsumeTheOwnersFirstSyncOrResendEmptyCosmetics() {
+    void trackingSendsExplicitCosmeticResetsWithoutConsumingTheOwnersFirstSync() {
         ServerPlayer owner = join();
         ServerPlayer viewer = join();
         try {
             NeoOriginsNetwork.clearPhaseGate(owner.getUUID());
             clearInvocations(owner.connection, viewer.connection);
             NeoOriginsNetwork.sendTrackingStateTo(viewer, owner);
-            assertEquals(List.of(SyncPlayerPowersPayload.class), packets(viewer));
+            assertEmptyAppearance(viewer, owner);
             assertEquals(owner.getUUID(), sent(viewer, SyncPlayerPowersPayload.class).getFirst().playerId());
             assertEquals(0, syncCount(owner));
             NeoOriginsNetwork.resyncIfPhaseGateFlipped(owner);
@@ -105,6 +108,35 @@ class NetworkSyncContractTest {
         } finally {
             NeoOriginsNetwork.clearPhaseGate(first.getUUID());
             NeoOriginsNetwork.clearPhaseGate(second.getUUID());
+        }
+    }
+
+    private static void assertEmptyAppearance(ServerPlayer viewer, ServerPlayer owner) {
+        assertEquals(List.of(SyncPlayerMorphPayload.class, SyncInvisibilityArmorPayload.class,
+            SyncElytraFlightPayload.class, SyncPlayerPowersPayload.class), packets(viewer));
+        assertEquals(new SyncPlayerMorphPayload(owner.getId(), java.util.Optional.empty()),
+            sent(viewer, SyncPlayerMorphPayload.class).getFirst());
+        assertEquals(new SyncInvisibilityArmorPayload(owner.getId(), false),
+            sent(viewer, SyncInvisibilityArmorPayload.class).getFirst());
+        assertEquals(new SyncElytraFlightPayload(owner.getId(), false, false, ""),
+            sent(viewer, SyncElytraFlightPayload.class).getFirst());
+    }
+
+    @Test
+    void eachReturningViewerGetsFreshEquipmentAndMorphStateIndependently() {
+        var tracked = join();
+        var a = join();
+        var b = join();
+        for (var viewer : List.of(a, b)) {
+            var other = viewer == a ? b : a;
+            clearInvocations(viewer.connection, other.connection);
+            com.cyberday1.neoorigins.event.PlayerLifecycleEvents.onStopTracking(
+                new net.neoforged.neoforge.event.entity.player.PlayerEvent.StopTracking(viewer, tracked));
+            clearInvocations(viewer.connection);
+            com.cyberday1.neoorigins.event.PlayerLifecycleEvents.onStartTracking(
+                new net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking(viewer, tracked));
+            assertEmptyAppearance(viewer, tracked);
+            assertEquals(List.of(), packets(other));
         }
     }
 }

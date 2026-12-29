@@ -348,6 +348,7 @@ public class NeoOrigins {
      * level that no longer exists.
      */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        com.cyberday1.neoorigins.service.ProjectileActionRegistry.clear();
         com.cyberday1.neoorigins.service.AsyncSpawnLocator.shutdown();
     }
 
@@ -358,6 +359,7 @@ public class NeoOrigins {
      * what produced the 20-30 s hang reported on a Tectonic + Terralith pack.
      */
     private static void onServerTickPost(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        com.cyberday1.neoorigins.service.ProjectileActionRegistry.tick(event.getServer().getTickCount());
         com.cyberday1.neoorigins.service.SpawnChunkLoader.tick(event.getServer());
         com.cyberday1.neoorigins.compat.LegacyMobPowers.tick(event.getServer());
     }

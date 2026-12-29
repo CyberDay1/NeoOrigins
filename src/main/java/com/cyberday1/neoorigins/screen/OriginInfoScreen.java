@@ -288,8 +288,7 @@ public class OriginInfoScreen extends Screen {
                     b -> Minecraft.getInstance().setScreen(new ActivePowersDebugScreen(this)))
                 .bounds(width / 2 + 48, height - 24, 60, 20).build());
         }
-        // The editor can additionally be ungated for all game modes via config
-        // (ui.show_origin_editor) for pack authors who build origins in survival.
+        // These runtime controls are separate from the server-authorized pack creators.
         if (showDevGui || com.cyberday1.neoorigins.client.NeoOriginsClientConfig.isShowOriginEditor()) {
             addRenderableWidget(Button.builder(Component.translatable("gui.neoorigins.info.edit"),
                     b -> Minecraft.getInstance().setScreen(new OriginEditorScreen(this)))

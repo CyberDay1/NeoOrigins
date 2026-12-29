@@ -209,7 +209,10 @@ public final class PowerGrantService {
 
     static void fireGranted(ServerPlayer player, Identifier id) {
         PowerHolder<?> holder = PowerDataManager.INSTANCE.getPower(id);
-        if (holder == null) return;
+        if (holder != null) fireGranted(player, id, holder);
+    }
+
+    static void fireGranted(ServerPlayer player, Identifier id, PowerHolder<?> holder) {
         notifyGranted(player, holder);
         EventPowerIndex.dispatch(player, EventPowerIndex.Event.GAINED, id);
         com.cyberday1.neoorigins.compat.kubejs.KubeJSEventBridge.firePowerGranted(player, id);
