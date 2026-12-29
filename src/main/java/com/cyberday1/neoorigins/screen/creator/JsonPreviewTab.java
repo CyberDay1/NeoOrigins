@@ -1,27 +1,18 @@
 package com.cyberday1.neoorigins.screen.creator;
 
 import com.cyberday1.neoorigins.screen.creator.model.OriginDraft;
-import com.cyberday1.neoorigins.screen.creator.model.OriginDraft.PowerDraft;
 import com.cyberday1.neoorigins.screen.creator.widget.ScrollPanel;
-import com.cyberday1.neoorigins.service.CustomPackSerializer;
+import com.cyberday1.neoorigins.service.CreatorPreview;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Live read-only preview of exactly what the datapack writer will emit for the
- * current draft — the origin JSON (with the synthetic id injected as
- * {@code OriginDataManager} does), each power file, and the layer patch —
- * pretty-printed and vertically scrollable. Authoring still happens in the
- * other tabs (per-power raw editing is the Powers/Appearance escape hatch);
- * this tab is the "what will be written" mirror.
- */
+/** File previews use the writer's serializers. IDs belong in the path headings. */
 public final class JsonPreviewTab implements CreatorTab {
 
     private static final Component TITLE =
@@ -71,24 +62,13 @@ public final class JsonPreviewTab implements CreatorTab {
         }
 
         try {
-            ResourceLocation originId = d.originId();
-            section("data/" + originId.getNamespace() + "/origins/origins/"
-                + originId.getPath() + ".json");
-            JsonObject originJson = CustomPackSerializer.originJson(d);
-            originJson.addProperty("id", originId.toString());
-            emit(originJson);
-
-            for (PowerDraft p : d.powers) {
-                String path = p.powerId != null ? p.powerId.getPath() : "(unsaved)";
-                section("data/" + OriginDraft.CUSTOM_NAMESPACE
-                    + "/origins/powers/" + path + ".json");
-                if (p.bodyOrNull() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
-                else emit(CustomPackSerializer.powerJson(p));
+            lines.add("# Provisional paths. Save resolves power ID collisions.");
+            lines.add("# Layer additions merge with existing members.");
+            for (var file : CreatorPreview.files(d)) {
+                section(file.path());
+                if (file.body() == null) lines.add("# Invalid JSON object. Return to Powers to fix it.");
+                else emit(file.body());
             }
-
-            section("layer patch → " + d.layerId.toString()
-                + " (merged into the canonical picker)");
-            emit(CustomPackSerializer.layerPatch(null, originId.toString()));
         } catch (RuntimeException e) {
             section("(preview unavailable — fix the problems above)");
         }

@@ -96,11 +96,14 @@ public final class CustomPackWriter {
                 }
             }
 
-            // Layer — additive merge, written under our own namespace so every
-            // emitted file lives under data/<CUSTOM_NAMESPACE>/;
-            // LayerDataManager folds it into the canonical picker.
-            Path layerFile = dataFile(root, OriginDraft.CUSTOM_NAMESPACE,
-                "origins/origin_layers", draft.layerId.getPath());
+            // Address the exact layer, including a standalone <namespace>:class.
+            // This file can only append members and never masks a layer definition.
+            var layer = draft.layerId;
+            if (layer == null || !com.cyberday1.neoorigins.util.CreatorIds.isSafeNamespace(layer.getNamespace())
+                    || !com.cyberday1.neoorigins.util.CreatorIds.isSafePath(layer.getPath())) {
+                return WriteResult.fail("Invalid target layer " + layer);
+            }
+            Path layerFile = dataFile(root, layer.getNamespace(), "origins/layer_additions", layer.getPath());
             plan.put(layerFile, CustomPackSerializer.layerPatch(
                 readJsonIfPresent(layerFile), originId.toString()));
 
@@ -182,12 +185,12 @@ public final class CustomPackWriter {
             List<List<OriginDraft.PowerDraft>> lists) throws IOException {
         Map<String, String> ownerOf = powerOwners(root);
         String me = kind + " " + self;
-        java.util.Set<String> taken = new java.util.HashSet<>(ownerOf.keySet());
-        for (List<OriginDraft.PowerDraft> list : lists) {
-            for (OriginDraft.PowerDraft p : list) {
-                if (p.powerId != null && me.equals(ownerOf.getOrDefault(p.powerId.toString(), me))) {
-                    taken.add(p.powerId.toString());
-                }
+        // The client resends its original IDs. Reserve explicit names first, including
+        // tier-only powers, so an older suffix can never steal another power in this draft.
+        java.util.Set<String> reserved = new java.util.HashSet<>();
+        for (var list : lists) {
+            for (var power : list) {
+                if (power.powerId != null) reserved.add(power.powerId.toString());
             }
         }
         Map<String, String> moved = new java.util.LinkedHashMap<>();
@@ -196,13 +199,29 @@ public final class CustomPackWriter {
                 if (p.powerId == null) continue;
                 String owner = ownerOf.get(p.powerId.toString());
                 if (owner == null || owner.equals(me)) continue;
-                String base = p.powerId.getPath(), path = base;
-                for (int n = 2; taken.contains(OriginDraft.CUSTOM_NAMESPACE + ":" + path)
-                        || Files.exists(dataFile(root, OriginDraft.CUSTOM_NAMESPACE, "origins/powers", path)); n++) {
-                    path = base + "_" + n;
+                String base = p.powerId.getPath();
+                String prefix = OriginDraft.CUSTOM_NAMESPACE + ":" + base + "_";
+                // Reuse this origin's prior allocation, even if an earlier suffix is now free.
+                String previous = ownerOf.entrySet().stream()
+                    .filter(entry -> me.equals(entry.getValue()))
+                    .map(Map.Entry::getKey)
+                    .filter(id -> id.startsWith(prefix) && !reserved.contains(id))
+                    .filter(id -> id.substring(prefix.length()).matches("[2-9]|[1-9][0-9]+"))
+                    .min(java.util.Comparator.comparingInt(String::length).thenComparing(String::compareTo))
+                    .orElse(null);
+                String path;
+                if (previous != null) {
+                    path = previous.substring(previous.indexOf(':') + 1);
+                } else {
+                    int n = 2;
+                    do {
+                        path = base + "_" + n++;
+                    } while (reserved.contains(OriginDraft.CUSTOM_NAMESPACE + ":" + path)
+                        || ownerOf.containsKey(OriginDraft.CUSTOM_NAMESPACE + ":" + path)
+                        || Files.exists(dataFile(root, OriginDraft.CUSTOM_NAMESPACE, "origins/powers", path)));
                 }
                 ResourceLocation to = ResourceLocation.fromNamespaceAndPath(OriginDraft.CUSTOM_NAMESPACE, path);
-                taken.add(to.toString());
+                reserved.add(to.toString());
                 moved.put(p.powerId.toString(), to.toString());
                 NeoOrigins.LOGGER.info("[creator] power id {} belongs to {}; saving {}'s copy as {}",
                     p.powerId, owner, self, to);
@@ -249,7 +268,9 @@ public final class CustomPackWriter {
                                     }
                                 }
                             }
-                            for (var id : ids) if (id.isJsonPrimitive()) out.putIfAbsent(id.getAsString(), owner);
+                            for (var id : ids) if (id.isJsonPrimitive()) {
+                                out.merge(id.getAsString(), owner, (a, b) -> a.equals(b) ? a : "multiple origins");
+                            }
                         }
                     }
                 }

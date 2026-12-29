@@ -66,7 +66,8 @@ public final class MobOriginSpawnEggService {
     public static Result buildEgg(ResourceLocation originId, ResourceLocation entityTypeId, int count) {
         if (count < 1 || count > 64) return Result.fail("count must be 1–64");
         MobOrigin origin = MobOriginDataManager.INSTANCE.getMobOrigin(originId);
-        if (origin == null) return Result.fail("Unknown mob origin: " + originId);
+        if (origin == null) return Result.fail("Unknown mob origin: " + originId
+            + ". Save the mob origin, then Apply and wait for the reload before requesting an egg.");
 
         ResourceLocation typeId = entityTypeId;
         if (typeId == null) {

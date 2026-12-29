@@ -199,6 +199,45 @@ class OriginCreatorEscapeTest {
     }
 
     @Test
+    void templateReplacementNeedsConfirmationAndResetsTheEntireDraft() {
+        com.cyberday1.neoorigins.client.ClientTemplateCache.setFromJson("""
+            {"items":[{"originId":"example:owl","layerId":"neoorigins:origin","displayName":"Owl",
+                       "icon":"minecraft:feather","originBody":"{}"}]}""");
+        try {
+            Screen s = withUnsavedWork();
+            var old = s.draft();
+            old.order = 91;
+            old.powers.get(0).rawJson = "{unfinished";
+            old.tierPowers.add(new OriginDraft.PowerDraft(null, "neoorigins:flight"));
+            Runnable select = () -> {
+                s.labelled("Load template").onPress();
+                s.labelled("Owl").onPress();
+                assertTrue(s.hasKey(DISCARD));
+            };
+            select.run();
+            s.keyed("gui.cancel").onPress();
+            assertSame(old, s.draft());
+            assertEquals("{unfinished", old.powers.get(0).rawJson);
+            select.run();
+            assertTrue(s.escape());
+            assertSame(old, s.draft());
+            assertEquals(1, old.tierPowers.size());
+            assertEquals(91, old.order);
+            select.run();
+            s.keyed(DISCARD).onPress();
+            var next = s.draft();
+            assertNotSame(old, next);
+            assertSame(next, ClientCreatorState.originDraft().open());
+            assertEquals("owl", next.idPath);
+            assertEquals(0, next.order);
+            assertTrue(next.powers.isEmpty() && next.tierPowers.isEmpty());
+            assertTrue(s.has("pick") && !s.has("+ add"));
+        } finally {
+            com.cyberday1.neoorigins.client.ClientTemplateCache.clear();
+        }
+    }
+
+    @Test
     void newAsksThenStartsAFreshKeptDraft() {
         Screen s = withUnsavedWork();
         OriginDraft old = s.draft();
@@ -273,7 +312,7 @@ class OriginCreatorEscapeTest {
 
         s.tab("gui.neoorigins.creator.tab.powers"); // off Identity, so its fields don't push over the edit
         s.draft().name = "Done";
-        ClientCreatorState.originDraft().saveSent(s.draft());
+        ClientCreatorState.submit(ClientCreatorState.originDraft(), s.draft(), () -> {});
         ClientCreatorState.setResult(true, "Saved");
         s.keyed(NEW).onPress();
         assertFalse(s.hasKey(DISCARD), "a saved, unchanged draft needs no question");

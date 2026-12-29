@@ -19,10 +19,10 @@ import java.util.Locale;
  *       from the resource path) and <b>no {@code type}</b> (origins aren't
  *       typed; only powers are).</li>
  *   <li>Power JSON <b>does</b> carry {@code type}.</li>
- *   <li>A layer file is merged <b>additively</b> by LayerDataManager
- *       ({@code mergeOrigins}: append + dedup unless {@code "replace": true}),
- *       so the creator's layer file omits {@code replace} and just lists its
- *       origin ids — accumulating across saves within our single pack file.</li>
+ *   <li>The creator writes only membership to
+ *       {@code data/<layer namespace>/origins/layer_additions/<layer path>.json}.
+ *       The loader adds these ids after resolving the existing layers, preserving
+ *       each target's name, order and other metadata.</li>
  *   <li>Author-entered name/description are emitted as {@code {"text": …}} so
  *       they render literally rather than as translation keys.</li>
  * </ul>

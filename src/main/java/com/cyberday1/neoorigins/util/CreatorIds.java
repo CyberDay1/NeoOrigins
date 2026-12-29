@@ -21,6 +21,11 @@ public final class CreatorIds {
         return isSafePath(path) ? null : "a-z 0-9 _ - / only";
     }
 
+    /** Namespace used as a directory on disk, including on Windows. */
+    public static boolean isSafeNamespace(String namespace) {
+        return isNamespace(namespace) && !namespace.endsWith(".");
+    }
+
     public static boolean isNamespace(String namespace) {
         return namespace != null && NAMESPACE.matcher(namespace).matches();
     }

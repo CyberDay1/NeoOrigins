@@ -1,5 +1,6 @@
 package com.cyberday1.neoorigins.screen.mobcreator;
 
+import com.cyberday1.neoorigins.client.ClientCreatorState;
 import com.cyberday1.neoorigins.screen.creator.CreatorHost;
 import com.cyberday1.neoorigins.screen.creator.CreatorStyle;
 import com.cyberday1.neoorigins.screen.mobcreator.model.MobOriginDraft;
@@ -40,7 +41,7 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
         super(Component.translatable("screen.neoorigins.mob_creator"));
         this.parent = parent;
         this.draft = draft;
-        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+        ClientCreatorState.clear();
     }
 
     private static List<MobCreatorTab> newTabs() {
@@ -146,10 +147,10 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
             return;
         }
         blockMsg = "";
-        com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().saveSent(draft);
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-            new com.cyberday1.neoorigins.network.payload.SaveMobOriginPayload(
-                com.cyberday1.neoorigins.service.MobOriginDraftJson.toJson(draft)));
+        ClientCreatorState.submit(ClientCreatorState.mobDraft(), draft, () ->
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.cyberday1.neoorigins.network.payload.SaveMobOriginPayload(
+                    com.cyberday1.neoorigins.service.MobOriginDraftJson.toJson(draft))));
     }
 
     /** Keep the save-block line to one readable row. */
@@ -158,14 +159,15 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     }
 
     private void sendApply() {
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-            new com.cyberday1.neoorigins.network.payload.ApplyMobPackPayload());
+        ClientCreatorState.submit(() ->
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.cyberday1.neoorigins.network.payload.ApplyMobPackPayload()));
     }
 
     /** New: asks first unless the draft would lose nothing. */
     private void askNew() {
         tabs.get(activeTab).pushToDraft();
-        if (com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().discardable(draft)) {
+        if (ClientCreatorState.mobDraft().discardable(draft)) {
             startNew();
             return;
         }
@@ -177,11 +179,11 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
     }
 
     private void startNew() {
-        draft = com.cyberday1.neoorigins.client.ClientCreatorState.mobDraft().renew(draft);
+        draft = ClientCreatorState.mobDraft().renew(draft);
         tabs = newTabs(); // drops tab state and any picker open in a tab
         activeTab = 0;
         blockMsg = "";
-        com.cyberday1.neoorigins.client.ClientCreatorState.clear();
+        ClientCreatorState.clear();
         rebuild();
     }
 
@@ -227,9 +229,9 @@ public class MobOriginCreatorScreen extends Screen implements CreatorHost {
             g.drawCenteredString(font, Component.literal(blockMsg),
                 width / 2, height - 42, CreatorStyle.ERR);
         } else {
-            String msg = com.cyberday1.neoorigins.client.ClientCreatorState.lastMessage();
+            String msg = ClientCreatorState.lastMessage();
             if (!msg.isEmpty()) {
-                int color = com.cyberday1.neoorigins.client.ClientCreatorState.lastOk()
+                int color = ClientCreatorState.lastOk()
                     ? CreatorStyle.OK : CreatorStyle.ERR;
                 g.drawCenteredString(font, Component.literal(msg), width / 2, height - 42, color);
             }
