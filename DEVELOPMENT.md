@@ -38,11 +38,43 @@ Minecraft 26.4.1 shares the 26.4 compatibility contract. On the `26.4` branch, r
 
 A missing or mislabeled report fails the comparison. The task compares the files you supply. Use a fresh directory to avoid stale reports. For branches on GitHub, the manual [Cross-branch compatibility workflow](.github/workflows/branch-compatibility.yml) collects all five from the same run. Leave the prefix empty for release branches. For a set of branches such as `codex/3.0.1-master` and `codex/3.0.1-26.2`, enter `codex/3.0.1-`. The dispatch branch supplies the contract for the comparison.
 
+### Rebuild a tagged release
+
+A tag push pins the primary JAR to the tagged commit on `1.21.1`. Before
+building, the workflow records that commit and the revisions of `master`,
+`26.2`, `26.3` and `26.4` in `release-sources.json`. Every build checks out
+its recorded commit and verifies its identity and mod version. The release
+includes this manifest alongside the JARs.
+
+Rerun the original workflow to reuse its source artifact. Each build
+reports its own attempt-specific JAR name so a partial rerun can reuse
+successful builds. A separate manual run for an existing tag needs the
+manifest from that release.
+A missing or mismatched manifest stops the rebuild, including for older
+releases that predate the manifest. For a new manual release without a
+tag, the workflow records the current `1.21.1` commit and uses it when
+creating the tag. Publish subsequent source changes under a new version.
+
+### Check release versions locally
+
+The `master` artifact keeps its `+26.1` suffix for tooling. Its minimum
+NeoForge build requires Minecraft **26.1.2**, so only list that patch.
+The release workflow checks all five expanded `neoforge.mods.toml` files
+before publishing. To repeat the check locally, put one release JAR per
+folder under `jars/` using `1.21.1`, `26.1`, `26.2`, `26.3` and `26.4` as
+the folder names. Run these commands with Python 3.11 or later.
+
+```sh
+python3 -B .github/scripts/test_release_sources.py
+python3 -B .github/scripts/test_release_versions.py
+python3 -B .github/scripts/validate_release_versions.py jars
+```
+
 ### What differs by Minecraft version
 
 - The original 2.2.48 API is pinned separately for 1.21.1 and 26.x. Every local descriptor is checked before mapping `ResourceLocation` to `Identifier` for new cross-version symbols.
 - The 1.21.1 network API takes an explicit power type ID in `clientPowerEntry`. The claim helpers `ownerName` and `bypassesUniqueLock` are public on 26.x. Other network symbols share the comparison. Packet tests check the bytes of the three map-bearing sync packets separately.
-- KubeJS is available on 1.21.1 and 26.1. Only `kubejs_callback`, `js_custom`, `js_active` and their selector entries have a separate contract.
+- KubeJS is available on 1.21.1 and 26.1.2. Only `kubejs_callback`, `js_custom`, `js_active` and their selector entries have a separate contract.
 - `morph_entity_event` reflects Minecraft's entity event names. 26.3 and 26.4 share a list. Each earlier version has its own. Other fields on that action are still compared.
 
 ### Reviewing drift
@@ -259,7 +291,7 @@ worker allocations does not imply the same reduction in heap size or reload time
 
 ## Key Technical Facts
 
-- **Stack:** five branches built side by side: `1.21.1` (MC 1.21.1, Java 21), `master` (MC 26.1, Java 25), `26.2` (MC 26.2, Java 25), `26.3` (MC 26.3, Java 25) and `26.4` (MC 26.4, Java 25). Each pins its own NeoForge build as `deps.neoforge` in `gradle.properties`. The API notes below are for the 26.x branches.
+- **Stack:** five branches built side by side: `1.21.1` (MC 1.21.1, Java 21), `master` (MC 26.1.2, Java 25), `26.2` (MC 26.2, Java 25), `26.3` (MC 26.3, Java 25) and `26.4` (MC 26.4, Java 25). Each pins its own NeoForge build as `deps.neoforge` in `gradle.properties`. The API notes below are for the 26.x branches.
 - **NeoForge API quirks:** Use `MobEffectEvent.Applicable.getEffectInstance()` (not `getEffect()`); use `MobEffectEvent.Applicable.Result.DO_NOT_APPLY` (not `DENY`); `Event.Result` does not exist in this version.
 - **MC 26.1 GUI changes:** `GuiGraphics` → `GuiGraphicsExtractor`; `render()` → `extractRenderState()`; `renderWidget()` → `extractWidgetRenderState()`; `drawString` → `text`; `drawCenteredString` → `centeredText`; `renderOutline` → `outline`; `renderItem` → `item`.
 - **MC 26.1 Level changes:** `level.random` is now protected. Use `level.getRandom()`; `getDayTime()` replaced by `getDefaultClockTime()` (World Clock system).

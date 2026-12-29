@@ -18,7 +18,7 @@ on:
         required: true
         default: 'No changelog provided.'
       skip_26_1_publish:
-        description: 'Skip the 26.1 platform publish (for 1.21.1-only re-runs after a partial release)'
+        description: 'Skip the 26.1.2 platform publish (for 1.21.1-only re-runs after a partial release)'
         required: false
         type: boolean
         default: false
@@ -40,9 +40,8 @@ on:
 
 # Post-Stonecutter layout (2026-04):
 #   - `master` branch builds a single jar at `build/libs/` for MC
-#     26.1.2, declared compatible with [26.1, 26.2) via
-#     minecraft_version_range, and is published under all three MC
-#     26.1.x versions on CurseForge/Modrinth in a single upload.
+#     26.1.2. The +26.1 artifact suffix stays stable. Earlier 26.1
+#     patches cannot satisfy the minimum NeoForge version.
 #   - `1.21.1` branch builds a single jar at `build/libs/` for MC
 #     1.21.1, published under 1.21.1.
 #   - `26.2` branch builds a single jar at `build/libs/` for MC 26.2,
@@ -63,21 +62,62 @@ on:
 # longer exist.
 
 jobs:
+  sources:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.pin.outputs.tag }}
+      primary: ${{ steps.pin.outputs.primary }}
+      master: ${{ steps.pin.outputs.master }}
+      mc262: ${{ steps.pin.outputs.mc262 }}
+      mc263: ${{ steps.pin.outputs.mc263 }}
+      mc264: ${{ steps.pin.outputs.mc264 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Test source resolution
+        run: python3 -B .github/scripts/test_release_sources.py
+      - name: Recover the original source manifest
+        if: github.run_attempt > 1
+        uses: actions/download-artifact@v4
+        with:
+          name: release-sources
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - name: Resolve release commits
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: python3 -B .github/scripts/release_sources.py
+      - name: Preserve source revisions before building
+        if: github.run_attempt == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-sources
+          path: ${{ runner.temp }}/release-sources.json
+          if-no-files-found: error
+
   build-master:
+    needs: sources
+    outputs:
+      artifact: jar-26-1-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout master
         uses: actions/checkout@v4
         with:
-          ref: 'master'
+          ref: ${{ needs.sources.outputs.master }}
 
-      # This workflow checks out branch TIPS, not the tagged commit, so a tag cut
-      # while one tip is stale publishes five jars that disagree with each other
-      # and with the tag's own changelog. Published changelogs are frozen, so that
-      # is not recoverable - refuse the build instead.
       - name: Release guard
         env:
           GUARD_BRANCH: 'master'
+          GUARD_EXPECTED_SHA: ${{ needs.sources.outputs.master }}
           GUARD_TAG_LINE: 'false'
           GUARD_EVENT: ${{ github.event_name }}
           GUARD_REF: ${{ github.ref }}
@@ -114,7 +154,7 @@ jobs:
       - name: Build and verify
         run: ./gradlew build check
 
-      - name: Find MC 26.1 JAR
+      - name: Find MC 26.1.2 JAR
         id: jar-26-1
         run: |
           JAR=$(find build/libs -name 'neoorigins-*+26.1.jar' ! -name '*sources*' ! -name '*javadoc*' | head -1)
@@ -125,29 +165,30 @@ jobs:
           fi
           echo "path=$JAR" >> $GITHUB_OUTPUT
 
-      - name: Upload MC 26.1 JAR
+      - name: Upload MC 26.1.2 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: jar-26-1
+          name: jar-26-1-${{ github.run_attempt }}
+          if-no-files-found: error
           path: ${{ steps.jar-26-1.outputs.path }}
 
   build-1-21-1:
+    needs: sources
+    outputs:
+      artifact: jar-1-21-1-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout 1.21.1 branch
         uses: actions/checkout@v4
         with:
-          ref: '1.21.1'
+          ref: ${{ needs.sources.outputs.primary }}
           # The guard below needs the tag and the history behind it.
           fetch-depth: 0
 
-      # This workflow checks out branch TIPS, not the tagged commit, so a tag cut
-      # while one tip is stale publishes five jars that disagree with each other
-      # and with the tag's own changelog. Published changelogs are frozen, so that
-      # is not recoverable - refuse the build instead.
       - name: Release guard
         env:
           GUARD_BRANCH: '1.21.1'
+          GUARD_EXPECTED_SHA: ${{ needs.sources.outputs.primary }}
           GUARD_TAG_LINE: 'true'
           GUARD_EVENT: ${{ github.event_name }}
           GUARD_REF: ${{ github.ref }}
@@ -198,24 +239,25 @@ jobs:
       - name: Upload MC 1.21.1 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: jar-1-21-1
+          name: jar-1-21-1-${{ github.run_attempt }}
+          if-no-files-found: error
           path: ${{ steps.jar-1-21-1.outputs.path }}
 
   build-26-2:
+    needs: sources
+    outputs:
+      artifact: jar-26-2-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout 26.2 branch
         uses: actions/checkout@v4
         with:
-          ref: '26.2'
+          ref: ${{ needs.sources.outputs.mc262 }}
 
-      # This workflow checks out branch TIPS, not the tagged commit, so a tag cut
-      # while one tip is stale publishes five jars that disagree with each other
-      # and with the tag's own changelog. Published changelogs are frozen, so that
-      # is not recoverable - refuse the build instead.
       - name: Release guard
         env:
           GUARD_BRANCH: '26.2'
+          GUARD_EXPECTED_SHA: ${{ needs.sources.outputs.mc262 }}
           GUARD_TAG_LINE: 'false'
           GUARD_EVENT: ${{ github.event_name }}
           GUARD_REF: ${{ github.ref }}
@@ -266,24 +308,25 @@ jobs:
       - name: Upload MC 26.2 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: jar-26-2
+          name: jar-26-2-${{ github.run_attempt }}
+          if-no-files-found: error
           path: ${{ steps.jar-26-2.outputs.path }}
 
   build-26-3:
+    needs: sources
+    outputs:
+      artifact: jar-26-3-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout 26.3 branch
         uses: actions/checkout@v4
         with:
-          ref: '26.3'
+          ref: ${{ needs.sources.outputs.mc263 }}
 
-      # This workflow checks out branch TIPS, not the tagged commit, so a tag cut
-      # while one tip is stale publishes five jars that disagree with each other
-      # and with the tag's own changelog. Published changelogs are frozen, so that
-      # is not recoverable - refuse the build instead.
       - name: Release guard
         env:
           GUARD_BRANCH: '26.3'
+          GUARD_EXPECTED_SHA: ${{ needs.sources.outputs.mc263 }}
           GUARD_TAG_LINE: 'false'
           GUARD_EVENT: ${{ github.event_name }}
           GUARD_REF: ${{ github.ref }}
@@ -334,24 +377,25 @@ jobs:
       - name: Upload MC 26.3 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: jar-26-3
+          name: jar-26-3-${{ github.run_attempt }}
+          if-no-files-found: error
           path: ${{ steps.jar-26-3.outputs.path }}
 
   build-26-4:
+    needs: sources
+    outputs:
+      artifact: jar-26-4-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout 26.4 branch
         uses: actions/checkout@v4
         with:
-          ref: '26.4'
+          ref: ${{ needs.sources.outputs.mc264 }}
 
-      # This workflow checks out branch TIPS, not the tagged commit, so a tag cut
-      # while one tip is stale publishes five jars that disagree with each other
-      # and with the tag's own changelog. Published changelogs are frozen, so that
-      # is not recoverable - refuse the build instead.
       - name: Release guard
         env:
           GUARD_BRANCH: '26.4'
+          GUARD_EXPECTED_SHA: ${{ needs.sources.outputs.mc264 }}
           GUARD_TAG_LINE: 'false'
           GUARD_EVENT: ${{ github.event_name }}
           GUARD_REF: ${{ github.ref }}
@@ -402,14 +446,16 @@ jobs:
       - name: Upload MC 26.4 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: jar-26-4
+          name: jar-26-4-${{ github.run_attempt }}
+          if-no-files-found: error
           path: ${{ steps.jar-26-4.outputs.path }}
 
   release:
-    needs: [build-master, build-1-21-1, build-26-2, build-26-3, build-26-4]
+    needs: [sources, build-master, build-1-21-1, build-26-2, build-26-3, build-26-4]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
 
     steps:
       # Full checkout so we have the annotated-tag metadata — we pull
@@ -417,50 +463,64 @@ jobs:
       - name: Checkout (for tag metadata)
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.sources.outputs.primary }}
           fetch-depth: 0
 
-      - name: Download MC 26.1 JAR
+      # A partial rerun can use successful jobs from several attempts.
+      # Fetch the original manifest and the exact artifact each build reported.
+      - name: Retrieve the source revisions for the release
         uses: actions/download-artifact@v4
         with:
-          name: jar-26-1
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: release-sources
+          path: release-metadata
+
+      - name: Download MC 26.1.2 JAR
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: ${{ needs.build-master.outputs.artifact }}
           path: jars/26.1
 
       - name: Download MC 1.21.1 JAR
         uses: actions/download-artifact@v4
         with:
-          name: jar-1-21-1
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: ${{ needs.build-1-21-1.outputs.artifact }}
           path: jars/1.21.1
 
       - name: Download MC 26.2 JAR
         uses: actions/download-artifact@v4
         with:
-          name: jar-26-2
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: ${{ needs.build-26-2.outputs.artifact }}
           path: jars/26.2
 
       - name: Download MC 26.3 JAR
         uses: actions/download-artifact@v4
         with:
-          name: jar-26-3
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: ${{ needs.build-26-3.outputs.artifact }}
           path: jars/26.3
 
       - name: Download MC 26.4 JAR
         uses: actions/download-artifact@v4
         with:
-          name: jar-26-4
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: ${{ needs.build-26-4.outputs.artifact }}
           path: jars/26.4
 
       - name: Determine version
         id: version
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            RAW="${{ github.event.inputs.version }}"
-          else
-            RAW="${GITHUB_REF#refs/tags/}"
-          fi
-          # Strip any branch suffix (e.g. v2.0.10-1.21.1 → v2.0.10)
-          # so we don't get version strings like "v2.0.10-1.21.1+1.21.1"
-          TAG=$(echo "$RAW" | sed 's/-1\.21\.1$//')
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+        env:
+          RELEASE_TAG: ${{ needs.sources.outputs.tag }}
+        run: echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
       # Extract the release changelog in priority order:
       #   1. workflow_dispatch → the `changelog` input verbatim.
@@ -529,21 +589,27 @@ jobs:
           echo "name_26_3=$(basename $JAR_26_3)" >> $GITHUB_OUTPUT
           echo "name_26_4=$(basename $JAR_26_4)" >> $GITHUB_OUTPUT
 
+      - name: Verify advertised versions against the downloaded JARs
+        run: |
+          python3 -B .github/scripts/test_release_versions.py
+          python3 -B .github/scripts/validate_release_versions.py jars
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ needs.sources.outputs.primary }}
           name: NeoOrigins ${{ steps.version.outputs.tag }}
           body: |
             ## NeoOrigins ${{ steps.version.outputs.tag }}
 
-            Built for **Minecraft 26.1 / 26.1.1 / 26.1.2**, **26.2**, **26.3**, **26.4 / 26.4.1**, and **1.21.1** with **NeoForge**.
+            Built for **Minecraft 26.1.2**, **26.2**, **26.3**, **26.4 / 26.4.1**, and **1.21.1** with **NeoForge**.
 
             ${{ steps.notes.outputs.changelog }}
 
             ### Installation
             Download the JAR matching your Minecraft version and drop it into your `mods/` folder.
-            - `${{ steps.jars.outputs.name_26_1 }}` — for MC 26.1, 26.1.1, and 26.1.2
+            - `${{ steps.jars.outputs.name_26_1 }}` — for MC 26.1.2
             - `${{ steps.jars.outputs.name_26_2 }}` — for MC 26.2
             - `${{ steps.jars.outputs.name_26_3 }}` — for MC 26.3
             - `${{ steps.jars.outputs.name_26_4 }}` — for MC 26.4 and 26.4.1 (beta)
@@ -552,6 +618,7 @@ jobs:
             ### Origins Compatibility
             Put Origins content packs (folders, ZIPs or data-only jars) in `config/originpacks/`. Keep NeoOrigins and addons that need Java code or a registered mod ID in `mods/`.
           files: |
+            release-metadata/release-sources.json
             ${{ steps.jars.outputs.jar_26_1 }}
             ${{ steps.jars.outputs.jar_26_2 }}
             ${{ steps.jars.outputs.jar_26_3 }}
@@ -573,7 +640,7 @@ jobs:
       # Each jar is published as one mc-publish invocation that hits
       # both platforms in a single step.
 
-      - name: Publish MC 26.1.x jar (CurseForge + Modrinth)
+      - name: Publish MC 26.1.2 jar (CurseForge + Modrinth)
         if: (vars.CURSEFORGE_PROJECT_ID != '' || vars.MODRINTH_PROJECT_ID != '') && inputs.skip_26_1_publish != true
         continue-on-error: true
         uses: Kir-Antipov/mc-publish@v3.3
@@ -583,14 +650,12 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: ${{ steps.jars.outputs.jar_26_1 }}
-          name: NeoOrigins ${{ steps.version.outputs.tag }} (MC 26.1.x)
+          name: NeoOrigins ${{ steps.version.outputs.tag }} (MC 26.1.2)
           version: ${{ steps.version.outputs.tag }}+26.1
           version-type: release
           changelog: ${{ steps.notes.outputs.changelog }}
           loaders: neoforge
           game-versions: |
-            26.1
-            26.1.1
             26.1.2
           java: |
             25
