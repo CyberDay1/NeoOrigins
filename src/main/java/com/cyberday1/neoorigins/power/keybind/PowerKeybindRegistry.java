@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Edge vs. continuous semantics are stored per binding — the client always
  * polls the key as "currently held" and the server applies the right cadence
- * (edge detection for non-continuous, every-tick fire for continuous).
+ * (edge detection for non-continuous; for continuous, every tick or once per cooldown).
  */
 public final class PowerKeybindRegistry {
 
@@ -78,7 +78,7 @@ public final class PowerKeybindRegistry {
      * @param action       the entity action to run when the key fires
      * @param condition    gate; if it fails the action is skipped (no cooldown burned)
      * @param cooldownTicks 0 = no cooldown
-     * @param continuous   true = fire every tick while held; false = fire once per press
+     * @param continuous   true = fire every tick while held, or once per cooldown; false = fire once per press
      * @param failAction   optional; runs when a press is blocked by {@code condition}
      *                     (NOT on cooldown blocks). Null = silent skip, the old behavior.
      */
@@ -265,21 +265,15 @@ public final class PowerKeybindRegistry {
                 continue;
             }
 
-            if (b.continuous()) {
-                // Continuous: client sends every tick the key is held; fire each tick.
-                // No cooldown gate — continuous powers manage their own pacing in the action
-                // (e.g. resource drain). Adding cooldown here would silence them entirely.
-                b.action().execute(sp);
-            } else {
-                // Edge detection: fire once per press. The client only sends on press
-                // (consumeClick), so every payload is a fresh edge.
-                if (b.cooldownTicks() > 0) {
-                    String cdKey = b.powerId().toString();
-                    if (data.isOnCooldown(sp, cdKey)) continue;
-                    data.setCooldown(cdKey, sp.tickCount, b.cooldownTicks());
-                }
-                b.action().execute(sp);
+            // The client sends a continuous key every held tick and any other key once per
+            // press, so the cooldown is the only gate either needs. A held key without
+            // one fires every tick.
+            if (b.cooldownTicks() > 0) {
+                String cdKey = b.powerId().toString();
+                if (data.isOnCooldown(sp, cdKey)) continue;
+                data.setCooldown(cdKey, sp.tickCount, b.cooldownTicks());
             }
+            b.action().execute(sp);
         }
     }
 

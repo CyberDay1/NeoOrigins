@@ -44,8 +44,8 @@ field up and registers the binding:
   matching entry in your pack's `lang/en_us.json` (e.g.
   `"examplepack.key.origins.1": "Phase Step"`).
 - `continuous: false` (default) = the action fires once per press. `true` =
-  the action fires every tick while the key is held, appropriate for
-  hold-to-channel abilities; skip cooldowns for these.
+  the action fires every tick while the key is held, for hold-to-channel
+  abilities. With a `cooldown` it fires once per that many ticks instead.
 - Vanilla input keys (see [Vanilla input keys](#vanilla-input-keys) below) are
   *not* routed through the pool; they bind directly to a real game control and
   fire from server-side input polling, so they never consume a named-hotkey or
