@@ -13,8 +13,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -286,6 +289,46 @@ public final class ApiSmokeMod {
         }
     }
 
+    private static void checkPowderSnowClimbing(ServerPlayer player) {
+        var climbing = NeoOriginsAPI.parseCondition(JsonParser.parseString(
+            "{\"type\":\"neoorigins:climbing\"}").getAsJsonObject(), "api_smoke");
+        var level = player.level();
+        var pos = new BlockPos(8, 240, 6);
+        var previous = level.getBlockState(pos);
+        var start = player.position();
+        var feet = player.getItemBySlot(EquipmentSlot.FEET);
+        var snow = id("legacy_snow");
+        try {
+            level.setBlock(pos, Blocks.POWDER_SNOW.defaultBlockState(), 2);
+            player.setPos(Vec3.atBottomCenterOf(pos));
+            require(!PowderSnowBlock.canEntityWalkOnPowderSnow(player) && !climbing.test(player),
+                "powder snow alone must not count as climbing");
+
+            player.setItemSlot(EquipmentSlot.FEET, Items.LEATHER_BOOTS.getDefaultInstance());
+            require(PowderSnowBlock.canEntityWalkOnPowderSnow(player), "leather boots allow snow walking");
+            require(climbing.test(player), "leather boots allow climbing inside powder snow");
+            player.setPos(Vec3.atBottomCenterOf(pos.above()));
+            require(!climbing.test(player), "standing on top of powder snow is not climbing");
+
+            player.setItemSlot(EquipmentSlot.FEET, feet);
+            player.setPos(Vec3.atBottomCenterOf(pos));
+            NeoOriginsAPI.grantPower(player, snow, SOURCE);
+            try {
+                require(PowderSnowBlock.canEntityWalkOnPowderSnow(player),
+                    "the imported hidden type tag must change vanilla's walking check");
+                require(climbing.test(player), "the imported type tag allows climbing without boots");
+            } finally {
+                NeoOriginsAPI.revokePower(player, snow, SOURCE);
+            }
+            require(!PowderSnowBlock.canEntityWalkOnPowderSnow(player) && !climbing.test(player),
+                "removing the last grant must restore normal snow behavior");
+        } finally {
+            player.setItemSlot(EquipmentSlot.FEET, feet);
+            level.setBlock(pos, previous, 2);
+            player.setPos(start);
+        }
+    }
+
     /** Use the same clone path as a death so the test covers both attachment copy and callbacks. */
     private static void checkResourceRespawn(MinecraftServer server, ServerPlayer sink) {
         var profile = new GameProfile(UUID.randomUUID(), "resource_test");
@@ -328,15 +371,7 @@ public final class ApiSmokeMod {
 
         checkLegacyTraits(player);
         checkFluidWalking(player);
-        var snow = id("legacy_snow");
-        require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
-            "an unequipped player starts without powder snow walking");
-        NeoOriginsAPI.grantPower(player, snow, SOURCE);
-        require(net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
-            "the imported hidden type tag must change vanilla's walking check");
-        NeoOriginsAPI.revokePower(player, snow, SOURCE);
-        require(!net.minecraft.world.level.block.PowderSnowBlock.canEntityWalkOnPowderSnow(player),
-            "removing the last grant must restore normal snow behavior");
+        checkPowderSnowClimbing(player);
 
         int before = actionTotal;
         NeoOriginsAPI.grantPower(player, id("legacy_leap"), SOURCE);

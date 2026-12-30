@@ -1140,7 +1140,7 @@ An exact `amplifier` takes priority over both bounds.
 
 ## `neoorigins:climbing`
 
-True when the player is currently on a climbable block (vanilla ladder, vine, or any block with the wall-climb capability from origins like Arachnid).
+True when the player is on a climbable block such as a ladder or vine, or is climbing a wall with a power like Arachnid's. Powder snow also counts when the player's feet are inside it and they can walk on it, for example with leather boots or the `minecraft:powder_snow_walkable_mobs` entity type tag. Standing on top of the snow doesn't count.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
