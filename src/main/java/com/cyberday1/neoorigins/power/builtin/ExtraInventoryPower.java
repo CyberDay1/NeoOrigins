@@ -49,12 +49,39 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
     /** Evaluate a power-inventory condition without opening or creating a menu. */
     public static boolean matches(ServerPlayer player, Identifier power,
                                   java.util.function.Predicate<Container> predicate) {
+        var container = heldContainer(player, power);
+        return container != null && predicate.test(container);
+    }
+
+    /** The stored container, or null unless the player holds {@code power} and it is an extra inventory. */
+    private static SimpleContainer heldContainer(ServerPlayer player, Identifier power) {
         var container = CONTAINERS.get(player.getUUID());
-        if (container == null) return false;
+        if (container == null) return null;
         var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(power);
         return holder != null && holder.type() instanceof ExtraInventoryPower
             && com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIds(player).contains(power)
-            && predicate.test(container);
+            ? container : null;
+    }
+
+    /** Drop the stacks of a held power inventory that pass {@code filter}; empty {@code slots} means every slot. */
+    public static void dropContents(ServerPlayer player, Identifier power, java.util.Set<Integer> slots,
+                                    java.util.function.Predicate<ItemStack> filter,
+                                    boolean throwRandomly, boolean retainOwnership) {
+        var container = heldContainer(player, power);
+        if (container == null) return;
+        boolean dropped = false;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            if (!slots.isEmpty() && !slots.contains(i)) continue;
+            ItemStack stack = container.getItem(i);
+            if (stack.isEmpty() || !filter.test(stack)) continue;
+            container.setItem(i, ItemStack.EMPTY);
+            player.drop(stack, throwRandomly, retainOwnership);
+            dropped = true;
+        }
+        if (!dropped) return;
+        // Respawn and re-grant reload the saved copy, which would bring the items back.
+        onPlayerSave(player);
+        player.containerMenu.broadcastChanges();
     }
 
     public record Config(int size, boolean dropOnDeath, String type, String title,
