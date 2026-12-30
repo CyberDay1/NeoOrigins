@@ -1264,7 +1264,7 @@ public final class BuiltinActions {
                 new FieldSpec("spread", FormFieldSpec.Kind.OBJECT, false)
                     .doc("{x,y,z} per-axis gaussian spread radius (default 0).")));
 
-        // drop_inventory — drop the holder's vanilla inventory as item entities.
+        // drop_inventory — drop the holder's vanilla inventory, or a power inventory, as item entities.
         // The optional `item_condition` filters which stacks drop (Apoli semantics) —
         // e.g. a "drop totems" power passes an item_condition matching totems of
         // undying, so only those leave the inventory. Without a filter, all stacks
@@ -1273,19 +1273,21 @@ public final class BuiltinActions {
         // slots (e.g. "weapon.mainhand", "weapon.offhand", "armor.head"); absent or
         // empty means "every slot" (Apoli's default). Deano's totem_restrict power
         // relies on this to drop totems from the hands only, not the whole inventory.
-        // Apoli "power" inventories (virtual per-power containers) aren't modelled.
+        // For a power inventory the slots are that container's own (container.N).
         define("drop_inventory",
             (json, ctx) -> {
                 String invType = json.has("inventory_type") ? json.get("inventory_type").getAsString() : "inventory";
                 boolean throwRandomly = !json.has("throw_randomly") || json.get("throw_randomly").getAsBoolean();
                 boolean retainOwnership = json.has("retain_ownership") && json.get("retain_ownership").getAsBoolean();
-                if (!"inventory".equalsIgnoreCase(invType)) {
-                    NeoOrigins.LOGGER.warn("[CompatB] drop_inventory: inventory_type '{}' unsupported (only 'inventory') — no-op", invType);
+                boolean powerInventory = "power".equalsIgnoreCase(invType);
+                if (!powerInventory && !"inventory".equalsIgnoreCase(invType)) {
+                    NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: inventory_type '{}' unsupported (use 'inventory' or 'power') — no-op", ctx, invType);
                     return EntityAction.noop();
                 }
                 var itemCond = json.has("item_condition") && json.get("item_condition").isJsonObject()
                     ? com.cyberday1.neoorigins.compat.condition.ItemConditionParser.parse(json.getAsJsonObject("item_condition"))
                     : com.cyberday1.neoorigins.compat.condition.ItemCondition.alwaysTrue();
+                if (powerInventory) return dropPowerInventory(json, ctx, itemCond, throwRandomly, retainOwnership);
                 // null = no selector → scan the whole inventory; otherwise the resolved
                 // command-slot ids (possibly empty if every listed name was unknown).
                 final int[] slotIds = parseDropInventorySlots(json);
@@ -1315,13 +1317,15 @@ public final class BuiltinActions {
             },
             List.of(
                 new FieldSpec("inventory_type", FormFieldSpec.Kind.STRING, false).def("inventory")
-                    .doc("Only 'inventory' (the vanilla player inventory) is supported; 'power' inventories no-op."),
+                    .doc("'inventory' (the vanilla player inventory) or 'power' (the inventory power named by `power`)."),
+                new FieldSpec("power", FormFieldSpec.Kind.STRING, false)
+                    .doc("With inventory_type 'power': id of the inventory power to empty. Does nothing if the player doesn't have it."),
                 new FieldSpec("item_condition", FormFieldSpec.Kind.REF, false)
                     .ref("item_condition.schema.json")
                     .doc("Only drop stacks matching this item_condition. Omit to drop everything."),
                 new FieldSpec("slots", FormFieldSpec.Kind.ARRAY, false)
                     .itemPattern("^[a-z0-9_.]+$")
-                    .doc("Restrict to these vanilla/Apoli slot names (e.g. weapon.mainhand, weapon.offhand, armor.head). Omit or leave empty to scan every slot."),
+                    .doc("Restrict to these vanilla/Apoli slot names (e.g. weapon.mainhand, weapon.offhand, armor.head). For a power inventory, use container.0, container.1 and so on. Omit or leave empty to scan every slot."),
                 new FieldSpec("throw_randomly", FormFieldSpec.Kind.BOOLEAN, false).def(true)
                     .doc("Scatter the dropped items (default true)."),
                 new FieldSpec("retain_ownership", FormFieldSpec.Kind.BOOLEAN, false).def(false)
@@ -2650,6 +2654,30 @@ public final class BuiltinActions {
                 yield net.minecraft.world.entity.EquipmentSlot.MAINHAND;
             }
         };
+    }
+
+    /** {@code drop_inventory} with {@code "inventory_type": "power"}. */
+    private static EntityAction dropPowerInventory(com.google.gson.JsonObject json, String ctx,
+                                                   com.cyberday1.neoorigins.compat.condition.ItemCondition itemCond,
+                                                   boolean throwRandomly, boolean retainOwnership) {
+        String id = json.has("power") && json.get("power").isJsonPrimitive() ? json.get("power").getAsString() : "";
+        var power = id.isBlank() ? null : net.minecraft.resources.Identifier.tryParse(id);
+        if (power == null) {
+            NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: missing or invalid 'power' id '{}' — no-op", ctx, id);
+            return EntityAction.noop();
+        }
+        java.util.Set<Integer> slots = new java.util.HashSet<>();
+        if (json.has("slots") && json.get("slots").isJsonArray() && !json.getAsJsonArray("slots").isEmpty()) {
+            for (com.google.gson.JsonElement el : json.getAsJsonArray("slots")) {
+                int slot = el.isJsonPrimitive() ? com.cyberday1.neoorigins.compat.condition.ConditionParser.containerSlot(el) : -1;
+                if (slot >= 0) slots.add(slot);
+                else NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: unknown container slot {} — ignored", ctx, el);
+            }
+            // Every name was unknown: drop nothing rather than everything.
+            if (slots.isEmpty()) return EntityAction.noop();
+        }
+        return player -> com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.dropContents(
+            player, power, slots, itemCond::test, throwRandomly, retainOwnership);
     }
 
     /**
