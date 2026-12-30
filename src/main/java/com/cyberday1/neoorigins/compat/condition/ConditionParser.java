@@ -934,7 +934,8 @@ public final class ConditionParser {
         };
     }
 
-    private static int containerSlot(JsonElement el) {
+    /** Slot index of {@code container.N} or a plain number; -1 when it is neither. */
+    public static int containerSlot(JsonElement el) {
         String slot = el.getAsString();
         if (slot.startsWith("container.")) slot = slot.substring(10);
         try {

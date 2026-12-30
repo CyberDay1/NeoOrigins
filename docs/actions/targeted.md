@@ -427,12 +427,13 @@ Like `force_drop`, but transfers the item from the **context target's** named sl
 
 ## `neoorigins:drop_inventory`
 
-Drops items from the target player's vanilla inventory. By default it scatters every slot's contents; restrict by slot list and/or an item condition. Only the `inventory` container is supported.
+Drops items from the target player's vanilla inventory, or from an inventory power such as [`neoorigins:extra_inventory`](../powers/items.md#neooriginsextra_inventory). By default it scatters every slot's contents; restrict by slot list and/or an item condition.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `inventory_type` | string | no | `"inventory"` | Only `inventory` (the vanilla player inventory) is supported; `power` inventories no-op |
-| `slots` | array of string | no | — | Restrict to these vanilla/Apoli slot names (e.g. `weapon.mainhand`, `weapon.offhand`, `armor.head`). Omit or leave empty to scan every slot |
+| `inventory_type` | string | no | `"inventory"` | `inventory` (the vanilla player inventory) or `power` (the inventory power named by `power`) |
+| `power` | resource location | with `power` type | — | Id of the inventory power to empty. Nothing drops if the player doesn't have it |
+| `slots` | array of string | no | — | Restrict to these vanilla/Apoli slot names (e.g. `weapon.mainhand`, `weapon.offhand`, `armor.head`). For a power inventory, use its own slots: `container.0` is the first. Omit or leave empty to scan every slot |
 | `item_condition` | item condition | no | — | Only drop stacks matching this condition. Omit to drop everything |
 | `throw_randomly` | bool | no | `true` | Scatter the dropped items |
 | `retain_ownership` | bool | no | `false` | Tag drops with the thrower for pickup priority |
@@ -441,6 +442,13 @@ Drops items from the target player's vanilla inventory. By default it scatters e
 ```json
 { "type": "neoorigins:drop_inventory", "slots": ["weapon.mainhand"] }
 ```
+
+**Example: spill the player's pouch**
+```json
+{ "type": "neoorigins:drop_inventory", "inventory_type": "power", "power": "examplepack:pouch" }
+```
+
+A missing or invalid `power` id is logged at load and the action does nothing. A player has one stored inventory shared by all their inventory powers, so naming either of two drops the same items.
 
 ---
 
