@@ -7,6 +7,8 @@ import com.cyberday1.neoorigins.power.schemaform.FormFieldSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PowderSnowBlock;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -164,8 +166,11 @@ public final class BuiltinConditions {
                     compareTo(FormFieldSpec.Kind.NUMBER, 0.0, "Effective attribute value to compare.")));
         define("in_snow", (json, ctx) -> ConditionParser::inSnow, List.of());
         define("elytra_flight_possible", (json, ctx) -> ConditionParser::canStartGliding, List.of());
-        // climbing — player is on a climbable block.
-        define("climbing", (json, ctx) -> p -> p.onClimbable(), List.of());
+        // Vanilla movement checks powder snow separately from onClimbable(). It accepts any
+        // body contact here; requiring the feet keeps every Minecraft version the same.
+        define("climbing", (json, ctx) -> p -> p.onClimbable()
+            || (!p.isSpectator() && p.getInBlockState().is(Blocks.POWDER_SNOW)
+                && PowderSnowBlock.canEntityWalkOnPowderSnow(p)), List.of());
         // Walking arrives in movement packets. Server velocity alone can stay
         // vertical for the entire walk, letting an AFK timer run while moving.
         define("moving", (json, ctx) -> BuiltinConditions::moving, List.of());
