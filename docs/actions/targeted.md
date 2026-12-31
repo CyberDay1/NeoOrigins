@@ -433,7 +433,8 @@ Drops items from the target player's vanilla inventory, or from an inventory pow
 |---|---|---|---|---|
 | `inventory_type` | string | no | `"inventory"` | `inventory` (the vanilla player inventory) or `power` (the inventory power named by `power`) |
 | `power` | resource location | with `power` type | — | Id of the inventory power to empty. Nothing drops if the player doesn't have it |
-| `slots` | array of string | no | — | Restrict to these vanilla/Apoli slot names (e.g. `weapon.mainhand`, `weapon.offhand`, `armor.head`). For a power inventory, use its own slots: `container.0` is the first. Omit or leave empty to scan every slot |
+| `slots` | array of string | no | — | Restrict to these vanilla/Apoli slot names (e.g. `weapon.mainhand`, `weapon.offhand`, `armor.head`). For a power inventory, use its own slots: `container.0` is the first. When neither `slots` nor `slot` names one, every slot is scanned |
+| `slot` | string | no | — | A single slot name, added to any listed in `slots` |
 | `item_condition` | item condition | no | — | Only drop stacks matching this condition. Omit to drop everything |
 | `throw_randomly` | bool | no | `true` | Scatter the dropped items |
 | `retain_ownership` | bool | no | `false` | Tag drops with the thrower for pickup priority |
