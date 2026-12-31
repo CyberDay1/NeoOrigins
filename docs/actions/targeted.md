@@ -160,6 +160,54 @@ Applies a mob effect to the current `HitTakenContext` attacker. **Gotcha:** hit-
 
 ---
 
+## `neoorigins:attack_target`
+
+The caster hits the target as if they had swung at it by hand. This runs Minecraft's own player attack, so the held weapon's damage and enchantments count, and so do critical hits (while falling), knockback, sweeping, durability, shields and kill credit. NeoForge's attack event fires first, so claim and PvP protection can still stop the hit, and the caster's [`attack`](../EVENTS.md#attack) and [`hit_dealt`](../EVENTS.md#hit_dealt) powers run as they would for a normal hit.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `use_attack_cooldown` | bool | no | `false` | Scale the hit by the caster's attack cooldown and reset the cooldown, like a normal swing. By default every hit is full strength and the cooldown is left as it was. |
+
+**Who hits whom.** The caster is always the player whose power is running. The target depends on where the action is written:
+
+- In a pair slot, such as `bientity_action` on `action_on_hit`, `raycast` or `area_of_effect`: the other entity of the pair.
+- As an ordinary entity action: the context target. That is the entity a projectile struck (`on_hit_action`), the entity you hit (`hit_dealt`, `attack`), the entity that hit you (`hit_taken`) or the entity you interacted with.
+- In `area_of_effect`'s `entity_action`: each entity in range, players and mobs alike.
+- Inside `target_action`: the target, whether it is a player or a mob. A struck player never swings back at the caster.
+- When an action runs on another player for the caster, as `passenger_action`, `riding_action` and `invert` do: that player. `invert` does not change who swings.
+
+It does nothing when there is no target, or when the target is the caster, dead, removed or in another dimension. It also does nothing while the caster is dead or a spectator. There is no reach check: it hits whatever the surrounding action found, at any distance.
+
+**Inside an on-hit power.** A `hit_dealt` or `action_on_hit` power runs before the hit that fired it has landed. An `attack_target` there lands first, and the target's half-second damage cooldown then drops the original hit, or lets through only the amount by which it is larger. You get the larger of the two hits, not both. Each hit that lands fires your on-hit powers again.
+
+**Loops.** An `attack_target` that starts while another one is already swinging for the same caster does nothing, so a power cannot trigger itself through its own hit. A `delay` breaks that chain: `attack_target` inside a `delay` in an on-hit power hits again after the wait, which fires the power again, and so on until the target dies. With a wait shorter than the damage cooldown (10 ticks), a repeat hit no larger than the last is dropped and the chain ends. Give such a power a cooldown.
+
+**Notes:**
+
+- In `area_of_effect`, the [friendly-fire filters](../GAMEPLAY_CONFIG.md#friendly_fire-aoe-target-filtering) spare pets, minions, villagers and iron golems as they do for `damage`. A sword's sweep is vanilla's, though, and can still catch a spared entity standing next to the target.
+- With `use_attack_cooldown`, the first entity an area hits resets the cooldown, so the rest get a weak hit.
+- Knockback follows the way the caster is facing, as it does for a normal hit.
+- The caster's arm does not swing. Add [`swing_hand`](effects.md#neooriginsswing_hand) for that.
+- A power granted to a mob cannot use it, so the mob skips the grant.
+
+**Example: an active ability that strikes whatever you look at, up to 6 blocks away**
+```json
+{
+  "type": "neoorigins:active_ability",
+  "cooldown_ticks": 40,
+  "entity_action": {
+    "type": "neoorigins:raycast",
+    "distance": 6,
+    "block": true,
+    "entity": true,
+    "stop_at_hit": true,
+    "bientity_action": { "type": "neoorigins:attack_target" }
+  }
+}
+```
+
+---
+
 ## `neoorigins:random_teleport`
 
 Random-teleports the target within a bounded box. Retries up to `attempts` times, requiring 2-block air clearance at the destination.

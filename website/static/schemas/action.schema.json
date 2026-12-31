@@ -11,7 +11,7 @@
     "type": {
       "type": "string",
       "description": "Fully-qualified action verb. `apace:` aliases are accepted.",
-      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|stop_fall_flying|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
+      "pattern": "^(?:[a-z0-9_.-]+:)?(?:activate_power|actor_action|add_block|add_to_set|add_velocity|add_xp|all_of|and|apply_effect|area_of_effect|attack_target|block_action_at|block_target_action|bonemeal|cancel_event|cast_iron_spell|cast_spell|chain_to_nearest|chance|change_resource|choice|clear_effect|clear_set|command|crafting_table|damage|damage_attacker|dash|delay|dismount|drop_inventory|drop_items|dye|effect_on_attacker|emit_game_event|equipped_item_action|execute_command|exhaust|explode|extinguish|feed|fire_projectile|force_drop|gain_air|give|grant_power|grow|heal|if_else|if_else_list|ignite_attacker|invert|launch|modify_food|modify_inventory|modify_resource|modify_temperature|morph_entity_event|mount|nothing|offset|open_layer_picker|passenger_action|path|play_sound|pull_entities|random_teleport|raycast|remove_from_set|revoke_power|riding_action|selector_action|set_block|set_fall_distance|set_on_fire|set_resource|shear|spawn_black_hole|spawn_effect_cloud|spawn_entity|spawn_lingering_area|spawn_particles|spawn_projectile|spawn_projectile_rain|spawn_sword_rain|spawn_telegraph|spawn_tornado|steal_item|stop_fall_flying|strip|swap_positions|swap_with_entity|swing_hand|tame_target|target_action|teleport_target_to_self|teleport_to_marker|teleport_to_target|throw_target|till|toggle|transform_block|trigger_cooldown|trigger_morph_animation)$"
     }
   },
   "oneOf": [
@@ -362,6 +362,28 @@
         "block_condition": {
           "description": "Optional block filter for the block fan-out — only positions matching it run block_action. Only used with block_action.",
           "$ref": "block_condition.schema.json"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "$comment": "neoorigins:attack_target",
+      "properties": {
+        "type": {
+          "enum": [
+            "neoorigins:attack_target",
+            "apace:attack_target",
+            "origins:attack_target",
+            "apoli:attack_target",
+            "apugli:attack_target"
+          ]
+        },
+        "use_attack_cooldown": {
+          "description": "Scale the hit by the caster's attack cooldown and reset it, like a normal swing (default false: always a full-strength hit that leaves the cooldown alone).",
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -3419,6 +3441,7 @@
               "apace:and",
               "apace:apply_effect",
               "apace:area_of_effect",
+              "apace:attack_target",
               "apace:block_action_at",
               "apace:block_target_action",
               "apace:bonemeal",
@@ -3522,6 +3545,7 @@
               "apoli:and",
               "apoli:apply_effect",
               "apoli:area_of_effect",
+              "apoli:attack_target",
               "apoli:block_action_at",
               "apoli:block_target_action",
               "apoli:bonemeal",
@@ -3625,6 +3649,7 @@
               "apugli:and",
               "apugli:apply_effect",
               "apugli:area_of_effect",
+              "apugli:attack_target",
               "apugli:block_action_at",
               "apugli:block_target_action",
               "apugli:bonemeal",
@@ -3728,6 +3753,7 @@
               "neoorigins:and",
               "neoorigins:apply_effect",
               "neoorigins:area_of_effect",
+              "neoorigins:attack_target",
               "neoorigins:block_action_at",
               "neoorigins:block_target_action",
               "neoorigins:bonemeal",
@@ -3831,6 +3857,7 @@
               "origins:and",
               "origins:apply_effect",
               "origins:area_of_effect",
+              "origins:attack_target",
               "origins:block_action_at",
               "origins:block_target_action",
               "origins:bonemeal",

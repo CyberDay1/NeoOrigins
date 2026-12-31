@@ -285,6 +285,18 @@ public final class LegacyMobPowers {
         return value != null && value.isJsonPrimitive() ? Identifier.tryParse(value.getAsString()) : null;
     }
 
+    private static boolean callsVerb(JsonElement element, String verb) {
+        if (element instanceof JsonArray list) {
+            for (var child : list) if (callsVerb(child, verb)) return true;
+            return false;
+        }
+        if (!(element instanceof JsonObject json)) return false;
+        if (json.get("type") instanceof com.google.gson.JsonPrimitive type && type.isString()
+                && verb.equals(JsonHelpers.canonicalVerb(type.getAsString()))) return true;
+        for (var entry : json.entrySet()) if (callsVerb(entry.getValue(), verb)) return true;
+        return false;
+    }
+
     private static TargetAction action(JsonElement element, String id) {
         if (element == null) return (mob, granter) -> {};
         if (element instanceof JsonArray list) {
@@ -295,6 +307,8 @@ public final class LegacyMobPowers {
             };
         }
         if (!(element instanceof JsonObject json)) throw new Unsupported("malformed action");
+        // A mob cannot swing, and the granter must not swing at it instead.
+        if (callsVerb(json, "neoorigins:attack_target")) throw new Unsupported("neoorigins:attack_target");
         String type = JsonHelpers.canonicalVerb(OriginsFormatDetector.getType(json));
         return switch (type) {
             case "neoorigins:and", "neoorigins:all_of" -> action(JsonHelpers.asArray(json, "actions"), id);
