@@ -3,14 +3,20 @@ package com.cyberday1.neoorigins.power.builtin;
 import com.cyberday1.neoorigins.NeoOrigins;
 import com.cyberday1.neoorigins.api.origin.Impact;
 import com.cyberday1.neoorigins.api.origin.Origin;
+import com.cyberday1.neoorigins.api.origin.OriginTierOverlay;
 import com.cyberday1.neoorigins.api.power.PowerHolder;
 import com.cyberday1.neoorigins.attachment.OriginAttachments;
+import com.cyberday1.neoorigins.compat.OriginsPowerTranslator;
 import com.cyberday1.neoorigins.compat.action.ActionParser;
 import com.cyberday1.neoorigins.compat.condition.ConditionParser;
 import com.cyberday1.neoorigins.data.OriginDataManager;
 import com.cyberday1.neoorigins.data.PowerDataManager;
+import com.cyberday1.neoorigins.evolution.EssenceEvolutionManager;
 import com.cyberday1.neoorigins.rig.PlayerLifecycle;
 import com.cyberday1.neoorigins.service.ActiveOriginService;
+import com.cyberday1.neoorigins.service.PowerGrantService;
+import com.cyberday1.neoorigins.service.PowerReloadReconciler;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentMap;
@@ -22,6 +28,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,12 +55,17 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 
-/** Each inventory power stores its own items, and the old shared list moves into the first of them once. */
+/**
+ * Each inventory power stores its own items, and the old shared list moves into the first of them once.
+ * Losing a recoverable one gives its items back, but only when it is really gone.
+ */
 class ExtraInventoryStorageTest {
     // The ids sort the other way round from the origin below.
     private static final PowerHolder<ExtraInventoryPower.Config> SMALL = bag("test:z_small", 9, false);
     private static final PowerHolder<ExtraInventoryPower.Config> LARGE = bag("test:a_large", 54, true);
+    private static final Identifier LAYER = Identifier.parse("neoorigins:origin");
     private static final Identifier ORIGIN = Identifier.parse("test:collector");
+    private static final Identifier PLAIN = Identifier.parse("test:plain");
     private static final String LEGACY = "neoorigins:extra_inventory";
 
     private final List<Item> drops = new ArrayList<>();
@@ -65,6 +78,12 @@ class ExtraInventoryStorageTest {
             new ExtraInventoryPower.Config(size, dropOnDeath, "", ""), Component.empty(), Component.empty());
     }
 
+    private static PowerHolder<ExtraInventoryPower.Config> keptBag(String id, int size) {
+        return new PowerHolder<>(Identifier.parse(id), new ExtraInventoryPower(),
+            new ExtraInventoryPower.Config(size, false, "", "", 0, "", 0, 20, false),
+            Component.empty(), Component.empty());
+    }
+
     private ServerPlayer body() {
         ServerPlayer body = spy(PlayerLifecycle.realPlayer());
         doReturn(uuid).when(body).getUUID();
@@ -73,6 +92,18 @@ class ExtraInventoryStorageTest {
             drops.add(call.<ItemStack>getArgument(0).getItem());
             return null;
         }).when(body).createItemStackToDrop(any(ItemStack.class), anyBoolean(), anyBoolean());
+        doAnswer(call -> {
+            drops.add(call.<ItemStack>getArgument(0).getItem());
+            return null;
+        }).when(body).drop(any(ItemStack.class), anyBoolean(), any(net.minecraft.util.Prediction.class));
+        try {
+            // The inventory was built by the unspied player and would drop through it.
+            var owner = Inventory.class.getDeclaredField("player");
+            owner.setAccessible(true);
+            owner.set(body.getInventory(), body);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
         body.connection = mock(ServerGamePacketListenerImpl.class);
         return body;
     }
@@ -80,7 +111,7 @@ class ExtraInventoryStorageTest {
     @BeforeEach
     void register() {
         // In the headless harness the item components have not been loaded from data.
-        for (Item item : List.of(Items.EMERALD, Items.DIAMOND)) {
+        for (Item item : List.of(Items.EMERALD, Items.DIAMOND, Items.STICK)) {
             var holder = item.builtInRegistryHolder();
             if (!holder.areComponentsBound()) holder.bindComponents(DataComponentMap.EMPTY);
         }
@@ -88,13 +119,45 @@ class ExtraInventoryStorageTest {
         PowerDataManager.INSTANCE.registerCodePower(LARGE);
     }
 
-    /** An origin listing the small bag first. */
+    private static Origin origin(Identifier id, List<Identifier> powers, List<OriginTierOverlay> tiers) {
+        return new Origin(id, powers, ItemStack.EMPTY, Impact.NONE, 0, false, false, Component.empty(),
+            Component.empty(), List.of(), Optional.empty(), tiers, Optional.empty(), Optional.empty());
+    }
+
+    /** An origin listing the small bag first, which evolving to tier 1 takes away. Beside it, one with no powers. */
     private void chooseOrigin() {
         origins = OriginDataManager.INSTANCE.getOrigins();
-        OriginDataManager.INSTANCE.setClientData(Map.of(ORIGIN, new Origin(ORIGIN, List.of(SMALL.id(), LARGE.id()),
-            ItemStack.EMPTY, Impact.NONE, 0, false, false, Component.empty(), Component.empty(), List.of(),
-            Optional.empty(), List.of(), Optional.empty(), Optional.empty())));
-        player.getData(OriginAttachments.originData()).setOrigin(Identifier.parse("neoorigins:origin"), ORIGIN);
+        OriginDataManager.INSTANCE.setClientData(Map.of(
+            ORIGIN, origin(ORIGIN, List.of(SMALL.id(), LARGE.id()),
+                List.of(new OriginTierOverlay(1, List.of(), List.of(SMALL.id())))),
+            PLAIN, origin(PLAIN, List.of(), List.of())));
+        player.getData(OriginAttachments.originData()).setOrigin(LAYER, ORIGIN);
+    }
+
+    /** As the picker, an orb or a command changes it. */
+    private void switchOrigin(Identifier from, Identifier to) {
+        player.getData(OriginAttachments.originData()).setOrigin(LAYER, to);
+        ActiveOriginService.applyOriginPowers(player, LAYER, from, to);
+    }
+
+    private void fillBoth() {
+        storage(SMALL).setItem(0, new ItemStack(Items.EMERALD));
+        storage(LARGE).setItem(0, new ItemStack(Items.DIAMOND));
+    }
+
+    private void tick() {
+        ExtraInventoryPower.returnLost(player);
+    }
+
+    private int carried(Item item) {
+        return player.getInventory().countItem(item);
+    }
+
+    private void assertNothingHandedOut(String after) {
+        tick();
+        assertEquals(0, carried(Items.EMERALD) + carried(Items.DIAMOND) + drops.size(), after);
+        assertEquals(List.of(Items.EMERALD), items(SMALL), after);
+        assertEquals(List.of(Items.DIAMOND), items(LARGE), after);
     }
 
     @AfterEach
@@ -222,22 +285,29 @@ class ExtraInventoryStorageTest {
     }
 
     @Test
-    void losingOnePowerKeepsItsItemsThroughADeathAndLeavesTheOtherOpen() {
-        hold(SMALL, LARGE);
+    void losingAPowerThatIsNotRecoverableKeepsItsItemsSavedThroughADeath() {
+        PowerDataManager.INSTANCE.unregisterCodePower(LARGE.id());
+        var kept = keptBag("test:a_large", 54);
+        PowerDataManager.INSTANCE.registerCodePower(kept);
+        hold(SMALL, kept);
         var small = storage(SMALL);
         small.setItem(0, new ItemStack(Items.EMERALD));
         storage(LARGE).setItem(5, new ItemStack(Items.DIAMOND));
         player.containerMenu = new ExtraInventoryPower.ExtraInventoryMenu(
             MenuType.GENERIC_9x6, 1, player.getInventory(), storage(LARGE), 6, LARGE.id());
-        lose(LARGE);
+        lose(kept);
         assertSame(player.inventoryMenu, player.containerMenu, "its open menu closes");
         assertFalse(ExtraInventoryPower.matches(player, LARGE.id(), stored -> true));
         assertSame(small, storage(SMALL));
 
+        tick();
         respawn();
+        tick();
         relog();
+        tick();
+        assertEquals(0, carried(Items.DIAMOND));
         assertEquals(List.of(Items.EMERALD), items(SMALL));
-        hold(LARGE);
+        hold(kept);
         assertEquals(List.of(Items.DIAMOND), items(LARGE), "the same power finds its items again");
     }
 
@@ -254,6 +324,196 @@ class ExtraInventoryStorageTest {
         storage(shrunk).clearContent();
         relog();
         assertEquals(3, items(shrunk).size(), "the rest move in once there is room");
+    }
+
+    @Test
+    void switchingOriginGivesTheItemsBackOnce() {
+        chooseOrigin();
+        fillBoth();
+        switchOrigin(ORIGIN, PLAIN);
+        for (int i = 0; i < 2; i++) {
+            tick();
+            assertEquals(1, carried(Items.EMERALD));
+            assertEquals(1, carried(Items.DIAMOND));
+            relog();
+        }
+        switchOrigin(PLAIN, ORIGIN);
+        tick();
+        assertEquals(List.of(), items(SMALL));
+        assertEquals(List.of(), items(LARGE));
+        assertEquals(List.of(), drops);
+    }
+
+    @Test
+    void whatDoesNotFitIsDroppedAndOverflowComesToo() {
+        hold(LARGE);
+        for (int i = 0; i < 12; i++) storage(LARGE).setItem(i, new ItemStack(Items.DIAMOND));
+        ExtraInventoryPower.onPlayerLogout(player);
+        PowerDataManager.INSTANCE.unregisterCodePower(LARGE.id());
+        PowerDataManager.INSTANCE.registerCodePower(bag("test:a_large", 9, false));
+        relog();
+        for (int i = 0; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Items.STICK));
+        lose(LARGE);
+        tick();
+        assertEquals(java.util.Collections.nCopies(12, Items.DIAMOND), drops, "nine in slots and three with no slot");
+        tick();
+        assertEquals(12, drops.size());
+        assertEquals(36, carried(Items.STICK));
+    }
+
+    @Test
+    void cyclingThePowersHandsNothingOut() {
+        chooseOrigin();
+        ActiveOriginService.allPowers(player).forEach(holder -> holder.onLogin(player));
+        fillBoth();
+        relog();
+        assertNothingHandedOut("logout and login");
+        respawn();
+        assertNothingHandedOut("death and respawn");
+        ActiveOriginService.allPowers(player).forEach(holder -> holder.onGranted(player));
+        assertNothingHandedOut("a refresh");
+
+        var held = Set.of(SMALL.id(), LARGE.id());
+        PowerReloadReconciler.reconcile(player, generation(4), generation(8), held, held);
+        assertNothingHandedOut("a reload that changed the definitions");
+        PowerReloadReconciler.reconcile(player, generation(4), generation(4), held, held);
+        assertNothingHandedOut("a reload that changed nothing");
+
+        ActiveOriginService.revokeAllPowers(player);
+        ActiveOriginService.applyOriginPowers(player, LAYER, null, ORIGIN);
+        assertNothingHandedOut("a profile swap back to the same origin");
+    }
+
+    /** Both powers as datapack powers whose raw JSON carries the given number. */
+    private static PowerDataManager.Definitions generation(int number) {
+        JsonObject raw = new JsonObject();
+        raw.addProperty("number", number);
+        return new PowerDataManager.Definitions(Map.of(SMALL.id(), SMALL, LARGE.id(), LARGE),
+            Map.of(SMALL.id(), raw, LARGE.id(), raw), Map.of(), Map.of(), Map.of());
+    }
+
+    @Test
+    void evolvingReturnsOnlyWhatTheNewTierTakesAway() {
+        chooseOrigin();
+        fillBoth();
+        var data = player.getData(OriginAttachments.originData());
+        data.setEvolutionTier(1);
+        EssenceEvolutionManager.applyTierPowerChange(player, 0, 1);
+        tick();
+        assertEquals(1, carried(Items.EMERALD));
+        assertEquals(0, carried(Items.DIAMOND));
+        assertEquals(List.of(Items.DIAMOND), items(LARGE));
+    }
+
+    @Test
+    void aPowerHeldThroughAnotherSourceIsNotLost() {
+        chooseOrigin();
+        var data = player.getData(OriginAttachments.originData());
+        PowerGrantService.grantDynamic(player, data, SMALL.id());
+        fillBoth();
+        PowerGrantService.revokeDynamic(player, data, SMALL.id());
+        assertNothingHandedOut("the origin still grants it");
+
+        PowerGrantService.grantDynamic(player, data, SMALL.id());
+        switchOrigin(ORIGIN, PLAIN);
+        tick();
+        assertEquals(0, carried(Items.EMERALD), "the dynamic grant still holds it");
+        assertEquals(1, carried(Items.DIAMOND));
+        PowerGrantService.revokeDynamic(player, data, SMALL.id());
+        tick();
+        assertEquals(1, carried(Items.EMERALD), "the last source is gone");
+    }
+
+    @Test
+    void aRerollOnDeathPaysTheNewBodyAndDropOnDeathStillWins() {
+        chooseOrigin();
+        fillBoth();
+        for (var power : List.of(SMALL, LARGE)) ExtraInventoryPower.onPlayerDeath(player, power.id(), power.config());
+        assertEquals(List.of(Items.DIAMOND), drops);
+        respawn();
+        ActiveOriginService.revokeAllPowers(player);
+        player.getData(OriginAttachments.originData()).clearForReroll();
+        switchOrigin(null, PLAIN);
+        tick();
+        assertEquals(1, carried(Items.EMERALD));
+        assertEquals(0, carried(Items.DIAMOND));
+        assertEquals(List.of(Items.DIAMOND), drops);
+    }
+
+    @Test
+    void aDeadPlayerWaitsForTheRespawn() {
+        hold(SMALL);
+        storage(SMALL).setItem(0, new ItemStack(Items.EMERALD));
+        doReturn(false).when(player).isAlive();
+        lose(SMALL);
+        tick();
+        assertEquals(0, carried(Items.EMERALD));
+        respawn();
+        tick();
+        assertEquals(1, carried(Items.EMERALD));
+    }
+
+    @Test
+    void losingItWithTheMenuOpenReturnsTheCursorAndTheContentsOnce() {
+        hold(SMALL, LARGE);
+        fillBoth();
+        player.containerMenu = new ExtraInventoryPower.ExtraInventoryMenu(
+            MenuType.GENERIC_9x1, 1, player.getInventory(), storage(SMALL), 1, SMALL.id());
+        player.containerMenu.setCarried(new ItemStack(Items.STICK));
+        lose(SMALL);
+        // Logging out before the next tick must not lose or repeat it.
+        ExtraInventoryPower.onPlayerLogout(player);
+        tick();
+        tick();
+        assertSame(player.inventoryMenu, player.containerMenu);
+        assertEquals(1, carried(Items.STICK));
+        assertEquals(1, carried(Items.EMERALD));
+        assertEquals(0, carried(Items.DIAMOND));
+        assertEquals(List.of(Items.DIAMOND), items(LARGE));
+    }
+
+    @Test
+    void aPowerThePackRemovedKeepsItsItemsSaved() {
+        hold(SMALL);
+        storage(SMALL).setItem(0, new ItemStack(Items.EMERALD));
+        lose(SMALL);
+        PowerDataManager.INSTANCE.unregisterCodePower(SMALL.id());
+        tick();
+        relog();
+        tick();
+        assertEquals(0, carried(Items.EMERALD));
+        PowerDataManager.INSTANCE.registerCodePower(SMALL);
+        hold(SMALL);
+        tick();
+        assertEquals(List.of(Items.EMERALD), items(SMALL));
+    }
+
+    @Test
+    void oldItemsStillWaitingAreNotPartOfTheLoss() {
+        legacy(12, Items.EMERALD);
+        hold(SMALL);
+        assertEquals(3, legacyLeft());
+        lose(SMALL);
+        tick();
+        assertEquals(9, carried(Items.EMERALD));
+        assertEquals(3, legacyLeft());
+        hold(LARGE);
+        tick();
+        assertEquals(3, items(LARGE).size());
+        assertEquals(9, carried(Items.EMERALD));
+        assertEquals(0, legacyLeft());
+    }
+
+    @Test
+    void importedInventoriesKeepTheirRecoverableFlag() {
+        for (String type : List.of("origins:inventory", "apace:inventory")) {
+            var out = OriginsPowerTranslator.translate(Identifier.parse("test:rift"), JsonParser.parseString(
+                "{\"type\": \"" + type + "\", \"recoverable\": false}").getAsJsonObject()).orElseThrow();
+            assertFalse(out.get("recoverable").getAsBoolean(), type);
+        }
+        var config = new ExtraInventoryPower().codec()
+            .parse(com.mojang.serialization.JsonOps.INSTANCE, new JsonObject()).getOrThrow();
+        assertTrue(config.recoverable(), "true when left out, as in Apoli");
     }
 
     @Test

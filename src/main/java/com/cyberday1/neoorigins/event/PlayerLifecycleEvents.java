@@ -120,6 +120,7 @@ public class PlayerLifecycleEvents {
             }
         }
 
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.returnLost(sp);
         CompatTickScheduler.tick(sp);
         com.cyberday1.neoorigins.compat.LegacyPrevention.syncContacts(sp);
         MinionTracker.tick(sp);
