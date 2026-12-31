@@ -740,13 +740,15 @@ public final class ActionParser {
         final boolean finalIncludeSelf = includeSelf;
         // The pack takes over target selection: skips every [friendly_fire] filter below.
         // Absent, a filter that passes only the caster's own pets picked them on purpose
-        // (Apoli packs never write the field), so it skips them too; an explicit false wins.
+        // (Apoli packs never write the field), so it skips them too, as does an action that
+        // only heals; an explicit false wins.
         boolean filterSelectsOwnPets =
             (biCond != null && TargetConditionParser.selectsOnlyActorsPets(biCondJson))
             || (targetCond != null && TargetConditionParser.selectsOnlyActorsPets(condJson));
         final boolean finalIgnoreFriendlyFire = json.has("ignore_friendly_fire")
             ? json.get("ignore_friendly_fire").getAsBoolean()
-            : filterSelectsOwnPets;
+            : filterSelectsOwnPets || (biAction != null
+                ? onlyHeals(json.get("bientity_action"), true) : onlyHeals(json.get("entity_action"), false));
         final String  finalShape       = shape;
         final double  finalConeCos     = coneCos;
         final BiEntityAction finalBiAction = biAction;
@@ -864,6 +866,32 @@ public final class ActionParser {
                     }
                 }
             }
+        };
+    }
+
+    /**
+     * True when a per-target action can do nothing but heal the target: heals of a positive amount,
+     * alone or in arrays, {@code and} and {@code target_action}. Anything else is false. A bare heal
+     * in the bientity form heals the caster, so there it only counts inside {@code target_action}.
+     */
+    static boolean onlyHeals(JsonElement action, boolean bientity) {
+        if (action == null) return false;
+        if (action.isJsonArray()) {
+            for (JsonElement child : action.getAsJsonArray()) if (!onlyHeals(child, bientity)) return false;
+            return !action.getAsJsonArray().isEmpty();
+        }
+        if (!action.isJsonObject()) return false;
+        JsonObject json = action.getAsJsonObject();
+        String type = json.has("type") && json.get("type").isJsonPrimitive() ? json.get("type").getAsString() : "";
+        Identifier exact = type.startsWith("neoorigins:") ? null : Identifier.tryParse(type);
+        // An addon's own verb may share a built-in's name.
+        if (exact != null && com.cyberday1.neoorigins.compat.registry.CompatRegistries.action(exact) != null) return false;
+        return switch (JsonHelpers.canonicalVerb(type)) {
+            case "neoorigins:and", "neoorigins:all_of" -> onlyHeals(json.get("actions"), bientity);
+            case "neoorigins:target_action" -> bientity && onlyHeals(json.get("action"), false);
+            case "neoorigins:heal" -> !bientity && (!json.has("amount") || json.get("amount").isJsonPrimitive()
+                && json.getAsJsonPrimitive("amount").isNumber() && json.get("amount").getAsFloat() > 0);
+            default -> false;
         };
     }
 

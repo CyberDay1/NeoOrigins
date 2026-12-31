@@ -500,7 +500,8 @@ public final class GameplayConfig {
             "Friendly-fire filter for origin area-of-effect actions (poison sting,",
             "fire burst, ink shot, etc.). When a toggle is true, that category of",
             "mob is excluded from the AOE target list and will not take effects",
-            "or damage from the player's own abilities."
+            "or damage from the player's own abilities. An action that only heals",
+            "still reaches them."
         ).push("friendly_fire");
 
         FF_PROTECT_OWNED_PETS = BUILDER
