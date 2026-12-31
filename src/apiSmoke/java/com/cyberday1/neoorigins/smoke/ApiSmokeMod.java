@@ -173,6 +173,7 @@ public final class ApiSmokeMod {
                         checkLegacyActions(player, initialHealth);
                         checkImportedPowers(player);
                         checkResourceRespawn(server, player);
+                        checkInventoryStorage(server, player);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
@@ -356,6 +357,53 @@ public final class ApiSmokeMod {
         var saved = copy.getData(attachment);
         require(saved.get(nativeBar.toString(), -1) == 73, "native value should survive death");
         require(saved.get(legacyBar.toString(), -1) == 0, "a legacy resource set to zero must stay zero");
+    }
+
+    /** The old shared list moves into the first inventory power once, and a real death keeps both storages. */
+    private static void checkInventoryStorage(MinecraftServer server, ServerPlayer sink) {
+        var profile = new GameProfile(UUID.randomUUID(), "storage_test");
+        var info = net.minecraft.server.level.ClientInformation.createDefault();
+        var original = new ServerPlayer(server, server.overworld(), profile, info);
+        original.connection = sink.connection;
+        var stack = new net.minecraft.nbt.CompoundTag();
+        stack.putString("id", "minecraft:diamond");
+        stack.putInt("count", 3);
+        stack.putByte("Slot", (byte) 2);
+        var list = new net.minecraft.nbt.ListTag();
+        list.add(stack);
+        var old = new net.minecraft.nbt.CompoundTag();
+        old.put("neoorigins:extra_inventory", list);
+        original.getPersistentData().put("neoorigins", old);
+        NeoOriginsAPI.grantPower(original, id("rift_one"), SOURCE);
+        NeoOriginsAPI.grantPower(original, id("rift_two"), SOURCE);
+        require(stores(original, "rift_one", 3) && stores(original, "rift_two", 0),
+            "the old shared items should move into the first inventory power only");
+
+        var copy = new ServerPlayer(server, server.overworld(), profile, info);
+        copy.connection = sink.connection;
+        copy.restoreFrom(original, false);
+        com.cyberday1.neoorigins.event.PlayerLifecycleEvents.onPlayerRespawn(
+            new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(copy, false));
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(copy);
+        require(stores(copy, "rift_one", 3) && stores(copy, "rift_two", 0),
+            "the saved items should survive a death and a relog without doubling");
+
+        var drops = new ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        copy.captureDrops(drops);
+        NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:drop_inventory","inventory_type":"power","power":"api_smoke:rift_one"}
+            """).getAsJsonObject(), "api_smoke").accept(copy);
+        copy.captureDrops(null);
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(copy);
+        require(drops.size() == 1 && drops.getFirst().getItem().getCount() == 3 && stores(copy, "rift_one", 0),
+            "dropped items should leave the saved inventory");
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(copy);
+    }
+
+    private static boolean stores(ServerPlayer player, String power, int items) {
+        return NeoOriginsAPI.parseCondition(JsonParser.parseString("""
+            {"type":"origins:inventory","power":"api_smoke:%s","process_mode":"items","comparison":"==","compare_to":%d}
+            """.formatted(power, items)).getAsJsonObject(), "api_smoke").test(player);
     }
 
     /** Old short-folder powers must still dispatch addon actions after a real server reload. */

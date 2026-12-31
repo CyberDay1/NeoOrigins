@@ -118,10 +118,12 @@ class CancelDeathThenHealTest {
         data.addPowerGrant(addon);
         data.setPendingAdminReselect(java.util.List.of(layer));
         data.setPendingLayerPickerCommit(true);
-        var method = ExtraInventoryPower.class.getDeclaredMethod("getOrCreateContainer", ServerPlayer.class,
-            ExtraInventoryPower.Config.class);
-        method.setAccessible(true);
-        var bag = (SimpleContainer) method.invoke(null, victim, extra);
+        var found = new SimpleContainer[1];
+        assertTrue(ExtraInventoryPower.matches(victim, extraId, stored -> {
+            found[0] = (SimpleContainer) stored;
+            return true;
+        }));
+        var bag = found[0];
         var stash = PlayerLifecycleEvents.class.getDeclaredField("KEPT_STASH");
         stash.setAccessible(true);
         var kept = (java.util.Map<?, ?>) stash.get(null);
