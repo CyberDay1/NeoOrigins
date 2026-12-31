@@ -178,6 +178,9 @@ public final class TargetActionParser {
             // behaviour lives in BuiltinActions so the EntityAction-with-context
             // registration and this TargetAction registration share one implementation.
             case "neoorigins:shear" -> (t, a) -> BuiltinActions.shearTarget(t, a);
+            // The caster hits the mob, as it hits a player target through the entity form.
+            case "neoorigins:attack_target" -> AttackTargetAction.targetAction(
+                json.has("use_attack_cooldown") && json.get("use_attack_cooldown").getAsBoolean());
             case "neoorigins:dye" -> {
                 String colorName = json.has("color") ? json.get("color").getAsString() : null;
                 net.minecraft.world.item.DyeColor color =

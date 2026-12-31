@@ -61,6 +61,7 @@
     "BlockStateBaseCobwebShapeMixin",
     "BeaconBlockEntityLevelsAccessor",
     "LivingEntityLastHurtAccessor",
+    "LivingEntityAttackStrengthAccessor",
     "ServerPlayerGameModeMiningAccessor",
     "PlayerFlyingSpeedMixin",
     "ExhaustionMiningMixin",
