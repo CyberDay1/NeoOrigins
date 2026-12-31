@@ -87,6 +87,7 @@ Damages the target with a vanilla damage source.
 | `amount` | float | no | `1.0` | Damage to deal (half-hearts) |
 | `damage_type` | string | no | — | Damage type id, resolved against the `damage_type` registry (e.g. `minecraft:freeze`). Takes priority over `source.name`, and reaches datapack-defined types the keyword list cannot. |
 | `source.name` | string | no | `generic` | Damage source name. Supported: `fire`/`on_fire`/`in_fire`, `lava`, `magic`, `starve`, `drown`, `freeze`, `wither`. Anything else falls through to `generic`. |
+| `weapon_damage_scale` | float | no | `0` | Adds this fraction of the caster's attack-damage attribute, which includes the held weapon. Read only where `damage` runs on an entity other than the holder: a mob target (for example in `target_action` or an on-hit power's `bientity_action`) and every entity in `area_of_effect`'s `entity_action`. Ignored when `damage` runs on the holder or on a player target of `target_action`. |
 
 **Example:**
 ```json

@@ -144,6 +144,15 @@ class LegacyMobPowersTest {
         }
     }
 
+    /** A mob cannot swing, and the granter must not be made to swing at it. */
+    @Test void aPowerThatAttacksIsNotGrantedToAMob() {
+        for (String action : new String[] {"{\"type\":\"neoorigins:attack_target\"}",
+                "{\"type\":\"origins:chance\",\"chance\":1,\"action\":{\"type\":\"origins:attack_target\"}}"}) {
+            parts("{\"type\":\"origins:action_over_time\",\"interval\":20,\"entity_action\":" + action + "}");
+            assertNull(TargetActionParser.parse(GRANT, "test"), action);
+        }
+    }
+
     @Test void anUnknownPowerIsNotGranted() {
         parts();
         assertNull(TargetActionParser.parse(GRANT, "test"));

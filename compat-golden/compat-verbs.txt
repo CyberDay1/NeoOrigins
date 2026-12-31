@@ -6,7 +6,7 @@
 # files-scanned: 1003   typed-objects: 1639   distinct-types: 194
 
 == RECOGNIZED VERBS ==
-[action] (98)
+[action] (99)
   neoorigins:activate_power
   neoorigins:actor_action
   neoorigins:add_block
@@ -16,6 +16,7 @@
   neoorigins:and
   neoorigins:apply_effect
   neoorigins:area_of_effect
+  neoorigins:attack_target
   neoorigins:block_action_at
   neoorigins:block_target_action
   neoorigins:cancel_event

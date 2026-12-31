@@ -25,6 +25,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -176,6 +177,7 @@ public final class ApiSmokeMod {
                         checkInventoryStorage(server, player);
                         checkInventoryReturn(server, player);
                         checkHealingArea(server, player);
+                        checkAttackTarget(server, player);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
@@ -383,6 +385,125 @@ public final class ApiSmokeMod {
             mobs.forEach(net.minecraft.world.entity.Entity::discard);
             player.setPos(start);
         }
+    }
+
+    /** attack_target through vanilla's swing on a real golem: weapon, enchantment, cooldown, shield, events, on-hit. */
+    private static void checkAttackTarget(MinecraftServer server, ServerPlayer sink) throws ReflectiveOperationException {
+        var caster = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.randomUUID(), "attack_test"),
+            net.minecraft.server.level.ClientInformation.createDefault());
+        caster.connection = sink.connection;
+        var spot = new Vec3(12.5, 200, 2.5);
+        caster.setPos(spot.x, spot.y, spot.z + 2);
+        server.getCommands().performPrefixedCommand(
+            server.createCommandSourceStack().withPosition(spot).withSuppressedOutput(),
+            "summon minecraft:iron_golem ~ ~ ~ {NoAI:1b,NoGravity:1b,Health:100f,Rotation:[0f,0f]}");
+        var golems = server.overworld().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class,
+            new net.minecraft.world.phys.AABB(spot, spot).inflate(1));
+        require(golems.size() == 1, "one golem should stand at the test spot, found " + golems.size());
+        var golem = golems.getFirst();
+        var ticker = (com.cyberday1.neoorigins.mixin.LivingEntityAttackStrengthAccessor) caster;
+        var cancel = new boolean[1];
+        java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.AttackEntityEvent> claim =
+            event -> { if (cancel[0]) event.setCanceled(true); };
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false,
+            net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, claim);
+        try {
+            float fist = (float) caster.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            require(close(attack(caster, golem, ""), fist), "a bare hand should deal the base attack damage");
+            var sword = new net.minecraft.world.item.ItemStack(Items.IRON_SWORD);
+            caster.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            equip(caster);
+            float swordDamage = (float) caster.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            require(swordDamage > fist + 1, "the sword should raise the attack damage attribute");
+            ticker.neoorigins$setAttackStrengthTicker(0);
+            require(close(attack(caster, golem, ""), swordDamage), "a default hit is full strength while the cooldown is not ready");
+            require(ticker.neoorigins$getAttackStrengthTicker() == 0, "a default hit leaves the swing cooldown alone");
+            require(sword.getDamageValue() == 1, "the hit should wear the sword");
+            require(golem.getKillCredit() == caster, "the caster should get the kill credit");
+
+            ticker.neoorigins$setAttackStrengthTicker(3);
+            float charge = Math.min(1f, 3.5f / caster.getCurrentItemAttackStrengthDelay());
+            require(close(attack(caster, golem, ",\"use_attack_cooldown\":true"), swordDamage * (0.2f + charge * charge * 0.8f)),
+                "use_attack_cooldown should scale the hit by the cooldown");
+            require(ticker.neoorigins$getAttackStrengthTicker() == 0, "use_attack_cooldown should reset the cooldown");
+
+            var sharp = new net.minecraft.world.item.ItemStack(Items.IRON_SWORD);
+            sharp.enchant(server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
+            caster.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sharp);
+            equip(caster);
+            require(close(attack(caster, golem, ""), swordDamage + 1), "Sharpness I should add one point");
+
+            cancel[0] = true;
+            ticker.neoorigins$setAttackStrengthTicker(4);
+            require(attack(caster, golem, "") == 0, "a cancelled AttackEntityEvent should stop the hit");
+            require(ticker.neoorigins$getAttackStrengthTicker() == 4, "a cancelled hit leaves the cooldown alone");
+            cancel[0] = false;
+
+            golem.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(Items.SHIELD));
+            golem.startUsingItem(net.minecraft.world.InteractionHand.OFF_HAND);
+            var remaining = LivingEntity.class.getDeclaredField("useItemRemaining");
+            remaining.setAccessible(true);
+            remaining.setInt(golem, golem.getUseItem().getUseDuration(golem) - 10);
+            require(golem.isBlocking(), "the golem should be raising its shield");
+            require(attack(caster, golem, "") == 0, "a raised shield should block the hit");
+            require(pairDamage(caster, golem, "") == 3, "generic pair damage goes through a shield");
+            require(pairDamage(caster, golem, ",\"damage_type\":\"minecraft:player_attack\"") == 0,
+                "player_attack pair damage is blocked by a shield");
+            golem.stopUsingItem();
+
+            // The echo's own hit fires it again: the guard keeps that to one hit.
+            NeoOriginsAPI.grantPower(caster, id("attack_echo"), SOURCE);
+            try {
+                require(close(attack(caster, golem, ""), swordDamage + 1), "an attack_target hit must not chain");
+                golem.setHealth(100);
+                golem.invulnerableTime = 0;
+                ticker.neoorigins$setAttackStrengthTicker(0);
+                caster.attack(golem);
+                require(close(100 - golem.getHealth(), swordDamage + 1),
+                    "an on-hit attack_target lands first and the weak swing that fired it is then inside the damage cooldown");
+            } finally {
+                NeoOriginsAPI.revokePower(caster, id("attack_echo"), SOURCE);
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+            golem.discard();
+        }
+    }
+
+    private static float attack(ServerPlayer caster, LivingEntity target, String fields) {
+        target.setHealth(100);
+        target.invulnerableTime = 0;
+        var action = NeoOriginsAPI.parseAction(JsonParser.parseString(
+            "{\"type\":\"neoorigins:attack_target\"" + fields + "}").getAsJsonObject(), "api_smoke");
+        Object prev = com.cyberday1.neoorigins.service.ActionContextHolder.set(new EventPowerIndex.EntityInteractContext(target));
+        try {
+            action.accept(caster);
+        } finally {
+            com.cyberday1.neoorigins.service.ActionContextHolder.restore(prev);
+        }
+        return 100 - target.getHealth();
+    }
+
+    private static float pairDamage(ServerPlayer caster, LivingEntity target, String fields) {
+        target.setHealth(100);
+        target.invulnerableTime = 0;
+        com.cyberday1.neoorigins.compat.action.BiEntityActionParser.parse(JsonParser.parseString(
+            "{\"type\":\"origins:damage\",\"amount\":3" + fields + "}").getAsJsonObject(), "api_smoke").execute(caster, target);
+        return 100 - target.getHealth();
+    }
+
+    /** Applies held-item attribute modifiers, which vanilla does on the next tick. */
+    private static void equip(LivingEntity entity) throws ReflectiveOperationException {
+        var detect = LivingEntity.class.getDeclaredMethod("detectEquipmentUpdates");
+        detect.setAccessible(true);
+        detect.invoke(entity);
+    }
+
+    private static boolean close(float actual, float expected) {
+        if (Math.abs(actual - expected) < 1e-3f) return true;
+        System.out.println("[API SMOKE] expected " + expected + ", got " + actual);
+        return false;
     }
 
     private static java.util.function.Consumer<ServerPlayer> area(String verb, int amount) {
