@@ -5008,8 +5008,8 @@
 
   neoorigins:extra_inventory
     Passive | Shipped powers: 1 | ExtraInventoryPower
-    Fields: drop_on_death, hunger_cost, resource_cost, resource_cost_amount,
-    size, title, upkeep_interval
+    Fields: drop_on_death, hunger_cost, recoverable, resource_cost,
+    resource_cost_amount, size, title, upkeep_interval
 
   neoorigins:flight
     Active | Shipped powers: 1 | FlightPower

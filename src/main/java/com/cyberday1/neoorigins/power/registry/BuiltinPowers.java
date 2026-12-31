@@ -559,6 +559,8 @@ public final class BuiltinPowers {
                 .def(9).doc("Slot count, rounded to a multiple of 9 (min 9, max 54; default 9)."),
             new FieldSpec("drop_on_death", Kind.BOOLEAN, false)
                 .def(false).doc("If true the extra inventory drops on death instead of persisting (default false)."),
+            new FieldSpec("recoverable", Kind.BOOLEAN, false)
+                .def(true).doc("If true (default), a player who loses this power gets its contents in their inventory, or at their feet when that is full. If false the contents stay saved until they have the power again."),
             new FieldSpec("title", Kind.STRING, false)
                 .def("").doc("Optional literal title shown on the container screen when the inventory is opened. Blank/absent (default) uses the translatable 'container.neoorigins.extra_inventory'. Plain text, not a JSON text component."),
             new FieldSpec("hunger_cost", Kind.INTEGER, false)
