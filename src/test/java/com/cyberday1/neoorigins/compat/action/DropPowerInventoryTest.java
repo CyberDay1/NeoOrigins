@@ -42,7 +42,8 @@ class DropPowerInventoryTest {
     private record Drop(Item item, boolean randomly, boolean owned) {}
 
     private final ServerPlayer player = spy(PlayerLifecycle.realPlayer());
-    private final ExtraInventoryPower power = new ExtraInventoryPower();
+    private final PowerHolder<ExtraInventoryPower.Config> power =
+        new PowerHolder<>(BAG, new ExtraInventoryPower(), CONFIG, Component.empty(), Component.empty());
     private final List<Drop> drops = new ArrayList<>();
     private Container bag;
 
@@ -58,22 +59,16 @@ class DropPowerInventoryTest {
             drops.add(new Drop(call.<ItemStack>getArgument(0).getItem(), call.getArgument(1), call.getArgument(2)));
             return null;
         }).when(player).createItemStackToDrop(any(ItemStack.class), anyBoolean(), anyBoolean());
-        PowerDataManager.INSTANCE.registerCodePower(
-            new PowerHolder<>(BAG, power, CONFIG, Component.empty(), Component.empty()));
+        PowerDataManager.INSTANCE.registerCodePower(power);
         player.getData(OriginAttachments.originData()).addDynamicGrant(BAG);
-        power.onGranted(player, CONFIG);
-        assertTrue(ExtraInventoryPower.matches(player, BAG, stored -> {
-            bag = stored;
-            return true;
-        }));
+        power.onGranted(player);
+        findBag();
         bag.setItem(0, new ItemStack(Items.EMERALD));
         bag.setItem(4, new ItemStack(Items.DIAMOND));
         bag.setItem(8, new ItemStack(Items.EMERALD));
         // A saved copy that still lists all three, as after a relog.
-        ExtraInventoryPower.onPlayerSave(player);
-        bag.clearContent();
-        power.onRespawn(player, CONFIG);
-        assertEquals(List.of(0, 4, 8), filledSlots(), "a respawn restores the saved copy");
+        relog();
+        assertEquals(List.of(0, 4, 8), filledSlots(), "a login restores the saved copy");
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND));
     }
 
@@ -82,6 +77,19 @@ class DropPowerInventoryTest {
         ExtraInventoryPower.onPlayerLogout(player);
         PowerDataManager.INSTANCE.unregisterCodePower(BAG);
         ActiveOriginService.invalidate(player.getUUID());
+    }
+
+    private void findBag() {
+        assertTrue(ExtraInventoryPower.matches(player, BAG, stored -> {
+            bag = stored;
+            return true;
+        }));
+    }
+
+    private void relog() {
+        ExtraInventoryPower.onPlayerLogout(player);
+        power.onLogin(player);
+        findBag();
     }
 
     private void run(String fields) {
@@ -110,7 +118,9 @@ class DropPowerInventoryTest {
         run(", \"power\": \"test:bag\"");
         assertEquals(3, drops.size(), "nothing is left for a second run");
 
-        power.onRespawn(player, CONFIG);
+        power.onRespawn(player);
+        assertEquals(List.of(), filledSlots());
+        relog();
         assertEquals(List.of(), filledSlots(), "reloading the saved copy must not bring items back");
     }
 
@@ -119,7 +129,7 @@ class DropPowerInventoryTest {
         run(", \"power\": \"test:bag\", \"slots\": [\"container.4\", 8, \"nonsense\"]");
         assertEquals(List.of(Items.DIAMOND, Items.EMERALD), dropped());
         assertEquals(List.of(0), filledSlots());
-        power.onRespawn(player, CONFIG);
+        relog();
         assertEquals(List.of(0), filledSlots(), "the stack left behind is still saved");
     }
 
