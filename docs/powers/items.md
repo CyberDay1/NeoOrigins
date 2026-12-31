@@ -114,7 +114,9 @@ A stack with a blank `item` is skipped with a warning rather than failing the po
 
 Gives the player an extra inventory opened via the skill keybind. Uses vanilla's chest UI, dynamically sized to fit the configured slot count (1-6 rows). Contents are persisted across sessions.
 
-**Each power has its own storage.** A player with several inventory powers has a separate inventory for each, sized by that power's `size`. Losing one doesn't touch the others. Its contents stay saved under its id, also through death, and come back if the player gets the same power again.
+**Each power has its own storage.** A player with several inventory powers has a separate inventory for each, sized by that power's `size`. Losing one doesn't touch the others.
+
+**Losing the power.** When an origin change, a reset, a revoke or an evolution takes the power away, its contents move into the player's inventory and anything that doesn't fit drops at their feet. A player who is dead at that moment gets them after respawning. Logging out, dying, changing dimension and `/reload` don't count as losing it. With `"recoverable": false` the contents stay saved under the power's id instead, also through death, and are there again if the player gets the same power back. Apoli deletes them in that case. If a pack update removes or renames the power, its contents stay saved the same way.
 
 Older worlds had one inventory shared by all of a player's inventory powers. Its contents move into the first inventory power in their origin the next time they log in. Items that don't fit stay saved and move in once there is room.
 
@@ -122,6 +124,7 @@ Older worlds had one inventory shared by all of a player's inventory powers. Its
 |---|---|---|---|---|
 | `size` | int | no | `9` | Number of slots (rounded up to nearest row of 9, max 54 = 6 rows) |
 | `drop_on_death` | bool | no | `false` | Whether to drop contents on death |
+| `recoverable` | bool | no | `true` | Whether a player who loses this power gets its contents back (see below) |
 | `title` | string | no | `""` | Literal title drawn on the container screen. Blank/absent uses the translatable `container.neoorigins.extra_inventory`. Plain text, not a JSON text component. |
 | `hunger_cost` | int | no | `0` | Food points charged every `upkeep_interval` while the inventory is open. Saturation is spent first. |
 | `resource_cost` | string | no | `""` | Id of a [`neoorigins:resource`](state.md#neooriginsresource) power drained every `upkeep_interval` while the inventory is open. While resource bars are disabled server-wide, the amount is charged as hunger instead. |

@@ -5549,6 +5549,11 @@
           "type": "boolean",
           "default": false
         },
+        "recoverable": {
+          "description": "If true (default), a player who loses this power gets its contents in their inventory, or at their feet when that is full. If false the contents stay saved until they have the power again.",
+          "type": "boolean",
+          "default": true
+        },
         "title": {
           "description": "Optional literal title shown on the container screen when the inventory is opened. Blank/absent (default) uses the translatable 'container.neoorigins.extra_inventory'. Plain text, not a JSON text component.",
           "type": "string",

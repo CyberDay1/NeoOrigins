@@ -919,6 +919,7 @@ public final class OriginsPowerTranslator {
 
         out.addProperty("size", size);
         if (src.has("drop_on_death")) out.addProperty("drop_on_death", src.get("drop_on_death").getAsBoolean());
+        if (src.has("recoverable")) out.addProperty("recoverable", src.get("recoverable").getAsBoolean());
         // Carry the custom container title so the native power shows it instead of
         // the default "Extra Inventory" label.
         if (src.has("title") && src.get("title").isJsonPrimitive()) {
