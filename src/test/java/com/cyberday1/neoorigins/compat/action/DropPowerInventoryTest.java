@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
@@ -132,6 +133,36 @@ class DropPowerInventoryTest {
         run(", \"power\": \"test:bag\", \"slots\": [\"weapon.mainhand\"]");
         assertEquals(List.of(), drops);
         assertEquals(List.of(0, 4, 8), filledSlots());
+    }
+
+    @Test
+    void aSingleSlotAddsToTheList() {
+        run(", \"power\": \"test:bag\", \"slots\": [], \"slot\": \"container.4\"");
+        assertEquals(List.of(Items.DIAMOND), dropped());
+        run(", \"power\": \"test:bag\", \"slots\": [\"container.0\"], \"slot\": \"nonsense\"");
+        assertEquals(List.of(8), filledSlots());
+        run(", \"power\": \"test:bag\", \"slot\": \"nonsense\"");
+        assertEquals(List.of(8), filledSlots(), "an unknown name alone drops nothing");
+    }
+
+    private void runOnPlayerInventory(String slots) {
+        ActionParser.parse(JsonParser.parseString("""
+            {"type": "origins:drop_inventory", "inventory_type": "inventory", %s}
+            """.formatted(slots)).getAsJsonObject(), "test:offhand").execute(player);
+    }
+
+    /** Deano's Mobsmith offhand power writes both fields, with an empty list. */
+    @Test
+    void aSingleSlotLimitsThePlayerInventoryToo() {
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.EMERALD));
+        runOnPlayerInventory("\"slot\": \"nonsense\"");
+        assertEquals(List.of(), drops);
+        runOnPlayerInventory("\"slots\": [], \"slot\": \"weapon.offhand\"");
+        assertEquals(List.of(Items.EMERALD), dropped());
+        assertTrue(player.getInventory().getItem(0).is(Items.DIAMOND));
+        runOnPlayerInventory("\"slots\": []");
+        assertEquals(List.of(Items.EMERALD, Items.DIAMOND), dropped(), "naming no slot still means all of them");
+        assertEquals(List.of(0, 4, 8), filledSlots(), "the bag is not part of the player inventory");
     }
 
     @Test
