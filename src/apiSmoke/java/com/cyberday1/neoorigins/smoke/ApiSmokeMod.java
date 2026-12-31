@@ -192,6 +192,7 @@ public final class ApiSmokeMod {
                         checkImportedPowers(player);
                         checkResourceRespawn(server, player);
                         checkInventoryStorage(server, player);
+                        checkInventoryReturn(server, player);
                         server.overworld().setChunkForced(3, 3, true);
                         healer = player;
                     } catch (Throwable failure) { finish(server, failure); }
@@ -388,15 +389,7 @@ public final class ApiSmokeMod {
         var info = net.minecraft.server.level.ClientInformation.createDefault();
         var original = new ServerPlayer(server, server.overworld(), profile, info);
         original.connection = sink.connection;
-        var stack = new net.minecraft.nbt.CompoundTag();
-        stack.putString("id", "minecraft:diamond");
-        stack.putInt("count", 3);
-        stack.putByte("Slot", (byte) 2);
-        var list = new net.minecraft.nbt.ListTag();
-        list.add(stack);
-        var old = new net.minecraft.nbt.CompoundTag();
-        old.put("neoorigins:extra_inventory", list);
-        original.getPersistentData().put("neoorigins", old);
+        giveOldSharedItems(original);
         NeoOriginsAPI.grantPower(original, id("rift_one"), SOURCE);
         NeoOriginsAPI.grantPower(original, id("rift_two"), SOURCE);
         require(stores(original, "rift_one", 3) && stores(original, "rift_two", 0),
@@ -421,6 +414,46 @@ public final class ApiSmokeMod {
         require(drops.size() == 1 && drops.getFirst().getItem().getCount() == 3 && stores(copy, "rift_one", 0),
             "dropped items should leave the saved inventory");
         com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(copy);
+    }
+
+    /** Three diamonds in the list that inventory powers used to share. */
+    private static void giveOldSharedItems(ServerPlayer player) {
+        var stack = new net.minecraft.nbt.CompoundTag();
+        stack.putString("id", "minecraft:diamond");
+        stack.putInt("count", 3);
+        stack.putByte("Slot", (byte) 2);
+        var list = new net.minecraft.nbt.ListTag();
+        list.add(stack);
+        var old = new net.minecraft.nbt.CompoundTag();
+        old.put("neoorigins:extra_inventory", list);
+        player.getPersistentData().put("neoorigins", old);
+    }
+
+    /** A relog hands nothing out; choosing another origin does, once, through the real change and tick handlers. */
+    private static void checkInventoryReturn(MinecraftServer server, ServerPlayer sink) {
+        var player = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.randomUUID(), "return_test"),
+            net.minecraft.server.level.ClientInformation.createDefault());
+        player.connection = sink.connection;
+        giveOldSharedItems(player);
+        var layer = Identifier.parse("neoorigins:origin");
+        var human = Identifier.parse("neoorigins:human");
+        NeoOriginsAPI.setOrigin(player, layer, id("rift_keeper"));
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(player);
+        ActiveOriginService.allPowers(player).forEach(power -> power.onLogin(player));
+        require(diamondsAfterTick(player) == 0 && stores(player, "rift_one", 3), "a relog should hand nothing out");
+        NeoOriginsAPI.setOrigin(player, layer, human);
+        require(diamondsAfterTick(player) == 3, "leaving the origin should return the stored items");
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(player);
+        require(diamondsAfterTick(player) == 3, "a later relog should not return them again");
+        NeoOriginsAPI.setOrigin(player, layer, id("rift_keeper"));
+        require(diamondsAfterTick(player) == 3 && stores(player, "rift_one", 0), "the storage should be empty afterwards");
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerLogout(player);
+    }
+
+    private static int diamondsAfterTick(ServerPlayer player) {
+        com.cyberday1.neoorigins.event.PlayerLifecycleEvents.onPlayerTick(
+            new net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre(player));
+        return player.getInventory().countItem(Items.DIAMOND);
     }
 
     private static boolean stores(ServerPlayer player, String power, int items) {

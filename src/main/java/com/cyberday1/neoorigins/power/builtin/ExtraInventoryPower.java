@@ -48,6 +48,8 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
     private static final String LEGACY_KEY = "neoorigins:extra_inventory";
     /** Power id to saved list. */
     private static final String NBT_KEY = "neoorigins:extra_inventories";
+    /** Ids of revoked powers whose contents {@link #returnLost} still has to look at. */
+    private static final String LOST_KEY = "neoorigins:lost_inventories";
     /** The open storages. Saved data is only read when one is created, so these are always the newer copy. */
     private static final Map<UUID, Map<Identifier, Storage>> CONTAINERS = new ConcurrentHashMap<>();
 
@@ -79,13 +81,18 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
         }
 
         private boolean put(ServerPlayer player, int slot, CompoundTag tag) {
-            ItemStack stack = ItemStack.CODEC.parse(
-                player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
-                .result().orElse(ItemStack.EMPTY);
+            ItemStack stack = read(player, tag);
             if (stack.isEmpty()) return false;
             getItems().set(slot, stack);
             return true;
         }
+    }
+
+    /** The saved stack, or empty when it can't be read, as with an item from a missing mod. */
+    private static ItemStack read(ServerPlayer player, CompoundTag tag) {
+        return ItemStack.CODEC.parse(
+            player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
+            .result().orElse(ItemStack.EMPTY);
     }
 
     /** Evaluate a power-inventory condition without opening or creating a menu. */
@@ -125,7 +132,7 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
 
     public record Config(int size, boolean dropOnDeath, String type, String title,
                          int hungerCost, String resourceCost, int resourceCostAmount,
-                         int upkeepInterval) implements PowerConfiguration {
+                         int upkeepInterval, boolean recoverable) implements PowerConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.INT.optionalFieldOf("size", 9).forGetter(Config::size),
             Codec.BOOL.optionalFieldOf("drop_on_death", false).forGetter(Config::dropOnDeath),
@@ -135,12 +142,13 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
             Codec.STRING.optionalFieldOf("resource_cost", "").forGetter(Config::resourceCost),
             Codec.INT.optionalFieldOf("resource_cost_amount", 0).forGetter(Config::resourceCostAmount),
             Codec.INT.optionalFieldOf("upkeep_interval", PowerUpkeep.Upkeep.DEFAULT_INTERVAL)
-                .forGetter(Config::upkeepInterval)
+                .forGetter(Config::upkeepInterval),
+            Codec.BOOL.optionalFieldOf("recoverable", true).forGetter(Config::recoverable)
         ).apply(inst, Config::new));
 
         /** No cost. */
         public Config(int size, boolean dropOnDeath, String type, String title) {
-            this(size, dropOnDeath, type, title, 0, "", 0, PowerUpkeep.Upkeep.DEFAULT_INTERVAL);
+            this(size, dropOnDeath, type, title, 0, "", 0, PowerUpkeep.Upkeep.DEFAULT_INTERVAL, true);
         }
 
         /** The cost charged each interval while the menu is open. */
@@ -177,7 +185,9 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
 
     @Override
     public void onGranted(ServerPlayer player, Config config) {
-        storage(player, PowerHolder.currentDispatchId(), config);
+        Identifier power = PowerHolder.currentDispatchId();
+        storage(player, power, config);
+        savedData(player).getCompound(LOST_KEY).orElseGet(CompoundTag::new).remove(power.toString());
     }
 
     @Override
@@ -188,6 +198,51 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
         var open = CONTAINERS.get(player.getUUID());
         Storage storage = open == null ? null : open.remove(power);
         if (storage != null) save(player, power, storage);
+        // A reload or an origin change may be about to grant it again, so only note it here.
+        CompoundTag data = savedData(player);
+        if (!data.getCompound(NBT_KEY).orElseGet(CompoundTag::new).contains(power.toString())) return;
+        CompoundTag lost = data.getCompound(LOST_KEY).orElseGet(CompoundTag::new);
+        lost.putBoolean(power.toString(), true);
+        data.put(LOST_KEY, lost);
+    }
+
+    /**
+     * Gives back what is in the recoverable powers a living player has lost. Runs every tick, by
+     * which time a revoke and re-grant in one go has cleared its own note.
+     */
+    public static void returnLost(ServerPlayer player) {
+        CompoundTag lost = savedData(player).getCompound(LOST_KEY).orElseGet(CompoundTag::new);
+        if (lost.isEmpty() || !player.isAlive()) return;
+        for (String id : List.copyOf(lost.keySet())) {
+            Identifier power = Identifier.parse(id);
+            var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(power);
+            // No definition, no telling whether it was recoverable: the items stay saved.
+            if (holder == null || !(holder.config() instanceof Config config)) continue;
+            lost.remove(id);
+            if (config.recoverable()
+                    && !com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIds(player).contains(power)) {
+                giveContents(player, power);
+            }
+        }
+    }
+
+    /** Empties the power's saved copy first, then puts its stacks in the player's inventory or at their feet. */
+    private static void giveContents(ServerPlayer player, Identifier power) {
+        var open = CONTAINERS.get(player.getUUID());
+        Storage storage = open == null ? null : open.remove(power);
+        if (storage != null) save(player, power, storage);
+        CompoundTag inventories = savedData(player).getCompound(NBT_KEY).orElseGet(CompoundTag::new);
+        List<ItemStack> stacks = new ArrayList<>();
+        ListTag unreadable = new ListTag();
+        for (Tag entry : inventories.getList(power.toString()).orElseGet(ListTag::new)) {
+            if (!(entry instanceof CompoundTag tag)) continue;
+            ItemStack stack = read(player, tag);
+            if (stack.isEmpty()) unreadable.add(tag);
+            else stacks.add(stack);
+        }
+        if (unreadable.isEmpty()) inventories.remove(power.toString());
+        else inventories.put(power.toString(), unreadable);
+        for (ItemStack stack : stacks) player.getInventory().placeItemBackInInventory(stack);
     }
 
     /**
@@ -338,7 +393,7 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
         onPlayerSave(from);
         CompoundTag old = savedData(from);
         CompoundTag data = savedData(to);
-        for (String key : new String[] {NBT_KEY, LEGACY_KEY}) {
+        for (String key : new String[] {NBT_KEY, LEGACY_KEY, LOST_KEY}) {
             Tag saved = old.get(key);
             if (saved != null) data.put(key, saved.copy());
         }

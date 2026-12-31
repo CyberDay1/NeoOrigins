@@ -1,0 +1,5 @@
+{
+  "name": "Rift Keeper",
+  "description": "Holds the two rifts.",
+  "powers": ["api_smoke:rift_one", "api_smoke:rift_two"]
+}
