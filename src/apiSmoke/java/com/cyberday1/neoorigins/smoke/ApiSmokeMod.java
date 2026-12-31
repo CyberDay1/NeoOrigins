@@ -174,6 +174,7 @@ public final class ApiSmokeMod {
                         checkImportedPowers(player);
                         checkResourceRespawn(server, player);
                         checkInventoryStorage(server, player);
+                        checkHealingArea(server, player);
                         finish(server, null);
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
@@ -357,6 +358,37 @@ public final class ApiSmokeMod {
         var saved = copy.getData(attachment);
         require(saved.get(nativeBar.toString(), -1) == 73, "native value should survive death");
         require(saved.get(legacyBar.toString(), -1) == 0, "a legacy resource set to zero must stay zero");
+    }
+
+    /** Under the default filters a pure heal reaches a real villager and iron golem, and damage still does not. */
+    private static void checkHealingArea(MinecraftServer server, ServerPlayer player) {
+        var start = player.position();
+        var spot = new Vec3(8.5, 200, 6.5);
+        player.setPos(spot);
+        var source = server.createCommandSourceStack().withPosition(spot).withSuppressedOutput();
+        for (String type : new String[] {"villager", "iron_golem"}) {
+            server.getCommands().performPrefixedCommand(source,
+                "summon minecraft:" + type + " ~1 ~ ~ {NoAI:1b,NoGravity:1b,Health:5f}");
+        }
+        var area = new net.minecraft.world.phys.AABB(spot, spot).inflate(4);
+        var mobs = player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, area);
+        try {
+            require(mobs.size() == 2, "both mobs should be in range, found " + mobs.size());
+            area("damage", 3).accept(player);
+            require(mobs.stream().allMatch(mob -> mob.getHealth() == 5), "the filters should still stop damage");
+            area("heal", 3).accept(player);
+            require(mobs.stream().allMatch(mob -> mob.getHealth() == 8), "a pure heal should reach protected mobs");
+        } finally {
+            mobs.forEach(net.minecraft.world.entity.Entity::discard);
+            player.setPos(start);
+        }
+    }
+
+    private static java.util.function.Consumer<ServerPlayer> area(String verb, int amount) {
+        return NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:and","actions":[{"type":"origins:area_of_effect","radius":5,"bientity_action":
+              {"type":"origins:target_action","action":{"type":"origins:%s","amount":%d}}}]}
+            """.formatted(verb, amount)).getAsJsonObject(), "api_smoke");
     }
 
     /** The old shared list moves into the first inventory power once, and a real death keeps both storages. */

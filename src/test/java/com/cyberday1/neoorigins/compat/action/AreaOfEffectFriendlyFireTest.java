@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -39,7 +40,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * area_of_effect's ignore_friendly_fire skips all five [friendly_fire] filters, never the caster.
- * Left out, a filter that passes only the caster's own pets skips them as well.
+ * Left out, a filter that passes only the caster's own pets skips them as well, and so does an action
+ * that only heals.
  */
 class AreaOfEffectFriendlyFireTest {
 
@@ -94,25 +96,25 @@ class AreaOfEffectFriendlyFireTest {
         return List.of(pet, minion, near(Cow.class), near(Villager.class), near(IronGolem.class));
     }
 
-    private static EntityAction heal(String extra) {
+    private static EntityAction ignite(String extra) {
         return ActionParser.parse(JsonParser.parseString("""
             { "type": "neoorigins:area_of_effect", "radius": 8, "include_source": false%s,
-              "entity_action": { "type": "neoorigins:heal", "amount": 2 } }
+              "entity_action": { "type": "neoorigins:set_on_fire", "ticks": 40 } }
             """.formatted(extra)).getAsJsonObject(), "test:aoe");
     }
 
     @Test
     void theGameplayFiltersSpareEveryCategoryByDefault() {
         var mobs = protectedMobs();
-        heal("").execute(caster(mobs.toArray(LivingEntity[]::new)));
-        for (Mob mob : mobs) verify(mob, never()).heal(anyFloat());
+        ignite("").execute(caster(mobs.toArray(LivingEntity[]::new)));
+        for (Mob mob : mobs) verify(mob, never()).setRemainingFireTicks(anyInt());
     }
 
     @Test
     void ignoreFriendlyFireHitsEveryCategory() {
         var mobs = protectedMobs();
-        heal(", \"ignore_friendly_fire\": true").execute(caster(mobs.toArray(LivingEntity[]::new)));
-        for (Mob mob : mobs) verify(mob).heal(2.0F);
+        ignite(", \"ignore_friendly_fire\": true").execute(caster(mobs.toArray(LivingEntity[]::new)));
+        for (Mob mob : mobs) verify(mob).setRemainingFireTicks(40);
     }
 
     /** protect_owned_pets used to check TamableAnimal only, so your horses took your AoE. */
@@ -126,9 +128,9 @@ class AreaOfEffectFriendlyFireTest {
             PetFixtures.wolf(casterId, false));
         var all = new java.util.ArrayList<LivingEntity>(mine);
         all.addAll(notMine);
-        heal("").execute(caster(all.toArray(LivingEntity[]::new)));
-        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
-        for (Mob mob : notMine) verify(mob).heal(2.0F);
+        ignite("").execute(caster(all.toArray(LivingEntity[]::new)));
+        for (Mob pet : mine) verify(pet, never()).setRemainingFireTicks(anyInt());
+        for (Mob mob : notMine) verify(mob).setRemainingFireTicks(40);
     }
 
     @Test
@@ -136,8 +138,8 @@ class AreaOfEffectFriendlyFireTest {
         ServerPlayer source = caster();
         when(source.level().getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class)))
             .thenReturn(List.<LivingEntity>of(source));
-        heal(", \"ignore_friendly_fire\": true").execute(source);
-        verify(source, never()).heal(anyFloat());
+        ignite(", \"ignore_friendly_fire\": true").execute(source);
+        verify(source, never()).setRemainingFireTicks(anyInt());
     }
     // ---- a filter that passes only the caster's pets ----
 
@@ -145,15 +147,15 @@ class AreaOfEffectFriendlyFireTest {
         return ActionParser.parse(JsonParser.parseString(json).getAsJsonObject(), "test:aoe");
     }
 
-    /** Apoli bientity heal over the caster's horse and wolf, beside mobs that are not theirs. */
-    private void apoliHeal(String condition, String extra, List<Mob> mine, List<Mob> others) {
+    /** Apoli bientity set_on_fire over the caster's horse and wolf, beside mobs that are not theirs. */
+    private void apoliIgnite(String condition, String extra, List<Mob> mine, List<Mob> others) {
         var all = new java.util.ArrayList<LivingEntity>(mine);
         all.addAll(others);
         parse("""
             { "type": "origins:area_of_effect", "radius": 8%s,
               "bientity_condition": %s,
               "bientity_action": { "type": "origins:target_action",
-                "action": { "type": "origins:heal", "amount": 2 } } }
+                "action": { "type": "origins:set_on_fire", "ticks": 40 } } }
             """.formatted(extra, condition)).execute(caster(all.toArray(LivingEntity[]::new)));
     }
 
@@ -168,22 +170,22 @@ class AreaOfEffectFriendlyFireTest {
 
     /** Every filter is on, protect_animals included, and the pack never writes ignore_friendly_fire. */
     @Test
-    void anApoliOwnerBuffReachesTheCastersOwnHorseAndWolf() {
+    void anApoliOwnerActionReachesTheCastersOwnHorseAndWolf() {
         var mine = myHorseAndWolf();
         var others = strangers();
-        apoliHeal("{ \"type\": \"origins:owner\" }", "", mine, others);
-        for (Mob pet : mine) verify(pet).heal(2.0F);
-        for (Mob mob : others) verify(mob, never()).heal(anyFloat());
+        apoliIgnite("{ \"type\": \"origins:owner\" }", "", mine, others);
+        for (Mob pet : mine) verify(pet).setRemainingFireTicks(40);
+        for (Mob mob : others) verify(mob, never()).setRemainingFireTicks(anyInt());
     }
 
     @Test
     void anAndWithOwnerInItReachesThemToo() {
         var mine = myHorseAndWolf();
-        apoliHeal("""
+        apoliIgnite("""
             { "type": "apoli:and", "conditions": [
               { "type": "origins:target_condition", "condition": { "type": "origins:living" } },
               { "type": "apoli:owner" } ] }""", "", mine, strangers());
-        for (Mob pet : mine) verify(pet).heal(2.0F);
+        for (Mob pet : mine) verify(pet).setRemainingFireTicks(40);
     }
 
     @Test
@@ -194,17 +196,17 @@ class AreaOfEffectFriendlyFireTest {
         parse("""
             { "type": "neoorigins:area_of_effect", "radius": 8, "include_source": false,
               "entity_condition": { "type": "neoorigins:owner" },
-              "entity_action": { "type": "neoorigins:heal", "amount": 2 } }
+              "entity_action": { "type": "neoorigins:set_on_fire", "ticks": 40 } }
             """).execute(caster(all.toArray(LivingEntity[]::new)));
-        for (Mob pet : mine) verify(pet).heal(2.0F);
+        for (Mob pet : mine) verify(pet).setRemainingFireTicks(40);
     }
 
     /** An explicit false is the pack asking for the filters back. */
     @Test
     void anExplicitFalseKeepsTheFiltersOnForAnOwnerFilter() {
         var mine = myHorseAndWolf();
-        apoliHeal("{ \"type\": \"origins:owner\" }", ", \"ignore_friendly_fire\": false", mine, strangers());
-        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
+        apoliIgnite("{ \"type\": \"origins:owner\" }", ", \"ignore_friendly_fire\": false", mine, strangers());
+        for (Mob pet : mine) verify(pet, never()).setRemainingFireTicks(anyInt());
     }
 
     /** not owner passes strangers' mobs; the filters still spare what they protect. */
@@ -213,14 +215,14 @@ class AreaOfEffectFriendlyFireTest {
         var mine = myHorseAndWolf();
         Mob strangersHorse = PetFixtures.horse(UUID.randomUUID(), true);
         Mob villager = near(Villager.class);
-        apoliHeal("{ \"type\": \"origins:not\", \"condition\": { \"type\": \"origins:owner\" } }",
+        apoliIgnite("{ \"type\": \"origins:not\", \"condition\": { \"type\": \"origins:owner\" } }",
             "", mine, List.of(strangersHorse, villager));
-        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
-        verify(villager, never()).heal(anyFloat());
+        for (Mob pet : mine) verify(pet, never()).setRemainingFireTicks(anyInt());
+        verify(villager, never()).setRemainingFireTicks(anyInt());
         config.when(GameplayConfig::ffProtectAnimals).thenReturn(false);
-        apoliHeal("{ \"type\": \"origins:owner\", \"inverted\": true }", "", mine, List.of(strangersHorse));
-        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
-        verify(strangersHorse).heal(2.0F);
+        apoliIgnite("{ \"type\": \"origins:owner\", \"inverted\": true }", "", mine, List.of(strangersHorse));
+        for (Mob pet : mine) verify(pet, never()).setRemainingFireTicks(anyInt());
+        verify(strangersHorse).setRemainingFireTicks(40);
     }
 
     /** owner OR living passes your pets through owner, but passes mobs that are not yours as well. */
@@ -229,13 +231,13 @@ class AreaOfEffectFriendlyFireTest {
         config.when(GameplayConfig::ffProtectAnimals).thenReturn(false);
         var mine = myHorseAndWolf();
         Mob strangersHorse = PetFixtures.horse(UUID.randomUUID(), true);
-        apoliHeal("""
+        apoliIgnite("""
             { "type": "origins:or", "conditions": [
               { "type": "origins:owner" },
               { "type": "origins:target_condition", "condition": { "type": "origins:living" } } ] }""",
             "", mine, List.of(strangersHorse));
-        for (Mob pet : mine) verify(pet, never()).heal(anyFloat());
-        verify(strangersHorse).heal(2.0F);
+        for (Mob pet : mine) verify(pet, never()).setRemainingFireTicks(anyInt());
+        verify(strangersHorse).setRemainingFireTicks(40);
     }
 
     private static boolean selectsPets(String json) {
@@ -256,5 +258,66 @@ class AreaOfEffectFriendlyFireTest {
         assertFalse(selectsPets("{\"type\":\"origins:or\",\"conditions\":[{\"type\":\"origins:owner\"}]}"));
         assertFalse(selectsPets("{\"type\":\"origins:not\",\"condition\":{\"type\":\"origins:owner\"}}"));
         assertFalse(selectsPets("{\"type\":\"origins:can_see\"}"));
+    }
+
+    // ---- an action that only heals ----
+
+    /** Deano's Rejuvenating Paralysis: and, then area_of_effect, then target_action, then the given action. */
+    private static void deano(String extra, String action, ServerPlayer source) {
+        parse("""
+            { "type": "origins:and", "actions": [
+              { "type": "origins:area_of_effect", "radius": 5%s,
+                "bientity_action": { "type": "origins:target_action", "action": %s } } ] }
+            """.formatted(extra, action)).execute(source);
+    }
+
+    private static final String HEAL = "{ \"type\": \"origins:heal\", \"amount\": 12 }";
+
+    @Test
+    void aPureHealReachesEveryProtectedMobButNotTheCaster() {
+        var mobs = protectedMobs();
+        ServerPlayer source = caster();
+        var inRange = new java.util.ArrayList<LivingEntity>(mobs);
+        inRange.add(source);
+        when(source.level().getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(inRange);
+        deano("", HEAL, source);
+        for (Mob mob : mobs) verify(mob).heal(12.0F);
+        verify(source, never()).heal(anyFloat());
+    }
+
+    @Test
+    void aHealWithAnythingElseOrAnExplicitFalseStaysFiltered() {
+        var mobs = protectedMobs();
+        var inRange = mobs.toArray(LivingEntity[]::new);
+        deano(", \"ignore_friendly_fire\": false", HEAL, caster(inRange));
+        deano("", "[" + HEAL + ", { \"type\": \"origins:damage\", \"amount\": 1 }]", caster(inRange));
+        deano("", "{ \"type\": \"origins:damage\", \"amount\": 1 }", caster(inRange));
+        for (Mob mob : mobs) {
+            verify(mob, never()).heal(anyFloat());
+            verify(mob, never()).hurt(any(), anyFloat());
+        }
+    }
+
+    private static boolean onlyHeals(String json, boolean bientity) {
+        return ActionParser.onlyHeals(JsonParser.parseString(json), bientity);
+    }
+
+    @Test
+    void onlyHealsOfAPositiveAmountCount() {
+        assertTrue(onlyHeals("{\"type\":\"heal\"}", false), "the amount defaults to 1");
+        assertTrue(onlyHeals("{\"type\":\"neoorigins:and\",\"actions\":[" + HEAL + ",[" + HEAL + "]]}", false));
+        assertTrue(onlyHeals("[{\"type\":\"apoli:and\",\"actions\":[{\"type\":\"apace:target_action\",\"action\":["
+            + HEAL + "]}]}]", true));
+
+        assertFalse(onlyHeals("{\"type\":\"origins:heal\",\"amount\":0}", false));
+        assertFalse(onlyHeals("{\"type\":\"origins:heal\",\"amount\":-4}", false));
+        assertFalse(onlyHeals("{\"type\":\"origins:heal\",\"amount\":\"lots\"}", false));
+        assertFalse(onlyHeals("[]", false));
+        assertFalse(onlyHeals("{\"type\":\"origins:and\"}", false));
+        for (String other : List.of("damage", "apply_effect", "execute_command", "made_up", "nothing", "chance")) {
+            assertFalse(onlyHeals("[" + HEAL + ",{\"type\":\"origins:" + other + "\"}]", false), other);
+        }
+        assertFalse(onlyHeals(HEAL, true), "in the bientity form a bare heal is the caster's");
+        assertFalse(onlyHeals("{\"type\":\"origins:actor_action\",\"action\":" + HEAL + "}", true));
     }
 }
