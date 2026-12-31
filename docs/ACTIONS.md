@@ -127,6 +127,7 @@ On any parse error or unknown `type`, the action degrades to a no-op. Outside a 
 | <a id="neooriginsclear_set"></a>[`neoorigins:clear_set`](actions/targeted.md#neooriginsclear_set) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginstoggle"></a>[`neoorigins:toggle`](actions/targeted.md#neooriginstoggle) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginscancel_event"></a>[`neoorigins:cancel_event`](actions/targeted.md#neooriginscancel_event) | [Targeted, block & integration verbs](actions/targeted.md) |
+| <a id="neooriginsattack_target"></a>[`neoorigins:attack_target`](actions/targeted.md#neooriginsattack_target) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginsdamage_attacker"></a>[`neoorigins:damage_attacker`](actions/targeted.md#neooriginsdamage_attacker) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginsignite_attacker"></a>[`neoorigins:ignite_attacker`](actions/targeted.md#neooriginsignite_attacker) | [Targeted, block & integration verbs](actions/targeted.md) |
 | <a id="neooriginseffect_on_attacker"></a>[`neoorigins:effect_on_attacker`](actions/targeted.md#neooriginseffect_on_attacker) | [Targeted, block & integration verbs](actions/targeted.md) |
