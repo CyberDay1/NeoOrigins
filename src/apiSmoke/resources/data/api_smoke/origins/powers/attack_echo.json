@@ -1,0 +1,5 @@
+{
+  "type": "neoorigins:action_on_event",
+  "event": "hit_dealt",
+  "entity_action": { "type": "neoorigins:attack_target" }
+}

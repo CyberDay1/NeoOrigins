@@ -188,7 +188,7 @@ Equivalent spellings include `all_of` → `and`, `bonemeal` → `grow`, `modify_
 
 ### Damage & healing
 [`neoorigins:damage`](actions/effects.md#neooriginsdamage) • [`neoorigins:heal`](actions/effects.md#neooriginsheal) • [`neoorigins:feed`](actions/effects.md#neooriginsfeed) • [`neoorigins:exhaust`](actions/effects.md#neooriginsexhaust) •
-[`neoorigins:change_resource`](actions/effects.md#neooriginschange_resource) • [`neoorigins:damage_attacker`](actions/targeted.md#neooriginsdamage_attacker) •
+[`neoorigins:change_resource`](actions/effects.md#neooriginschange_resource) • [`neoorigins:attack_target`](actions/targeted.md#neooriginsattack_target) • [`neoorigins:damage_attacker`](actions/targeted.md#neooriginsdamage_attacker) •
 [`neoorigins:ignite_attacker`](actions/targeted.md#neooriginsignite_attacker) • [`neoorigins:effect_on_attacker`](actions/targeted.md#neooriginseffect_on_attacker)
 
 ### Effects

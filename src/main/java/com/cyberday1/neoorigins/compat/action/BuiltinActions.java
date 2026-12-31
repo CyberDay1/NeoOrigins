@@ -1064,6 +1064,15 @@ public final class BuiltinActions {
                         new FieldSpec("name", FormFieldSpec.Kind.STRING, false)
                             .doc("Damage source name: fire, lava, magic, or generic (default magic)."))));
 
+        // attack_target — the caster swings at the context target (AttackTargetAction).
+        define("attack_target",
+            (json, ctx) -> AttackTargetAction.entityAction(
+                json.has("use_attack_cooldown") && json.get("use_attack_cooldown").getAsBoolean()),
+            List.of(
+                new FieldSpec("use_attack_cooldown", FormFieldSpec.Kind.BOOLEAN, false).def(false)
+                    .doc("Scale the hit by the caster's attack cooldown and reset it, like a normal swing "
+                        + "(default false: always a full-strength hit that leaves the cooldown alone).")));
+
         // ignite_attacker — set the current HIT_TAKEN attacker on fire.
         // Lift-and-shift of parseIgniteAttacker. `ticks` optional (parser default
         // 60). No-ops outside a HitTakenContext or when the attacker is null.
