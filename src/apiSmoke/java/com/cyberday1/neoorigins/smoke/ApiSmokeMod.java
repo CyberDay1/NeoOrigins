@@ -67,6 +67,7 @@ public final class ApiSmokeMod {
             return;
         }
         NeoForge.EVENT_BUS.addListener(this::started);
+        NeoForge.EVENT_BUS.addListener(ApiSmokeMod::healOnceLoaded);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, this::login);
         NeoForge.EVENT_BUS.addListener(this::commands);
     }
@@ -114,6 +115,23 @@ public final class ApiSmokeMod {
         @Override public void onRevoked(ServerPlayer player, Config config) {
             if (config.managed()) NeoOriginsAPI.revokePower(player, config.child().id(), CHILD_SOURCE);
         }
+    }
+
+    /** Set once every other check has passed. */
+    private static ServerPlayer healer;
+    private static int healWait;
+
+    /** This version keeps no spawn chunks, so the area check waits for its own chunk to tick. */
+    private static void healOnceLoaded(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (healer == null) return;
+        var server = event.getServer();
+        if (!server.overworld().isPositionEntityTicking(BlockPos.containing(HEAL_SPOT)) && ++healWait < 600) return;
+        var player = healer;
+        healer = null;
+        try {
+            checkHealingArea(server, player);
+            finish(server, null);
+        } catch (Throwable failure) { finish(server, failure); }
     }
 
     private void started(ServerStartedEvent event) {
@@ -174,7 +192,8 @@ public final class ApiSmokeMod {
                         checkImportedPowers(player);
                         checkResourceRespawn(server, player);
                         checkInventoryStorage(server, player);
-                        finish(server, null);
+                        server.overworld().setChunkForced(3, 3, true);
+                        healer = player;
                     } catch (Throwable failure) { finish(server, failure); }
                 }, server);
             } catch (Throwable failure) { finish(server, failure); }
@@ -326,6 +345,41 @@ public final class ApiSmokeMod {
         var saved = copy.getData(attachment);
         require(saved.get(nativeBar.toString(), -1) == 73, "native value should survive death");
         require(saved.get(legacyBar.toString(), -1) == 0, "a legacy resource set to zero must stay zero");
+    }
+
+    private static final Vec3 HEAL_SPOT = new Vec3(56.5, 200, 56.5);
+
+    /** Under the default filters a pure heal reaches a real villager and iron golem, and damage still does not. */
+    private static void checkHealingArea(MinecraftServer server, ServerPlayer player) {
+        var start = player.position();
+        var spot = HEAL_SPOT;
+        player.setPos(spot);
+        var source = server.createCommandSourceStack().withPosition(spot).withSuppressedOutput();
+        var area = new net.minecraft.world.phys.AABB(spot, spot).inflate(4);
+        player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, area)
+            .forEach(net.minecraft.world.entity.Entity::discard);
+        for (String type : new String[] {"villager", "iron_golem"}) {
+            server.getCommands().performPrefixedCommand(source,
+                "summon minecraft:" + type + " ~1 ~ ~ {NoAI:1b,NoGravity:1b,Health:5f}");
+        }
+        var mobs = player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, area);
+        try {
+            require(mobs.size() == 2, "both mobs should be in range, found " + mobs.size());
+            area("damage", 3).accept(player);
+            require(mobs.stream().allMatch(mob -> mob.getHealth() == 5), "the filters should still stop damage");
+            area("heal", 3).accept(player);
+            require(mobs.stream().allMatch(mob -> mob.getHealth() == 8), "a pure heal should reach protected mobs");
+        } finally {
+            mobs.forEach(net.minecraft.world.entity.Entity::discard);
+            player.setPos(start);
+        }
+    }
+
+    private static java.util.function.Consumer<ServerPlayer> area(String verb, int amount) {
+        return NeoOriginsAPI.parseAction(JsonParser.parseString("""
+            {"type":"origins:and","actions":[{"type":"origins:area_of_effect","radius":5,"bientity_action":
+              {"type":"origins:target_action","action":{"type":"origins:%s","amount":%d}}}]}
+            """.formatted(verb, amount)).getAsJsonObject(), "api_smoke");
     }
 
     /** The old shared list moves into the first inventory power once, and a real death keeps both storages. */
