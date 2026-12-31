@@ -209,6 +209,7 @@ public class PlayerLifecycleEvents {
         // belt-and-suspenders so the very first read this login rebuilds clean.
         ActiveOriginService.invalidate(sp.getUUID());
         com.cyberday1.neoorigins.service.EventPowerIndex.invalidate(sp.getUUID());
+        com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.forget(sp.getUUID());
 
         // Server-authoritative (re)application of the full power set derived from
         // the persisted origin selection. This is the self-healing path: it runs
@@ -877,8 +878,11 @@ public class PlayerLifecycleEvents {
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
-        if (!event.isWasDeath()) return;
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        if (event.getOriginal() instanceof ServerPlayer old) {
+            com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerClone(old, sp);
+        }
+        if (!event.isWasDeath()) return;
         var stash = KEPT_STASH.remove(sp.getUUID());
         if (stash == null) return;
         var inv = sp.getInventory();

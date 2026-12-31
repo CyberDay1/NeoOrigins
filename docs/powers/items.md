@@ -114,6 +114,10 @@ A stack with a blank `item` is skipped with a warning rather than failing the po
 
 Gives the player an extra inventory opened via the skill keybind. Uses vanilla's chest UI, dynamically sized to fit the configured slot count (1-6 rows). Contents are persisted across sessions.
 
+**Each power has its own storage.** A player with several inventory powers has a separate inventory for each, sized by that power's `size`. Losing one doesn't touch the others. Its contents stay saved under its id, also through death, and come back if the player gets the same power again.
+
+Older worlds had one inventory shared by all of a player's inventory powers. Its contents move into the first inventory power in their origin the next time they log in. Items that don't fit stay saved and move in once there is room.
+
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `size` | int | no | `9` | Number of slots (rounded up to nearest row of 9, max 54 = 6 rows) |
