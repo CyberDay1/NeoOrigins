@@ -448,7 +448,7 @@ Drops items from the target player's vanilla inventory, or from an inventory pow
 { "type": "neoorigins:drop_inventory", "inventory_type": "power", "power": "examplepack:pouch" }
 ```
 
-A missing or invalid `power` id is logged at load and the action does nothing. A player has one stored inventory shared by all their inventory powers, so naming either of two drops the same items.
+A missing or invalid `power` id is logged at load and the action does nothing. Only that power's own storage is dropped; the player's other inventory powers keep their items.
 
 ---
 

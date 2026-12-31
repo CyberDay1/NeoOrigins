@@ -579,11 +579,12 @@ public class CombatPowerEvents {
     }
 
     private static void handleExtraInventoryDeath(ServerPlayer dyingPlayer) {
-        ActiveOriginService.forEachOfType(dyingPlayer,
-            com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.class, cfg -> {
-                com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower
-                    .onPlayerDeath(dyingPlayer, cfg.dropOnDeath());
-            });
+        ActiveOriginService.forEach(dyingPlayer, holder -> {
+            if (holder.config() instanceof com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.Config cfg
+                    && holder.isConditionSatisfied(dyingPlayer)) {
+                com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.onPlayerDeath(dyingPlayer, holder.id(), cfg);
+            }
+        });
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

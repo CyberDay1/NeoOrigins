@@ -7,10 +7,9 @@ import com.cyberday1.neoorigins.api.power.PowerType;
 import com.cyberday1.neoorigins.power.util.PowerUpkeep;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +21,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Gives the player an extra inventory (like the shulker_inventory from Origins).
  * The inventory is opened via the skill keybind (active power) and uses vanilla's
- * chest UI. Contents are persisted via player data NBT.
+ * chest UI. Each power has its own storage, saved in the player's data under the power id.
  *
  * <p>An optional cost ({@code hunger_cost}, {@code resource_cost} +
  * {@code resource_cost_amount}) is charged every {@code upkeep_interval} ticks
@@ -43,8 +44,49 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
 
-    private static final String NBT_KEY = "neoorigins:extra_inventory";
-    private static final Map<UUID, SimpleContainer> CONTAINERS = new ConcurrentHashMap<>();
+    /** The one list every inventory power used to share. Only read, to move its stacks out. */
+    private static final String LEGACY_KEY = "neoorigins:extra_inventory";
+    /** Power id to saved list. */
+    private static final String NBT_KEY = "neoorigins:extra_inventories";
+    /** The open storages. Saved data is only read when one is created, so these are always the newer copy. */
+    private static final Map<UUID, Map<Identifier, Storage>> CONTAINERS = new ConcurrentHashMap<>();
+
+    /** One power's slots, plus the saved stacks no slot could take. */
+    private static final class Storage extends SimpleContainer {
+        private ListTag unplaced = new ListTag();
+
+        Storage(int slots) { super(slots); }
+
+        /** Puts each saved stack in its own slot, else a free one. Returns those left over, unreadable ones included. */
+        ListTag place(ServerPlayer player, ListTag saved) {
+            ListTag left = new ListTag();
+            List<CompoundTag> displaced = new ArrayList<>();
+            for (Tag entry : saved) {
+                if (!(entry instanceof CompoundTag tag)) continue;
+                int slot = tag.getByteOr("Slot", (byte) 0) & 0xFF;
+                if (slot < getContainerSize() && getItem(slot).isEmpty()) {
+                    if (!put(player, slot, tag)) left.add(tag);
+                } else {
+                    displaced.add(tag);
+                }
+            }
+            for (CompoundTag tag : displaced) {
+                int free = 0;
+                while (free < getContainerSize() && !getItem(free).isEmpty()) free++;
+                if (free == getContainerSize() || !put(player, free, tag)) left.add(tag);
+            }
+            return left;
+        }
+
+        private boolean put(ServerPlayer player, int slot, CompoundTag tag) {
+            ItemStack stack = ItemStack.CODEC.parse(
+                player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
+                .result().orElse(ItemStack.EMPTY);
+            if (stack.isEmpty()) return false;
+            getItems().set(slot, stack);
+            return true;
+        }
+    }
 
     /** Evaluate a power-inventory condition without opening or creating a menu. */
     public static boolean matches(ServerPlayer player, Identifier power,
@@ -53,14 +95,12 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
         return container != null && predicate.test(container);
     }
 
-    /** The stored container, or null unless the player holds {@code power} and it is an extra inventory. */
-    private static SimpleContainer heldContainer(ServerPlayer player, Identifier power) {
-        var container = CONTAINERS.get(player.getUUID());
-        if (container == null) return null;
+    /** The power's storage, or null unless the player holds {@code power} and it is an extra inventory. */
+    private static Storage heldContainer(ServerPlayer player, Identifier power) {
         var holder = com.cyberday1.neoorigins.data.PowerDataManager.INSTANCE.getPower(power);
-        return holder != null && holder.type() instanceof ExtraInventoryPower
+        return holder != null && holder.config() instanceof Config config
             && com.cyberday1.neoorigins.service.ActiveOriginService.activePowerIds(player).contains(power)
-            ? container : null;
+            ? storage(player, power, config) : null;
     }
 
     /** Drop the stacks of a held power inventory that pass {@code filter}; empty {@code slots} means every slot. */
@@ -79,8 +119,7 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
             dropped = true;
         }
         if (!dropped) return;
-        // Respawn and re-grant reload the saved copy, which would bring the items back.
-        onPlayerSave(player);
+        save(player, power, container);
         player.containerMenu.broadcastChanges();
     }
 
@@ -112,7 +151,7 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
 
     /**
      * The menu this power opens: a plain chest menu that remembers which power
-     * opened it, so only that power charges for it.
+     * opened it, so only that power charges for it. Closing it saves the contents.
      */
     static final class ExtraInventoryMenu extends ChestMenu {
         final Identifier powerId;
@@ -121,6 +160,12 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
                            int rows, Identifier powerId) {
             super(type, windowId, playerInv, container, rows);
             this.powerId = powerId;
+        }
+
+        @Override
+        public void removed(net.minecraft.world.entity.player.Player player) {
+            super.removed(player);
+            if (player instanceof ServerPlayer sp) onPlayerSave(sp);
         }
     }
 
@@ -132,13 +177,17 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
 
     @Override
     public void onGranted(ServerPlayer player, Config config) {
-        loadContainer(player, config);
+        storage(player, PowerHolder.currentDispatchId(), config);
     }
 
     @Override
     public void onRevoked(ServerPlayer player, Config config) {
-        saveContainer(player, config);
-        CONTAINERS.remove(player.getUUID());
+        Identifier power = PowerHolder.currentDispatchId();
+        // An open menu would go on editing the storage after it was saved.
+        if (player.containerMenu instanceof ExtraInventoryMenu menu && power.equals(menu.powerId)) player.closeContainer();
+        var open = CONTAINERS.get(player.getUUID());
+        Storage storage = open == null ? null : open.remove(power);
+        if (storage != null) save(player, power, storage);
     }
 
     /**
@@ -167,7 +216,8 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
             return;
         }
         Identifier powerId = PowerHolder.currentDispatchId();
-        SimpleContainer container = getOrCreateContainer(player, config);
+        Storage container = storage(player, powerId, config);
+        adoptLegacy(player, powerId, container);
         // Clamp to valid chest row counts (1-6 rows of 9)
         int rows = Math.max(1, Math.min(6, (config.size() + 8) / 9));
         Component title = (config.title() != null && !config.title().isBlank())
@@ -191,87 +241,118 @@ public class ExtraInventoryPower extends PowerType<ExtraInventoryPower.Config> {
         };
     }
 
-    /** Save inventory to player NBT on logout / world save. */
+    private static CompoundTag savedData(ServerPlayer player) {
+        return player.getPersistentData().getCompound(NeoOrigins.MOD_ID).orElseGet(CompoundTag::new);
+    }
+
+    /** Writes every open storage into the player's data. */
     public static void onPlayerSave(ServerPlayer player) {
-        SimpleContainer container = CONTAINERS.get(player.getUUID());
-        if (container == null) return;
+        var open = CONTAINERS.get(player.getUUID());
+        if (open != null) open.forEach((power, storage) -> save(player, power, storage));
+    }
 
-        CompoundTag playerData = player.getPersistentData();
-        CompoundTag modTag = playerData.contains(NeoOrigins.MOD_ID)
-            ? playerData.getCompound(NeoOrigins.MOD_ID).orElseGet(CompoundTag::new)
-            : new CompoundTag();
-
-        var nbtOps = player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+    private static void save(ServerPlayer player, Identifier power, Storage storage) {
         ListTag items = new ListTag();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (!stack.isEmpty()) {
-                final int slotIndex = i;
-                ItemStack.CODEC.encodeStart(nbtOps, stack).result().ifPresent(tag -> {
-                    if (tag instanceof CompoundTag slot) {
-                        slot.putByte("Slot", (byte) slotIndex);
-                        items.add(slot);
-                    }
-                });
+        var ops = player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        for (int i = 0; i < storage.getContainerSize(); i++) {
+            ItemStack stack = storage.getItem(i);
+            if (stack.isEmpty()) continue;
+            var encoded = ItemStack.CODEC.encodeStart(ops, stack).resultOrPartial(error -> NeoOrigins.LOGGER.error(
+                "Could not save {} in {}: {}", stack, power, error));
+            if (encoded.orElse(null) instanceof CompoundTag slot) {
+                slot.putByte("Slot", (byte) i);
+                items.add(slot);
             }
         }
-        modTag.put(NBT_KEY, items);
-        playerData.put(NeoOrigins.MOD_ID, modTag);
+        // After the slots, so a leftover never takes one that is in use.
+        for (Tag tag : storage.unplaced) items.add(tag.copy());
+
+        CompoundTag data = savedData(player);
+        CompoundTag inventories = data.getCompound(NBT_KEY).orElseGet(CompoundTag::new);
+        if (items.isEmpty()) inventories.remove(power.toString());
+        else inventories.put(power.toString(), items);
+        data.put(NBT_KEY, inventories);
+        player.getPersistentData().put(NeoOrigins.MOD_ID, data);
     }
 
-    /** Load inventory from player NBT on login / power grant. */
-    private static void loadContainer(ServerPlayer player, Config config) {
-        SimpleContainer container = getOrCreateContainer(player, config);
-        CompoundTag playerData = player.getPersistentData();
-
-        if (!playerData.contains(NeoOrigins.MOD_ID)) return;
-        var nbtOps = player.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
-        playerData.getCompound(NeoOrigins.MOD_ID).ifPresent(modTag -> {
-            modTag.getList(NBT_KEY).ifPresent(items -> {
-                for (int i = 0; i < items.size(); i++) {
-                    items.getCompound(i).ifPresent(slot -> {
-                        int slotIdx = slot.getByteOr("Slot", (byte) 0) & 0xFF;
-                        if (slotIdx < container.getContainerSize()) {
-                            ItemStack.CODEC.parse(nbtOps, slot).result().ifPresent(
-                                stack -> container.setItem(slotIdx, stack));
-                        }
-                    });
-                }
-            });
-        });
+    /** The power's open storage, read from the player's data the first time. */
+    private static Storage storage(ServerPlayer player, Identifier power, Config config) {
+        var open = CONTAINERS.computeIfAbsent(player.getUUID(), uuid -> new ConcurrentHashMap<>());
+        Storage storage = open.get(power);
+        if (storage != null) return storage;
+        // Clamp to multiples of 9, max 54 (6 rows)
+        storage = new Storage(Math.min(54, Math.max(9, ((config.size() + 8) / 9) * 9)));
+        CompoundTag data = savedData(player);
+        CompoundTag inventories = data.getCompound(NBT_KEY).orElseGet(CompoundTag::new);
+        storage.unplaced = storage.place(player, inventories.getList(power.toString()).orElseGet(ListTag::new));
+        open.put(power, storage);
+        adoptLegacy(player, power, storage);
+        return storage;
     }
 
-    private static void saveContainer(ServerPlayer player, Config config) {
-        onPlayerSave(player);
+    /**
+     * Moves the old shared list into the player's first inventory power.
+     * Stacks that find no slot stay in the list and are tried again on the next login or opening.
+     */
+    private static void adoptLegacy(ServerPlayer player, Identifier power, Storage storage) {
+        CompoundTag data = savedData(player);
+        ListTag old = data.getList(LEGACY_KEY).orElseGet(ListTag::new);
+        if (old.isEmpty() || !isFirstInventory(player, power)) return;
+        ListTag left = storage.place(player, old);
+        if (left.size() == old.size()) return;
+        if (left.isEmpty()) data.remove(LEGACY_KEY);
+        else data.put(LEGACY_KEY, left);
+        save(player, power, storage);
     }
 
-    private static SimpleContainer getOrCreateContainer(ServerPlayer player, Config config) {
-        return CONTAINERS.computeIfAbsent(player.getUUID(), uuid -> {
-            // Clamp to multiples of 9, max 54 (6 rows)
-            int slots = Math.min(54, Math.max(9, ((config.size() + 8) / 9) * 9));
-            return new SimpleContainer(slots);
-        });
-    }
-
-    /** Drop contents on death if configured. Called from death event handler. */
-    public static void onPlayerDeath(ServerPlayer player, boolean dropOnDeath) {
-        SimpleContainer container = CONTAINERS.get(player.getUUID());
-        if (container == null) return;
-
-        if (dropOnDeath) {
-            for (int i = 0; i < container.getContainerSize(); i++) {
-                ItemStack stack = container.getItem(i);
-                if (!stack.isEmpty()) {
-                    com.cyberday1.neoorigins.util.ItemDrops.spawn(player, stack, true, false);
-                }
+    /** The first by origin order. Powers granted at runtime have no order of their own, so those go by id. */
+    private static boolean isFirstInventory(ServerPlayer player, Identifier power) {
+        var data = player.getData(com.cyberday1.neoorigins.attachment.OriginAttachments.originData());
+        Identifier first = null;
+        for (PowerHolder<?> holder : com.cyberday1.neoorigins.service.ActiveOriginService.allPowers(player)) {
+            if (!(holder.type() instanceof ExtraInventoryPower)) continue;
+            if (com.cyberday1.neoorigins.service.ActiveOriginService.originGrants(data, holder.id())) {
+                first = holder.id();
+                break;
             }
-            container.clearContent();
+            if (first == null || holder.id().compareTo(first) < 0) first = holder.id();
         }
+        return first == null || first.equals(power);
+    }
+
+    /** Drop this power's contents on death if configured. Called from death event handler. */
+    public static void onPlayerDeath(ServerPlayer player, Identifier power, Config config) {
+        if (!config.dropOnDeath()) return;
+        Storage storage = storage(player, power, config);
+        for (int i = 0; i < storage.getContainerSize(); i++) {
+            ItemStack stack = storage.getItem(i);
+            if (stack.isEmpty()) continue;
+            storage.setItem(i, ItemStack.EMPTY);
+            com.cyberday1.neoorigins.util.ItemDrops.spawn(player, stack, true, false);
+        }
+        save(player, power, storage);
+    }
+
+    /** A new body starts without this data, so bring it along or a death would lose what no held power has open. */
+    public static void onPlayerClone(ServerPlayer from, ServerPlayer to) {
+        onPlayerSave(from);
+        CompoundTag old = savedData(from);
+        CompoundTag data = savedData(to);
+        for (String key : new String[] {NBT_KEY, LEGACY_KEY}) {
+            Tag saved = old.get(key);
+            if (saved != null) data.put(key, saved.copy());
+        }
+        if (!data.isEmpty()) to.getPersistentData().put(NeoOrigins.MOD_ID, data);
     }
 
     /** Clean up on logout. */
     public static void onPlayerLogout(ServerPlayer player) {
         onPlayerSave(player);
-        CONTAINERS.remove(player.getUUID());
+        forget(player.getUUID());
+    }
+
+    /** Drops the open storages unsaved, so a login always reads that world's own data. */
+    public static void forget(UUID player) {
+        CONTAINERS.remove(player);
     }
 }
