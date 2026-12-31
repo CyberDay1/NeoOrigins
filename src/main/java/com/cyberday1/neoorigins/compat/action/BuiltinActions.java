@@ -1215,9 +1215,9 @@ public final class BuiltinActions {
         // e.g. a "drop totems" power passes an item_condition matching totems of
         // undying, so only those leave the inventory. Without a filter, all stacks
         // drop (Apoli treats an absent condition as "everything").
-        // The optional `slots` selector restricts the scan to the named Apoli/vanilla
-        // slots (e.g. "weapon.mainhand", "weapon.offhand", "armor.head"); absent or
-        // empty means "every slot" (Apoli's default). Deano's totem_restrict power
+        // The optional `slots` and `slot` restrict the scan to the named Apoli/vanilla
+        // slots (e.g. "weapon.mainhand", "weapon.offhand", "armor.head"); when neither
+        // names one it means "every slot" (Apoli's default). Deano's totem_restrict power
         // relies on this to drop totems from the hands only, not the whole inventory.
         // For a power inventory the slots are that container's own (container.N).
         define("drop_inventory",
@@ -1271,7 +1271,10 @@ public final class BuiltinActions {
                     .doc("Only drop stacks matching this item_condition. Omit to drop everything."),
                 new FieldSpec("slots", FormFieldSpec.Kind.ARRAY, false)
                     .itemPattern("^[a-z0-9_.]+$")
-                    .doc("Restrict to these vanilla/Apoli slot names (e.g. weapon.mainhand, weapon.offhand, armor.head). For a power inventory, use container.0, container.1 and so on. Omit or leave empty to scan every slot."),
+                    .doc("Restrict to these vanilla/Apoli slot names (e.g. weapon.mainhand, weapon.offhand, armor.head). For a power inventory, use container.0, container.1 and so on. With neither slots nor slot naming one, every slot is scanned."),
+                new FieldSpec("slot", FormFieldSpec.Kind.STRING, false)
+                    .pattern("^[a-z0-9_.]*$")
+                    .doc("A single slot name, added to any listed in slots."),
                 new FieldSpec("throw_randomly", FormFieldSpec.Kind.BOOLEAN, false).def(true)
                     .doc("Scatter the dropped items (default true)."),
                 new FieldSpec("retain_ownership", FormFieldSpec.Kind.BOOLEAN, false).def(false)
@@ -2648,31 +2651,38 @@ public final class BuiltinActions {
             NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: missing or invalid 'power' id '{}' — no-op", ctx, id);
             return EntityAction.noop();
         }
+        var names = dropInventorySlotNames(json);
         java.util.Set<Integer> slots = new java.util.HashSet<>();
-        if (json.has("slots") && json.get("slots").isJsonArray() && !json.getAsJsonArray("slots").isEmpty()) {
-            for (com.google.gson.JsonElement el : json.getAsJsonArray("slots")) {
-                int slot = el.isJsonPrimitive() ? com.cyberday1.neoorigins.compat.condition.ConditionParser.containerSlot(el) : -1;
-                if (slot >= 0) slots.add(slot);
-                else NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: unknown container slot {} — ignored", ctx, el);
-            }
-            // Every name was unknown: drop nothing rather than everything.
-            if (slots.isEmpty()) return EntityAction.noop();
+        for (com.google.gson.JsonElement el : names) {
+            int slot = el.isJsonPrimitive() ? com.cyberday1.neoorigins.compat.condition.ConditionParser.containerSlot(el) : -1;
+            if (slot >= 0) slots.add(slot);
+            else NeoOrigins.LOGGER.warn("[CompatB] drop_inventory in {}: unknown container slot {} — ignored", ctx, el);
         }
+        // Every name was unknown: drop nothing rather than everything.
+        if (slots.isEmpty() && !names.isEmpty()) return EntityAction.noop();
         return player -> com.cyberday1.neoorigins.power.builtin.ExtraInventoryPower.dropContents(
             player, power, slots, itemCond::test, throwRandomly, retainOwnership);
     }
 
+    /** What {@code slots} and the singular {@code slot} name between them. Empty means every slot. */
+    private static com.google.gson.JsonArray dropInventorySlotNames(com.google.gson.JsonObject json) {
+        var names = new com.google.gson.JsonArray();
+        if (json.has("slots") && json.get("slots").isJsonArray()) names.addAll(json.getAsJsonArray("slots"));
+        var slot = json.get("slot");
+        if (slot != null && slot.isJsonPrimitive() && !slot.getAsString().isBlank()) names.add(slot);
+        return names;
+    }
+
     /**
-     * Resolve a {@code drop_inventory} {@code slots} selector to vanilla command-slot
+     * Resolve a {@code drop_inventory} slot selector to vanilla command-slot
      * ids ({@link net.minecraft.world.entity.Entity#getSlot(int)} numbering, shared
      * with Apoli's slot names via {@link net.minecraft.world.inventory.SlotRanges}).
-     * Returns {@code null} when no selector is present or the list is empty (Apoli
+     * Returns {@code null} when neither field names a slot (Apoli
      * treats that as "every slot"); otherwise the resolved ids, which may be empty if
      * every listed name was unknown (drop nothing — safer than falling back to all).
      */
     static int[] parseDropInventorySlots(com.google.gson.JsonObject json) {
-        if (!json.has("slots") || !json.get("slots").isJsonArray()) return null;
-        com.google.gson.JsonArray arr = json.getAsJsonArray("slots");
+        com.google.gson.JsonArray arr = dropInventorySlotNames(json);
         if (arr.isEmpty()) return null;
         it.unimi.dsi.fastutil.ints.IntList ids = new it.unimi.dsi.fastutil.ints.IntArrayList();
         for (com.google.gson.JsonElement el : arr) {
