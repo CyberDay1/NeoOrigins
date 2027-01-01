@@ -1,15 +1,15 @@
 ---
-title: Upgrade to 3.0.4
+title: Upgrade to 3.0.5
 parent: Guides
 nav_order: 1.5
 permalink: /guides/upgrade
 ---
 
-# Upgrade to NeoOrigins 3.0.4
+# Upgrade to NeoOrigins 3.0.5
 
 **Start with an unchanged copy of your current setup.** NeoOrigins still reads supported legacy Origins, Apoli, Apace and Apugli data. Keep the original power IDs and namespaces. A compiled addon has a separate loader check, even if all its JSON is compatible.
 
-This guide covers upgrading from **2.2.48** or any earlier **3.0.x** release to **3.0.4** on the same Minecraft version. Check the version in the jar you installed.
+This guide covers upgrading from **2.2.48** or any earlier **3.0.x** release to **3.0.5** on the same Minecraft version. Check the version in the jar you installed.
 
 ## Choose the right build
 
@@ -94,6 +94,8 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 | Effect levels | `has_effect` and `status_effect` check `amplifier`, `min_amplifier` and `max_amplifier` on players and mobs. Review checks that listed a level but passed at any level. [Status effects](../conditions/entity.md#neooriginsstatus_effect) |
 | Cover checks | `cover` counts from the block directly overhead, one block higher than before. Lower `distance` by one to keep the old reach. [Cover](../conditions/entity.md#neooriginscover-alias-neooriginscovered_by_block) |
 | Creator layers | The in-game creators save layer members in `origins/layer_additions`. Existing layer files still load. [Add a member to a layer](../PACK_FORMAT.md#add-a-member-to-one-existing-layer) |
+| Inventory powers | Each inventory power now has its own storage. The next time a player logs in, the items from the old shared inventory move into the first inventory power in their origin. A player with no inventory power keeps them saved until they get one. Back up the world first: older versions can't read the new storage. [Extra inventory](../powers/items.md#neooriginsextra_inventory) |
+| Losing an inventory power | Its items now go to the player's inventory, and anything that doesn't fit drops at their feet. If your pack takes the power away for a while and expects the items to stay inside, set `"recoverable": false`. [Extra inventory](../powers/items.md#neooriginsextra_inventory) |
 | Imported cooldowns | An omitted `hud_render` now hides the timer in play and Edit HUD. To keep a visible bar, add `"hud_render": {}` or use `neoorigins:cooldown` for the native style. [Cooldown examples](../powers/apoli-compat.md#originscooldown) |
 | Resource bars | Saved independent layouts stay independent. To close gaps between conditional bars, [link bars in Edit HUD](../concepts/cooldowns-and-hud.md#link-resource-bars-in-301). The setting belongs to the client. |
 | Shadow Orb | Umbral and Darkness Mage keep separate limits, positions and dimensions. Older saves have one unnamed list. The first Shadow Orb power to tick or place adopts that list in the current dimension. [Save behavior](../powers/active.md#neooriginsshadow_orb) |
@@ -107,10 +109,11 @@ Resource packs use [different format numbers](../PACK_FORMAT.md#packmcmeta). Cha
 <a id="if-an-addon-excludes-301"></a>
 <a id="if-an-addon-excludes-302"></a>
 <a id="if-an-addon-excludes-303"></a>
+<a id="if-an-addon-excludes-304"></a>
 
-## If an addon excludes 3.0.4
+## If an addon excludes 3.0.5
 
-Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.4 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.4, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
+Check the **addon ID** and both versions in the NeoForge error. The range `[2.0.0,3.0.0)` excludes 3.0.5 even if the Java code is compatible. Check for an updated addon for your **Minecraft version**. If its range already accepts 3.0.5, leave it alone. Changing the range cannot supply a missing dependency or port a mod between Minecraft versions.
 
 Check [where the scanner recommends installing the jar](#can-i-move-an-addon-to-the-compatibility-folder). A data-only candidate can be tested in the compatibility folder without a loader override. For an addon that needs to stay in `mods/`, the author should test both releases before updating the dependency range.
 
@@ -136,7 +139,7 @@ In the five test environments the loader rejected an addon restricted to version
 
 | Symptom | First check |
 |---|---|
-| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-304) before changing any files. |
+| Loader refuses to start | Read the dependency error. Check the [addon range and test options](#if-an-addon-excludes-305) before changing any files. |
 | Origin missing from the picker | Check the layer entry and `[Compat] Hiding origin` in the server log. The [starter guide](getting-started.md#4-check-your-work) explains the default filter. |
 | Origin loads but an ability is missing | Follow the power ID through `logs/neoorigins-compat.log` and the server log. A first-pass skip can be followed by a successful translation. [Check an imported pack](testing.md#checking-an-imported-pack). |
 | Power is held but does nothing | Check its key, condition, cost and cooldown. For Sword Immortal, test a vanilla sword in the main hand, then the addon item and its `minecraft:swords` tag. |
