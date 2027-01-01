@@ -9,7 +9,7 @@ public final class AddonScanner {
     public static void main(String[] args) {
         // A direct classpath run has no JAR manifest.
         String target = java.util.Objects.requireNonNullElse(
-            AddonScanner.class.getPackage().getImplementationVersion(), "3.0.4");
+            AddonScanner.class.getPackage().getImplementationVersion(), "3.0.5");
         if (args.length == 0 || args.length > 2 || args[0].isBlank() || "--help".equals(args[0])) {
             System.out.println("Usage: java -jar NeoOrigins-Addon-Scanner.jar <mods folder, jar or zip> [version]");
             System.out.println("Default target " + target + ". Read only. Exit 1 means review the dependency report.");
