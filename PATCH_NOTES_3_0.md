@@ -1,5 +1,41 @@
 # NeoOrigins 3.0 — Patch Notes
 
+## v3.0.5
+
+> Changing from Shulk to another origin gives you back the items in Hoarder. If you have two inventory powers, each one keeps its own items. Water Mage's Healing Mist heals your pets, villagers and iron golems. Pack makers can have a power strike with the player's own weapon, and holding down a hotkey respects its cooldown.
+>
+> **Java 25** for Minecraft 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 · **Java 21** for Minecraft 1.21.1
+
+### Bug Fixes
+
+- **Each inventory power has its own storage.** A player with two inventory powers used to see the same items in both. Each one now keeps its own. See [Extra inventory](docs/powers/items.md#neooriginsextra_inventory).
+
+- **You get your items back when you lose an inventory power.** Changing from Shulk to another origin used to leave the items in Hoarder out of reach until you got an inventory power again. They now move to your inventory, and anything that doesn't fit drops at your feet. If you're dead at the time, you get them when you respawn. See [Extra inventory](docs/powers/items.md#neooriginsextra_inventory).
+
+- **Healing areas reach friendly mobs.** The friendly fire settings also blocked healing, so Water Mage's Healing Mist skipped pets, villagers and iron golems. An area that only heals now reaches them. To keep skipping them, set `"ignore_friendly_fire": false` on the action. See [Area of effect](docs/actions/meta.md#neooriginsarea_of_effect).
+
+- **Holding a hotkey respects the cooldown.** A `continuous` key ignored `cooldown` and ran its action every tick. It now waits for the cooldown between uses. If your action should run every tick, remove `cooldown`. See [Named keybinds](docs/concepts/keybinds.md#declaring-on-a-power).
+
+- **`climbing` notices powder snow ([#192](https://github.com/CyberDay1/NeoOrigins/issues/192)).** It is true when your feet are inside powder snow and you can walk on it, with leather boots or the `minecraft:powder_snow_walkable_mobs` tag. Standing on top doesn't count. See [Climbing](docs/conditions/entity.md#neooriginsclimbing).
+
+- **`drop_inventory` reads `slot`.** An action that named a single slot this way dropped the whole inventory. It now drops only that slot. See [Drop inventory](docs/actions/targeted.md#neooriginsdrop_inventory).
+
+### New / Changed Powers, Actions & Conditions
+
+- **`attack_target` hits with the player's weapon.** It works like a normal swing, with the weapon's damage and enchantments, critical hits, knockback and durability. Shields can block it, and the player gets credit for the kill. Every hit is full strength unless you set `use_attack_cooldown`. Powers granted to mobs can't use it. See [Attack target](docs/actions/targeted.md#neooriginsattack_target).
+
+- **`drop_inventory` can empty an inventory power.** Set `inventory_type` to `power` and name the power in `power`. The player's other inventories keep their items. See [Drop inventory](docs/actions/targeted.md#neooriginsdrop_inventory).
+
+- **Inventory powers accept `recoverable`.** Set it to `false` to keep the items stored when a player loses the power. They are there again if the player gets the same power back. See [Extra inventory](docs/powers/items.md#neooriginsextra_inventory).
+
+### Breaking / Migration Notes
+
+- **Shared items move into one power.** The next time a player logs in, everything in the old shared inventory goes to the first inventory power in their origin. Items that don't fit stay saved and move in once there is room. If the player has no inventory power, the items stay saved until they get one. Changing back to Shulk works. See [Extra inventory](docs/powers/items.md#neooriginsextra_inventory).
+
+- **Back up your world before updating.** 3.0.4 can't read the new storage, so items in an inventory power won't show up if you go back.
+
+- **Losing an inventory power now empties it.** If your pack takes the power away for a while and expects the items to stay inside, set `"recoverable": false`.
+
 ## v3.0.4
 
 > Backing out of the class picker no longer costs you your class. An origin change the server turns down leaves your orb and XP alone, your own skeletons can't shoot you, and an Archer picked for you on first join gets their bow. Pack makers can end a glide in the middle of an attack. The in-game creators keep edits you make during a save, and the web editors can bring back your previous draft.
