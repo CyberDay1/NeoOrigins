@@ -8,7 +8,7 @@ nav_order: 1
 
 New to NeoOrigins? Choose an [origin](ORIGINS.md) and [class](CLASS_CATALOG.md), then press **O** to inspect your powers. The [client guide](CLIENT_CONFIG.md#built-in-keybinds) lists the default keys.
 
-**Moving from 2.2.48 to 3.0.4** is easiest with a copy of your world and your current pack files. Start with the [upgrade checklist](guides/upgrade.md).
+**Moving from 2.2.48 to 3.0.5** is easiest with a copy of your world and your current pack files. Start with the [upgrade checklist](guides/upgrade.md).
 
 ## I want to...
 
